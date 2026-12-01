@@ -393,6 +393,8 @@ namespace Gt5Launcher
             { "lan.ip.none", new[] { "No network found", "未找到网络" } },
             { "lan.peers", new[] { "Other PCs", "其他电脑" } },
             { "lan.peers.help", new[] { "Their addresses, when their rooms don't show up. Separate them with commas.", "如果看不到他们的房间，在这里填写他们的地址，用逗号分隔。" } },
+            { "lan.pw", new[] { "LAN password", "局域网密码" } },
+            { "lan.pw.help", new[] { "Optional. With one, what the game sends on the network is encrypted, and only PCs with the same password see each other's rooms. Every PC needs the same one. Letters, digits, spaces, - and _.", "可选。设置后，游戏在网络上发送的数据会被加密，只有密码相同的电脑才能看到彼此的房间。每台电脑都要填写相同的密码。只能使用英文字母、数字、空格、- 和 _。" } },
             { "lan.fw", new[] { "Windows may ask once whether the game may use the network: allow it.", "Windows 可能会询问一次是否允许游戏使用网络：请允许。" } },
             { "uname", new[] { "Player name", "玩家名称" } },
             { "uname.help", new[] { "The name the game shows on GT Life and beside the other drivers in a race, up to 16 characters. Empty: User. Used from the next start of the game.",
@@ -782,7 +784,7 @@ namespace Gt5Launcher
             new[] { "PS3_COCKPIT_HEAD", "" }, new[] { "PS3_COCKPIT_LEVEL", "" }, new[] { "PS3_COCKPIT_LOOK", "" },
             new[] { "PS3_OUTSIDE_FOV", "" }, new[] { "PS3_USER_NAME", "" },
             // LAN play (BuildLanPage; play.bat turns them into the game's network settings).
-            new[] { "GT5_LAN", "" }, new[] { "GT5_LAN_IP", "" }, new[] { "GT5_LAN_PEERS", "" }, new[] { "GT5_LAN_ID", "" },
+            new[] { "GT5_LAN", "" }, new[] { "GT5_LAN_IP", "" }, new[] { "GT5_LAN_PEERS", "" }, new[] { "GT5_LAN_ID", "" }, new[] { "GT5_LAN_PASSWORD", "" },
         };
         // True when there was no settings.bat yet: the launcher's first start on this install.
         public bool Fresh;
@@ -3375,7 +3377,9 @@ namespace Gt5Launcher
         }
         // A line of text, saved as typed (without quotes, which settings.bat can't hold, or control characters).
         // rowKey: the row's own name when the same setting has a row on another page too (Player name on LAN play).
-        int AddText(Panel p, string labelKey, string helpKey, string key, int maxChars, int y, string rowKey = null)
+        // plain: only A-Z, a-z, digits, space, - and _ are kept (the LAN password: the same bytes on every PC, whatever
+        // its language, and nothing settings.bat would read as its own).
+        int AddText(Panel p, string labelKey, string helpKey, string key, int maxChars, int y, string rowKey = null, bool plain = false)
         {
             int c0 = p.Controls.Count, y0 = y;
             p.Controls.Add(new Label { Text = T.Get(labelKey), AutoSize = true, Location = new Point(0, y + 4), ForeColor = Look.Text });
@@ -3384,7 +3388,12 @@ namespace Gt5Launcher
             Func<string, string> clean = delegate(string v)
             {
                 var sb = new StringBuilder();
-                foreach (char ch in v) if (ch != '"' && !char.IsControl(ch)) sb.Append(ch);
+                foreach (char ch in v)
+                {
+                    if (ch == '"' || char.IsControl(ch)) continue;
+                    if (plain && !((ch >= 'a' && ch <= 'z') || (ch >= 'A' && ch <= 'Z') || (ch >= '0' && ch <= '9') || ch == ' ' || ch == '-' || ch == '_')) continue;
+                    sb.Append(ch);
+                }
                 return sb.ToString().Trim();
             };
             t.TextChanged += delegate
@@ -3842,7 +3851,9 @@ namespace Gt5Launcher
         // apart by that id alone, so GT5_LAN_ID carries the address's last number. Only for the game at 2.11 with the Master
         // Mod needs 2.11 exactly, and the version can't change while a mod is installed, so the mod's list in the game's
         // update data (USRDIR\mod_installed.txt, the same list Help > GT5 Master Mod reads) says both.
-        static readonly string[] LanRows = { "GT5_LAN", "lan.name", "GT5_LAN_IP", "GT5_LAN_PEERS" };
+        // GT5_LAN_PASSWORD (optional): play.bat hands it to the game as PS3_NET_PASSWORD, which encrypts what the game
+        // sends and only hears PCs with the same one (the runtime's net_lan_crypt.h).
+        static readonly string[] LanRows = { "GT5_LAN", "lan.name", "GT5_LAN_IP", "GT5_LAN_PEERS", "GT5_LAN_PASSWORD" };
         bool lanReady;
         Panel BuildLanPage()
         {
@@ -3861,6 +3872,7 @@ namespace Gt5Launcher
             y = AddText(p, "uname", "lan.name.help", "PS3_USER_NAME", 16, y + 4, "lan.name");
             y = AddCombo(p, "lan.ip", "lan.ip.help", "GT5_LAN_IP", LanAddressChoices(), y);
             y = AddText(p, "lan.peers", "lan.peers.help", "GT5_LAN_PEERS", 160, y);
+            y = AddText(p, "lan.pw", "lan.pw.help", "GT5_LAN_PASSWORD", 32, y, null, true);
             AddHelp(p, T.Get("lan.fw"), y + 6, 0);
             return p;
         }

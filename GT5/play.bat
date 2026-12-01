@@ -78,11 +78,14 @@ REM (Online Race > LAN Battle), signed in with the local profile so that players
 REM and the other PCs' addresses in GT5_LAN_PEERS (commas between them) also get the search for rooms. The
 REM name is GT5_LAN_ID (the launcher makes it from the player name and the address's last number), else
 REM Player-<that number>. Nothing goes to the internet. Without an address nothing of this is set.
+REM GT5_LAN_PASSWORD (optional; letters, digits, spaces, - and _): what the game sends is encrypted with it,
+REM and only PCs with the same password see each other's rooms. Every PC needs the same one.
 if not "%GT5_LAN%"=="1" goto lan_set
 if "%GT5_LAN_IP%"=="" goto lan_set
 set "PS3_NET_ONLINE=1"
 set "PS3_NET_BIND_IP=%GT5_LAN_IP%"
 set "PS3_NET_PEERS=%GT5_LAN_PEERS%"
+set "PS3_NET_PASSWORD=%GT5_LAN_PASSWORD%"
 set "PS3_NP_SIGNED_IN=1"
 if not "%GT5_LAN_ID%"=="" set "PS3_NP_ONLINE_ID=%GT5_LAN_ID%"
 if "%PS3_NP_ONLINE_ID%"=="" for /f "tokens=4 delims=." %%N in ("%GT5_LAN_IP%") do set "PS3_NP_ONLINE_ID=Player-%%N"

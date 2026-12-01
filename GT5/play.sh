@@ -73,8 +73,11 @@ export PS3_SKIP_INTRO=1
 # between them) also get the search for rooms. The name: GT5_LAN_ID, else PS3_USER_NAME's letters, digits, - and
 # _ plus "-" and the address's last number. Nothing goes to the internet.
 # A room hosted on Linux is found by the PCs that have its address in GT5_LAN_PEERS.
+# GT5_LAN_PASSWORD (optional; letters, digits, spaces, - and _): what the game sends is encrypted with it, and
+# only PCs with the same password see each other's rooms. Every PC needs the same one.
 if [ "${GT5_LAN:-}" = "1" ] && [ -n "${GT5_LAN_IP:-}" ]; then
     export PS3_NET_ONLINE=1 PS3_NET_BIND_IP="$GT5_LAN_IP" PS3_NET_PEERS="${GT5_LAN_PEERS:-}" PS3_NP_SIGNED_IN=1
+    export PS3_NET_PASSWORD="${GT5_LAN_PASSWORD:-}"
     if [ -z "${GT5_LAN_ID:-}" ] && [ -z "${PS3_NP_ONLINE_ID:-}" ]; then
         n="$(printf '%s' "${PS3_USER_NAME:-}" | tr -cd 'A-Za-z0-9_-')"
         case "$n" in [A-Za-z]*) ;; *) n="Player$n";; esac

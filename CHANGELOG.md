@@ -9,6 +9,21 @@ release on the tested rig in [STATUS.md](STATUS.md) unless a day says otherwise.
 
 ## 1 Dec 2026
 
+🏷️ Released as **v0.1.147**
+
+🔐 **LAN play: an optional password that encrypts the game's traffic**
+- The launcher's **LAN play** page has a new **LAN password** row. With a password, everything the game sends on the network is encrypted with a key made from it, and only PCs with the same password see each other's rooms and can join: a PC without it, or with another one, sees no room and is not let in. Every PC types the same password (letters, digits, spaces, `-` and `_`). Leave the row empty and LAN play works as before, in the clear, as a PS3 does.
+- What it protects. The room search and the race itself: each packet is sealed (ChaCha20-Poly1305), so nobody else on the network can read it, change it or play an old one back. The room connection: it can't be read or joined without the password, but it is not protected against someone altering packets on the way. The key is made from the password with PBKDF2; the password itself is kept as plain text in `settings.bat`, so don't reuse one that matters elsewhere.
+- If rooms stop showing up after someone set a password: everyone needs the same one, or none. The game's log says so once when it gets a packet it can't open.
+- With a password each packet is 32 bytes longer. A PC on a version before this one can't play with PCs that use a password.
+- Without the launcher: `set "GT5_LAN_PASSWORD=<the password>"` in `settings.bat` (`export` in `GT5/settings.sh` on Linux).
+- Checked: the encryption code gives the same results as Python's own implementations (77 message sizes, at each processor level the game is built for), and on real sockets on one PC a wrong password, a changed packet and a replayed packet are all refused. In the game, two copies on one PC with the same password: the room is found, joined, both cars on the track and the race countdown on both; with a different password on the second copy, its room list stays empty and the host's log says a packet was refused. Not tried: two real PCs, three or more players, Linux.
+
+🛠️ **Setup gets past "error adding trust anchors" on the second download too** (thanks iced, on Discord)
+- When the Git already on a PC has lost its certificate file ("error adding trust anchors from file ... ca-bundle.crt"), the installer reaches GitHub through Windows' certificate store instead ([#46](https://github.com/MormonFTP-hub/gt5-recomp/issues/46)), but that setting stayed in the port's own folder: the next download, the recompiler (ps3recomp, a repository of its own), still used the broken file, and setup stopped at "[6/7] Converting the game" with "couldn't clone ps3recomp". That clone now takes the same setting, and tries Windows' certificate store by itself when the plain clone fails.
+- If setup stopped there for you, run GT5-Installer.bat again: it takes this version and carries on. Or run `git config --global http.sslBackend schannel` once in a Command Prompt and press **Try again** (that makes Git use Windows' certificates everywhere).
+- Checked with a Git whose certificate file was missing: the clone stopped there before and gets through now; with the setting already in the port's folder and with a normal Git it clones in one go.
+
 🏷️ Released as **v0.1.146**
 
 🛠️ **The installer gets past "CRYPT_E_REVOCATION_OFFLINE"** (thanks maxtron11-sudo, [#76](https://github.com/MormonFTP-hub/gt5-recomp/issues/76))

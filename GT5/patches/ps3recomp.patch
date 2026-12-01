@@ -85580,7 +85580,16 @@ new file mode 100644
 diff --git a/libs/network/sysNet.c b/libs/network/sysNet.c
 --- a/libs/network/sysNet.c
 +++ b/libs/network/sysNet.c
-@@ -75,6 +75,17 @@
+@@ -57,6 +57,8 @@
+ #include <string.h>
+ #include <stdlib.h>
+ 
++#include "net_lan_crypt.h"   /* PS3_NET_PASSWORD: LAN play's password */
++
+ extern void ps3_hle_register_ctx(uint32_t nid, const char* name, void (*fn)(ppu_context*));
+ 
+ #define EA(p) ((uint32_t)(uintptr_t)(p))
+@@ -75,6 +77,17 @@
   * State
   * -----------------------------------------------------------------------*/
  
@@ -85598,7 +85607,7 @@ diff --git a/libs/network/sysNet.c b/libs/network/sysNet.c
  typedef struct {
      host_socket_t host_fd;
      int           in_use;
-@@ -83,6 +94,10 @@
+@@ -83,6 +96,11 @@
      int           stream;   /* SOCK_STREAM or SOCK_STREAM_P2P */
      uint16_t      vport;    /* the P2P vport it was bound to */
      int           listening;
@@ -85606,10 +85615,11 @@ diff --git a/libs/network/sysNet.c b/libs/network/sysNet.c
 +    uint16_t      lport;    /* the port bind gave it, network order (0: none or ephemeral) */
 +    unsigned      next_mark;
 +    net_dgram_mark marks[NET_DUP_MARKS];   /* the last datagrams it kept (net_copy) */
++    lan_tcp       lan;      /* PS3_NET_PASSWORD: a stream's handshake, keys and positions (net_lan_crypt.h) */
  } net_socket_slot;
  
  static net_socket_slot s_sockets[SYS_NET_MAX_SOCKETS];
-@@ -179,6 +194,10 @@
+@@ -179,6 +197,11 @@
              s_sockets[i].stream = 0;
              s_sockets[i].vport = 0;
              s_sockets[i].listening = 0;
@@ -85617,15 +85627,14 @@ diff --git a/libs/network/sysNet.c b/libs/network/sysNet.c
 +            s_sockets[i].lport = 0;
 +            s_sockets[i].next_mark = 0;
 +            memset(s_sockets[i].marks, 0, sizeof(s_sockets[i].marks));
++            memset(&s_sockets[i].lan, 0, sizeof(s_sockets[i].lan));
              return i;
          }
      return -1;
-@@ -218,6 +237,190 @@
-     const uint8_t* b = (const uint8_t*)a;
-     snprintf(buf, 16, "%u.%u.%u.%u", b[0], b[1], b[2], b[3]);
+@@ -220,6 +243,190 @@
      return buf;
-+}
-+
+ }
+ 
 +/* PS3_NET_BIND_IP=a.b.c.d: LAN play's one switch (the launcher's LAN play
 + * page: this PC's address on the chosen network; tests: 127.0.0.x). Unset =
 + * everything in this file and in cellNetCtl.c / cellHttp.c as before.
@@ -85808,10 +85817,63 @@ diff --git a/libs/network/sysNet.c b/libs/network/sysNet.c
 +    s_sockets[s].bound = 1;
 +    bound_line(s, why, NULL);
 +    return 0;
- }
- 
++}
++
  static void sleep_ms(int ms)
-@@ -299,6 +502,20 @@
+ {
+     if (ms <= 0) return;
+@@ -253,6 +460,50 @@
+     return fcntl(fd, F_SETFL, on ? (fl | O_NONBLOCK) : (fl & ~O_NONBLOCK));
+ #endif
+ }
++
++/* PS3_NET_PASSWORD (LAN play's password, net_lan_crypt.h; only with
++ * PS3_NET_BIND_IP). Unset: none of this runs. It covers the title's own
++ * sockets, never a P2P one (psnr's protocol; LAN play has psnr off). */
++static int lan_any(void) { return lan_on() || lan_broken(); }
++static int lan_dgram(int32_t s) { return lan_any() && !s_sockets[s].stream && !s_sockets[s].p2p; }
++
++/* Who is at the other end of a stream, for the two "not let in" lines. Only
++ * asked while the handshake runs. */
++static const char* lan_who(int32_t s, char* buf, size_t n)
++{
++    struct sockaddr_in a;
++    socklen_t len = sizeof(a);
++    char ip[16];
++    if (s_sockets[s].lan.rx_ok) return "";
++    memset(&a, 0, sizeof(a));
++    if (getpeername(s_sockets[s].host_fd, (struct sockaddr*)&a, &len) == HOST_SOCKET_ERROR) return "a PC";
++    snprintf(buf, n, "the PC at %s", ip_str(&a.sin_addr, ip));
++    return buf;
++}
++
++static void lan_stream_pump(int32_t s)
++{
++    char who[40];
++    if (s_sockets[s].lan.on && !s_sockets[s].lan.rx_ok && !s_sockets[s].lan.dead)
++        lan_tcp_pump(s_sockets[s].host_fd, &s_sockets[s].lan, lan_who(s, who, sizeof(who)));
++}
++
++/* A datagram that was not handed to the title, said once for each case. */
++static void lan_note_dropped(const struct sockaddr_in* a)
++{
++    static int said;
++    char ip[16];
++    if (said) return;
++    said = 1;
++    if (lan_on())
++        printf("[sys_net] LAN password: a packet from %s was not made with this PC's password. Ignored "
++               "(said once): every PC needs the same LAN password.\n", ip_str(&a->sin_addr, ip));
++    else
++        printf("[sys_net] LAN play: %s uses a LAN password and this PC has none. Its packets are ignored "
++               "(said once).\n", ip_str(&a->sin_addr, ip));
++}
++
++#define LAN_TCP_WAIT_MS 1000   /* a send before the other side's hello is here: normally it already is */
+ 
+ /* ---------------------------------------------------------------------------
+  * Init / shutdown
+@@ -299,6 +550,20 @@
  
      host_socket_t fd = socket(AF_INET, host_type, (type >= SYS_NET_SOCK_DGRAM_P2P) ? 0 : protocol);
      if (fd == HOST_INVALID_SOCKET) return host_fail();
@@ -85832,7 +85894,7 @@ diff --git a/libs/network/sysNet.c b/libs/network/sysNet.c
  
      int slot = alloc_slot(fd);
      if (slot < 0) {
-@@ -386,9 +603,10 @@
+@@ -386,9 +651,10 @@
  int32_t sys_net_bnet_bind(int32_t s, const sys_net_sockaddr* addr, uint32_t addrlen)
  {
      (void)addrlen;
@@ -85844,7 +85906,7 @@ diff --git a/libs/network/sysNet.c b/libs/network/sysNet.c
      if (s_sockets[s].p2p) {
          /* P2P sockets live on this instance's P2P port (PS3_NET_P2P_PORT,
           * default 3658), whatever port the title names: that is the port psnr
-@@ -414,18 +632,51 @@
+@@ -414,18 +680,51 @@
  #endif
          }
      }
@@ -85900,7 +85962,7 @@ diff --git a/libs/network/sysNet.c b/libs/network/sysNet.c
      if (s_sockets[s].p2p && !s_sockets[s].stream && s_p2p_dgram < 0) {
          s_p2p_dgram = s;
          np_psnr_set_p2p_sender(p2p_send);
-@@ -436,6 +687,7 @@
+@@ -436,6 +735,7 @@
  int32_t sys_net_bnet_listen(int32_t s, int32_t backlog)
  {
      if (!valid_socket(s)) return fail(SYS_NET_EBADF);
@@ -85908,28 +85970,171 @@ diff --git a/libs/network/sysNet.c b/libs/network/sysNet.c
      if (listen(s_sockets[s].host_fd, backlog) == HOST_SOCKET_ERROR) return host_fail();
      s_sockets[s].listening = 1;
      if (s_sockets[s].p2p) np_psnr_set_stream_sink(relayed_stream);
-@@ -495,6 +747,7 @@
+@@ -495,8 +795,18 @@
      }
      s_sockets[slot].p2p = s_sockets[s].p2p;
      s_sockets[slot].stream = 1;
 +    s_sockets[slot].bound = 1;   /* the listener's address */
      if (net_trace()) printf("[sys_net] accept(%d) -> %d\n", s, slot);
      s_sockets[slot].vport = s_sockets[s].vport;
++    if (lan_any() && !s_sockets[slot].p2p) {
++        /* PS3_NET_PASSWORD: the accepted stream starts its handshake here (this
++         * side's hello goes out; the joiner's is normally already waiting, see
++         * connect). It blocks as the listener does, on every host. */
++        s_sockets[slot].nonblocking = s_sockets[s].nonblocking;
++        set_nonblocking(fd, s_sockets[s].nonblocking);
++        lan_tcp_begin(&s_sockets[slot].lan, 1);
++        lan_stream_pump(slot);
++    }
      write_sockaddr(EA(addr), EA(addrlen), &a);
-@@ -536,6 +789,7 @@
+     /* The mirror of connect: titles name a stream peer by the P2P port in
+      * sin_vport, and the peer connects from its P2P port (see bind). Simpsons
+@@ -536,14 +846,48 @@
              return 0;
          }
      }
 +    if (ensure_bound(s, "implicit, before connect")) return host_fail();
++    /* PS3_NET_PASSWORD: a stream that connects out is the joining side of the
++     * handshake (net_lan_crypt.h). */
++    const int lan_stream = lan_any() && s_sockets[s].stream && !s_sockets[s].p2p;
++    if (lan_stream && !s_sockets[s].lan.on) lan_tcp_begin(&s_sockets[s].lan, 0);
      if (connect(s_sockets[s].host_fd, (struct sockaddr*)&a, sizeof(a)) == HOST_SOCKET_ERROR) {
  #ifdef _WIN32
-         if (WSAGetLastError() == WSAEWOULDBLOCK) return fail(SYS_NET_EINPROGRESS);
-@@ -622,10 +876,44 @@
+-        if (WSAGetLastError() == WSAEWOULDBLOCK) return fail(SYS_NET_EINPROGRESS);
++        const int he = WSAGetLastError();
++        const int in_progress = he == WSAEWOULDBLOCK, is_conn = he == WSAEISCONN;
++#else
++        const int he = errno;
++        const int in_progress = he == EINPROGRESS, is_conn = he == EISCONN;
++#endif
++        if (lan_stream && (in_progress || is_conn)) {
++            /* The hello goes out the moment the connection stands, not when
++             * the title next looks: on a LAN that is within a millisecond, so
++             * the host has it when it accepts and its first send (GT5's host
++             * speaks first) doesn't have to wait for it. A connection that
++             * takes longer is left to the title's own polling, as before. */
++            if (in_progress) {
++                host_pollfd p;
++                p.fd = s_sockets[s].host_fd;
++                p.events = POLLOUT;
++                p.revents = 0;
++                if (host_poll(&p, 1, 200) > 0 && (p.revents & POLLOUT)) lan_stream_pump(s);
++            } else {
++                lan_stream_pump(s);
++            }
++#ifdef _WIN32
++            WSASetLastError(he);
++#else
++            errno = he;
++#endif
++        }
++#ifdef _WIN32
++        if (in_progress) return fail(SYS_NET_EINPROGRESS);
+ #endif
+         int32_t r = host_fail();
+         if (net_trace()) printf("[sys_net] connect(%d) failed, errno %d\n", s, s_errno);
+         return r;
+     }
++    if (lan_stream) lan_stream_pump(s);
+     return 0;
+ }
+ 
+@@ -602,10 +946,71 @@
+            op, s, ip, a ? ntohs(a->sin_port) : 0, n, err);
+ }
+ 
++/* PS3_NET_PASSWORD, a stream: the title's bytes XORed with this direction's
++ * keystream at their position. What the host takes is what counts as sent, so
++ * a partial send leaves the position right for the rest. */
++static int32_t lan_stream_send(int32_t s, const uint8_t* p, uint32_t len)
++{
++    net_socket_slot* so = &s_sockets[s];
++    uint8_t small[LAN_SMALL];
++    uint8_t* e = small;
++    char who[40];
++    int32_t ret;
++    int r, n;
++    if (so->lan.dead) return fail(SYS_NET_ECONNRESET);
++    r = lan_tcp_wait(so->host_fd, &so->lan, 0, LAN_TCP_WAIT_MS, lan_who(s, who, sizeof(who)));
++    if (r == 2) return host_fail();   /* not connected: the host's own answer to that */
++    if (r) {
++        if (r == 1) printf("[sys_net] LAN password: %s did not answer the handshake. Connection ended.\n",
++                           lan_who(s, who, sizeof(who)));
++        so->lan.dead = 1;
++        return fail(SYS_NET_ECONNRESET);
++    }
++    if (len > 65536) len = 65536;     /* the rest on the title's next call */
++    if (len > sizeof(small) && !(e = (uint8_t*)malloc(len))) return fail(SYS_NET_ENOMEM);
++    lan_chacha_xor(so->lan.tx_key, lan_zero_nonce, 0, so->lan.tx_off, p, e, len);
++    n = send(so->host_fd, (const char*)e, (int)len, PS3_NET_HOST_SEND_FLAGS);
++    if (net_trace()) trace("send", s, n, NULL);
++    if (n > 0) so->lan.tx_off += (uint64_t)n;
++    ret = (n == HOST_SOCKET_ERROR) ? host_fail() : n;
++    if (e != small) free(e);
++    return ret;
++}
++
++/* PS3_NET_PASSWORD, a datagram: sealed once (net_lan_crypt.h), and that one
++ * packet goes to every address it is meant for. 'out' is small[] or malloc'd
++ * (then *big is it, for the caller to free). NULL: no memory. */
++static const char* lan_seal_for_send(const void* guest, uint32_t len, uint8_t* small, uint8_t** big, int* out_len)
++{
++    uint8_t* e = small;
++    *big = NULL;
++    if (len + LAN_DGRAM_OVERHEAD > LAN_SMALL) {
++        e = *big = (uint8_t*)malloc(len + LAN_DGRAM_OVERHEAD);
++        if (!e) return NULL;
++    }
++    *out_len = (int)lan_dgram_seal((const uint8_t*)guest, len, e);
++    return (const char*)e;
++}
++
+ int32_t sys_net_bnet_send(int32_t s, const void* buf, uint32_t len, int32_t flags)
+ {
+     if (!valid_socket(s)) return fail(SYS_NET_EBADF);
+     if (would_block(s, flags, POLLOUT)) return fail(SYS_NET_EWOULDBLOCK);
++    if (s_sockets[s].lan.on) return lan_stream_send(s, GUEST_PTR(EA(buf), const uint8_t*), len);
++    if (lan_dgram(s)) {
++        /* a connected datagram socket */
++        uint8_t small[LAN_SMALL];
++        uint8_t* big;
++        int out_len = 0;
++        if (lan_broken()) return (int32_t)len;   /* nothing leaves in the clear */
++        const char* out = lan_seal_for_send(GUEST_PTR(EA(buf), const char*), len, small, &big, &out_len);
++        if (!out) return fail(SYS_NET_ENOMEM);
++        int k = send(s_sockets[s].host_fd, out, out_len, PS3_NET_HOST_SEND_FLAGS);
++        if (net_trace()) trace("send", s, k, NULL);
++        int32_t ret = (k == HOST_SOCKET_ERROR) ? host_fail() : (int32_t)len;
++        if (big) free(big);
++        return ret;
++    }
+     int n = send(s_sockets[s].host_fd, GUEST_PTR(EA(buf), const char*), (int)len, PS3_NET_HOST_SEND_FLAGS);
+     if (net_trace()) trace("send", s, n, NULL);
+     return n == HOST_SOCKET_ERROR ? host_fail() : n;
+@@ -617,21 +1022,108 @@
+     (void)tolen;
+     struct sockaddr_in a;
+     if (!valid_socket(s)) return fail(SYS_NET_EBADF);
+-    if (!to) return sys_net_bnet_send(s, buf, len, flags);   /* connected socket */
++    if (!to || s_sockets[s].lan.on) return sys_net_bnet_send(s, buf, len, flags);   /* connected socket */
+     if (read_sockaddr(EA(to), &a)) return fail(SYS_NET_EINVAL);
      if (s_sockets[s].p2p && np_psnr_p2p_route(GUEST_PTR(EA(buf), const char*), len,
                                               (const uint8_t*)&a.sin_addr, ntohs(a.sin_port)))
          return (int32_t)len;   /* went through psnr's relay */
 +    if (ensure_bound(s, "implicit, before sendto")) return host_fail();
      if (would_block(s, flags, POLLOUT)) return fail(SYS_NET_EWOULDBLOCK);
+-    int n = sendto(s_sockets[s].host_fd, GUEST_PTR(EA(buf), const char*), (int)len, PS3_NET_HOST_SEND_FLAGS,
++    /* What goes on the wire: the title's bytes, or with PS3_NET_PASSWORD the
++     * sealed packet (32 bytes longer; the title is told its own length). */
++    const char* out = GUEST_PTR(EA(buf), const char*);
++    int out_len = (int)len;
++    uint8_t lan_small[LAN_SMALL];
++    uint8_t* lan_big = NULL;
++    if (lan_dgram(s)) {
++        if (lan_broken()) return (int32_t)len;   /* nothing leaves in the clear */
++        out = lan_seal_for_send(out, len, lan_small, &lan_big, &out_len);
++        if (!out) return fail(SYS_NET_ENOMEM);
++    }
 +    int peers_sent = 0;
 +    if (bind_ip(NULL) && a.sin_addr.s_addr == htonl(0xFFFFFFFFu)) {
 +        /* A broadcast (GT5's LAN discovery sends to 255.255.255.255): a copy
@@ -85944,7 +86149,7 @@ diff --git a/libs/network/sysNet.c b/libs/network/sysNet.c
 +        for (int i = 0; i < np; i++) {
 +            struct sockaddr_in p = a;
 +            p.sin_addr = peers[i];
-+            int k = sendto(s_sockets[s].host_fd, GUEST_PTR(EA(buf), const char*), (int)len,
++            int k = sendto(s_sockets[s].host_fd, out, out_len,
 +                           PS3_NET_HOST_SEND_FLAGS, (struct sockaddr*)&p, sizeof(p));
 +            if (net_trace()) trace("sendto-peer", s, k, &p);
 +            if (k != HOST_SOCKET_ERROR) peers_sent++;
@@ -85953,23 +86158,131 @@ diff --git a/libs/network/sysNet.c b/libs/network/sysNet.c
 +            if (net_trace() && !np)
 +                printf("[sys_net] sendto(%d) broadcast to port %u: loopback and no PS3_NET_PEERS, not sent\n",
 +                       s, ntohs(a.sin_port));
++            if (lan_big) free(lan_big);
 +            return (int32_t)len;
 +        }
 +    }
-     int n = sendto(s_sockets[s].host_fd, GUEST_PTR(EA(buf), const char*), (int)len, PS3_NET_HOST_SEND_FLAGS,
++    int n = sendto(s_sockets[s].host_fd, out, out_len, PS3_NET_HOST_SEND_FLAGS,
                     (struct sockaddr*)&a, sizeof(a));
      if (net_trace()) trace("sendto", s, n, &a);
+-    return n == HOST_SOCKET_ERROR ? host_fail() : n;
++    int32_t ret;
 +    if (n == HOST_SOCKET_ERROR && peers_sent) {
 +        /* The broadcast had no way out (no route for it on this adapter), but
 +         * the peers got their copies: sent, as far as the title can tell. */
 +        if (net_trace())
 +            printf("[sys_net] sendto(%d) broadcast not sent; %d peer copies were\n", s, peers_sent);
-+        return (int32_t)len;
++        ret = (int32_t)len;
++    } else if (n == HOST_SOCKET_ERROR) {
++        ret = host_fail();
++    } else {
++        ret = (n == out_len) ? (int32_t)len : n;   /* the title's count, not the sealed packet's */
 +    }
-     return n == HOST_SOCKET_ERROR ? host_fail() : n;
++    if (lan_big) free(lan_big);
++    return ret;
++}
++
++/* PS3_NET_PASSWORD, a stream: nothing is handed over before the other side
++ * has proved it has the password; then what arrives is XORed with that
++ * direction's keystream at its position. */
++static int32_t lan_stream_recv(int32_t s, uint8_t* p, uint32_t len, int32_t flags)
++{
++    net_socket_slot* so = &s_sockets[s];
++    char who[40];
++    int n;
++    while (!so->lan.rx_ok) {
++        int r;
++        if (so->lan.dead) return 0;                       /* to the title: the other side closed */
++        r = lan_tcp_pump(so->host_fd, &so->lan, lan_who(s, who, sizeof(who)));
++        if (so->lan.dead) return 0;
++        if (so->lan.rx_ok) break;
++        if (r == LAN_PUMP_NOTCONN) return host_fail();    /* not connected: the host's own answer */
++        if (so->lan.eof) return 0;
++        if (so->nonblocking || (flags & SYS_NET_MSG_DONTWAIT)) return fail(SYS_NET_EWOULDBLOCK);
++        lan_readable(so->host_fd, 50);                    /* a blocking read waits, as it would for data */
++        if (!valid_socket(s)) return fail(SYS_NET_EBADF);
++    }
++    n = recv(so->host_fd, (char*)p, (int)len, host_recv_flags(flags));
++    if (n == HOST_SOCKET_ERROR) return host_fail();
++    if (n > 0) {
++        lan_chacha_xor(so->lan.rx_key, lan_zero_nonce, 0, so->lan.rx_off, p, p, (size_t)n);
++        if (!(flags & SYS_NET_MSG_PEEK)) so->lan.rx_off += (uint64_t)n;
++    }
++    if (net_trace()) trace("recv", s, n, NULL);
++    return n;
  }
  
-@@ -662,6 +950,20 @@
+ int32_t sys_net_bnet_recv(int32_t s, void* buf, uint32_t len, int32_t flags)
+ {
+     if (!valid_socket(s)) return fail(SYS_NET_EBADF);
++    if (s_sockets[s].lan.on) {
++        if (s_sockets[s].lan.rx_ok && would_block(s, flags, POLLIN)) return fail(SYS_NET_EWOULDBLOCK);
++        return lan_stream_recv(s, GUEST_PTR(EA(buf), uint8_t*), len, flags);
++    }
++    if (lan_dgram(s)) return sys_net_bnet_recvfrom(s, buf, len, flags, NULL, NULL);   /* opened there */
+     if (would_block(s, flags, POLLIN)) return fail(SYS_NET_EWOULDBLOCK);
+     int n = recv(s_sockets[s].host_fd, GUEST_PTR(EA(buf), char*), (int)len, host_recv_flags(flags));
+     if (net_trace() && n != HOST_SOCKET_ERROR) trace("recv", s, n, NULL);
+@@ -645,6 +1137,7 @@
+     socklen_t alen;
+     int n;
+     if (!valid_socket(s)) return fail(SYS_NET_EBADF);
++    if (s_sockets[s].lan.on) return sys_net_bnet_recv(s, buf, len, flags);   /* a stream under PS3_NET_PASSWORD */
+ 
+     /* psnr's own packets (probe replies, peers' punches) are consumed here;
+      * the title only ever sees its own traffic. */
+@@ -652,9 +1145,47 @@
+         if (would_block(s, flags, POLLIN)) return fail(SYS_NET_EWOULDBLOCK);
+         memset(&a, 0, sizeof(a));
+         alen = sizeof(a);
+-        n = recvfrom(s_sockets[s].host_fd, GUEST_PTR(EA(buf), char*), (int)len,
+-                     host_recv_flags(flags), (struct sockaddr*)&a, &alen);
+-        if (n == HOST_SOCKET_ERROR) return host_fail();
++        if (lan_dgram(s)) {
++            /* PS3_NET_PASSWORD: the sealed packet is read whole into a buffer
++             * of our own, whatever size the title asked for (GT5 reads some
++             * with a 1-byte buffer; only a whole packet can be checked),
++             * opened, and the title gets as many of its bytes as it asked
++             * for, as on a console. One that doesn't open -- no password,
++             * another one, a copy of one already taken -- is dropped as if it
++             * had never arrived, and the next one is read. */
++            uint8_t* w = lan_rx_buffer();
++            const int peek = (flags & SYS_NET_MSG_PEEK) != 0;
++            int got;
++            if (!w) return fail(SYS_NET_ENOMEM);
++            got = recvfrom(s_sockets[s].host_fd, (char*)w, (int)LAN_RX_MAX, host_recv_flags(flags),
++                           (struct sockaddr*)&a, &alen);
++            if (got == HOST_SOCKET_ERROR) return host_fail();
++            n = lan_broken() ? -1 : lan_dgram_open(w, got, GUEST_PTR(EA(buf), uint8_t*), len, !peek);
++            if (n < 0) {
++                if (peek) {
++                    char junk[8];
++                    recvfrom(s_sockets[s].host_fd, junk, (int)sizeof(junk), 0, NULL, NULL);   /* read it away */
++                }
++                if (n == -1) lan_note_dropped(&a);
++                if (net_trace()) trace(n == -1 ? "recvfrom-not-this-password" : "recvfrom-copy-dropped", s, got, &a);
++                continue;
++            }
++        } else {
++            n = recvfrom(s_sockets[s].host_fd, GUEST_PTR(EA(buf), char*), (int)len,
++                         host_recv_flags(flags), (struct sockaddr*)&a, &alen);
++            if (n == HOST_SOCKET_ERROR) return host_fail();
++            if (bind_ip(NULL) && !s_sockets[s].stream && !s_sockets[s].p2p &&
++                lan_dgram_is_ours(GUEST_PTR(EA(buf), const uint8_t*), n)) {
++                /* LAN play without a password, and a packet from a PC that has
++                 * one: not the title's to parse. */
++                if (flags & SYS_NET_MSG_PEEK) {
++                    char junk[8];
++                    recvfrom(s_sockets[s].host_fd, junk, (int)sizeof(junk), 0, NULL, NULL);
++                }
++                lan_note_dropped(&a);
++                continue;
++            }
++        }
+         if (s_sockets[s].p2p && n > 0) {
+             uint32_t un = (uint32_t)n;
+             uint16_t port = ntohs(a.sin_port);
+@@ -662,6 +1193,20 @@
                  continue;                     /* psnr's own packet */
              n = (int)un;                      /* possibly a peer's, unwrapped */
              a.sin_port = htons(port);
@@ -85990,7 +86303,7 @@ diff --git a/libs/network/sysNet.c b/libs/network/sysNet.c
          }
          break;
      } while (1);
-@@ -739,6 +1041,8 @@
+@@ -739,6 +1284,8 @@
           * dropped; map them when a title's traffic depends on one. */
          printf("[sys_net] setsockopt(%d, level %d, 0x%X) ignored\n", s, level, (unsigned)optname);
      }
@@ -85999,7 +86312,17 @@ diff --git a/libs/network/sysNet.c b/libs/network/sysNet.c
      return ret == HOST_SOCKET_ERROR ? host_fail() : 0;
  }
  
-@@ -989,6 +1293,19 @@
+@@ -827,6 +1374,9 @@
+     for (int i = 0; i < n; i++) {
+         grev[i] = 0;
+         if (!valid_socket(gfd[i])) { grev[i] = SYS_NET_POLLNVAL; nval++; continue; }
++        /* PS3_NET_PASSWORD: a stream's handshake bytes are taken now, so they
++         * don't show up as something for the title to read. */
++        if (s_sockets[gfd[i]].lan.on) lan_stream_pump(gfd[i]);
+         hp[nh].fd = s_sockets[gfd[i]].host_fd;
+         hp[nh].events = 0;
+         if (gev[i] & SYS_NET_POLLIN)  hp[nh].events |= POLLIN;
+@@ -989,6 +1539,19 @@
      uint32_t h = scratch(&s_hostent_ea, HOSTENT_SCRATCH);
      struct addrinfo hints, *res = NULL;
      if (!host || !h) return 0;
@@ -86019,12 +86342,13 @@ diff --git a/libs/network/sysNet.c b/libs/network/sysNet.c
  
      memset(&hints, 0, sizeof(hints));
      hints.ai_family = AF_INET;
-@@ -1083,6 +1400,8 @@
+@@ -1083,6 +1646,9 @@
      };
      s_alloc = guest_alloc;
      net_startup();
 +    bind_ip(NULL);   /* read PS3_NET_BIND_IP once, here, and say so */
 +    net_peers(NULL); /* and PS3_NET_PEERS */
++    if (bind_ip(NULL)) lan_start(getenv("PS3_NET_PASSWORD"));   /* LAN play's password, if one is set */
      for (size_t i = 0; i < sizeof(tab) / sizeof(tab[0]); i++)
          ps3_hle_register_ctx(ps3_compute_nid(tab[i].name), tab[i].name, tab[i].fn);
      printf("[sys_net] PS3_NET_ONLINE: host sockets registered (%u exports)\n",
@@ -86158,3 +86482,718 @@ diff --git a/libs/network/cellHttp.c b/libs/network/cellHttp.c
  
      /* ---- Resolve hostname ---- */
      char port_str[8];
+diff --git a/libs/network/net_lan_crypt.h b/libs/network/net_lan_crypt.h
+new file mode 100644
+--- /dev/null
++++ b/libs/network/net_lan_crypt.h
+@@ -0,0 +1,710 @@
++/*
++ * ps3recomp - LAN play's password (PS3_NET_PASSWORD), for sysNet.c only.
++ *
++ * With PS3_NET_BIND_IP (LAN play) and a password set, everything a title sends
++ * through its own sockets is encrypted with a key made from the password, and
++ * what arrives is only handed to the title when it was made with the same
++ * password. Every PC in the game sets the same one. Unset: nothing in this
++ * file runs.
++ *
++ * Datagrams (UDP: the room search and the race itself). Each goes out as
++ *     "G5L" 01 | sender id (8) | counter (4, big-endian) | ciphertext | tag (16)
++ * ChaCha20-Poly1305 (RFC 8439), nonce = sender id | counter, the four magic
++ * bytes authenticated with it. 32 bytes longer than what the title sent. On
++ * receive: no magic, a wrong tag or a counter seen before (a copy, a replay)
++ * = dropped, as if nothing had arrived.
++ *
++ * Streams (TCP: the room). Each side first sends "G5LT" | nonce (16) in the
++ * clear; with both nonces known, one key per direction is made from the
++ * password key, and each side sends 16 bytes that prove it has that key
++ * (they depend on both nonces, so an old recording proves nothing). Until the
++ * other side's proof has checked out, nothing it sent reaches the title; a
++ * wrong one ends the connection. After that the bytes are XORed with ChaCha20
++ * keystream at their position in the stream: same length, no framing, so the
++ * title's non-blocking reads and writes behave as before. ponytail: the
++ * stream has no per-message tag; someone who can alter packets in transit
++ * could flip bits in the room messages (not read them, and not join).
++ *
++ * Key: PBKDF2-HMAC-SHA256(password, "GT5 Recomp LAN play v1", 100000).
++ *
++ * The including file provides host_socket_t, host_pollfd, host_poll,
++ * HOST_SOCKET_ERROR, PS3_NET_HOST_SEND_FLAGS and the socket headers.
++ */
++#ifndef PS3RECOMP_NET_LAN_CRYPT_H
++#define PS3RECOMP_NET_LAN_CRYPT_H
++
++#include <stdint.h>
++#include <stdio.h>
++#include <stdlib.h>
++#include <string.h>
++
++#ifdef _WIN32
++#  pragma comment(lib, "advapi32.lib")
++BOOLEAN NTAPI SystemFunction036(PVOID buf, ULONG len);   /* RtlGenRandom */
++#else
++#  include <pthread.h>
++#endif
++
++#define LAN_DGRAM_OVERHEAD 32u
++#define LAN_SMALL          2304u   /* a datagram and its 32 bytes, on the stack; larger ones from malloc */
++
++/* Where an arriving datagram is read: always whole, whatever size the title
++ * asked for (it can only be checked whole; GT5 reads some with a 1-byte
++ * buffer). One per thread that receives, made on its first use. */
++#ifdef _WIN32
++#  define LAN_TLS __declspec(thread)
++#else
++#  define LAN_TLS __thread
++#endif
++#define LAN_RX_MAX (65536u + 64u)
++static uint8_t* lan_rx_buffer(void)
++{
++    static LAN_TLS uint8_t* b;
++    if (!b) b = (uint8_t*)malloc(LAN_RX_MAX);
++    return b;
++}
++
++/* ---- little helpers ------------------------------------------------------ */
++
++static uint32_t lan_le32(const uint8_t* p)
++{
++    return (uint32_t)p[0] | ((uint32_t)p[1] << 8) | ((uint32_t)p[2] << 16) | ((uint32_t)p[3] << 24);
++}
++static void lan_put_le32(uint8_t* p, uint32_t v)
++{
++    p[0] = (uint8_t)v; p[1] = (uint8_t)(v >> 8); p[2] = (uint8_t)(v >> 16); p[3] = (uint8_t)(v >> 24);
++}
++static void lan_put_le64(uint8_t* p, uint64_t v)
++{
++    lan_put_le32(p, (uint32_t)v);
++    lan_put_le32(p + 4, (uint32_t)(v >> 32));
++}
++static uint32_t lan_be32(const uint8_t* p)
++{
++    return ((uint32_t)p[0] << 24) | ((uint32_t)p[1] << 16) | ((uint32_t)p[2] << 8) | (uint32_t)p[3];
++}
++static void lan_put_be32(uint8_t* p, uint32_t v)
++{
++    p[0] = (uint8_t)(v >> 24); p[1] = (uint8_t)(v >> 16); p[2] = (uint8_t)(v >> 8); p[3] = (uint8_t)v;
++}
++/* Equal or not, in the same time whatever the bytes. */
++static int lan_same(const uint8_t* a, const uint8_t* b, size_t n)
++{
++    uint8_t d = 0;
++    for (size_t i = 0; i < n; i++) d |= (uint8_t)(a[i] ^ b[i]);
++    return d == 0;
++}
++static uint64_t lan_now_ms(void)
++{
++#ifdef _WIN32
++    return (uint64_t)GetTickCount64();
++#else
++    struct timespec ts;
++    clock_gettime(CLOCK_MONOTONIC, &ts);
++    return (uint64_t)ts.tv_sec * 1000u + (uint64_t)(ts.tv_nsec / 1000000);
++#endif
++}
++static int lan_random(uint8_t* p, uint32_t n)
++{
++#ifdef _WIN32
++    return SystemFunction036(p, n) ? 0 : -1;
++#else
++    FILE* f = fopen("/dev/urandom", "rb");
++    size_t got = f ? fread(p, 1, n, f) : 0;
++    if (f) fclose(f);
++    return got == n ? 0 : -1;
++#endif
++}
++
++/* ---- SHA-256, HMAC, PBKDF2 ------------------------------------------------ */
++
++typedef struct { uint32_t h[8]; uint64_t n; uint8_t buf[64]; uint32_t fill; } lan_sha;
++
++static const uint32_t lan_sha_k[64] = {
++    0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4, 0xab1c5ed5,
++    0xd807aa98, 0x12835b01, 0x243185be, 0x550c7dc3, 0x72be5d74, 0x80deb1fe, 0x9bdc06a7, 0xc19bf174,
++    0xe49b69c1, 0xefbe4786, 0x0fc19dc6, 0x240ca1cc, 0x2de92c6f, 0x4a7484aa, 0x5cb0a9dc, 0x76f988da,
++    0x983e5152, 0xa831c66d, 0xb00327c8, 0xbf597fc7, 0xc6e00bf3, 0xd5a79147, 0x06ca6351, 0x14292967,
++    0x27b70a85, 0x2e1b2138, 0x4d2c6dfc, 0x53380d13, 0x650a7354, 0x766a0abb, 0x81c2c92e, 0x92722c85,
++    0xa2bfe8a1, 0xa81a664b, 0xc24b8b70, 0xc76c51a3, 0xd192e819, 0xd6990624, 0xf40e3585, 0x106aa070,
++    0x19a4c116, 0x1e376c08, 0x2748774c, 0x34b0bcb5, 0x391c0cb3, 0x4ed8aa4a, 0x5b9cca4f, 0x682e6ff3,
++    0x748f82ee, 0x78a5636f, 0x84c87814, 0x8cc70208, 0x90befffa, 0xa4506ceb, 0xbef9a3f7, 0xc67178f2
++};
++
++#define LAN_ROR(x, n) (((x) >> (n)) | ((x) << (32 - (n))))
++
++static void lan_sha_block(lan_sha* s, const uint8_t* p)
++{
++    uint32_t w[64], a, b, c, d, e, f, g, h;
++    for (int i = 0; i < 16; i++) w[i] = lan_be32(p + 4 * i);
++    for (int i = 16; i < 64; i++) {
++        uint32_t s0 = LAN_ROR(w[i - 15], 7) ^ LAN_ROR(w[i - 15], 18) ^ (w[i - 15] >> 3);
++        uint32_t s1 = LAN_ROR(w[i - 2], 17) ^ LAN_ROR(w[i - 2], 19) ^ (w[i - 2] >> 10);
++        w[i] = w[i - 16] + s0 + w[i - 7] + s1;
++    }
++    a = s->h[0]; b = s->h[1]; c = s->h[2]; d = s->h[3]; e = s->h[4]; f = s->h[5]; g = s->h[6]; h = s->h[7];
++    for (int i = 0; i < 64; i++) {
++        uint32_t t1 = h + (LAN_ROR(e, 6) ^ LAN_ROR(e, 11) ^ LAN_ROR(e, 25)) + ((e & f) ^ (~e & g)) + lan_sha_k[i] + w[i];
++        uint32_t t2 = (LAN_ROR(a, 2) ^ LAN_ROR(a, 13) ^ LAN_ROR(a, 22)) + ((a & b) ^ (a & c) ^ (b & c));
++        h = g; g = f; f = e; e = d + t1; d = c; c = b; b = a; a = t1 + t2;
++    }
++    s->h[0] += a; s->h[1] += b; s->h[2] += c; s->h[3] += d; s->h[4] += e; s->h[5] += f; s->h[6] += g; s->h[7] += h;
++}
++
++static void lan_sha_init(lan_sha* s)
++{
++    static const uint32_t iv[8] = { 0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a,
++                                    0x510e527f, 0x9b05688c, 0x1f83d9ab, 0x5be0cd19 };
++    memcpy(s->h, iv, sizeof(iv));
++    s->n = 0;
++    s->fill = 0;
++}
++
++static void lan_sha_update(lan_sha* s, const void* data, size_t len)
++{
++    const uint8_t* p = (const uint8_t*)data;
++    s->n += len;
++    while (len) {
++        size_t take = 64 - s->fill;
++        if (take > len) take = len;
++        memcpy(s->buf + s->fill, p, take);
++        s->fill += (uint32_t)take; p += take; len -= take;
++        if (s->fill == 64) { lan_sha_block(s, s->buf); s->fill = 0; }
++    }
++}
++
++static void lan_sha_final(lan_sha* s, uint8_t out[32])
++{
++    uint64_t bits = s->n * 8;
++    uint8_t pad[72];
++    size_t padlen = (s->fill < 56) ? (56 - s->fill) : (120 - s->fill);
++    memset(pad, 0, sizeof(pad));
++    pad[0] = 0x80;
++    for (int i = 0; i < 8; i++) pad[padlen + i] = (uint8_t)(bits >> (56 - 8 * i));
++    lan_sha_update(s, pad, padlen + 8);
++    for (int i = 0; i < 8; i++) lan_put_be32(out + 4 * i, s->h[i]);
++}
++
++typedef struct { lan_sha in, out; } lan_hmac;
++
++static void lan_hmac_init(lan_hmac* m, const uint8_t* key, size_t klen)
++{
++    uint8_t k[64], x[64];
++    memset(k, 0, sizeof(k));
++    if (klen > 64) {
++        lan_sha t;
++        lan_sha_init(&t); lan_sha_update(&t, key, klen); lan_sha_final(&t, k);
++    } else {
++        memcpy(k, key, klen);
++    }
++    for (int i = 0; i < 64; i++) x[i] = (uint8_t)(k[i] ^ 0x36);
++    lan_sha_init(&m->in); lan_sha_update(&m->in, x, 64);
++    for (int i = 0; i < 64; i++) x[i] = (uint8_t)(k[i] ^ 0x5c);
++    lan_sha_init(&m->out); lan_sha_update(&m->out, x, 64);
++}
++static void lan_hmac_update(lan_hmac* m, const void* p, size_t n) { lan_sha_update(&m->in, p, n); }
++static void lan_hmac_final(lan_hmac* m, uint8_t out[32])
++{
++    uint8_t inner[32];
++    lan_sha_final(&m->in, inner);
++    lan_sha_update(&m->out, inner, 32);
++    lan_sha_final(&m->out, out);
++}
++
++/* One 32-byte block of PBKDF2-HMAC-SHA256. */
++static void lan_pbkdf2(const uint8_t* pw, size_t pwlen, const uint8_t* salt, size_t saltlen,
++                       uint32_t iters, uint8_t out[32])
++{
++    static const uint8_t one[4] = { 0, 0, 0, 1 };
++    lan_hmac base, m;
++    uint8_t u[32];
++    lan_hmac_init(&base, pw, pwlen);
++    m = base;
++    lan_hmac_update(&m, salt, saltlen);
++    lan_hmac_update(&m, one, 4);
++    lan_hmac_final(&m, u);
++    memcpy(out, u, 32);
++    for (uint32_t i = 1; i < iters; i++) {
++        m = base;
++        lan_hmac_update(&m, u, 32);
++        lan_hmac_final(&m, u);
++        for (int k = 0; k < 32; k++) out[k] ^= u[k];
++    }
++}
++
++/* ---- ChaCha20 and Poly1305 (RFC 8439) ------------------------------------- */
++
++#define LAN_ROL(x, n) (((x) << (n)) | ((x) >> (32 - (n))))
++#define LAN_QR(a, b, c, d) \
++    a += b; d ^= a; d = LAN_ROL(d, 16); c += d; b ^= c; b = LAN_ROL(b, 12); \
++    a += b; d ^= a; d = LAN_ROL(d, 8);  c += d; b ^= c; b = LAN_ROL(b, 7)
++
++static void lan_chacha_block(const uint8_t key[32], uint32_t counter, const uint8_t nonce[12], uint8_t out[64])
++{
++    uint32_t s[16], x[16];
++    s[0] = 0x61707865; s[1] = 0x3320646e; s[2] = 0x79622d32; s[3] = 0x6b206574;
++    for (int i = 0; i < 8; i++) s[4 + i] = lan_le32(key + 4 * i);
++    s[12] = counter;
++    s[13] = lan_le32(nonce); s[14] = lan_le32(nonce + 4); s[15] = lan_le32(nonce + 8);
++    memcpy(x, s, sizeof(x));
++    for (int i = 0; i < 10; i++) {
++        LAN_QR(x[0], x[4], x[8],  x[12]); LAN_QR(x[1], x[5], x[9],  x[13]);
++        LAN_QR(x[2], x[6], x[10], x[14]); LAN_QR(x[3], x[7], x[11], x[15]);
++        LAN_QR(x[0], x[5], x[10], x[15]); LAN_QR(x[1], x[6], x[11], x[12]);
++        LAN_QR(x[2], x[7], x[8],  x[13]); LAN_QR(x[3], x[4], x[9],  x[14]);
++    }
++    for (int i = 0; i < 16; i++) lan_put_le32(out + 4 * i, x[i] + s[i]);
++}
++
++/* XOR with the keystream that starts at block 'counter0', from byte 'off' of
++ * it on (a stream's position; 0 for a datagram). in == out is fine. */
++static void lan_chacha_xor(const uint8_t key[32], const uint8_t nonce[12], uint32_t counter0, uint64_t off,
++                           const uint8_t* in, uint8_t* out, size_t len)
++{
++    uint8_t ks[64];
++    uint32_t block = counter0 + (uint32_t)(off / 64);
++    uint32_t skip = (uint32_t)(off % 64);
++    while (len) {
++        size_t take = 64 - skip;
++        if (take > len) take = len;
++        lan_chacha_block(key, block++, nonce, ks);
++        for (size_t i = 0; i < take; i++) out[i] = (uint8_t)(in[i] ^ ks[skip + i]);
++        in += take; out += take; len -= take; skip = 0;
++    }
++}
++
++typedef struct { uint32_t r[5], h[5], pad[4]; } lan_poly;
++
++static void lan_poly_init(lan_poly* p, const uint8_t key[32])
++{
++    p->r[0] = lan_le32(key) & 0x3ffffff;
++    p->r[1] = (lan_le32(key + 3) >> 2) & 0x3ffff03;
++    p->r[2] = (lan_le32(key + 6) >> 4) & 0x3ffc0ff;
++    p->r[3] = (lan_le32(key + 9) >> 6) & 0x3f03fff;
++    p->r[4] = (lan_le32(key + 12) >> 8) & 0x00fffff;
++    for (int i = 0; i < 5; i++) p->h[i] = 0;
++    for (int i = 0; i < 4; i++) p->pad[i] = lan_le32(key + 16 + 4 * i);
++}
++
++/* Whole 16-byte blocks (each with its 2^128 bit). */
++static void lan_poly_blocks(lan_poly* p, const uint8_t* m, size_t blocks)
++{
++    const uint32_t r0 = p->r[0], r1 = p->r[1], r2 = p->r[2], r3 = p->r[3], r4 = p->r[4];
++    const uint32_t s1 = r1 * 5, s2 = r2 * 5, s3 = r3 * 5, s4 = r4 * 5;
++    uint32_t h0 = p->h[0], h1 = p->h[1], h2 = p->h[2], h3 = p->h[3], h4 = p->h[4], c;
++    while (blocks--) {
++        uint64_t d0, d1, d2, d3, d4;
++        h0 += lan_le32(m) & 0x3ffffff;
++        h1 += (lan_le32(m + 3) >> 2) & 0x3ffffff;
++        h2 += (lan_le32(m + 6) >> 4) & 0x3ffffff;
++        h3 += (lan_le32(m + 9) >> 6) & 0x3ffffff;
++        h4 += (lan_le32(m + 12) >> 8) | (1u << 24);
++        d0 = (uint64_t)h0 * r0 + (uint64_t)h1 * s4 + (uint64_t)h2 * s3 + (uint64_t)h3 * s2 + (uint64_t)h4 * s1;
++        d1 = (uint64_t)h0 * r1 + (uint64_t)h1 * r0 + (uint64_t)h2 * s4 + (uint64_t)h3 * s3 + (uint64_t)h4 * s2;
++        d2 = (uint64_t)h0 * r2 + (uint64_t)h1 * r1 + (uint64_t)h2 * r0 + (uint64_t)h3 * s4 + (uint64_t)h4 * s3;
++        d3 = (uint64_t)h0 * r3 + (uint64_t)h1 * r2 + (uint64_t)h2 * r1 + (uint64_t)h3 * r0 + (uint64_t)h4 * s4;
++        d4 = (uint64_t)h0 * r4 + (uint64_t)h1 * r3 + (uint64_t)h2 * r2 + (uint64_t)h3 * r1 + (uint64_t)h4 * r0;
++        c = (uint32_t)(d0 >> 26); h0 = (uint32_t)d0 & 0x3ffffff;
++        d1 += c; c = (uint32_t)(d1 >> 26); h1 = (uint32_t)d1 & 0x3ffffff;
++        d2 += c; c = (uint32_t)(d2 >> 26); h2 = (uint32_t)d2 & 0x3ffffff;
++        d3 += c; c = (uint32_t)(d3 >> 26); h3 = (uint32_t)d3 & 0x3ffffff;
++        d4 += c; c = (uint32_t)(d4 >> 26); h4 = (uint32_t)d4 & 0x3ffffff;
++        h0 += c * 5; c = h0 >> 26; h0 &= 0x3ffffff;
++        h1 += c;
++        m += 16;
++    }
++    p->h[0] = h0; p->h[1] = h1; p->h[2] = h2; p->h[3] = h3; p->h[4] = h4;
++}
++
++/* A part of the AEAD's message: its bytes, then zeros up to 16. */
++static void lan_poly_padded(lan_poly* p, const uint8_t* m, size_t len)
++{
++    size_t full = len / 16, rest = len % 16;
++    lan_poly_blocks(p, m, full);
++    if (rest) {
++        uint8_t last[16];
++        memset(last, 0, sizeof(last));
++        memcpy(last, m + full * 16, rest);
++        lan_poly_blocks(p, last, 1);
++    }
++}
++
++static void lan_poly_final(lan_poly* p, uint8_t tag[16])
++{
++    uint32_t h0 = p->h[0], h1 = p->h[1], h2 = p->h[2], h3 = p->h[3], h4 = p->h[4], c, g0, g1, g2, g3, g4, mask;
++    uint64_t f;
++    c = h1 >> 26; h1 &= 0x3ffffff;
++    h2 += c; c = h2 >> 26; h2 &= 0x3ffffff;
++    h3 += c; c = h3 >> 26; h3 &= 0x3ffffff;
++    h4 += c; c = h4 >> 26; h4 &= 0x3ffffff;
++    h0 += c * 5; c = h0 >> 26; h0 &= 0x3ffffff;
++    h1 += c;
++    g0 = h0 + 5; c = g0 >> 26; g0 &= 0x3ffffff;
++    g1 = h1 + c; c = g1 >> 26; g1 &= 0x3ffffff;
++    g2 = h2 + c; c = g2 >> 26; g2 &= 0x3ffffff;
++    g3 = h3 + c; c = g3 >> 26; g3 &= 0x3ffffff;
++    g4 = h4 + c - (1u << 26);
++    mask = (g4 >> 31) - 1;            /* all ones when h >= p */
++    g0 &= mask; g1 &= mask; g2 &= mask; g3 &= mask; g4 &= mask;
++    mask = ~mask;
++    h0 = (h0 & mask) | g0; h1 = (h1 & mask) | g1; h2 = (h2 & mask) | g2; h3 = (h3 & mask) | g3; h4 = (h4 & mask) | g4;
++    h0 = (h0 | (h1 << 26));
++    h1 = ((h1 >> 6) | (h2 << 20));
++    h2 = ((h2 >> 12) | (h3 << 14));
++    h3 = ((h3 >> 18) | (h4 << 8));
++    f = (uint64_t)h0 + p->pad[0];             h0 = (uint32_t)f;
++    f = (uint64_t)h1 + p->pad[1] + (f >> 32); h1 = (uint32_t)f;
++    f = (uint64_t)h2 + p->pad[2] + (f >> 32); h2 = (uint32_t)f;
++    f = (uint64_t)h3 + p->pad[3] + (f >> 32); h3 = (uint32_t)f;
++    lan_put_le32(tag, h0); lan_put_le32(tag + 4, h1); lan_put_le32(tag + 8, h2); lan_put_le32(tag + 12, h3);
++}
++
++static void lan_aead_tag(const uint8_t key[32], const uint8_t nonce[12], const uint8_t* aad, size_t aadlen,
++                         const uint8_t* ct, size_t len, uint8_t tag[16])
++{
++    uint8_t block0[64], lens[16];
++    lan_poly p;
++    lan_chacha_block(key, 0, nonce, block0);
++    lan_poly_init(&p, block0);
++    lan_poly_padded(&p, aad, aadlen);
++    lan_poly_padded(&p, ct, len);
++    lan_put_le64(lens, aadlen);
++    lan_put_le64(lens + 8, len);
++    lan_poly_blocks(&p, lens, 1);
++    lan_poly_final(&p, tag);
++}
++
++static void lan_aead_seal(const uint8_t key[32], const uint8_t nonce[12], const uint8_t* aad, size_t aadlen,
++                          const uint8_t* pt, size_t len, uint8_t* ct, uint8_t tag[16])
++{
++    lan_chacha_xor(key, nonce, 1, 0, pt, ct, len);
++    lan_aead_tag(key, nonce, aad, aadlen, ct, len, tag);
++}
++
++/* 0 and the plaintext, or -1 and nothing written. */
++static int lan_aead_open(const uint8_t key[32], const uint8_t nonce[12], const uint8_t* aad, size_t aadlen,
++                         const uint8_t* ct, size_t len, const uint8_t tag[16], uint8_t* pt)
++{
++    uint8_t want[16];
++    lan_aead_tag(key, nonce, aad, aadlen, ct, len, want);
++    if (!lan_same(want, tag, 16)) return -1;
++    lan_chacha_xor(key, nonce, 1, 0, ct, pt, len);
++    return 0;
++}
++
++/* ---- the password ---------------------------------------------------------- */
++
++static const uint8_t lan_magic_dgram[4]  = { 'G', '5', 'L', 0x01 };
++static const uint8_t lan_magic_stream[4] = { 'G', '5', 'L', 'T' };
++
++#ifdef _WIN32
++static SRWLOCK s_lan_lock = SRWLOCK_INIT;
++#  define LAN_LOCK()   AcquireSRWLockExclusive(&s_lan_lock)
++#  define LAN_UNLOCK() ReleaseSRWLockExclusive(&s_lan_lock)
++#else
++static pthread_mutex_t s_lan_lock = PTHREAD_MUTEX_INITIALIZER;
++#  define LAN_LOCK()   pthread_mutex_lock(&s_lan_lock)
++#  define LAN_UNLOCK() pthread_mutex_unlock(&s_lan_lock)
++#endif
++
++/* 0 = no password (nothing here runs), 1 = on, 2 = a password was given but
++ * this can't be trusted to work (no random numbers, the self-test failed):
++ * then nothing is sent and nothing is taken, rather than in the clear. */
++static int      s_lan_state;
++static uint8_t  s_lan_key[32];
++static uint8_t  s_lan_sid[8];      /* this run's sender id */
++static uint32_t s_lan_ctr;         /* last datagram counter used */
++
++static int lan_on(void)     { return s_lan_state == 1; }
++static int lan_broken(void) { return s_lan_state == 2; }
++
++/* RFC 8439 2.8.2: the AEAD's own example. */
++static int lan_selftest(void)
++{
++    static const char text[] = "Ladies and Gentlemen of the class of '99: If I could offer you only one tip for "
++                               "the future, sunscreen would be it.";
++    static const uint8_t aad[12] = { 0x50, 0x51, 0x52, 0x53, 0xc0, 0xc1, 0xc2, 0xc3, 0xc4, 0xc5, 0xc6, 0xc7 };
++    static const uint8_t nonce[12] = { 0x07, 0, 0, 0, 0x40, 0x41, 0x42, 0x43, 0x44, 0x45, 0x46, 0x47 };
++    static const uint8_t want_tag[16] = { 0x1a, 0xe1, 0x0b, 0x59, 0x4f, 0x09, 0xe2, 0x6a,
++                                          0x7e, 0x90, 0x2e, 0xcb, 0xd0, 0x60, 0x06, 0x91 };
++    static const uint8_t want_ct[8] = { 0xd3, 0x1a, 0x8d, 0x34, 0x64, 0x8e, 0x60, 0xdb };
++    uint8_t key[32], ct[128], back[128], tag[16];
++    size_t n = sizeof(text) - 1;
++    for (int i = 0; i < 32; i++) key[i] = (uint8_t)(0x80 + i);
++    lan_aead_seal(key, nonce, aad, sizeof(aad), (const uint8_t*)text, n, ct, tag);
++    if (!lan_same(tag, want_tag, 16) || !lan_same(ct, want_ct, 8)) return -1;
++    if (lan_aead_open(key, nonce, aad, sizeof(aad), ct, n, tag, back) || memcmp(back, text, n)) return -1;
++    ct[5] ^= 1;
++    if (lan_aead_open(key, nonce, aad, sizeof(aad), ct, n, tag, back) == 0) return -1;
++    return 0;
++}
++
++/* Called once, from ps3_net_host_register, when LAN play is on. */
++static void lan_start(const char* password)
++{
++    static const char salt[] = "GT5 Recomp LAN play v1";
++    char pw[128];
++    size_t n;
++    if (!password) return;
++    while (*password == ' ' || *password == '\t') password++;
++    snprintf(pw, sizeof(pw), "%s", password);
++    n = strlen(pw);
++    while (n && (pw[n - 1] == ' ' || pw[n - 1] == '\t' || pw[n - 1] == '\r' || pw[n - 1] == '\n')) pw[--n] = 0;
++    if (!n) return;
++    s_lan_state = 2;
++    if (lan_selftest()) {
++        printf("[sys_net] LAN password: the encryption's self-test failed in this build. Nothing is sent on the LAN.\n");
++        return;
++    }
++    if (lan_random(s_lan_sid, sizeof(s_lan_sid))) {
++        printf("[sys_net] LAN password: this system gave no random numbers. Nothing is sent on the LAN.\n");
++        return;
++    }
++    lan_pbkdf2((const uint8_t*)pw, n, (const uint8_t*)salt, sizeof(salt) - 1, 100000, s_lan_key);
++    memset(pw, 0, sizeof(pw));
++    s_lan_ctr = 0;
++    s_lan_state = 1;
++    printf("[sys_net] LAN password set: LAN play is encrypted, and only PCs with the same password are heard\n");
++}
++
++/* ---- datagrams ------------------------------------------------------------ */
++
++/* Who has sent what: per sender id, the highest counter and the 256 below it. */
++#define LAN_SENDERS 32
++typedef struct { uint8_t sid[8]; uint32_t top; uint64_t win[4]; uint64_t used; int have; } lan_sender;
++static lan_sender s_lan_senders[LAN_SENDERS];
++static uint64_t s_lan_use;
++
++/* 1: new (and, with 'mark', remembered). 0: seen before, or older than the window. */
++static int lan_fresh(const uint8_t sid[8], uint32_t ctr, int mark)
++{
++    lan_sender* e = NULL;
++    lan_sender* spare = &s_lan_senders[0];
++    int r = 0;
++    LAN_LOCK();
++    for (int i = 0; i < LAN_SENDERS; i++) {
++        lan_sender* x = &s_lan_senders[i];
++        if (x->have && !memcmp(x->sid, sid, 8)) { e = x; break; }
++        if (!x->have) { if (spare->have) spare = x; }
++        else if (spare->have && x->used < spare->used) spare = x;
++    }
++    if (!e) {
++        r = 1;
++        if (mark) {
++            e = spare;
++            memset(e, 0, sizeof(*e));
++            memcpy(e->sid, sid, 8);
++            e->have = 1; e->top = ctr; e->win[0] = 1; e->used = ++s_lan_use;
++        }
++    } else if (ctr > e->top) {
++        r = 1;
++        if (mark) {
++            uint32_t k = ctr - e->top;
++            if (k >= 256) {
++                memset(e->win, 0, sizeof(e->win));
++            } else {
++                uint32_t words = k / 64, bits = k % 64;
++                for (int i = 3; i >= 0; i--) {
++                    uint64_t v = (i - (int)words >= 0) ? e->win[i - words] << bits : 0;
++                    if (bits && i - (int)words - 1 >= 0) v |= e->win[i - words - 1] >> (64 - bits);
++                    e->win[i] = v;
++                }
++            }
++            e->win[0] |= 1;
++            e->top = ctr;
++            e->used = ++s_lan_use;
++        }
++    } else {
++        uint32_t d = e->top - ctr;
++        if (d < 256 && !(e->win[d / 64] & (1ull << (d % 64)))) {
++            r = 1;
++            if (mark) { e->win[d / 64] |= 1ull << (d % 64); e->used = ++s_lan_use; }
++        }
++    }
++    LAN_UNLOCK();
++    return r;
++}
++
++/* What goes on the wire for 'len' bytes of the title's: into out (len + 32). */
++static uint32_t lan_dgram_seal(const uint8_t* pt, uint32_t len, uint8_t* out)
++{
++    uint8_t nonce[12];
++    uint32_t ctr;
++    LAN_LOCK();
++    if (s_lan_ctr == 0xFFFFFFFFu) {            /* never the same nonce twice: a new sender id */
++        lan_random(s_lan_sid, sizeof(s_lan_sid));
++        s_lan_ctr = 0;
++    }
++    ctr = ++s_lan_ctr;
++    memcpy(nonce, s_lan_sid, 8);
++    LAN_UNLOCK();
++    lan_put_be32(nonce + 8, ctr);
++    memcpy(out, lan_magic_dgram, 4);
++    memcpy(out + 4, nonce, 12);
++    lan_aead_seal(s_lan_key, nonce, lan_magic_dgram, 4, pt, len, out + 16, out + 16 + len);
++    return len + LAN_DGRAM_OVERHEAD;
++}
++
++static int lan_dgram_is_ours(const uint8_t* in, int n)
++{
++    return n >= (int)LAN_DGRAM_OVERHEAD && !memcmp(in, lan_magic_dgram, 4);
++}
++
++/* The title's bytes out of one that arrived (decrypted in place in 'in'):
++ * their count (up to outmax copied to out); -1 = not made with this password
++ * (or with none); -2 = a copy of one already taken. 'mark' = this is the real
++ * read, not a peek. */
++static int lan_dgram_open(uint8_t* in, int n, uint8_t* out, uint32_t outmax, int mark)
++{
++    uint32_t len;
++    if (!lan_dgram_is_ours(in, n)) return -1;
++    len = (uint32_t)n - LAN_DGRAM_OVERHEAD;
++    if (lan_aead_open(s_lan_key, in + 4, lan_magic_dgram, 4, in + 16, len, in + 16 + len, in + 16)) return -1;
++    if (!lan_fresh(in + 4, lan_be32(in + 12), mark)) return -2;
++    if (len > outmax) len = outmax;
++    memcpy(out, in + 16, len);
++    return (int)len;
++}
++
++/* ---- streams -------------------------------------------------------------- */
++
++typedef struct {
++    uint8_t  on;          /* this stream is under the password */
++    uint8_t  server;      /* the accepting side */
++    uint8_t  dead;        /* wrong password, or not one of ours: nothing more passes */
++    uint8_t  hello_sent, conf_sent, keys, rx_ok, eof;
++    uint8_t  rx_hello_n, rx_conf_n;
++    uint8_t  my_nonce[16];
++    uint8_t  rx_hello[20];
++    uint8_t  rx_conf[16];
++    uint8_t  tx_key[32], rx_key[32];
++    uint64_t tx_off, rx_off;
++} lan_tcp;
++
++static const uint8_t lan_zero_nonce[12] = { 0 };
++
++static void lan_tcp_begin(lan_tcp* t, int server)
++{
++    memset(t, 0, sizeof(*t));
++    t->on = 1;
++    t->server = (uint8_t)(server != 0);
++    if (lan_broken() || lan_random(t->my_nonce, sizeof(t->my_nonce))) t->dead = 1;
++}
++
++static void lan_tcp_key(const uint8_t* nc, const uint8_t* ns, const char* label, uint8_t out[32])
++{
++    lan_hmac m;
++    lan_hmac_init(&m, s_lan_key, 32);
++    lan_hmac_update(&m, lan_magic_stream, 4);
++    lan_hmac_update(&m, label, 3);
++    lan_hmac_update(&m, nc, 16);
++    lan_hmac_update(&m, ns, 16);
++    lan_hmac_final(&m, out);
++}
++
++static void lan_tcp_proof(const uint8_t key[32], uint8_t out[16])
++{
++    lan_hmac m;
++    uint8_t full[32];
++    lan_hmac_init(&m, key, 32);
++    lan_hmac_update(&m, "confirm", 7);
++    lan_hmac_final(&m, full);
++    memcpy(out, full, 16);
++}
++
++static int lan_readable(host_socket_t fd, int wait_ms)
++{
++    host_pollfd p;
++    p.fd = fd;
++    p.events = POLLIN;
++    p.revents = 0;
++    return host_poll(&p, 1, wait_ms) > 0 && (p.revents & (POLLIN | POLLHUP | POLLERR));
++}
++
++/* Exactly the bytes still missing of a fixed-size piece, never more (what
++ * follows is the title's). 1 = complete, 0 = not yet. */
++static int lan_tcp_take(host_socket_t fd, lan_tcp* t, uint8_t* buf, uint8_t* have, uint8_t want)
++{
++    while (*have < want) {
++        int n;
++        if (!lan_readable(fd, 0)) return 0;
++        n = (int)recv(fd, (char*)buf + *have, want - *have, 0);
++        if (n == 0) { t->eof = 1; return 0; }
++        if (n < 0) return 0;
++        *have = (uint8_t)(*have + n);
++    }
++    return 1;
++}
++
++#define LAN_PUMP_OK      0
++#define LAN_PUMP_NOTCONN 1   /* the hello could not be sent: not connected (yet); the host error is fresh */
++
++/* Move the handshake on as far as it goes without waiting. Called before
++ * every send, recv and poll of the socket, and when a connect completes. */
++static int lan_tcp_pump(host_socket_t fd, lan_tcp* t, const char* who)
++{
++    if (!t->on || t->dead) return LAN_PUMP_OK;
++    if (!t->hello_sent) {
++        uint8_t hello[20];
++        int n;
++        memcpy(hello, lan_magic_stream, 4);
++        memcpy(hello + 4, t->my_nonce, 16);
++        n = (int)send(fd, (const char*)hello, 20, PS3_NET_HOST_SEND_FLAGS);
++        if (n == HOST_SOCKET_ERROR) return LAN_PUMP_NOTCONN;
++        if (n != 20) { t->dead = 1; return LAN_PUMP_OK; }
++        t->hello_sent = 1;
++    }
++    if (!t->keys) {
++        const uint8_t *nc, *ns;
++        if (!lan_tcp_take(fd, t, t->rx_hello, &t->rx_hello_n, 20)) return LAN_PUMP_OK;
++        if (memcmp(t->rx_hello, lan_magic_stream, 4)) {
++            printf("[sys_net] LAN password: %s connected without one (or with an older version). Not let in.\n", who);
++            t->dead = 1;
++            return LAN_PUMP_OK;
++        }
++        nc = t->server ? t->rx_hello + 4 : t->my_nonce;
++        ns = t->server ? t->my_nonce : t->rx_hello + 4;
++        lan_tcp_key(nc, ns, "c2s", t->server ? t->rx_key : t->tx_key);
++        lan_tcp_key(nc, ns, "s2c", t->server ? t->tx_key : t->rx_key);
++        t->keys = 1;
++    }
++    if (!t->conf_sent) {
++        uint8_t proof[16];
++        int n;
++        lan_tcp_proof(t->tx_key, proof);
++        n = (int)send(fd, (const char*)proof, 16, PS3_NET_HOST_SEND_FLAGS);
++        if (n == HOST_SOCKET_ERROR) return LAN_PUMP_OK;   /* full or gone: next time, or the title finds out */
++        if (n != 16) { t->dead = 1; return LAN_PUMP_OK; }
++        t->conf_sent = 1;
++    }
++    if (!t->rx_ok) {
++        uint8_t want[16];
++        if (!lan_tcp_take(fd, t, t->rx_conf, &t->rx_conf_n, 16)) return LAN_PUMP_OK;
++        lan_tcp_proof(t->rx_key, want);
++        if (!lan_same(want, t->rx_conf, 16)) {
++            printf("[sys_net] LAN password: %s has a different password. Not let in.\n", who);
++            t->dead = 1;
++            return LAN_PUMP_OK;
++        }
++        t->rx_ok = 1;
++    }
++    return LAN_PUMP_OK;
++}
++
++/* Wait until this side may send (tx) or read (rx) the title's bytes.
++ * 0 ready, -1 dead or the other side gone, 1 not in 'ms', 2 not connected. */
++static int lan_tcp_wait(host_socket_t fd, lan_tcp* t, int rx, int ms, const char* who)
++{
++    const uint64_t t0 = lan_now_ms();
++    for (;;) {
++        int r = lan_tcp_pump(fd, t, who);
++        if (r == LAN_PUMP_NOTCONN) return 2;
++        if (t->dead) return -1;
++        if (rx ? t->rx_ok : (t->keys && t->conf_sent)) return 0;
++        if (t->eof) return -1;
++        if (lan_now_ms() - t0 >= (uint64_t)ms) return 1;
++        lan_readable(fd, 10);
++    }
++}
++
++#endif /* PS3RECOMP_NET_LAN_CRYPT_H */

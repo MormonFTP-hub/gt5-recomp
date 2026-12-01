@@ -135,6 +135,7 @@ performance matters more than the graphics card.
 
 The last few days; the full history since 1 November is in [CHANGELOG.md](CHANGELOG.md).
 
+- **1 Dec 2026 (later):** LAN play can have a password: the game's network traffic is then encrypted, and only PCs with the same password see each other's rooms. Tried with two copies on one PC (v0.1.147).
 - **1 Dec 2026 (latest):** the installer's downloads get through networks that block the certificate revocation check ("CRYPT_E_REVOCATION_OFFLINE", #76) (v0.1.146).
 - **30 Nov 2026 (last):** a Car detail setting (F1 menu, Performance) makes far cars switch to their simpler models sooner, for less processor work in big races: on one 6-core processor a 16-car race went from 19 to 39 fps at 50 % (v0.1.145).
 - **30 Nov 2026 (before that):** with the Xbox button symbols, Photo Mode and Photo Travel show Xbox buttons too (#69) (v0.1.144).

@@ -243,13 +243,20 @@ If a room doesn't show up (another network, a VPN, some Wi-Fi networks, a PC on 
 address in **Other PCs** on the joining PC: the address the host's launcher shows under **This PC**. Several
 addresses go with commas between them.
 
+**LAN password** (optional, same page): with one, what the game sends on the network is encrypted, and only
+PCs with the same password see each other's rooms and can join. Every PC types the same one: letters,
+digits, spaces, `-` and `_`. Without it the game talks as a PS3 does, in the clear. If rooms stopped showing
+up, check that everyone has the same password, or none. The room connection is encrypted but not protected
+against someone changing packets on the way; the race traffic is.
+
 Not available: voice chat, text chat, rankings and the other online services, and play over the internet
 without a VPN that puts the PCs on one network. The game sends nothing to the internet during LAN play.
 
 Without the launcher, in `settings.bat`: `set "GT5_LAN=1"`, `set "GT5_LAN_IP=<this PC's address>"`,
 `set "GT5_LAN_ID=Jess-23"` (your name in the room; without it, `Player-` and the address's last number)
-and, if needed, `set "GT5_LAN_PEERS=<other addresses>"`. On Linux the same as `export` lines in
-`GT5/settings.sh`; there, without `GT5_LAN_ID`, the name comes from `PS3_USER_NAME`.
+and, if needed, `set "GT5_LAN_PEERS=<other addresses>"` and `set "GT5_LAN_PASSWORD=<the password>"`. On
+Linux the same as `export` lines in `GT5/settings.sh`; there, without `GT5_LAN_ID`, the name comes from
+`PS3_USER_NAME`.
 
 <a id="current-state"></a>
 
@@ -740,7 +747,7 @@ the launcher.
 | `PS3_COCKPIT_*`, `PS3_OUTSIDE_FOV` | Camera settings, see [Cockpit view](#cockpit-view). |
 | `PS3_ASPECT`, `PS3_WINDOW_SIZE` | Screen shape and window size, see the [FAQ](#faq). |
 | `PS3_USER_NAME=Jess` | Player name instead of "User". |
-| `GT5_LAN=1`, `GT5_LAN_IP`, `GT5_LAN_PEERS`, `GT5_LAN_ID` | [LAN play](#lan-play): on, this PC's address, other PCs' addresses, your name in the room. |
+| `GT5_LAN=1`, `GT5_LAN_IP`, `GT5_LAN_PEERS`, `GT5_LAN_ID`, `GT5_LAN_PASSWORD` | [LAN play](#lan-play): on, this PC's address, other PCs' addresses, your name in the room, the shared password. |
 | `PS3_MUTE=1` | No sound. |
 | `PS3_CAR_DETAIL=50` | Cars switch to their simpler models at half the game's distance: less work for the processor in races with many cars. `200` = at twice the distance (more detail); 25-400. Also in the F1 menu, Performance page. |
 | `LD_WATCH=1` (or **F9**) | Watch mode for B-Spec and replays: draws every other frame, nothing while minimized, lower priority. Turns on after 10 s without input. |

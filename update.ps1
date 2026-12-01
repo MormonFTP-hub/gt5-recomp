@@ -288,7 +288,18 @@ if (-not $Here -and -not $AfterSwitch) {
 $newBase = Read-Base $baseFile
 if (-not (Test-Path (Join-Path $rc ".git"))) {
     # No line-ending conversion: the patch matches the files as stored upstream.
-    git clone --quiet --config core.autocrlf=false https://github.com/sp00nznet/ps3recomp.git $rc
+    # A Git whose own certificate file is damaged or missing ("error adding trust anchors from file", #46)
+    # still reaches GitHub through Windows' certificate store. The installer then sets http.sslBackend in this
+    # folder's repository; ps3recomp is a repository of its own, so its clone is given the same, and tries
+    # Windows' store by itself when the plain clone fails. The setting stays in ps3recomp for later fetches.
+    $ssl = "$(git -C $base config --local --get http.sslBackend 2>$null)".Trim()
+    $cfg = @("--config", "core.autocrlf=false")
+    if ($ssl) { $cfg += @("--config", "http.sslBackend=$ssl") }
+    git clone --quiet @cfg https://github.com/sp00nznet/ps3recomp.git $rc
+    if ($LASTEXITCODE -ne 0 -and $ssl -ne "schannel" -and -not (Test-Path (Join-Path $rc ".git"))) {
+        Write-Host "ps3recomp: trying again with Windows' certificate store (http.sslBackend=schannel)"
+        git clone --quiet --config core.autocrlf=false --config http.sslBackend=schannel https://github.com/sp00nznet/ps3recomp.git $rc
+    }
     if ($LASTEXITCODE -ne 0) { Fail "couldn't clone ps3recomp" }
 }
 $same = (Test-Path $oldPatch) -and (Test-Path $patch) -and
