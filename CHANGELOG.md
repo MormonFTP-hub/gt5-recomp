@@ -9,6 +9,12 @@ release on the tested rig in [STATUS.md](STATUS.md) unless a day says otherwise.
 
 ## 1 Dec 2026
 
+🏷️ Released as **v0.1.148**
+
+🎮 **Xbox symbols: START in a replay's pause bar and in Photo Travel** (thanks daijingwen477-byte, [#69](https://github.com/MormonFTP-hub/gt5-recomp/issues/69))
+- With the Xbox button symbols, a replay's pause bar ("START Unpause") and Photo Travel's object movement map ("START Toggle Target", on 2.xx) still showed the PlayStation START picture. Both show the Xbox Menu button now. It is one picture, from the same set as the Photo Mode buttons fixed in v0.1.144, and its printed "START" goes with it, as SELECT's does.
+- Checked on the European version with Xbox symbols: a replay's pause bar shows the Menu button. Not looked at: Photo Travel's object movement map, which needs a 2.xx game.
+
 🏷️ Released as **v0.1.147**
 
 🔐 **LAN play: an optional password that encrypts the game's traffic**

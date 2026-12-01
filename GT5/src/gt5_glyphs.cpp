@@ -131,6 +131,10 @@ const Known kKnown[] = {
     { 0x37068EC2F6750268ull, 68, 56, "Photo Mode SELECT", { { B_SELECT } } },
     { 0xF2A62F662393817Cull, 68, 56, "Photo Mode L1", { { B_L1 } } },
     { 0x28F845F2D9AA3036ull, 144, 56, "Photo Mode R1 + R", { { B_R1, 0, 0, 66, 56 } } },
+    // START, the same pack (#69, 1 Dec 2026): a replay's pause bar ("START Unpause") and Photo Travel's object
+    // movement map on 2.xx ("START Toggle Target"). Read from guest memory between Square and Triangle, and
+    // GT5_GLYPH_LOG showed the replay's pause bar drawing it; its printed "START" goes with it, as SELECT's does.
+    { 0x0CFF144C4B5E5724ull, 68, 56, "Photo Mode START", { { B_START } } },
 };
 
 struct Art {

@@ -6,6 +6,7 @@ the launcher's Updates page shows the newest one's notes.
 
 | Version | Date | What changed |
 |---|---|---|
+| [v0.1.148](https://github.com/MormonFTP-hub/gt5-recomp/releases/tag/v0.1.148) | 1 Dec 2026 | Xbox symbols: START in a replay's pause bar and in Photo Travel (#69) |
 | [v0.1.147](https://github.com/MormonFTP-hub/gt5-recomp/releases/tag/v0.1.147) | 1 Dec 2026 | LAN play: an optional password that encrypts the game's traffic (same password on every PC); setup gets past a damaged Git certificate file on its second download too |
 | [v0.1.146](https://github.com/MormonFTP-hub/gt5-recomp/releases/tag/v0.1.146) | 1 Dec 2026 | Installer: downloads get past CRYPT_E_REVOCATION_OFFLINE (#76) |
 | [v0.1.145](https://github.com/MormonFTP-hub/gt5-recomp/releases/tag/v0.1.145) | 30 Nov 2026 | Car detail setting: far cars switch to simpler models sooner (PS3_CAR_DETAIL) |
