@@ -9,6 +9,12 @@ release on the tested rig in [STATUS.md](STATUS.md) unless a day says otherwise.
 
 ## 1 Dec 2026
 
+🏷️ Released as **v0.1.149**
+
+📋 **Problem reports include the logs of game updates, DLC, the Master Mod and rebuilds** (thanks daijingwen477-byte, [#69](https://github.com/MormonFTP-hub/gt5-recomp/issues/69))
+- **Help > Save logs for a report** now also adds `game_version.log`, `install_pkg.log`, `master_mod.log` and `setup.log` from `GT5\logs` (their last 1500 lines), with user names and folders replaced as in the other logs. A black screen or a stop right after changing the game's version is explained by those logs, not by the game's own, and before this they had to be found and attached by hand.
+- Checked: a report saved from a test install holds its `game_version.log`, `install_pkg.log` and `setup.log`, with the user's folder replaced by `%USER%`.
+
 🏷️ Released as **v0.1.148**
 
 🎮 **Xbox symbols: START in a replay's pause bar and in Photo Travel** (thanks daijingwen477-byte, [#69](https://github.com/MormonFTP-hub/gt5-recomp/issues/69))

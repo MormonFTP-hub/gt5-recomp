@@ -5839,7 +5839,10 @@ namespace Gt5Launcher
             }
             if (File.Exists(p.Settings)) add("settings.txt", Secret.Replace(ReadText(p.Settings), "$1$2=<removed>"));
             if (File.Exists(p.VersionFile)) add("version.txt", ReadText(p.VersionFile));
-            foreach (var n in new[] { "launcher.log", "update.log", "prepare.log" })
+            // The game version, DLC, Master Mod and rebuild jobs too: a black screen or a stop after one of those is
+            // explained by them, not by the game's own log (#69, 2 Dec 2026: an update whose rebuild missed its code).
+            foreach (var n in new[] { "launcher.log", "update.log", "prepare.log", "game_version.log", "install_pkg.log",
+                                      "master_mod.log", "setup.log" })
             {
                 string f = Path.Combine(p.Logs, n);
                 if (File.Exists(f)) add(n + ".txt", Tail(f, 1500));
