@@ -7,6 +7,15 @@ release on the tested rig in [STATUS.md](STATUS.md) unless a day says otherwise.
 > or repeated frames (fixed on 4 Nov and 9 Nov), so treat them as rough before-and-after comparisons.
 > From 9 Nov on, numbers are the game's own frames.
 
+## 2 Dec 2026
+
+🏷️ Released as **v0.1.150**
+
+📦 **Installing a game update from a .pkg always ends with the right executable and a rebuild** (thanks daijingwen477-byte, [#69](https://github.com/MormonFTP-hub/gt5-recomp/issues/69))
+- A package was taken for an update only when its file name said so (`...-A0201-V0100-...`). The disc's own `PS3_GAME\INSDIR\DATA000.PKG` (update 2.01 on the Asian 2013 discs) has no version in its name, so it went in as DLC: its data and executable were put in place, but the installer never said to run setup, and the game, still built for 1.00, ran 2.01's code to a black screen. Now what the install changed decides it: when a title's version or `GT5\input\EBOOT.elf` changes, the last line says to run setup, whatever the package is called.
+- Installing a newer update on top of an older one (2.01, then 2.02 to 2.17) left the older update's executable in `GT5\input\EBOOT.elf`; only the disc's was ever replaced. The game was then built from 2.01 for 2.17's data and stopped 4 seconds after starting. Now an installed update's executable replaces the older update's too. One put there by hand (a mod's, for example) is still left alone unless an install changes the game's version.
+- Checked on a test install of the European version: update 1.05 renamed to `DATA000.PKG` now ends with "Next: run setup" and 1.05's executable in place; 1.06 on top of it then swaps in 1.06's executable and asks for the rebuild again.
+
 ## 1 Dec 2026
 
 🏷️ Released as **v0.1.149**

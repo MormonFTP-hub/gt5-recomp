@@ -6,6 +6,7 @@ the launcher's Updates page shows the newest one's notes.
 
 | Version | Date | What changed |
 |---|---|---|
+| [v0.1.150](https://github.com/MormonFTP-hub/gt5-recomp/releases/tag/v0.1.150) | 2 Dec 2026 | Installing a game update from a .pkg always ends with the right executable and a rebuild (#69) |
 | [v0.1.149](https://github.com/MormonFTP-hub/gt5-recomp/releases/tag/v0.1.149) | 1 Dec 2026 | Problem reports include the logs of game updates, DLC, the Master Mod and rebuilds (#69) |
 | [v0.1.148](https://github.com/MormonFTP-hub/gt5-recomp/releases/tag/v0.1.148) | 1 Dec 2026 | Xbox symbols: START in a replay's pause bar and in Photo Travel (#69) |
 | [v0.1.147](https://github.com/MormonFTP-hub/gt5-recomp/releases/tag/v0.1.147) | 1 Dec 2026 | LAN play: an optional password that encrypts the game's traffic (same password on every PC); setup gets past a damaged Git certificate file on its second download too |

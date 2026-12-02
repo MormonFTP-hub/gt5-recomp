@@ -15,9 +15,14 @@
 # GT5\input\EBOOT.disc-01.00.elf. RPCS3 itself is never started; its folder is only looked in for the file
 # (GT5_RPCS3, the old tools\rpcs3, PATH, and a few usual folders).
 #
+# -Newer (install_pkg.ps1 passes it when a package changed the installed version): an older update's
+# executable is replaced too, not only the disc's. Without it, one already from an update (or put there by
+# hand, like a mod's) is left alone. 2.01's stayed when 2.17 went on top, and the game built from it stopped
+# after 4 seconds (2 Dec 2026, #69).
+#
 # Exit codes: 0 nothing to do, or switched; 2 an update is installed but its executable couldn't be
 # made (the message says what to do by hand).
-param([string]$Gt5 = (Split-Path $PSScriptRoot -Parent))
+param([string]$Gt5 = (Split-Path $PSScriptRoot -Parent), [switch]$Newer)
 $ErrorActionPreference = "Continue"
 $base = Split-Path $Gt5 -Parent
 $elf = Join-Path $Gt5 "input\EBOOT.elf"
@@ -56,7 +61,8 @@ function Is-Newer([string]$v) { return $v -and $v -notmatch '^0?1\.00$' }
 
 if (-not (Test-Path $elf)) { exit 0 }
 $sha = (Get-FileHash $elf -Algorithm SHA1).Hash
-if (-not $discSha.ContainsKey($sha)) { exit 0 }   # already an update's (or another) executable
+$isDisc = $discSha.ContainsKey($sha)
+if (-not $isDisc -and -not $Newer) { exit 0 }   # already an update's (or another) executable
 
 # An update installed in GT5\hdd0?
 $upd = $null
@@ -66,8 +72,12 @@ foreach ($gd in @(Get-ChildItem (Join-Path $Gt5 "hdd0\game") -Directory -ErrorAc
 }
 if (-not $upd) { exit 0 }
 $what = if ($upd.Ver) { "update $($upd.Ver)" } else { "a game update" }
-Write-Host "  GT5\hdd0\game\$($upd.Id) holds $what's data, but GT5\input\EBOOT.elf is the disc's version 01.00 ($($discSha[$sha]))."
-Write-Host "  The game needs the update's executable too (with the disc's it stops before the main menu)."
+if ($isDisc) {
+    Write-Host "  GT5\hdd0\game\$($upd.Id) holds $what's data, but GT5\input\EBOOT.elf is the disc's version 01.00 ($($discSha[$sha]))."
+    Write-Host "  The game needs the update's executable too (with the disc's it stops before the main menu)."
+} else {
+    Write-Host "  GT5\hdd0\game\$($upd.Id) now holds ${what}: GT5\input\EBOOT.elf is checked against its executable."
+}
 
 # RPCS3 folders, only as places the update's EBOOT.BIN may be in.
 $rpcs3 = @()
@@ -145,12 +155,20 @@ foreach ($bin in $cands) {
     if ((Test-Path $out) -and ([IO.File]::ReadAllBytes($out)[0] -eq 0x7F)) {
         $newSha = (Get-FileHash $out -Algorithm SHA1).Hash
         if ($discSha.ContainsKey($newSha)) { Write-Host "  $bin is the disc's own executable: skipped"; continue }
+        if ($newSha -eq $sha) {
+            Remove-Item -Recurse -Force $work -ErrorAction SilentlyContinue
+            Write-Host "  GT5\input\EBOOT.elf already is $what's executable."
+            exit 0
+        }
+        # The disc's is kept for going back to 01.00 (the launcher's Game version page uses it); an older
+        # update's isn't worth keeping (the update itself has it).
         $keep = Join-Path $Gt5 "input\EBOOT.disc-01.00.elf"
-        if (-not (Test-Path $keep)) { Copy-Item $elf $keep }
+        if ($isDisc -and -not (Test-Path $keep)) { Copy-Item $elf $keep }
         Move-Item $out $elf -Force
         Remove-Item -Recurse -Force $work -ErrorAction SilentlyContinue
         Write-Host "  GT5\input\EBOOT.elf is now $what's executable (SHA-1 $newSha), from $bin." -ForegroundColor Green
-        Write-Host "  The disc's is kept as GT5\input\EBOOT.disc-01.00.elf. The game code is generated again for it."
+        if ($isDisc) { Write-Host "  The disc's is kept as GT5\input\EBOOT.disc-01.00.elf. The game code is generated again for it." }
+        else { Write-Host "  The game code is generated again for it." }
         exit 0
     }
 }

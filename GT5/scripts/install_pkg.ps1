@@ -112,6 +112,15 @@ if (Test-Path $chainFile) {
     }
 }
 
+# What the game is before this run: each title's version in GT5\hdd0 and the executable in GT5\input. An update
+# isn't always named as one: a disc's own PS3_GAME\INSDIR\DATA000.PKG holds 2.01 (with DLC) under that plain name,
+# was taken for DLC, and the game was never built for 2.01 (2 Dec 2026, #69). What changed decides it instead.
+$elf = Join-Path $Gt5 "input\EBOOT.elf"
+function Elf-Sha { if (Test-Path -LiteralPath $elf) { return (Get-FileHash -LiteralPath $elf -Algorithm SHA1).Hash } return "" }
+$verBefore = @{}
+foreach ($t in $titles) { $verBefore[$t] = Installed-Ver $t }
+$elfBefore = Elf-Sha
+
 # ---- Unpack each package into GT5\hdd0\game\<title ID> -----------------------------------------------------
 $failed = @()
 $updOk = 0   # updates that are in place now (installed in this run, or there already)
@@ -149,14 +158,23 @@ foreach ($t in $titles) {
 }
 
 # ---- The update's executable --------------------------------------------------------------------------------
-& powershell -ExecutionPolicy Bypass -File (Join-Path $PSScriptRoot "update_exe.ps1") -Gt5 $Gt5
+# A newer version than before: update_exe.ps1 -Newer replaces an older update's executable too (without it,
+# only the disc's is replaced). 2.01's stayed when 2.02-2.17 went on top of it, and the game was built from 2.01
+# for 2.17's data: it stopped after 4 seconds (2 Dec 2026, #69).
+$verChanged = $false
+foreach ($t in $titles) { if ((Installed-Ver $t) -ne $verBefore[$t]) { $verChanged = $true } }
+$ue = @("-ExecutionPolicy", "Bypass", "-File", (Join-Path $PSScriptRoot "update_exe.ps1"), "-Gt5", $Gt5)
+if ($verChanged) { $ue += "-Newer" }
+& powershell @ue
 $code = $LASTEXITCODE
+$exeChanged = (Elf-Sha) -ne $elfBefore
 
 Say ""
 if ($failed) { Say "Not installed: $($failed -join ', ')" Yellow }
-# Only when an update is in place now: with none installed nothing changed, and there is nothing to build.
+# Only when an update is in place now: with none installed nothing changed, and there is nothing to build. The
+# version or the executable changing says so too, whatever the packages are named.
 if ($code -eq 2) { Say "The update's data is in place, but its executable couldn't be unlocked (see above)." Yellow }
-elseif ($updOk -gt 0) { Say "Next: run setup.bat (or setup.ps1) once. It generates and builds the game for this version (about an hour)." Green }
+elseif ($updOk -gt 0 -or $verChanged -or $exeChanged) { Say "Next: run setup.bat (or setup.ps1) once. It generates and builds the game for this version (about an hour)." Green }
 if ($pkgs | Where-Object { -not $_.IsUpdate }) { Say "DLC: the vouchers are in place; each still needs its licence key in GT5\hdd0\home\00000001\exdata (README, DLC)." }
 if ($env:GT5_PKG_NOPAUSE -ne "1") { Read-Host "Press Enter to close" | Out-Null }
 exit $(if ($failed) { 1 } else { 0 })
