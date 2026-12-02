@@ -6,6 +6,7 @@ the launcher's Updates page shows the newest one's notes.
 
 | Version | Date | What changed |
 |---|---|---|
+| [v0.1.151](https://github.com/MormonFTP-hub/gt5-recomp/releases/tag/v0.1.151) | 2 Dec 2026 | Steam Deck: setup says how to let the game set its thread priorities inside the distrobox (#77, thanks zarif98) |
 | [v0.1.150](https://github.com/MormonFTP-hub/gt5-recomp/releases/tag/v0.1.150) | 2 Dec 2026 | Installing a game update from a .pkg always ends with the right executable and a rebuild (#69) |
 | [v0.1.149](https://github.com/MormonFTP-hub/gt5-recomp/releases/tag/v0.1.149) | 1 Dec 2026 | Problem reports include the logs of game updates, DLC, the Master Mod and rebuilds (#69) |
 | [v0.1.148](https://github.com/MormonFTP-hub/gt5-recomp/releases/tag/v0.1.148) | 1 Dec 2026 | Xbox symbols: START in a replay's pause bar and in Photo Travel (#69) |
