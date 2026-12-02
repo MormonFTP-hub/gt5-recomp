@@ -9,6 +9,10 @@ release on the tested rig in [STATUS.md](STATUS.md) unless a day says otherwise.
 
 ## 2 Dec 2026
 
+🐧 **Steam Deck: setup says how to let the game set its thread priorities inside the distrobox** (thanks zarif98, [#77](https://github.com/MormonFTP-hub/gt5-recomp/pull/77))
+- The game asks for a higher priority for its busiest threads and a lower one for housekeeping threads, as on Windows. Inside an unprivileged distrobox those requests were quietly refused, so every thread ran at normal priority. `setup.sh` now prints the one command that lets them take effect (`sudo setcap cap_sys_nice+ep` on the built game, run outside the container), only when it isn't set yet, and the README's Steam Deck section explains it. It is optional and has to be run again after each rebuild.
+- Checked by zarif98 on a Steam Deck OLED: with it set, the game's threads get the priorities it asks for. Its effect on speed wasn't measured on its own, only together with the Steam Deck changes still waiting in [#44](https://github.com/MormonFTP-hub/gt5-recomp/pull/44).
+
 🏷️ Released as **v0.1.150**
 
 📦 **Installing a game update from a .pkg always ends with the right executable and a rebuild** (thanks daijingwen477-byte, [#69](https://github.com/MormonFTP-hub/gt5-recomp/issues/69))

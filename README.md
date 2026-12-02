@@ -553,6 +553,20 @@ To play from Game Mode: Steam > *Add a Non-Steam Game* > `/usr/bin/distrobox-ent
 Expect about 25-30 fps in menus and 8-10 in races: the Deck's CPU is the limit. Watch mode
 (`export LD_WATCH=1`) suits B-Spec races and replays.
 
+**Thread priority inside the box (optional):** the game asks for a higher priority for its busiest threads
+(PPU, RSX) and a lower one for housekeeping threads, as it does on Windows. Inside an unprivileged distrobox
+those requests are refused (SteamOS caps raising a priority at nice -8, and GameMode can't reach into the
+container), so every thread runs at normal priority. One command, run outside the container, lets them
+take effect:
+
+```
+sudo setcap cap_sys_nice+ep ~/gt5-recomp/GT5/build-linux/gt5
+```
+
+Run it again after every rebuild: an update replaces the file, and the setting goes with it. `setup.sh`
+prints this line when it isn't set. With it set, Linux starts the game in its secure mode, which ignores
+loader variables such as `LD_LIBRARY_PATH` and `LD_PRELOAD`.
+
 <a id="requirements"></a>
 
 ## Requirements
