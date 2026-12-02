@@ -288,4 +288,14 @@ if [ -n "${CONTAINER_ID:-}" ]; then
     # In a distrobox (the Steam Deck route): how to start it from Steam, where the Deck's controls work.
     echo "To play from Steam (Game Mode): Add a Non-Steam Game > /usr/bin/distrobox-enter, then set its"
     echo "launch options to:  -n $CONTAINER_ID -- bash \"$GT5/play.sh\""
+    # The game asks the host to run its busiest threads at a raised priority, the way it does on Windows
+    # (SetThreadPriority, mapped to nice on Linux). An unprivileged distrobox is capped below what that
+    # needs (SteamOS's own nice ceiling is -8, not the -10/-20 some threads ask for), and Feral GameMode
+    # can't reach a process across the container boundary to lift it further, so every such call quietly
+    # does nothing and every thread stays at its inherited priority. One command, run once outside the
+    # container after a build (the capability is lost when the file is replaced, so re-run it after an
+    # update too), lets those calls succeed instead:
+    if ! command -v getcap > /dev/null 2>&1 || [ -z "$(getcap "$BUILD/gt5" 2> /dev/null)" ]; then
+        echo "${Y}For full thread-priority scheduling in this container:${N}  sudo setcap cap_sys_nice+ep \"$BUILD/gt5\""
+    fi
 fi

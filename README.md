@@ -553,6 +553,23 @@ To play from Game Mode: Steam > *Add a Non-Steam Game* > `/usr/bin/distrobox-ent
 Expect about 25-30 fps in menus and 8-10 in races: the Deck's CPU is the limit. Watch mode
 (`export LD_WATCH=1`) suits B-Spec races and replays.
 
+**Thread priority inside the box:** the game asks the host to run its busiest threads (PPU, RSX) at a
+raised priority, as it does on Windows (`SetThreadPriority`, mapped to `nice` on Linux). An unprivileged
+distrobox is capped below what the busiest threads ask for (SteamOS's own ceiling is nice -8, not the
+-10/-20 some calls want), and Feral GameMode can't reach a process across the container boundary to lift
+it further, so every such call silently does nothing and every thread runs at the priority it inherited.
+One command, run once outside the container (and again after every rebuild, since the capability is a
+property of the file and is lost when it is replaced), lets those calls take effect:
+
+```
+sudo setcap cap_sys_nice+ep ~/gt5-recomp/GT5/build-linux/gt5
+```
+
+`setup.sh` prints this same line when it isn't already set. Measured on a Deck OLED (US 2.17, High Speed
+Ring, paused on the grid): frame time around the low 100s of ms without it, settling to a p50 near 33 ms
+(about 30 fps) with it set, measured together with the Steam Deck performance changes in #44 (not isolated
+from those).
+
 <a id="requirements"></a>
 
 ## Requirements
