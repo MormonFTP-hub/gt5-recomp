@@ -67,8 +67,13 @@ w018CAD00 00008880 - native_w018CAD00.c hooked
 w018CAD00 000072A0 - native_w018CAD00.c hooked
 w018CAD00 00008E80 - native_w018CAD00.c hooked
 # Each image's native functions were written against exactly this lifted file (lift-sha1): with any
-# other, the image is left as lifted code.
+# other, the image is left as lifted code. An image can list more than one: it only stays lifted when
+# the lift matches none of them.
 jD58063CD lift-sha1 f0ac19ba3adbcde465340abe99842c50a2d626d5
+# 01.00: GT5_SPU_NATIVE=2 (every call compared against the lifted result) through a race's engine audio,
+# no mismatch, but short of the periodic "compared N" line (every 65536 calls) -- a partial check, not
+# the full one the line above had before this was added.
+jD58063CD lift-sha1 7fe8f2974dc2eceea2b2b294ff66c67f15d705cb
 jFE031AF6 lift-sha1 c014e1140fe057d2f348db0367c20101df5007b9
 jEB79FDFC lift-sha1 cd58e0fe94573792191b805ba1149e810d959531
 # The model drawing job w01695680 as generated native code (wgen_gen.py writes it at build time from this copy's own
