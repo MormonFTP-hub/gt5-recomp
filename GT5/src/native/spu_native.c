@@ -3,6 +3,13 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#ifndef _WIN32
+/* This file's two Windows calls, portably: the aligned buffers here are never freed (one pair per
+ * thread, for the process's life), and the counters only need to return their new value. */
+#include <stdint.h>
+static void* _aligned_malloc(size_t size, size_t align) { void* p = NULL; return posix_memalign(&p, align, size) == 0 ? p : NULL; }
+static long _InterlockedIncrement(volatile long* p) { return __atomic_add_fetch(p, 1, __ATOMIC_SEQ_CST); }
+#endif
 
 static int native_mode(void)
 {
