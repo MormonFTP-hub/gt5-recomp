@@ -9,6 +9,14 @@ release on the tested rig in [STATUS.md](STATUS.md) unless a day says otherwise.
 
 ## 2 Dec 2026
 
+🏷️ Released as **v0.1.153**
+
+🎮 **Vibration: the log now shows what the game asks of the motors** (thanks daijingwen477-byte, [#69](https://github.com/MormonFTP-hub/gt5-recomp/issues/69))
+- A player's Xbox One controller vibrates weakly, or stops partway through a race, on the Traditional Chinese version and normally on the European one, and the logs had nothing on vibration. Now, while the game asks for vibration, a `[rumble]` line every 5 seconds says how often it asked, the longest pause between two requests (after half a second without one the port stops the motors until the next), how strongly it asked the large motor to run and how often the small one, and whether the controller took it. Nothing about the vibration itself changes.
+- Checked here: in a race the European 1.00 asks 60 times a second (never more than 78 ms apart), the large motor up to about 170 of 255; a race looks as before (picture check).
+
+🏁 **LAN play: the README says the game closes when you create a room without a car** (thanks Desturno and 6.2Destroyer, who raced each other from Asia to the US over a VPN)
+
 🏷️ Released as **v0.1.152**
 
 👤 **With DLC installed, the game shows your player name again, not "PS3Player"** (thanks ToySbinotto, [#78](https://github.com/MormonFTP-hub/gt5-recomp/issues/78))

@@ -226,7 +226,7 @@ the same time.
 
 Two or more PCs on the same network race each other in the game's **LAN Battle**. Every PC needs the game
 at update 2.11 with the [Master Mod](#game-mods) (the same Master Mod version on each) and a car in the
-garage.
+garage: without one the game closes when you create a room.
 
 1. Launcher > **LAN play**: tick **Play on a local network**, type your name, and pick **This PC**: the
    network the other PCs are on. The page is greyed until the game is at 2.11 with the Master Mod.
