@@ -1,0 +1,647 @@
+# Português (Brasil) (pt-br): the launcher's and the in-game menu's texts. "English<TAB>translation"; see gen_lang.py.
+PC recompilation	Recompilação para PC
+Play	Jogar
+Display	Vídeo
+Controls	Controles
+Game	Jogo
+Updates	Atualizações
+Help	Ajuda
+PLAY	JOGAR
+RUNNING	EM EXECUÇÃO
+Ready.	Pronto.
+The game isn't installed yet: run the installer.	O jogo ainda não está instalado: execute o instalador.
+The install isn't finished: run the installer again.	A instalação não foi concluída: execute o instalador de novo.
+The game's data is missing: run the installer again and choose your game.	Os dados do jogo estão faltando: execute o instalador de novo e escolha o seu jogo.
+The game's data is in pieces: Play joins them first (a few minutes, 12 GB free space).	Os dados do jogo estão em partes: Jogar junta as partes primeiro (alguns minutos, 12 GB de espaço livre).
+The game is already running.	O jogo já está em execução.
+Starting the game...	Iniciando o jogo...
+The game has closed.	O jogo foi fechado.
+The game stopped unexpectedly.	O jogo parou inesperadamente.
+The game stopped responding.	O jogo parou de responder.
+The game didn't start properly.	O jogo não iniciou corretamente.
+Save a report	Salvar um relatório
+Open the report page	Abrir a página de relatos
+Hide	Ocultar
+Report saved: attach it on the report page.	Relatório salvo: anexe-o na página de relatos.
+The report couldn't be saved.	Não foi possível salvar o relatório.
+The game couldn't be started.	Não foi possível iniciar o jogo.
+The game was built for another processor: Update now builds it for this PC.	O jogo foi compilado para outro processador: Atualizar agora o compila para este PC.
+Build the game for this PC?	Compilar o jogo para este PC?
+This copy of the game was built on a PC with another processor. Update now builds it for this one; it takes a while, like the first install. Saves and settings stay.	Esta cópia do jogo foi compilada em um PC com outro processador. Atualizar agora a compila para este; leva um tempo, como a primeira instalação. Os dados salvos e as configurações são mantidos.
+This PC's processor is too old for the game.	O processador deste PC é antigo demais para o jogo.
+The last update didn't finish: Update now completes it.	A última atualização não terminou: Atualizar agora a conclui.
+Version	Versão
+development build	versão de desenvolvimento
+Resolution	Resolução
+Anti-aliasing	Antisserrilhamento
+Off	Desligado
+SMAA	SMAA
+DLAA	DLAA
+DLSS: Quality	DLSS: Qualidade
+DLSS: Balanced	DLSS: Equilibrado
+DLSS: Performance	DLSS: Desempenho
+DLSS: Ultra Performance	DLSS: Ultra Desempenho
+DLSS: custom scale	DLSS: escala personalizada
+FSR: Native AA	FSR: AA nativo
+FSR: Quality	FSR: Qualidade
+FSR: Balanced	FSR: Equilibrado
+FSR: Performance	FSR: Desempenho
+Shadows	Sombras
+Standard	Padrão
+High	Alta
+Ultra	Ultra
+Asynchronous shader loading	Carregamento assíncrono de shaders
+On	Ligado
+NVIDIA DLSS	NVIDIA DLSS
+From NVIDIA, about 60 MB. Adding it accepts [[NVIDIA's licence]].	Da NVIDIA, cerca de 60 MB. Ao adicioná-lo, você aceita a [[licença da NVIDIA]].
+NVIDIA's software, under [[NVIDIA's licence]].	Software da NVIDIA, sob a [[licença da NVIDIA]].
+Adding NVIDIA DLSS	Adicionando NVIDIA DLSS
+Removing NVIDIA DLSS	Removendo NVIDIA DLSS
+Remove NVIDIA DLSS?	Remover NVIDIA DLSS?
+Anti-aliasing goes back to Off. You can add it again any time.	O antisserrilhamento volta para Desligado. Você pode adicioná-lo de novo quando quiser.
+NVIDIA DLSS is ready: pick a mode in Anti-aliasing.	NVIDIA DLSS está pronto: escolha um modo em Antisserrilhamento.
+NVIDIA DLSS wasn't added.	NVIDIA DLSS não foi adicionado.
+NVIDIA DLSS is removed.	NVIDIA DLSS foi removido.
+NVIDIA DLSS wasn't removed.	NVIDIA DLSS não foi removido.
+Add NVIDIA DLSS first (the button below).	Adicione NVIDIA DLSS primeiro (o botão abaixo).
+Add	Adicionar
+Adding...	Adicionando...
+Added	Adicionado
+Remove	Remover
+Removing...	Removendo...
+Screen shape	Formato da tela
+Auto (your monitor)	Automático (seu monitor)
+Window	Janela
+Maximized window	Janela maximizada
+Borderless full screen	Tela cheia sem bordas
+Window size	Tamanho da janela
+Default	Padrão
+Frame rate	Taxa de quadros
+Skip the opening movie	Pular o vídeo de abertura
+LAN play	Jogo em LAN
+Play on a local network	Jogar em uma rede local
+Race other PCs on the same network: in the game, Online Race > LAN Battle.	Corra contra outros PCs na mesma rede: no jogo, Online Race > LAN Battle.
+Needs game update 2.11 with the Master Mod (Help > GT5 Master Mod).	Requer a atualização 2.11 do jogo com o Master Mod (Ajuda > GT5 Master Mod).
+The others see it in the room with the last number of this PC's address, like Jess-23. Letters A-Z, digits, - and _ only.	Os outros veem este nome na sala, junto com o último número do endereço deste PC, como Jess-23. Apenas letras A-Z, dígitos, - e _.
+This PC	Este PC
+The network the other PCs are on. Give them this address.	A rede em que os outros PCs estão. Passe este endereço para eles.
+No network found	Nenhuma rede encontrada
+Other PCs	Outros PCs
+Their addresses, when their rooms don't show up. Separate them with commas.	Os endereços deles, quando as salas deles não aparecem. Separe-os com vírgulas.
+LAN password	Senha da LAN
+Optional. With one, what the game sends on the network is encrypted, and only PCs with the same password see each other's rooms. Every PC needs the same one. Letters, digits, spaces, - and _.	Opcional. Com uma senha, o que o jogo envia pela rede é criptografado, e só os PCs com a mesma senha veem as salas uns dos outros. Todos os PCs precisam da mesma. Letras, dígitos, espaços, - e _.
+Windows may ask once whether the game may use the network: allow it.	O Windows pode perguntar uma vez se o jogo pode usar a rede: permita.
+Online parties	Grupos online
+Online parties (test version)	Grupos online (versão de teste)
+Adds the Online parties page: LAN play over the internet, with a party list to find each other. New, and not yet tried between two real PCs.	Adiciona a página Grupos online: jogo em LAN pela internet, com uma lista de grupos para vocês se encontrarem. É novo e ainda não foi testado entre dois PCs reais.
+Race players over the internet. One player hosts, the race goes straight between your PCs, and the party list only brings you together.	Corra contra outros jogadores pela internet. Um jogador é o anfitrião, a corrida vai direto entre os seus PCs, e a lista de grupos só serve para reunir vocês.
+Open parties	Grupos abertos
+Refresh	Atualizar
+Loading the parties...	Carregando os grupos...
+No open parties right now. Open one below and share its code.	Nenhum grupo aberto no momento. Abra um abaixo e compartilhe o código.
+The party list can't be reached right now.	Não é possível acessar a lista de grupos no momento.
+Code	Código
+Password	Senha
+Join	Entrar
+Open a party	Abrir um grupo
+Name	Nome
+{0}'s party	Grupo de {0}
+Players	Jogadores
+Note	Nota
+Open party	Abrir grupo
+another version	outra versão
+full	cheio
+host	anfitrião
+you	você
+Leave	Sair
+Copy invite	Copiar convite
+Invite copied: paste it in Discord.	Convite copiado: cole no Discord.
+Code {0}  ·  you are player {1}	Código {0}  ·  você é o jogador {1}
+connected	conectado
+connected through {0}	conectado via {0}
+connecting	conectando
+reconnecting	reconectando
+Getting into the party...	Entrando no grupo...
+Press Play to start the game in this party. In the game: Online Race > LAN Battle. The host makes the room and the others join it.	Clique em Jogar para iniciar o jogo neste grupo. No jogo: Online Race > LAN Battle. O anfitrião cria a sala e os outros entram nela.
+Your ping to the host: {0} ms	Seu ping até o anfitrião: {0} ms
+You are the host.	Você é o anfitrião.
+{0} would be a better host: the highest ping in the party would be {1} ms instead of {2} ms.	{0} seria um anfitrião melhor: o ping mais alto do grupo seria {1} ms em vez de {2} ms.
+If each player hosted (highest ping / average):	Se cada jogador fosse o anfitrião (ping mais alto / média):
+The party has closed.	O grupo foi fechado.
+The party list can't be reached right now. Check the internet connection and try again.	Não é possível acessar a lista de grupos no momento. Verifique a conexão com a internet e tente de novo.
+Couldn't join: {0}	Não foi possível entrar: {0}
+A party code has 6 letters and digits.	O código de um grupo tem 6 letras e dígitos.
+GT5Link.exe isn't there yet: run Update.bat once.	O GT5Link.exe ainda não está lá: execute o Update.bat uma vez.
+play.bat couldn't be prepared for the party.	Não foi possível preparar o play.bat para o grupo.
+Windows may ask once whether GT5Link may use the network: allow it.	O Windows pode perguntar uma vez se o GT5Link pode usar a rede: permita.
+Online parties: how it works	Grupos online: como funciona
+Hosting\n•  Open a party here, press Play, then in the game: Online Race > LAN Battle > Create New.\n•  Copy invite and paste the line in Discord, or tell your friends the 6-character code.\n\nJoining\n•  Pick a party in the list (or type its code) and Join. Press Play, then Online Race > LAN Battle and pick the host's room (Triangle refreshes the list).\n\nEveryone needs\n•  Game update 2.11 with the same Master Mod version, and a car in the garage. Parties on another version are greyed in the list.\n•  The game started with Play while in the party. Windows may ask once whether GT5Link may use the network: allow it.\n\nPing\n•  Each player's ping shows in the party. Under 80 ms is smooth; over 150 ms other cars may jump.\n•  The page lists how the highest and average ping would look with each player as the host. If another player would be clearly better, the host can Leave and that player opens a new party.\n\nIf something doesn't work\n•  "Reconnecting": that player's connection dropped. It keeps trying, through another player when it can, and a PC that restarts gets its place back within 2 minutes.\n•  No room in the game: check that everyone is in the same party and started the game from here, and has the same game version.\n•  Still stuck: Save logs, then ask on Discord with the zip file.	Como anfitrião\n•  Abra um grupo aqui, clique em Jogar e, no jogo: Online Race > LAN Battle > Create New.\n•  Clique em Copiar convite e cole a linha no Discord, ou passe aos seus amigos o código de 6 caracteres.\n\nPara entrar\n•  Escolha um grupo na lista (ou digite o código) e clique em Entrar. Clique em Jogar, depois em Online Race > LAN Battle, e escolha a sala do anfitrião (Triângulo atualiza a lista).\n\nRequisitos para todos\n•  A atualização 2.11 do jogo com a mesma versão do Master Mod, e um carro na garagem. Grupos em outra versão aparecem em cinza na lista.\n•  O jogo iniciado com Jogar enquanto estiver no grupo. O Windows pode perguntar uma vez se o GT5Link pode usar a rede: permita.\n\nPing\n•  O ping de cada jogador aparece no grupo. Abaixo de 80 ms é suave; acima de 150 ms, os outros carros podem dar saltos.\n•  A página mostra como ficariam o ping mais alto e o ping médio com cada jogador como anfitrião. Se outro jogador for claramente melhor, o anfitrião pode clicar em Sair e esse jogador abre um novo grupo.\n\nSe algo não funcionar\n•  "Reconectando": a conexão desse jogador caiu. Ele continua tentando, por meio de outro jogador quando possível, e um PC que reinicia recupera o seu lugar em até 2 minutos.\n•  Nenhuma sala no jogo: verifique se todos estão no mesmo grupo, iniciaram o jogo por aqui e têm a mesma versão do jogo.\n•  Ainda com problemas: clique em Salvar logs e pergunte no Discord enviando o arquivo zip.
+Ask on Discord	Perguntar no Discord
+Close	Fechar
+Open parties. Double-click one to join it. Greyed: another game version, or full.	Grupos abertos. Clique duas vezes em um para entrar. Em cinza: outra versão do jogo, ou cheio.
+The party's 6-character code, from the list or from an invite.	O código de 6 caracteres do grupo, da lista ou de um convite.
+Only for a party with a padlock: the host gives you the password.	Só para um grupo com cadeado: o anfitrião passa a senha para você.
+How many players can join, you included.	Quantos jogadores podem entrar, incluindo você.
+Shown in the list: the cars, the rules, a time.	Aparece na lista: os carros, as regras, um horário.
+Opens a party with you as the host. Then press Play and create the room in the game.	Abre um grupo com você como anfitrião. Depois clique em Jogar e crie a sala no jogo.
+Copies a line with the code to paste in Discord.	Copia uma linha com o código para colar no Discord.
+Leaves the party. If you are the host, the party closes for everyone.	Sai do grupo. Se você for o anfitrião, o grupo é fechado para todos.
+Everyone in the party, with their connection and ping to you.	Todos no grupo, com a conexão e o ping de cada um até você.
+Player name	Nome do jogador
+The name the game shows on GT Life and beside the other drivers in a race, up to 16 characters. Empty: User. Used from the next start of the game.	O nome que o jogo mostra no GT Life e ao lado dos outros pilotos em uma corrida, até 16 caracteres. Vazio: User. Vale a partir da próxima vez que o jogo for iniciado.
+60 fps	60 fps
+30 fps	30 fps
+Frame generation	Geração de quadros
+Multiplier	Multiplicador
+Generator	Gerador
+Auto (best available)	Automático (melhor disponível)
+Built-in	Integrado
+Vertical sync	Sincronia vertical
+AMD FSR 3	AMD FSR 3
+From AMD, about 70 MB.	Da AMD, cerca de 70 MB.
+Adding AMD FSR 3	Adicionando AMD FSR 3
+Removing AMD FSR 3	Removendo AMD FSR 3
+Remove AMD FSR 3?	Remover AMD FSR 3?
+Frame generation will use another generator, and FSR anti-aliasing goes off. You can add it again any time.	A geração de quadros vai usar outro gerador, e o antisserrilhamento FSR é desligado. Você pode adicioná-lo de novo quando quiser.
+AMD FSR 3 is ready.	AMD FSR 3 está pronto.
+AMD FSR 3 wasn't added.	AMD FSR 3 não foi adicionado.
+AMD FSR 3 is removed.	AMD FSR 3 foi removido.
+AMD FSR 3 wasn't removed.	AMD FSR 3 não foi removido.
+Add AMD FSR 3 first (the button below).	Adicione AMD FSR 3 primeiro (o botão abaixo).
+Renderer	Renderizador
+DirectX 12	DirectX 12
+Vulkan (experimental)	Vulkan (experimental)
+Greyed settings need DirectX 12.	As opções em cinza precisam do DirectX 12.
+Camera	Câmera
+As in the game	Como no jogo
+Cockpit field of view	Campo de visão do cockpit
+Outside views' field of view	Campo de visão das câmeras externas
+Bumper, roof and chase views.	Câmeras do para-choque, do teto e de perseguição.
+{0}° wider	{0}° mais amplo
+{0}° narrower	{0}° mais estreito
+Seat forward / back	Banco para frente / trás
+{0} cm forward	{0} cm para frente
+{0} cm back	{0} cm para trás
+Seat height	Altura do banco
+{0} cm higher	{0} cm mais alto
+{0} cm lower	{0} cm mais baixo
+Head movement	Movimento da cabeça
+How much the driver's head moves with braking, corners and bumps.	Quanto a cabeça do piloto se move nas frenagens, nas curvas e nos solavancos.
+None	Nenhum
+Keep the horizon level	Manter o horizonte nivelado
+The cockpit view turns with the car but never tilts sideways.	A visão do cockpit gira com o carro, mas nunca se inclina para os lados.
+Look into turns	Olhar para as curvas
+The cockpit view turns toward the steering (wheel, mouse steering or stick), this far at full lock.	A visão do cockpit vira para o lado em que você esterça (volante, direção com o mouse ou analógico), até este ângulo com a direção toda virada.
+Triggers	Gatilhos
+Throttle and brake	Acelerador e freio
+As on a PS3 pad	Como no controle do PS3
+Button symbols	Símbolos dos botões
+Xbox	Xbox
+Keyboard	Teclado
+Automatic	Automático
+Controller works when the game isn't in front	Controle funciona com o jogo em segundo plano
+Keep the mouse inside the window	Manter o mouse dentro da janela
+Steering wheel	Volante
+Use one if connected	Usar se estiver conectado
+Don't look for a wheel	Não procurar volante
+Wheel rotation	Rotação do volante
+Force feedback strength	Intensidade do force feedback
+Forces push the wrong way (invert)	Forças no sentido errado (inverter)
+Steer with the mouse	Dirigir com o mouse
+Mouse steering speed	Velocidade da direção com o mouse
+Normal	Normal
+Wheel straightens by itself	Volante volta ao centro sozinho
+Slowly	Devagar
+Medium	Médio
+Quickly	Rápido
+Mouse steering	Direção com o mouse
+In the game, {0} opens the settings.	No jogo, {0} abre as configurações.
+Keyboard keys	Teclas do teclado
+Left View, Right View, Flash Lights: give them a button in the game first.	Left View, Right View, Flash Lights: atribua um botão a eles no jogo primeiro.
+Reset to defaults	Restaurar padrões
+Press a key...	Pressione uma tecla...
+(no key)	(sem tecla)
+Sticks (full tilt)	Analógicos (inclinação total)
+Accelerate, OK	Acelerar, OK
+Brake	Frear
+Shift up	Subir marcha
+Shift down	Reduzir marcha
+Handbrake, Back	Freio de mão, Voltar
+Reverse	Ré
+Look back	Olhar para trás
+Headlights: flash, high/low beam	Faróis: piscar, alto/baixo
+Horn	Buzina
+Windscreen wipers	Limpadores de para-brisa
+Change view (camera)	Mudar visão (câmera)
+Pause	Pausar
+Ghost, menu up	Fantasma, menu para cima
+Menu down	Menu para baixo
+Steer left, menu left	Virar à esquerda, menu à esquerda
+Steer right, menu right	Virar à direita, menu à direita
+(nothing by default)	(nada por padrão)
+Steer left	Virar à esquerda
+Steer right	Virar à direita
+Accelerate	Acelerar
+Cross	X
+Square	Quadrado
+Circle	Círculo
+Triangle	Triângulo
+L1	L1
+R1	R1
+L2	L2
+R2	R2
+L3 (left stick press)	L3 (apertar analógico esq.)
+R3 (right stick press)	R3 (apertar analógico dir.)
+Select	Select
+Start	Start
+D-pad up	Direcional: cima
+D-pad down	Direcional: baixo
+D-pad left	Direcional: esquerda
+D-pad right	Direcional: direita
+Left stick up	Analógico esquerdo: cima
+Left stick down	Analógico esquerdo: baixo
+Left stick left	Analógico esquerdo: esquerda
+Left stick right	Analógico esquerdo: direita
+Right stick up	Analógico direito: cima
+Right stick down	Analógico direito: baixo
+Right stick left	Analógico direito: esquerda
+Right stick right	Analógico direito: direita
+Game language	Idioma do jogo
+Only languages your disc has.	Só os idiomas que o seu disco tem.
+Same as Windows	Igual ao Windows
+Mods	Mods
+Sound	Som
+Volume	Volume
+Mute when in the background	Silenciar em segundo plano
+Launcher	Launcher
+Launcher language	Idioma do launcher
+Minimize the launcher while playing	Minimizar o launcher durante o jogo
+Check for updates when the launcher opens	Procurar atualizações ao abrir o launcher
+Installed	Instalada
+Newest release	Versão mais recente
+Check now	Verificar agora
+Update now	Atualizar agora
+Checking...	Verificando...
+You're up to date.	Você está com a versão mais recente.
+Update available: {0}	Atualização disponível: {0}
+Couldn't check for updates.	Não foi possível procurar atualizações.
+What's new	Novidades
+The game is running: close it before updating.	O jogo está em execução: feche-o antes de atualizar.
+Updating needs an install made by the installer.	Para atualizar, é preciso uma instalação feita pelo instalador.
+Try test build {0}	Experimentar a versão de teste {0}
+Update to test build {0}	Atualizar para a versão de teste {0}
+No test build now	Nenhuma versão de teste agora
+On the test build	Na versão de teste
+Back to the release	Voltar à versão oficial
+Test build {0} ({1}): changes still being tried before the next release. Its notes are below. Update now goes back to the release at any time.	Versão de teste {0} ({1}): mudanças ainda em teste antes da próxima versão oficial. As notas estão abaixo. Atualizar agora volta à versão oficial a qualquer momento.
+Test builds: none newer than the release right now. New ones are posted in #gt5-test-builds on the Discord.	Versões de teste: nenhuma mais nova que a versão oficial no momento. As novas são publicadas em #gt5-test-builds no Discord.
+You're on test build {0}. Back to the release (or Update now) returns to the release; saves and settings stay.	Você está na versão de teste {0}. Voltar à versão oficial (ou Atualizar agora) retorna à versão oficial; os dados salvos e as configurações são mantidos.
+Release {0}	Versão oficial {0}
+Test build {0}	Versão de teste {0}
+Try test build {0}?	Experimentar a versão de teste {0}?
+A test build has changes still being tried out, so something may be wrong that the release gets right. Saves and settings stay, and Update now goes back to the release at any time.	Uma versão de teste tem mudanças ainda em teste, então algo que funciona na versão oficial pode dar errado. Os dados salvos e as configurações são mantidos, e Atualizar agora volta à versão oficial a qualquer momento.
+Try it	Experimentar
+test build	versão de teste
+Updating Gran Turismo 5	Atualizando Gran Turismo 5
+Starting the update	Iniciando a atualização
+Getting the new version	Obtendo a nova versão
+Getting the build ready	Preparando a compilação
+Translating the game's code again (about 10 minutes)	Traduzindo o código do jogo de novo (cerca de 10 minutos)
+Building the game	Compilando o jogo
+{0:N0} of {1:N0} steps	{0:N0} de {1:N0} etapas
+Finishing	Finalizando
+Adding {0}	Adicionando {0}
+Preparing shaders	Preparando shaders
+{0:N0} of {1:N0}	{0:N0} de {1:N0}
+Preparing shaders {0:N0} of {1:N0}	Preparando shaders {0:N0} de {1:N0}
+PLAY NOW	JOGAR AGORA
+Updated to {0}	Atualizado para {0}
+Update finished	Atualização concluída
+Already up to date	Já está atualizado
+Opening the launcher...	Abrindo o launcher...
+The update stopped	A atualização parou
+Close the game, then update again.	Feche o jogo e atualize de novo.
+Couldn't connect. Check the internet connection and try again.	Não foi possível conectar. Verifique a conexão com a internet e tente de novo.
+It stopped before the end. Run Update now again to carry on.	Parou antes do fim. Use Atualizar agora de novo para continuar.
+The full text is under Details.	O texto completo está em Detalhes.
+Details	Detalhes
+Hide details	Ocultar detalhes
+Open the launcher	Abrir o launcher
+Stop the update?\n\nRun Update now again later to finish it.	Parar a atualização?\n\nUse Atualizar agora de novo mais tarde para concluí-la.
+Open the logs folder	Abrir a pasta de logs
+Save logs for a report	Salvar logs para um relato
+Saved to your desktop: {0}. Attach them to your report.	Salvos na sua área de trabalho: {0}. Anexe-os ao seu relato.
+No logs yet: start the game once first.	Ainda não há logs: inicie o jogo uma vez primeiro.
+Report a problem	Relatar um problema
+Clear the shader cache	Limpar o cache de shaders
+Install a game update or DLC (.pkg)	Instalar atualização do jogo ou DLC (.pkg)
+Installing game updates and DLC	Instalando atualizações do jogo e DLC
+Installed.	Instalado.
+Installed. The game is now built for this update (about 20 minutes).	Instalado. Agora o jogo é compilado para esta atualização (cerca de 20 minutos).
+Installed. To play the update, run setup.bat in the install folder once (about an hour).	Instalado. Para jogar com a atualização, execute o setup.bat na pasta de instalação uma vez (cerca de uma hora).
+Building the game for the update	Compilando o jogo para a atualização
+The game is built for the update. Press Play.	O jogo foi compilado para a atualização. Clique em Jogar.
+Building for the update didn't finish. Run setup.bat in the install folder to carry on.	A compilação para a atualização não terminou. Execute o setup.bat na pasta de instalação para continuar.
+Installed. Each DLC also needs its licence key (README, DLC).	Instalado. Cada DLC também precisa da sua chave de licença (README, DLC).
+The packages weren't all installed.	Nem todos os pacotes foram instalados.
+This install is missing a part it needs to unpack packages. Press Update now on the Updates page, then try again.	Falta nesta instalação uma parte necessária para descompactar pacotes. Clique em Atualizar agora na página Atualizações e tente de novo.
+Those files aren't PS3 game packages.	Esses arquivos não são pacotes de jogo do PS3.
+Some packages weren't installed. The log says which.	Alguns pacotes não foram instalados. O log diz quais.
+Updates install only in order, and some before these are missing (Details says which). Pick every update from 1.05 on, or use Help > Game version and DLC, which downloads them for you.	As atualizações só são instaladas em ordem, e faltam algumas anteriores a estas (Detalhes diz quais). Escolha todas as atualizações a partir da 1.05, ou use Ajuda > Versão do jogo e DLC, que as baixa para você.
+Game version and DLC	Versão do jogo e DLC
+Changing the game version	Mudando a versão do jogo
+Game version	Versão do jogo
+Your game: {0} ({1}), version {2}	Seu jogo: {0} ({1}), versão {2}
+The game's version couldn't be read (is the game installed?).	Não foi possível ler a versão do jogo (o jogo está instalado?).
+Your game: {0} ({1}), with a game update whose version can't be read	Seu jogo: {0} ({1}), com uma atualização cuja versão não pode ser lida
+Change to	Mudar para
+{0} (the disc)	{0} (a do disco)
+{0} (the one the Master Mod needs)	{0} (a que o Master Mod requer)
+{0} (the newest)	{0} (a mais recente)
+This is the version installed now.	Esta é a versão instalada agora.
+A game mod is installed: remove it first (Help > GT5 Master Mod > Remove it), then change the version.	Há um mod do jogo instalado: remova-o primeiro (Ajuda > GT5 Master Mod > Remover), depois mude a versão.
+The updates' data is removed and the game is built again for the disc's version (about 20 minutes).	Os dados das atualizações são removidos e o jogo é compilado de novo para a versão do disco (cerca de 20 minutos).
+Downloads {0} MB of official updates from Sony and installs them, then builds the game for that version (about 20 minutes once they're downloaded).	Baixa {0} MB de atualizações oficiais da Sony e as instala, depois compila o jogo para essa versão (cerca de 20 minutos após o download).
+The updates it needs are already downloaded: installs them, then builds the game for that version (about 20 minutes).	As atualizações necessárias já foram baixadas: instala-as e depois compila o jogo para essa versão (cerca de 20 minutos).
+Going back installs the updates from 1.05 on again.	Para voltar, as atualizações a partir da 1.05 são instaladas de novo.
+Updates come straight from Sony's servers, the same ones a PS3 gets, and each is checked against Sony's list before it's used. Your saves aren't touched.	As atualizações vêm direto dos servidores da Sony, as mesmas que um PS3 recebe, e cada uma é conferida com a lista da Sony antes de ser usada. Seus dados salvos não são alterados.
+DLC	DLC
+DLC is bought content, so it can't be downloaded here: install the packages you have. Each also needs its licence key (README, DLC).	DLC é conteúdo comprado, então não pode ser baixado aqui: instale os pacotes que você tem. Cada um também precisa da sua chave de licença (README, DLC).
+Install DLC (.pkg)...	Instalar DLC (.pkg)...
+Change	Mudar
+The game is at the version you chose.	O jogo está na versão que você escolheu.
+The version wasn't changed; the game is as it was. The log says why.	A versão não foi mudada; o jogo está como estava. O log diz o motivo.
+There isn't enough free disk space for the updates (the log says how much is needed).	Não há espaço livre suficiente no disco para as atualizações (o log diz quanto é preciso).
+Downloading from Sony didn't work. Try again later: what's downloaded is kept.	O download da Sony não funcionou. Tente de novo mais tarde: o que já foi baixado é mantido.
+Install a game mod (.zip)	Instalar um mod do jogo (.zip)
+Remove the game mod	Remover o mod do jogo
+Installing the game mod	Instalando o mod do jogo
+Removing the game mod	Removendo o mod do jogo
+Installed. The first start after this can take a while.	Instalado. A primeira inicialização depois disso pode demorar um pouco.
+The mod wasn't installed. Nothing was changed.	O mod não foi instalado. Nada foi alterado.
+Removed. The game's own files are back.	Removido. Os arquivos originais do jogo estão de volta.
+The mod wasn't removed.	O mod não foi removido.
+This mod doesn't fit the game installed here. The Master Mod needs game update 2.11 exactly, and the zip made for your game's region.	Este mod não serve para o jogo instalado aqui. O Master Mod requer exatamente a atualização 2.11 do jogo e o zip feito para a região do seu jogo.
+Install the game update the mod needs first (the button above).	Instale primeiro a atualização do jogo que o mod requer (o botão acima).
+That zip isn't a mod this can install.	Esse zip não é um mod que possa ser instalado aqui.
+Remove the game mod?	Remover o mod do jogo?
+The game's own files come back. A save made with the mod may not load without it.	Os arquivos originais do jogo voltam. Dados salvos com o mod podem não carregar sem ele.
+GT5 Master Mod	GT5 Master Mod
+Nenkai's and ddm's mod for update 2.11: restored debug features and PS2 tracks, new dealerships, Arcade's Master difficulty, custom events and more. It comes straight from the mod's own site, gt5mm.gt-mod.site.	Mod de Nenkai e ddm para a atualização 2.11: recursos de depuração e pistas do PS2 restaurados, novas concessionárias, a dificuldade Master do Arcade, eventos personalizados e mais. Vem direto do site do próprio mod, gt5mm.gt-mod.site.
+Installed: Master Mod {0}	Instalado: Master Mod {0}
+Installed: {0}	Instalado: {0}
+Not installed	Não instalado
+Newest on the mod's site: {0}	Mais recente no site do mod: {0}
+The mod's site couldn't be reached just now.	Não foi possível acessar o site do mod agora.
+Takes the game to update 2.11 first (the version the mod needs; downloads {0} MB from Sony), then downloads the Master Mod for your release (about 400 MB) and installs it, then builds the game for 2.11 (about 20 minutes).	Primeiro leva o jogo à atualização 2.11 (a versão que o mod requer; baixa {0} MB da Sony), depois baixa o Master Mod para a sua edição do jogo (cerca de 400 MB) e o instala, e então compila o jogo para a 2.11 (cerca de 20 minutos).
+Takes the game to update 2.11 first (the version the mod needs; its updates are already downloaded), then downloads the Master Mod for your release (about 400 MB) and installs it, then builds the game for 2.11 (about 20 minutes).	Primeiro leva o jogo à atualização 2.11 (a versão que o mod requer; as atualizações dela já foram baixadas), depois baixa o Master Mod para a sua edição do jogo (cerca de 400 MB) e o instala, e então compila o jogo para a 2.11 (cerca de 20 minutos).
+Downloads the Master Mod {0} made for your release (about 400 MB) and installs it. The first start afterwards takes longer.	Baixa o Master Mod {0} feito para a sua edição do jogo (cerca de 400 MB) e o instala. A primeira inicialização depois disso demora mais.
+Downloads the Master Mod {0} and puts it in place of the one installed. Your saves stay.	Baixa o Master Mod {0} e o coloca no lugar do que está instalado. Seus dados salvos são mantidos.
+You have the newest version.	Você tem a versão mais recente.
+Try again later. A zip you downloaded yourself from the mod's site installs with From a zip.	Tente de novo mais tarde. Um zip que você mesmo baixou do site do mod pode ser instalado com De um zip.
+A save made with the mod may not load without it: keep a copy of your save from before (the GT5\\gamedata folder).	Dados salvos com o mod podem não carregar sem ele: guarde uma cópia dos seus dados salvos de antes (a pasta GT5\\gamedata).
+Install it	Instalar
+Update to {0}	Atualizar para {0}
+Remove it	Remover
+From a zip...	De um zip...
+Installing the Master Mod	Instalando o Master Mod
+The Master Mod wasn't installed. The log says why.	O Master Mod não foi instalado. O log diz o motivo.
+The mod's site couldn't be reached. Try again later: what's downloaded is kept.	Não foi possível acessar o site do mod. Tente de novo mais tarde: o que já foi baixado é mantido.
+The game isn't at update 2.11, which the Master Mod needs.	O jogo não está na atualização 2.11, que o Master Mod requer.
+Join the game's data?	Juntar os dados do jogo?
+The game's data was copied in pieces, as happens with some USB drives. The game needs it in one piece: joining takes a few minutes and about 12 GB of free space.	Os dados do jogo foram copiados em partes, como acontece com alguns drives USB. O jogo precisa deles em uma só parte: juntar leva alguns minutos e cerca de 12 GB de espaço livre.
+Joining the game's data	Juntando os dados do jogo
+The game's data is in one piece.	Os dados do jogo estão em uma só parte.
+The game's data wasn't joined, so the game can't start yet.	Os dados do jogo não foram juntados, então o jogo ainda não pode iniciar.
+Add it	Adicionar
+Not now	Agora não
+Keep it	Manter
+One thing at a time: wait until this one finishes.	Uma coisa de cada vez: espere esta terminar.
+Starting	Iniciando
+Downloading	Baixando
+Unpacking	Descompactando
+Getting ready	Preparando
+Building	Compilando
+Installing	Instalando
+Copying	Copiando
+Joining	Juntando
+Removing	Removendo
+Working	Processando
+Stopping	Parando
+Done.	Concluído.
+Didn't finish.	Não terminou.
+Stopped.	Parado.
+You can try again any time.	Você pode tentar de novo quando quiser.
+Cancel	Cancelar
+Open the log	Abrir o log
+This isn't finished yet. Stop it and close the launcher?	Isto ainda não terminou. Parar e fechar o launcher?
+Stop and close	Parar e fechar
+Keep going	Continuar
+The download didn't finish. Check the internet connection and try again.	O download não terminou. Verifique a conexão com a internet e tente de novo.
+The game is running. Close it, then try again.	O jogo está em execução. Feche-o e tente de novo.
+This needs the newest version first: update on the Updates page.	Isto requer a versão mais recente primeiro: atualize na página Atualizações.
+The game isn't built yet: finish the setup first.	O jogo ainda não foi compilado: conclua a instalação primeiro.
+The game's build tools weren't found. Running the installer again sets them up.	As ferramentas de compilação do jogo não foram encontradas. Executar o instalador de novo as configura.
+There isn't enough free disk space. Free some, then try again.	Não há espaço livre suficiente no disco. Libere um pouco e tente de novo.
+DLSS needs an NVIDIA graphics card, and none was found in this PC.	O DLSS requer uma placa de vídeo NVIDIA, e nenhuma foi encontrada neste PC.
+The build stopped before the end. The log says why: attach it if you report this.	A compilação parou antes do fim. O log diz o motivo: anexe-o se for relatar isso.
+It stopped before the end. The log says why.	Parou antes do fim. O log diz o motivo.
+It couldn't be started. The log says why.	Não foi possível iniciar. O log diz o motivo.
+Delete the shader cache ({0} files, {1:0} MB)?\n\nThe game makes them again as you play, with some stutter at first. Saves and settings stay.	Excluir o cache de shaders ({0} arquivos, {1:0} MB)?\n\nO jogo os cria de novo enquanto você joga, com algumas travadas no início. Os dados salvos e as configurações são mantidos.
+The shader cache is already empty.	O cache de shaders já está vazio.
+Shader cache cleared. The game compiles its shaders again as you play.	Cache de shaders limpo. O jogo compila os shaders de novo enquanto você joga.
+Some files couldn't be deleted: close the game and try again.	Alguns arquivos não puderam ser excluídos: feche o jogo e tente de novo.
+The game is running: close it first.	O jogo está em execução: feche-o primeiro.
+Read the FAQ	Ler o FAQ
+Changelog	Lista de mudanças
+Discord	Discord
+An unofficial PC port of Gran Turismo 5 made by static recompilation. It needs your own copy of the game; nothing from the game is distributed.	Uma versão não oficial de Gran Turismo 5 para PC, feita por recompilação estática. Requer a sua própria cópia do jogo; nada do jogo é distribuído.
+Free camera	Câmera livre
+Race or replay: WASD and mouse, or the sticks.	Corrida ou replay: WASD e mouse, ou os analógicos.
+Free camera key	Tecla da câmera livre
+10° narrower	10° mais estreito
+5° narrower	5° mais estreito
+5° wider	5° mais amplo
+10° wider	10° mais amplo
+15° wider	15° mais amplo
+20° wider	20° mais amplo
+25° wider	25° mais amplo
+30° wider	30° mais amplo
+40° wider	40° mais amplo
+Outside views: field of view	Câmeras externas: campo de visão
+Bumper, roof and chase views. The cockpit view has its own row.	Câmeras do para-choque, do teto e de perseguição. A visão do cockpit tem a sua própria linha.
+200 % (more detail)	200 % (mais detalhes)
+50 % (faster)	50 % (mais rápido)
+Car detail	Detalhe dos carros
+How far away cars switch to simpler models. Lower: simpler cars sooner, less work for the processor.	A que distância os carros mudam para modelos mais simples. Menor: carros simples mais cedo, menos trabalho para o processador.
+Cockpit view: head movement	Visão do cockpit: movimento da cabeça
+Cockpit view: keep the horizon level	Visão do cockpit: manter o horizonte nivelado
+The view turns with the car but never tilts sideways.	A visão gira com o carro, mas nunca se inclina para os lados.
+Cockpit view: look into turns	Visão do cockpit: olhar para as curvas
+The view turns toward the steering, this far at full lock.	A visão vira para o lado em que você esterça, até este ângulo com a direção toda virada.
+Performance	Desempenho
+About	Sobre
+Up and Down pick a page; Right, Enter or Cross goes into it.	Cima e Baixo escolhem uma página; Direita, Enter ou X entra nela.
+Enter or Cross on a row, then press the key you want (Esc cancels). Insert or Square adds a second key; Delete or Triangle clears the row.	Enter ou X em uma linha e depois pressione a tecla desejada (Esc cancela). Insert ou Quadrado adiciona uma segunda tecla; Delete ou Triângulo limpa a linha.
+Enter or Cross on a row, then press the wheel's button or push the pedal down (Esc cancels). Insert or Square: none (a pedal: reversed). Delete or Triangle: as the wheel has it.	Enter ou X em uma linha e depois pressione o botão do volante ou pise no pedal (Esc cancela). Insert ou Quadrado: nenhum (em um pedal: invertido). Delete ou Triângulo: padrão do volante.
+Opens the page in your web browser.	Abre a página no seu navegador.
+The game's log files. Add them when you report a problem.	Os arquivos de log do jogo. Anexe-os quando relatar um problema.
+Not in this version yet.	Ainda não disponível nesta versão.
+A change applies after the game restarts.	As mudanças valem depois que o jogo reiniciar.
+pick DLAA or a DLSS mode above first	escolha DLAA ou um modo DLSS acima primeiro
+only for "DLSS: custom scale" above	só para "DLSS: escala personalizada" acima
+turn frame generation on first	ative a geração de quadros primeiro
+2x with this generator	2x com este gerador
+only in window mode	só no modo janela
+turn "Steer with the mouse" on first	ative "Dirigir com o mouse" primeiro
+the steering wheel is switched off above	o volante está desativado acima
+not used while the mouse steers	não é usado enquanto o mouse dirige
+add NVIDIA DLSS or AMD FSR in the launcher first	adicione NVIDIA DLSS ou AMD FSR no launcher primeiro
+not in this version yet	ainda não disponível nesta versão
+restart the game to apply	reinicie o jogo para aplicar
+applies after a restart	vale após reiniciar
+(not set)	(não definido)
+Change...	Mudar...
+Game %.0f fps	Jogo %.0f fps
+Shown %.0f	Exibidos %.0f
+Drawn %.0f	Desenhados %.0f
+Made %.0f	Gerados %.0f
+CPU %.1f cores busy	CPU %.1f núcleos ocupados
+GPU %.1f ms a frame	GPU %.1f ms por quadro
+Frame %d x %d	Quadro %d x %d
+Screen %d Hz	Tela %d Hz
+%d draws	%d desenhos
+No numbers from the game yet.	Ainda não há números do jogo.
+game frames a second	quadros do jogo por segundo
+, 	, 
+Restart the game to apply:	Reinicie o jogo para aplicar:
+Graphics card	Placa de vídeo
+Version history	Histórico de versões
+Quit the game	Sair do jogo
+Discord: mormonftp	Discord: mormonftp
+The menu is drawn with	O menu é desenhado com
+The rows are GT5's own pad buttons: change a button's job in the game's options and its key follows. Left View, Right View and Flash Lights have no button at first: give them one in the game, then a key here.	As linhas são os próprios botões do controle do GT5: mude a função de um botão nas opções do jogo e a tecla acompanha. Left View, Right View e Flash Lights não têm botão no início: atribua um a eles no jogo e depois uma tecla aqui.
+Pedals from	Pedais de
+Buttons from	Botões de
+Only for pedals or wheel buttons that plug in with their own USB cable. Enter or Cross: the next device found. Delete or Triangle: the wheel's own. Then set the pedals and buttons below.	Só para pedais ou botões de volante conectados com o próprio cabo USB. Enter ou X: o próximo dispositivo encontrado. Delete ou Triângulo: os do próprio volante. Depois configure os pedais e os botões abaixo.
+The wheel	O volante
+%s (not connected)	%s (não conectado)
+Wheel buttons and pedals	Botões e pedais do volante
+Reading:	Lendo:
+a steering wheel	um volante
+No steering wheel found, so a button can't be picked by pressing it. Plug the wheel in before starting the game.	Nenhum volante encontrado, então não é possível escolher um botão pressionando-o. Conecte o volante antes de iniciar o jogo.
+Pedals:	Pedais:
+ (not connected)	 (não conectado)
+Buttons:	Botões:
+Changes here apply after a restart.	As mudanças aqui valem após reiniciar.
+Press a button on the wheel...	Pressione um botão no volante...
+As the wheel has it	Padrão do volante
+Axis	Eixo
+, reversed	, invertido
+Button %d	Botão %d
+Pedals	Pedais
+Push the pedal down...	Pise no pedal...
+Buttons	Botões
+%s  close	%s  fechar
+Up / Down  move	Cima / Baixo  mover
+Left / Right  change	Esquerda / Direita  mudar
+Enter or Cross  choose	Enter ou X  escolher
+Esc or Circle  back	Esc ou Círculo  voltar
+L1 / R1 or Page Up / Down  page	L1 / R1 ou Page Up / Down  página
+Yes	Sim
+No	Não
+Quit the game?	Sair do jogo?
+Xbox button	Botão Xbox
+%s / %s: settings	%s / %s: configurações
+%s: settings	%s: configurações
+Settings couldn't be saved	Não foi possível salvar as configurações
+Saved	Salvo
+Settings	Configurações
+Free camera: in a race or a replay	Câmera livre: em uma corrida ou replay
+(nothing by default: Left View?)	(nada por padrão: Left View?)
+(nothing by default: Right View?)	(nada por padrão: Right View?)
+R1 (right paddle: shift up)	R1 (borboleta direita: subir marcha)
+L1 (left paddle: shift down)	L1 (borboleta esquerda: reduzir marcha)
+Shifter: 1st gear	Câmbio: 1ª marcha
+Shifter: 2nd gear	Câmbio: 2ª marcha
+Shifter: 3rd gear	Câmbio: 3ª marcha
+Shifter: 4th gear	Câmbio: 4ª marcha
+Shifter: 5th gear	Câmbio: 5ª marcha
+Shifter: 6th gear	Câmbio: 6ª marcha
+Shifter: reverse	Câmbio: ré
++ button	Botão +
+- button	Botão -
+Dial, clockwise	Seletor, sentido horário
+Dial, anticlockwise	Seletor, sentido anti-horário
+Throttle on a button	Acelerador em um botão
+Brake on a button	Freio em um botão
+Clutch on a button	Embreagem em um botão
+Throttle	Acelerador
+Clutch	Embreagem
+1080p (sharper)	1080p (mais nítido)
+720p (faster on slow graphics)	720p (mais rápido em placas fracas)
+K (best picture)	K (melhor imagem)
+M (faster)	M (mais rápido)
+J (less ghosting, more flicker)	J (menos rastro, mais cintilação)
+L (for Ultra Performance)	L (para Ultra Desempenho)
+1 frame in 2	1 quadro a cada 2
+1 frame in 3 (laptops)	1 quadro a cada 3 (notebooks)
+1 frame in 4 (weakest PCs)	1 quadro a cada 4 (PCs mais fracos)
+Sleep (recommended)	Repouso (recomendado)
+Spin (busy-wait)	Laço (espera ativa)
+Automatic (CPUs with 12 threads or fewer)	Automático (CPUs com até 12 threads)
+Always	Sempre
+Never	Nunca
+Select + Start, held	Select + Start, segurados
+L3 + R3 (both sticks pressed)	L3 + R3 (os dois analógicos apertados)
+None (keyboard only)	Nenhum (só teclado)
+30 cm back	30 cm para trás
+20 cm back	20 cm para trás
+10 cm back	10 cm para trás
+5 cm back	5 cm para trás
+5 cm forward	5 cm para frente
+10 cm forward	10 cm para frente
+20 cm forward	20 cm para frente
+30 cm forward	30 cm para frente
+10 cm lower	10 cm mais baixo
+5 cm lower	5 cm mais baixo
+5 cm higher	5 cm mais alto
+10 cm higher	10 cm mais alto
+ja	ja
+zh-t	zh-t
+zh-s	zh-s
+Same as the launcher	Igual ao launcher
+zh	zh
+Small	Pequeno
+Large	Grande
+Very large (TV)	Muito grande (TV)
+PS3 video mode	Modo de vídeo do PS3
+DLSS model	Modelo do DLSS
+DLSS custom scale	Escala personalizada do DLSS
+Extra frames for a smoother picture.	Quadros extras para uma imagem mais suave.
+Auto picks the best one available.	Automático escolhe o melhor disponível.
+3x and 4x: built-in generator only.	3x e 4x: só com o gerador integrado.
+F11 switches full screen.	F11 alterna a tela cheia.
+Save textures (for texture packs)	Salvar texturas (para pacotes de texturas)
+For making texture packs.	Para criar pacotes de texturas.
+Show the frame rate on screen	Mostrar a taxa de quadros na tela
+Watch mode by itself	Modo espectador automático
+For slow PCs: draws fewer frames when it can't keep up.	Para PCs lentos: desenha menos quadros quando não consegue acompanhar.
+Watch mode draws	Modo espectador desenha
+Extra SPU threads	Threads de SPU extras
+More can help on CPUs with many cores.	Mais threads podem ajudar em CPUs com muitos núcleos.
+Threads waiting for work	Threads à espera de trabalho
+Short naps in wait loops	Pausas curtas nos laços de espera
+Set it to what your wheel is set to.	Use o mesmo valor configurado no seu volante.
+Invert force feedback	Inverter force feedback
+Wheel pedals	Pedais do volante
+Throttle from	Acelerador de
+Brake from	Freio de
+Clutch from	Embreagem de
+Menu key	Tecla do menu
+Menu buttons on a controller	Botões do menu no controle
+Cockpit view: field of view	Visão do cockpit: campo de visão
+Cockpit view: seat forward / back	Visão do cockpit: banco para frente / trás
+Cockpit view: seat height	Visão do cockpit: altura do banco
+Menu language	Idioma do menu
+Menu size	Tamanho do menu

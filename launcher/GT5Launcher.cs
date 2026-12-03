@@ -836,7 +836,88 @@ namespace Gt5Launcher
         {
             string[] v;
             if (!S.TryGetValue(key, out v)) return key;
-            return Zh && v.Length > 1 && v[1].Length > 0 ? v[1] : v[0];
+            return Zh && v.Length > 1 && v[1].Length > 0 ? v[1] : Tr(v[0]);
+        }
+
+        // Further languages: GT5\lang\<code>.txt ("English<TAB>translation", \n = new line), shared with the
+        // in-game menu and built into this exe (build-launcher.ps1). A text with no translation shows in English.
+        public static readonly string[][] More = {
+            new[] { "es", "Español" }, new[] { "pt-br", "Português (Brasil)" }, new[] { "fr", "Français" },
+            new[] { "it", "Italiano" }, new[] { "de", "Deutsch" } };
+        public static string Lang = "en";              // the language in use: en, zh or one of More
+        static Dictionary<string, string> tr;
+
+        // GT5_LAUNCHER_LANG: "" = Windows' display language when the launcher has it, else English.
+        public static void SetLang(string v)
+        {
+            v = (v ?? "").Trim().ToLowerInvariant();
+            if (v == "") v = WindowsLang();
+            Zh = v == "zh";
+            Lang = Zh ? "zh" : "en";
+            tr = null;
+            if (Zh || v == "en") return;
+            var t = Load(v);
+            if (t != null && t.Count > 0) { tr = t; Lang = v; }
+        }
+        public static string WindowsLang()
+        {
+            string two = "";
+            try { two = System.Globalization.CultureInfo.CurrentUICulture.TwoLetterISOLanguageName.ToLowerInvariant(); } catch { }
+            if (two == "zh") return "zh";
+            if (two == "pt") two = "pt-br";
+            return Has(two) ? two : "en";
+        }
+        public static bool Has(string code)
+        {
+            try { using (var st = typeof(T).Assembly.GetManifestResourceStream("lang." + code + ".txt")) return st != null; }
+            catch { return false; }
+        }
+        static Dictionary<string, string> Load(string code)
+        {
+            try
+            {
+                using (var st = typeof(T).Assembly.GetManifestResourceStream("lang." + code + ".txt"))
+                {
+                    if (st == null) return null;
+                    var d = new Dictionary<string, string>();
+                    using (var r = new StreamReader(st, new UTF8Encoding(false)))
+                    {
+                        string line;
+                        while ((line = r.ReadLine()) != null)
+                        {
+                            int tab = line.IndexOf('\t');
+                            if (line.Length == 0 || line[0] == '#' || tab <= 0) continue;
+                            string t = Unesc(line.Substring(tab + 1));   // spaces at the ends are meant (", ")
+                            if (t.Trim().Length > 0) d[Unesc(line.Substring(0, tab))] = t;
+                        }
+                    }
+                    return d;
+                }
+            }
+            catch { return null; }
+        }
+        static string Unesc(string s)
+        {
+            if (s.IndexOf('\\') < 0) return s;
+            var b = new StringBuilder(s.Length);
+            for (int i = 0; i < s.Length; i++)
+            {
+                if (s[i] == '\\' && i + 1 < s.Length)
+                {
+                    char e = s[++i];
+                    if (e == 'n') b.Append('\n'); else if (e == 't') b.Append('\t'); else if (e == '\\') b.Append('\\'); else b.Append('\\').Append(e);
+                }
+                else b.Append(s[i]);
+            }
+            return b.ToString();
+        }
+        // An English text in the language in use (the text itself when there's no translation).
+        public static string Tr(string en)
+        {
+            if (tr == null || string.IsNullOrEmpty(en)) return en;
+            string t;
+            if (!tr.TryGetValue(en.Replace("\r\n", "\n"), out t)) return en;
+            return en.Contains("\r\n") ? t.Replace("\n", "\r\n") : t;
         }
     }
 
@@ -1525,7 +1606,7 @@ namespace Gt5Launcher
             P = new Paths(root);
             relaunch = launcher;
             updArgs = args;
-            try { T.Zh = new Settings(P.Settings).Get("GT5_LAUNCHER_LANG") == "zh"; } catch { }
+            try { T.SetLang(new Settings(P.Settings).Get("GT5_LAUNCHER_LANG")); } catch { }
             step = T.Get("uw.start");
             Text = T.Get("uw.title");
             ClientSize = new Size(960, 540);
@@ -2944,7 +3025,7 @@ namespace Gt5Launcher
                 S.Set("GT5_LAUNCHER_REV", "23");
                 if (!S.Fresh) { try { S.Save(); } catch { } }
             }
-            T.Zh = S.Get("GT5_LAUNCHER_LANG") == "zh";
+            T.SetLang(S.Get("GT5_LAUNCHER_LANG"));
             Text = "Gran Turismo 5 — PC";
             BackColor = Look.Bg; ForeColor = Look.Text;
             // A window like any other: its border sizes it, it maximises, and it opens where it was left. The
@@ -3027,8 +3108,9 @@ namespace Gt5Launcher
         {
             if (S == null || !S.ChangedOnDisk() || !S.Reload()) return;
             Normalize();
-            bool zh = S.Get("GT5_LAUNCHER_LANG") == "zh";
-            if (zh != T.Zh) { T.Zh = zh; string pg = page; Build(); ShowPage(pg); return; }
+            string was = T.Lang;
+            T.SetLang(S.Get("GT5_LAUNCHER_LANG"));
+            if (T.Lang != was) { string pg = page; Build(); ShowPage(pg); return; }
             RefreshControls();
         }
 
@@ -3406,7 +3488,7 @@ namespace Gt5Launcher
                 S.Set(key, ch.Value); SaveQuiet();
                 if (key == "GT5_LAUNCHER_LANG")   // the launcher's own language: redraw everything in it
                 {
-                    BeginInvoke((MethodInvoker)delegate { T.Zh = S.Get(key) == "zh"; string pg = page; Build(); ShowPage(pg); if (latestTag != "") CheckForUpdates(false); });
+                    BeginInvoke((MethodInvoker)delegate { T.SetLang(S.Get(key)); string pg = page; Build(); ShowPage(pg); if (latestTag != "") CheckForUpdates(false); });
                     return;
                 }
                 // Rows that depend on this one appear or go, other lists follow (Frame generation sets the multiplier).
@@ -3824,7 +3906,7 @@ namespace Gt5Launcher
             if (catcher == null) { catcher = new KeyCatcher(this); Application.AddMessageFilter(catcher); }
             y = AddHeading(p, T.Get("kb.title"), y);
             y = AddHelp(p, T.Get("kb.help"), y - 4, 0);
-            var reset = new FlatButton(T.Get("kb.reset"), Look.Panel, Look.NavHot) { Size = new Size(170, 30), Location = new Point(0, y) };
+            var reset = new FlatButton(T.Get("kb.reset"), Look.Panel, Look.NavHot) { Size = new Size(240, 30), Location = new Point(0, y) };
             reset.Click += delegate { keyWait = null; keyMap = KeyBinds.Defaults(); SaveKeys(); };
             p.Controls.Add(reset);
             y += 42;
@@ -3833,9 +3915,9 @@ namespace Gt5Launcher
                 if (b == "lstick_up") { y = AddHelp(p, T.Get("kb.stick"), y + 6, 0) - 4; }
                 string btn = b;
                 var action = new Label { Text = T.Get("kb.a." + b), AutoSize = false, Size = new Size(250, 26), Location = new Point(0, y + 2), ForeColor = Look.Text, TextAlign = ContentAlignment.MiddleLeft, Cursor = Cursors.Hand };
-                var pad = new Label { Text = T.Get("kb.b." + b), AutoSize = false, Size = new Size(150, 26), Location = new Point(255, y + 2), ForeColor = Look.Dim, TextAlign = ContentAlignment.MiddleLeft, Cursor = Cursors.Hand };
-                var key = new FlatButton("", Look.Panel, Look.NavHot) { Size = new Size(190, 28), Location = new Point(410, y + 1), TextAlign = ContentAlignment.MiddleLeft };
-                var clear = new FlatButton("×", Look.Panel, Look.NavHot) { Size = new Size(30, 28), Location = new Point(604, y + 1) };
+                var pad = new Label { Text = T.Get("kb.b." + b), AutoSize = false, Size = new Size(195, 26), Location = new Point(255, y + 2), ForeColor = Look.Dim, TextAlign = ContentAlignment.MiddleLeft, Cursor = Cursors.Hand };
+                var key = new FlatButton("", Look.Panel, Look.NavHot) { Size = new Size(190, 28), Location = new Point(455, y + 1), TextAlign = ContentAlignment.MiddleLeft };
+                var clear = new FlatButton("×", Look.Panel, Look.NavHot) { Size = new Size(30, 28), Location = new Point(649, y + 1) };
                 MouseEventHandler start = delegate(object s, MouseEventArgs e)
                 {
                     if (e.Button != MouseButtons.Left && e.Button != MouseButtons.Right) return;
@@ -3932,7 +4014,9 @@ namespace Gt5Launcher
                 p.Controls.Add(c); y += 30;
             }
             y = AddHeading(p, T.Get("launcher"), y + 10);
-            y = AddCombo(p, "ui", null, "GT5_LAUNCHER_LANG", new[] { new Choice("", "English"), new Choice("zh", "中文（简体）") }, y);
+            var uiLangs = new List<Choice> { new Choice("", T.Get("lang.system")), new Choice("en", "English"), new Choice("zh", "中文（简体）") };
+            foreach (var l in T.More) if (T.Has(l[0])) uiLangs.Add(new Choice(l[0], l[1]));
+            y = AddCombo(p, "ui", null, "GT5_LAUNCHER_LANG", uiLangs.ToArray(), y);
             y = AddCheck(p, "hide", null, "GT5_LAUNCHER_HIDE", "1", y);
             y = AddCheck(p, "autocheck", null, "GT5_LAUNCHER_AUTOCHECK", "1", y);
             return p;

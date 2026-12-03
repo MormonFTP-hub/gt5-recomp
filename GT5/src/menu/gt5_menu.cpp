@@ -169,7 +169,7 @@ void refresh_settings()
     s.user_scale = (sc >= 50 && sc <= 300) ? (float)sc / 100.0f : 1.0f;
     gt5_setting_str("GT5_MENU_LANG", b, sizeof b);
     if (!b[0]) gt5_setting_str("GT5_LAUNCHER_LANG", b, sizeof b);
-    ui.zh = !_stricmp(b, "zh");
+    ui_set_lang(b);
 }
 
 // ---- fonts -------------------------------------------------------------------------------------------

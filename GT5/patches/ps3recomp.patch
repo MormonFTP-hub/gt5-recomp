@@ -49620,9 +49620,10 @@ new file mode 100644
 +#endif /* GT5_MENU_H */
 diff --git a/runtime/settings/gt5_settings_table.h b/runtime/settings/gt5_settings_table.h
 new file mode 100644
+index 0000000..081738e
 --- /dev/null
 +++ b/runtime/settings/gt5_settings_table.h
-@@ -0,0 +1,588 @@
+@@ -0,0 +1,559 @@
 +/*
 + * gt5_settings_table.h - every setting of the GT5 PC port, in the order the in-game menu shows them.
 + * Included once, by gt5_settings.c. UTF-8.
@@ -49652,19 +49653,11 @@ new file mode 100644
 +    { "2880", "5K", NULL, 0 },
 +};
 +static const gt5_choice k_ch_video_mode[] = {      /* (launcher) res.1080, res.720 */
-+    { "1080", "1080p (sharper)", "1080p（更清
-\ No newline at end of file
-+晰）", 0 },
-+    { "720",  "720p (faster on slow graphics)", "720p（较�
-\ No newline at end of file
-+�显卡更流畅
-\ No newline at end of file
-+）", 0 },
++    { "1080", "1080p (sharper)", "1080p（更清晰）", 0 },
++    { "720",  "720p (faster on slow graphics)", "720p（较慢显卡更流畅）", 0 },
 +};
 +static const gt5_choice k_ch_aa[] = {
-+    { "",       "Off", "�
-\ No newline at end of file
-+�", 0 },
++    { "",       "Off", "关", 0 },
 +    { "fxaa",   "FXAA", NULL, GT5_CF_UNAVAILABLE },
 +    { "smaa",   "SMAA", NULL, GT5_CF_UNAVAILABLE },
 +    { "msaa4",  "MSAA 4x", NULL, GT5_CF_UNAVAILABLE },
@@ -49675,9 +49668,7 @@ new file mode 100644
 +    { "dlss_q", "DLSS: Quality", "DLSS：质量", GT5_CF_UNAVAILABLE },
 +    { "dlss_b", "DLSS: Balanced", "DLSS：平衡", GT5_CF_UNAVAILABLE },
 +    { "dlss_p", "DLSS: Performance", "DLSS：性能", GT5_CF_UNAVAILABLE },
-+    { "dlss_u", "DLSS: Ultra Performance", "DLSS：超
-\ No newline at end of file
-+级性能", GT5_CF_UNAVAILABLE },
++    { "dlss_u", "DLSS: Ultra Performance", "DLSS：超级性能", GT5_CF_UNAVAILABLE },
 +    { "dlss_c", "DLSS: custom scale", "DLSS：自定义比例", GT5_CF_UNAVAILABLE },
 +    { "dlaa",   "DLAA", NULL, GT5_CF_UNAVAILABLE },
 +};
@@ -49686,9 +49677,7 @@ new file mode 100644
 +    { "K", "K (best picture)", "K（画质最佳）", 0 },
 +    { "M", "M (faster)", "M（更快）", 0 },
 +    { "J", "J (less ghosting, more flicker)", "J（拖影更少，闪烁更多）", 0 },
-+    { "L", "L (for Ultra Performance)", "L（用于超
-\ No newline at end of file
-+级性能）", 0 },
++    { "L", "L (for Ultra Performance)", "L（用于超级性能）", 0 },
 +};
 +static const gt5_choice k_ch_shadows[] = {         /* the sun's shadow map: as the PS3 draws it, or at 2x / 4x with soft edges */
 +    { "standard", "Standard", "标准", 0 },
@@ -49700,13 +49689,9 @@ new file mode 100644
 +static const gt5_choice k_ch_shaders[] = {
 +#if GT5_SHADERS_BG_DEFAULT
 +    { "",     "On", "开", 0 },
-+    { "wait", "Off", "�
-\ No newline at end of file
-+�", 0 },
++    { "wait", "Off", "关", 0 },
 +#else
-+    { "",     "Off", "�
-\ No newline at end of file
-+�", 0 },
++    { "",     "Off", "关", 0 },
 +    { "bg",   "On", "开", 0 },
 +#endif
 +};
@@ -49716,25 +49701,19 @@ new file mode 100644
 +     * (rsx_fg_method_available), and gives the reason when not (gt5_setting_choice_note). */
 +    { "dlss", "NVIDIA DLSS", NULL, GT5_CF_UNAVAILABLE },
 +    { "fsr",  "AMD FSR 3", NULL, GT5_CF_UNAVAILABLE },
-+    { "2",    "Built-in", "内
-\ No newline at end of file
-+置", 0 },
++    { "2",    "Built-in", "内置", 0 },
 +};
 +static const gt5_choice k_ch_fg_mult[] = {
 +    { "2", "2x", NULL, 0 }, { "3", "3x", NULL, 0 }, { "4", "4x", NULL, 0 },
 +};
 +static const gt5_choice k_ch_vsync[] = {
 +    { "",  "On", "开", 0 },                           /* (launcher) on / off */
-+    { "0", "Off", "�
-\ No newline at end of file
-+�", 0 },
++    { "0", "Off", "关", 0 },
 +};
 +static const gt5_choice k_ch_window[] = {          /* (launcher) window.* */
 +    { "windowed",   "Window", "窗口模式", 0 },
 +    { "max",        "Maximized window", "最大化窗口", 0 },
-+    { "borderless", "Borderless full screen", "无边框�
-\ No newline at end of file
-+�屏", 0 },
++    { "borderless", "Borderless full screen", "无边框全屏", 0 },
 +};
 +static const gt5_choice k_ch_window_size[] = {     /* (launcher) size.* */
 +    { "",          "Default", "默认", 0 },
@@ -49774,9 +49753,7 @@ new file mode 100644
 +};
 +static const gt5_choice k_ch_spin[] = {
 +    { "",  "Sleep (recommended)", "休眠（推荐）", 0 },
-+    { "0", "Spin (busy-wait)", "自旋（忙等待
-\ No newline at end of file
-+）", 0 },
++    { "0", "Spin (busy-wait)", "自旋（忙等待）", 0 },
 +};
 +static const gt5_choice k_ch_nap[] = {
 +    { "",  "Automatic (CPUs with 12 threads or fewer)", "自动（12 线程及以下的 CPU）", 0 },
@@ -49812,12 +49789,8 @@ new file mode 100644
 +    { "20", "20%", NULL, 0 }, { "10", "10%", NULL, 0 }, { "0", "0%", NULL, 0 },
 +};
 +static const gt5_choice k_ch_mouse_center[] = {    /* (launcher) off, mcenter.* */
-+    { "",    "Off", "�
-\ No newline at end of file
-+�", 0 },
-+    { "50",  "Slowly", "�
-\ No newline at end of file
-+�", 0 },
++    { "",    "Off", "关", 0 },
++    { "50",  "Slowly", "慢", 0 },
 +    { "100", "Medium", "中", 0 },
 +    { "200", "Quickly", "快", 0 },
 +};
@@ -49825,9 +49798,7 @@ new file mode 100644
 +    { "",     "Select + Start, held", "同时按住 Select + Start", 0 },
 +    { "l3r3", "L3 + R3 (both sticks pressed)", "L3 + R3（同时按下两个摇杆）", 0 },
 +    { "guide", "Xbox button (PS button)", "Xbox 键（PS 键）", 0 },   /* [guide] one press; the game never sees it */
-+    { "off",  "None (keyboard only)", "无（仅
-\ No newline at end of file
-+键盘）", 0 },
++    { "off",  "None (keyboard only)", "无（仅键盘）", 0 },
 +};
 +
 +/* ---- Game ------------------------------------------------------------------------------------------ */
@@ -49860,10 +49831,12 @@ new file mode 100644
 +    { "sv", "Svenska", NULL, 0 }, { "da", "Dansk", NULL, 0 }, { "no", "Norsk", NULL, 0 }, { "ja", "日本語", NULL, 0 },
 +    { "ko", "한국어", NULL, 0 }, { "zh-t", "中文（繁體）", NULL, 0 }, { "zh-s", "中文（简体）", NULL, 0 },
 +};
-+static const gt5_choice k_ch_menu_lang[] = {
++static const gt5_choice k_ch_menu_lang[] = {        /* the translations: GT5/lang (gt5_lang_data.h) */
 +    { "",   "Same as the launcher", "与启动器相同", 0 },
 +    { "en", "English", NULL, 0 },
 +    { "zh", "中文（简体）", NULL, 0 },
++    { "es", "Español", NULL, 0 }, { "pt-br", "Português (Brasil)", NULL, 0 }, { "fr", "Français", NULL, 0 },
++    { "it", "Italiano", NULL, 0 }, { "de", "Deutsch", NULL, 0 },
 +};
 +static const gt5_choice k_ch_menu_scale[] = {      /* in the order Left / Right step through them; Normal is no value
 +                                                      (an earlier menu's "100" is read as Normal and rewritten so) */
@@ -49872,8 +49845,10 @@ new file mode 100644
 +    { "125", "Large", "大", 0 },
 +    { "150", "Very large (TV)", "特大（电视）", 0 },
 +};
-+static const gt5_choice k_ch_launcher_lang[] = {
-+    { "", "English", NULL, 0 }, { "zh", "中文（简体）", NULL, 0 },
++static const gt5_choice k_ch_launcher_lang[] = {    /* (launcher) "" = lang.system: Windows' language when there's a translation */
++    { "", "Same as Windows", "与 Windows 相同", 0 }, { "en", "English", NULL, 0 }, { "zh", "中文（简体）", NULL, 0 },
++    { "es", "Español", NULL, 0 }, { "pt-br", "Português (Brasil)", NULL, 0 }, { "fr", "Français", NULL, 0 },
++    { "it", "Italiano", NULL, 0 }, { "de", "Deutsch", NULL, 0 },
 +};
 +
 +/* The fields in order: key, type, apply, page, flags, default, label en/zh, help en/zh,
@@ -49924,9 +49899,7 @@ new file mode 100644
 +    { "LD_FRAMEGEN", GT5_SET_BOOL, LIVE, GT5_PAGE_DISPLAY, L, "",
 +      "Frame generation", "帧生成",                                                  /* (launcher) framegen */
 +      "Extra frames for a smoother picture.",
-+      "额外的帧让画面更流畅
-\ No newline at end of file
-+。",
++      "额外的帧让画面更流畅。",
 +      "1", "", 0, 0, 0, 0, NULL, NULL, 0 },
 +    /* Which generator. Empty = automatic: NVIDIA DLSS, then AMD FSR 3, then the built-in one. */
 +    { "LD_FG_METHOD", GT5_SET_CHOICE, LIVE, GT5_PAGE_DISPLAY, 0, "",
@@ -49937,11 +49910,7 @@ new file mode 100644
 +    { "LD_FRAMEGEN_MULT", GT5_SET_CHOICE, LIVE, GT5_PAGE_DISPLAY, 0, "",
 +      "Multiplier", "倍数",
 +      "3x and 4x: built-in generator only.",
-+      "3x 和 4x 仅
-\ No newline at end of file
-+限内
-\ No newline at end of file
-+置生成器。",
++      "3x 和 4x 仅限内置生成器。",
 +      NULL, NULL, 0, 0, 0, 0, NULL, k_ch_fg_mult, N_(k_ch_fg_mult) },
 +
 +    { "LD_PRESENT_SYNC", GT5_SET_CHOICE, LIVE, GT5_PAGE_DISPLAY, 0, "",
@@ -49953,9 +49922,7 @@ new file mode 100644
 +    { "GT5_LAUNCH_WINDOW", GT5_SET_CHOICE, LIVE, GT5_PAGE_DISPLAY, L | GT5_SF_NOT_ENV, "borderless",
 +      "Window", "窗口",                                                         /* (launcher) window, window.help; F11 / Alt+Enter now switch (gt5_menu.cpp) */
 +      "F11 switches full screen.",
-+      "按 F11 切换�
-\ No newline at end of file
-+�屏。",
++      "按 F11 切换全屏。",
 +      NULL, NULL, 0, 0, 0, 0, NULL, k_ch_window, N_(k_ch_window) },
 +
 +    { "PS3_WINDOW_SIZE", GT5_SET_CHOICE, LIVE, GT5_PAGE_DISPLAY, L, "",
@@ -49974,13 +49941,9 @@ new file mode 100644
 +      NULL, NULL, 0, 0, 0, 0, NULL, k_ch_renderer, N_(k_ch_renderer) },
 +
 +    { "PS3_TEX_DUMP", GT5_SET_BOOL, NEXT, GT5_PAGE_DISPLAY, L | GT5_SF_NO_ROW, "",
-+      "Save textures (for texture packs)", "保存纹理（用于制作纹理包
-\ No newline at end of file
-+）",              /* (launcher, shortened) texdump, texdump.help */
++      "Save textures (for texture packs)", "保存纹理（用于制作纹理包）",              /* (launcher, shortened) texdump, texdump.help */
 +      "For making texture packs.",
-+      "用于制作纹理包
-\ No newline at end of file
-+。",
++      "用于制作纹理包。",
 +      "1", "", 0, 0, 0, 0, NULL, NULL, 0 },
 +
 +    { "GT5_OSD", GT5_SET_BOOL, LIVE, GT5_PAGE_DISPLAY, 0, "",
@@ -49999,9 +49962,7 @@ new file mode 100644
 +    { "LD_WATCH", GT5_SET_BOOL, LIVE, GT5_PAGE_PERFORMANCE, L | GT5_SF_SPEED_KEY | GT5_SF_NO_ROW, "",
 +      "Watch mode by itself", "自动观看模式",                                       /* (launcher, shortened) watch, watch.help */
 +      "For slow PCs: draws fewer frames when it can't keep up.",
-+      "适合较�
-\ No newline at end of file
-+�的电脑：跟不上时少画一些帧。",
++      "适合较慢的电脑：跟不上时少画一些帧。",
 +      "1", "", 0, 0, 0, 0, NULL, NULL, 0 },
 +
 +    { "LD_WATCH_DRAW", GT5_SET_CHOICE, LIVE, GT5_PAGE_PERFORMANCE, L | GT5_SF_SPEED_KEY | GT5_SF_NO_ROW, "",
@@ -50016,16 +49977,12 @@ new file mode 100644
 +      NULL, NULL, 0, 0, 0, 0, NULL, k_ch_spus, N_(k_ch_spus) },
 +
 +    { "PS3_SPIN_SLEEP", GT5_SET_CHOICE, LIVE, GT5_PAGE_PERFORMANCE, GT5_SF_NO_ROW, "",
-+      "Threads waiting for work", "等待
-\ No newline at end of file
-+工作的线程",
++      "Threads waiting for work", "等待工作的线程",
 +      NULL, NULL,
 +      NULL, NULL, 0, 0, 0, 0, NULL, k_ch_spin, N_(k_ch_spin) },
 +
 +    { "PS3_YIELD_NAP", GT5_SET_CHOICE, LIVE, GT5_PAGE_PERFORMANCE, GT5_SF_NO_ROW, "",
-+      "Short naps in wait loops", "等待
-\ No newline at end of file
-+循环中的短暂休眠",
++      "Short naps in wait loops", "等待循环中的短暂休眠",
 +      NULL, NULL,
 +      NULL, NULL, 0, 0, 0, 0, NULL, k_ch_nap, N_(k_ch_nap) },
 +
@@ -50052,9 +50009,7 @@ new file mode 100644
 +      NULL, NULL, "1", "", 0, 0, 0, 0, NULL, NULL, 0 },
 +
 +    { "PAD_CURSOR_CLIP", GT5_SET_BOOL, LIVE, GT5_PAGE_CONTROLS, L, "",
-+      "Keep the mouse inside the window", "鼠标限制在窗口内
-\ No newline at end of file
-+",                       /* (launcher) clip */
++      "Keep the mouse inside the window", "鼠标限制在窗口内",                       /* (launcher) clip */
 +      NULL, NULL, "1", "", 0, 0, 0, 0, NULL, NULL, 0 },
 +
 +    { "PS3_KEYS", GT5_SET_STRING, LIVE, GT5_PAGE_CONTROLS, L, "",
@@ -50146,39 +50101,23 @@ new file mode 100644
 +
 +    /* ================= Game ================= */
 +    { "PS3_COCKPIT_FOV", GT5_SET_CHOICE, LIVE, GT5_PAGE_GAME, L, "",
-+      "Cockpit view: field of view", "车内
-\ No newline at end of file
-+视角：视野",                              /* (launcher, shortened) cockpit + cfov, cfov.help */
++      "Cockpit view: field of view", "车内视角：视野",                              /* (launcher, shortened) cockpit + cfov, cfov.help */
 +      NULL, NULL,
 +      NULL, NULL, 0, 0, 0, 0, NULL, k_ch_cockpit_fov, N_(k_ch_cockpit_fov) },
 +
 +    { "PS3_COCKPIT_SEAT", GT5_SET_CHOICE, LIVE, GT5_PAGE_GAME, L, "",
-+      "Cockpit view: seat forward / back", "车内
-\ No newline at end of file
-+视角：座椅
-\ No newline at end of file
-+前后",                      /* (launcher) cseat, cseat.help */
++      "Cockpit view: seat forward / back", "车内视角：座椅前后",                      /* (launcher) cseat, cseat.help */
 +      NULL, NULL,
 +      NULL, NULL, 0, 0, 0, 0, NULL, k_ch_cockpit_seat, N_(k_ch_cockpit_seat) },
 +
 +    { "PS3_COCKPIT_HEIGHT", GT5_SET_CHOICE, LIVE, GT5_PAGE_GAME, L, "",
-+      "Cockpit view: seat height", "车内
-\ No newline at end of file
-+视角：座椅
-\ No newline at end of file
-+高度",                             /* (launcher) cheight */
++      "Cockpit view: seat height", "车内视角：座椅高度",                             /* (launcher) cheight */
 +      NULL, NULL, NULL, NULL, 0, 0, 0, 0, NULL, k_ch_cockpit_height, N_(k_ch_cockpit_height) },
 +
 +    { "PS3_LANG", GT5_SET_CHOICE, NEXT, GT5_PAGE_GAME, L, "",
 +      "Game language", "游戏语言",                                                /* (launcher) lang, lang.help */
 +      "Only languages your disc has.",
-+      "仅
-\ No newline at end of file
-+限�
-\ No newline at end of file
-+�盘包
-\ No newline at end of file
-+含的语言。",
++      "仅限光盘包含的语言。",
 +      NULL, NULL, 0, 0, 0, 0, NULL, k_ch_lang, N_(k_ch_lang) },
 +
 +    { "PS3_SKIP_INTRO", GT5_SET_BOOL, NEXT, GT5_PAGE_GAME, L, "1",

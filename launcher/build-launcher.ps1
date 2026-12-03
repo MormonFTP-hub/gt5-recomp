@@ -67,6 +67,13 @@ $tmp = Join-Path $env:TEMP ("GT5Launcher-" + [guid]::NewGuid().ToString("N") + "
 $cscArgs = @("/nologo", "/target:winexe", "/optimize+", "/codepage:65001", "/out:$tmp",
              "/r:System.dll", "/r:System.Drawing.dll", "/r:System.Windows.Forms.dll", "/r:System.Web.Extensions.dll")
 if (Test-Path $icon) { $cscArgs += "/win32icon:$icon" }
+# The launcher's translations (GT5\lang\<code>.txt, shared with the in-game menu), built into the exe.
+foreach ($langDir in @((Join-Path $root "GT5\lang"), (Join-Path (Split-Path $root -Parent) "GT5\lang"))) {
+    if (-not (Test-Path -LiteralPath $langDir)) { continue }
+    Get-ChildItem -LiteralPath $langDir -Filter "*.txt" -File | Where-Object { $_.Name -ne "strings_en.txt" } |
+        ForEach-Object { $cscArgs += ("/resource:" + $_.FullName + ",lang." + $_.Name.ToLowerInvariant()) }
+    break
+}
 $out = & $csc @cscArgs $src 2>&1
 if ($LASTEXITCODE -ne 0 -or -not (Test-Path $tmp)) {
     Write-Host "launcher: building it failed (GT5\play.bat still works):" -ForegroundColor Yellow

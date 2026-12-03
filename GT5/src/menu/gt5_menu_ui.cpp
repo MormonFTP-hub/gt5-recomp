@@ -18,6 +18,9 @@
 #include <stdio.h>
 #include <string.h>
 
+#include "gt5_lang_data.h"
+#include <string>
+#include <unordered_map>
 #include "imgui_internal.h"   // NavMoveRequestCancel, NavMoveRequestTryWrapping, ScrollToRect, ImTextCharFromUtf8
 
 // [freecam] GT5/src/gt5_freecam.cpp
@@ -129,10 +132,25 @@ const ImVec4 kNext(240 / 255.f, 180 / 255.f, 70 / 255.f, 1.0f);
 const ImVec4 kRowHot(1.0f, 1.0f, 1.0f, 0.045f);      // the row with the focus, behind its label and value
 const ImVec4 kRowLine(44 / 255.f, 48 / 255.f, 62 / 255.f, 0.55f);
 
-const char* T(const char* en, const char* zh) { return ui.zh && zh ? zh : en; }
-const char* label_of(const gt5_setting_def* d) { return ui.zh && d->label_zh ? d->label_zh : d->label_en; }
-const char* help_of(const gt5_setting_def* d) { return ui.zh && d->help_zh ? d->help_zh : d->help_en; }
-const char* choice_label(const gt5_choice* c) { return ui.zh && c->label_zh ? c->label_zh : c->label_en; }
+// Languages other than English and Chinese: the English text looked up in gt5_lang_data.h (GT5/lang/<code>.txt,
+// the launcher has the same). A text with no translation shows in English.
+const char* TR(const char* en)
+{
+    static const gt5_lang_table* built = nullptr;
+    static std::unordered_map<std::string, const char*> map;
+    if (!ui.lang || !en || !*en) return en;
+    if (built != ui.lang) {
+        map.clear();
+        for (const gt5_lang_pair* p = ui.lang->pairs; p->en; p++) map.emplace(p->en, p->tr);
+        built = ui.lang;
+    }
+    const auto it = map.find(en);
+    return it == map.end() ? en : it->second;
+}
+const char* T(const char* en, const char* zh) { return ui.zh && zh ? zh : TR(en); }
+const char* label_of(const gt5_setting_def* d) { return ui.zh && d->label_zh ? d->label_zh : TR(d->label_en); }
+const char* help_of(const gt5_setting_def* d) { return ui.zh && d->help_zh ? d->help_zh : TR(d->help_en); }
+const char* choice_label(const gt5_choice* c) { return ui.zh && c->label_zh ? c->label_zh : TR(c->label_en); }
 
 const char* page_name(int p)
 {
@@ -247,8 +265,9 @@ float help_box_need(float wrap_w, float pad_y)
 {
     static float last_w = -1.0f, last_px = -1.0f, need = 0.0f;
     static bool last_zh = false;
-    if (wrap_w == last_w && base_px() == last_px && ui.zh == last_zh) return need;
-    last_w = wrap_w; last_px = base_px(); last_zh = ui.zh;
+    static const gt5_lang_table* last_lang = nullptr;
+    if (wrap_w == last_w && base_px() == last_px && ui.zh == last_zh && ui.lang == last_lang) return need;
+    last_w = wrap_w; last_px = base_px(); last_zh = ui.zh; last_lang = ui.lang;
     const float gap = ImGui::GetStyle().ItemSpacing.y;
     float most = 0.0f;
     ImGui::PushFont(nullptr, help_px());
@@ -1035,7 +1054,7 @@ void keys_screen(const PadEdges& pad)
         for (int k = 0; k < gt5_kb_count(&ui.keys, b); k++)
             n += (size_t)snprintf(keys[b] + n, sizeof keys[b] - n, "%s%s", k ? "  /  " : "", gt5_kb_pretty(ui.keys.key[b][k]));
         if (!n) snprintf(keys[b], sizeof keys[b], "%s", T("(no key)", "（无按键）"));   // (launcher) kb.none
-        const float wa = ImGui::CalcTextSize(gt5_kb_action_label(b, ui.zh)).x, wb = ImGui::CalcTextSize(gt5_kb_button_label(b, ui.zh)).x;
+        const float wa = ImGui::CalcTextSize(TR(gt5_kb_action_label(b, ui.zh))).x, wb = ImGui::CalcTextSize(TR(gt5_kb_button_label(b, ui.zh))).x;
         const float wc = ImGui::CalcTextSize(keys[b]).x;
         if (wa > max_a) max_a = wa;
         if (wb > max_b) max_b = wb;
@@ -1050,7 +1069,7 @@ void keys_screen(const PadEdges& pad)
         const bool waiting = ui.bind == BIND_KEY_ROW && ui.bind_row == b;
         const bool has_key = gt5_kb_count(&ui.keys, b) > 0;
         bool focused = false, rclick = false;
-        const bool pressed = map_row(b, b, gt5_kb_action_label(b, ui.zh), gt5_kb_button_label(b, ui.zh),
+        const bool pressed = map_row(b, b, TR(gt5_kb_action_label(b, ui.zh)), TR(gt5_kb_button_label(b, ui.zh)),
                                      waiting ? T("Press a key...", "请按一个键...") : keys[b],   // (launcher) kb.press
                                      waiting || has_key ? kText : kDim, waiting, cols, &focused, &rclick);
         if (ui.bind == BIND_NONE) {
@@ -1192,7 +1211,7 @@ void wheel_screen(const PadEdges& pad)
         else if (a == -1) snprintf(pedal_val[p], sizeof pedal_val[p], "%s", T("None", "无"));
         else snprintf(pedal_val[p], sizeof pedal_val[p], "%s %s%s%s%s", T("Axis", "轴"), gt5_wheel_axis(a), ui.wheel.pedal_inv[p] ? T(", reversed", "，反向") : "",
                       dev[0] && _stricmp(dev, "wheel") ? "  ·  " : "", dev[0] && _stricmp(dev, "wheel") ? dev : "");
-        const float wa = ImGui::CalcTextSize(gt5_wheel_pedal_label(p, ui.zh)).x, wc = ImGui::CalcTextSize(pedal_val[p]).x;
+        const float wa = ImGui::CalcTextSize(TR(gt5_wheel_pedal_label(p, ui.zh))).x, wc = ImGui::CalcTextSize(pedal_val[p]).x;
         if (wa > max_a) max_a = wa;
         if (wc > max_c) max_c = wc;
     }
@@ -1201,7 +1220,7 @@ void wheel_screen(const PadEdges& pad)
         if (n < 0) snprintf(btn_val[i], sizeof btn_val[i], "%s", T("As the wheel has it", "按方向盘默认"));
         else if (n == 0) snprintf(btn_val[i], sizeof btn_val[i], "%s", T("None", "无"));
         else snprintf(btn_val[i], sizeof btn_val[i], T("Button %d", "按钮 %d"), n);
-        const float wa = ImGui::CalcTextSize(gt5_wheel_button_label(i, ui.zh)).x, wc = ImGui::CalcTextSize(btn_val[i]).x;
+        const float wa = ImGui::CalcTextSize(TR(gt5_wheel_button_label(i, ui.zh))).x, wc = ImGui::CalcTextSize(btn_val[i]).x;
         if (wa > max_a) max_a = wa;
         if (wc > max_c) max_c = wc;
     }
@@ -1212,7 +1231,7 @@ void wheel_screen(const PadEdges& pad)
         const int a = ui.wheel.pedal_axis[p];
         const bool waiting = ui.bind == BIND_WHEEL_PEDAL && ui.bind_row == p;
         bool focused = false, rclick = false;
-        const bool pressed = map_row(1000 + p, GT5_WHEEL_BUTTONS + p, gt5_wheel_pedal_label(p, ui.zh), "",
+        const bool pressed = map_row(1000 + p, GT5_WHEEL_BUTTONS + p, TR(gt5_wheel_pedal_label(p, ui.zh)), "",
                                      waiting ? T("Push the pedal down...", "请踩下踏板...") : pedal_val[p], waiting || a != -2 ? kText : kDim, waiting, cols,
                                      &focused, &rclick);
         if (ui.bind == BIND_NONE) {
@@ -1228,7 +1247,7 @@ void wheel_screen(const PadEdges& pad)
         const int n = ui.wheel.btn[i];
         const bool waiting = ui.bind == BIND_WHEEL_BUTTON && ui.bind_row == i;
         bool focused = false, rclick = false;
-        const bool pressed = map_row(i, i, gt5_wheel_button_label(i, ui.zh), "",
+        const bool pressed = map_row(i, i, TR(gt5_wheel_button_label(i, ui.zh)), "",
                                      waiting ? T("Press a button on the wheel...", "请按下方向盘上的按钮...") : btn_val[i], waiting || n >= 0 ? kText : kDim, waiting, cols,
                                      &focused, &rclick);
         if (ui.bind == BIND_NONE) {
@@ -1338,6 +1357,38 @@ void hint_draw(const Hints& h, float width)
 }
 
 }  // namespace
+
+// ---- language ------------------------------------------------------------------------------------------
+// GT5_MENU_LANG, else the launcher's GT5_LAUNCHER_LANG; "" there is the launcher's "Same as Windows": Windows'
+// display language when the menu has it, else English.
+void ui_set_lang(const char* code)
+{
+    char b[16];
+    snprintf(b, sizeof b, "%s", code ? code : "");
+    if (!b[0]) {
+        const char* w = "en";
+        switch (PRIMARYLANGID(GetUserDefaultUILanguage())) {
+        case LANG_CHINESE:    w = "zh"; break;
+        case LANG_SPANISH:    w = "es"; break;
+        case LANG_PORTUGUESE: w = "pt-br"; break;
+        case LANG_FRENCH:     w = "fr"; break;
+        case LANG_ITALIAN:    w = "it"; break;
+        case LANG_GERMAN:     w = "de"; break;
+        default: break;
+        }
+        snprintf(b, sizeof b, "%s", w);
+    }
+    ui.zh = !_stricmp(b, "zh");
+    ui.lang = nullptr;
+    for (const gt5_lang_table& t : k_lang_tables)
+        if (t.count > 0 && !_stricmp(b, t.code)) ui.lang = &t;
+    static char logged[16] = "?";
+    if (strcmp(logged, b)) {
+        snprintf(logged, sizeof logged, "%s", b);
+        if (ui.lang) fprintf(stderr, "[menu] language %s: %d texts, \"Display\" = \"%s\"\n", b, ui.lang->count, TR("Display"));
+        else fprintf(stderr, "[menu] language %s\n", ui.zh ? "zh" : "en");
+    }
+}
 
 // ---- style ---------------------------------------------------------------------------------------------
 

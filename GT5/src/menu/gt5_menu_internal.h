@@ -16,6 +16,8 @@
 #include "gt5_menu.h"
 #include "gt5_settings.h"
 
+struct gt5_lang_table;   // gt5_lang_data.h
+
 namespace gt5m {
 
 enum Sub { SUB_NONE = 0, SUB_KEYS = 1, SUB_WHEEL = 2 };
@@ -45,6 +47,7 @@ struct Ui {
     char help_key[64] = "";         // the setting whose help is shown
     char help_text[640] = "";       // or this text (map screens)
     bool zh = false;
+    const gt5_lang_table* lang = nullptr;   // a translation of the English texts (Spanish, ...), or none
     float scale = 1.0f;             // the size of everything in the window's pixels: 1 = 100 % scaling, Normal size
     char scrolled_to[64] = "";      // the row the page last scrolled to show whole (once per focus change)
     int  shown_page = -1, shown_sub = -1;   // what the page area showed last frame: another starts at its top
@@ -122,5 +125,6 @@ void         ui_build_hint(float alpha);     // [win] the first-start hint in th
 void         ui_build_notices();             // the notices (gt5_menu_notice), top right
 void         ui_key_taken(const char* key_name);   // a key arrived for the row that waits (NULL = cancelled)
 void         ui_apply_style(float scale);
+void         ui_set_lang(const char* code);  // en, zh, es, pt-br, fr, it, de; "" = Windows' display language
 
 }  // namespace gt5m

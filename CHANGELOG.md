@@ -7,6 +7,16 @@ release on the tested rig in [STATUS.md](STATUS.md) unless a day says otherwise.
 > or repeated frames (fixed on 4 Nov and 9 Nov), so treat them as rough before-and-after comparisons.
 > From 9 Nov on, numbers are the game's own frames.
 
+## 3 Dec 2026
+
+🏷️ Released as **v0.1.156**
+
+🌍 **The launcher and the F1 menu in Spanish, Portuguese (Brazil), French, Italian and German**
+- Both now come in English, Spanish, Portuguese (Brazil), French, Italian, German and Chinese, and start in your Windows language when it is one of these. **Launcher language** in the launcher (or **Menu language** in the F1 menu) picks another.
+- Players with Chinese Windows now get the Chinese launcher without changing anything.
+- The game's own text is unchanged: it follows **Game language** and comes from your disc.
+- The translations are plain text files in `GT5/lang`, shared by the launcher and the menu. A text with no translation yet shows in English.
+
 ## 2 Dec 2026
 
 🏷️ Released as **v0.1.155**

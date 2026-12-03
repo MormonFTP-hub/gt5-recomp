@@ -93,6 +93,11 @@ The same settings are in the game's own menu: **F1**, or hold **Select + Start**
 `GT5\settings.bat`, which `play.bat` reads, so `play.bat` still works. The launcher is compiled on your PC
 from [`launcher/GT5Launcher.cs`](launcher/GT5Launcher.cs) each time the game is built.
 
+The launcher and the F1 menu are in English, Spanish, Portuguese (Brazil), French, Italian, German and Chinese. They start in
+your Windows language when it is one of these; **Game > Launcher language** changes it. The game's own text
+follows **Game language** and comes from your disc. The translations are in
+[`GT5/lang`](GT5/lang); corrections are welcome.
+
 <a id="updating"></a>
 
 ## Updating
