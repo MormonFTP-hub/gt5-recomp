@@ -396,6 +396,50 @@ namespace Gt5Launcher
             { "lan.pw", new[] { "LAN password", "局域网密码" } },
             { "lan.pw.help", new[] { "Optional. With one, what the game sends on the network is encrypted, and only PCs with the same password see each other's rooms. Every PC needs the same one. Letters, digits, spaces, - and _.", "可选。设置后，游戏在网络上发送的数据会被加密，只有密码相同的电脑才能看到彼此的房间。每台电脑都要填写相同的密码。只能使用英文字母、数字、空格、- 和 _。" } },
             { "lan.fw", new[] { "Windows may ask once whether the game may use the network: allow it.", "Windows 可能会询问一次是否允许游戏使用网络：请允许。" } },
+            // Online parties (BuildPartyPage): LAN play over the internet, a player hosting, through GT5Link.exe.
+            { "nav.party", new[] { "Online parties", "在线联机" } },
+            { "party.show", new[] { "Online parties (test version)", "在线联机（测试版）" } },
+            { "party.show.help", new[] { "Adds the Online parties page: LAN play over the internet, with a party list to find each other. New, and not yet tried between two real PCs.", "添加“在线联机”页面：通过互联网进行局域网对战，并用派对列表找到彼此。这是新功能，还没有在两台真实电脑之间试过。" } },
+            { "party.intro", new[] { "Race players over the internet. One player hosts, the race goes straight between your PCs, and the party list only brings you together.", "通过互联网与其他玩家比赛。由一名玩家做主机，比赛数据直接在你们的电脑之间传输，派对列表只负责让你们找到彼此。" } },
+            { "party.list", new[] { "Open parties", "开放的派对" } },
+            { "party.refresh", new[] { "Refresh", "刷新" } },
+            { "party.loading", new[] { "Loading the parties...", "正在载入派对…" } },
+            { "party.none", new[] { "No open parties right now. Open one below and share its code.", "现在没有开放的派对。可以在下面开一个，并分享它的代码。" } },
+            { "party.offline", new[] { "The party list can't be reached right now.", "现在无法连接派对列表。" } },
+            { "party.code", new[] { "Code", "代码" } },
+            { "party.pw", new[] { "Password", "密码" } },
+            { "party.join", new[] { "Join", "加入" } },
+            { "party.open", new[] { "Open a party", "开一个派对" } },
+            { "party.name", new[] { "Name", "名称" } },
+            { "party.defname", new[] { "{0}'s party", "{0} 的派对" } },
+            { "party.slots", new[] { "Players", "人数" } },
+            { "party.note", new[] { "Note", "备注" } },
+            { "party.openbtn", new[] { "Open party", "开派对" } },
+            { "party.other", new[] { "another version", "版本不同" } },
+            { "party.full", new[] { "full", "已满" } },
+            { "party.host", new[] { "host", "主机" } },
+            { "party.you", new[] { "you", "你" } },
+            { "party.leave", new[] { "Leave", "离开" } },
+            { "party.invite", new[] { "Copy invite", "复制邀请" } },
+            { "party.copied", new[] { "Invite copied: paste it in Discord.", "邀请已复制：粘贴到 Discord 即可。" } },
+            { "party.info", new[] { "Code {0}  ·  you are player {1}", "代码 {0}  ·  你是第 {1} 位玩家" } },
+            { "party.st.direct", new[] { "connected", "已连接" } },
+            { "party.st.via", new[] { "connected through {0}", "经由 {0} 连接" } },
+            { "party.st.connecting", new[] { "connecting", "连接中" } },
+            { "party.st.reconnecting", new[] { "reconnecting", "重新连接中" } },
+            { "party.starting", new[] { "Getting into the party...", "正在进入派对…" } },
+            { "party.inplay", new[] { "Press Play to start the game in this party. In the game: Online Race > LAN Battle. The host makes the room and the others join it.", "按“开始游戏”在这个派对中启动游戏。在游戏中选择 Online Race > LAN Battle。主机创建房间，其他人加入。" } },
+            { "party.ping", new[] { "Your ping to the host: {0} ms", "你到主机的延迟：{0} 毫秒" } },
+            { "party.ishost", new[] { "You are the host.", "你是主机。" } },
+            { "party.better", new[] { "{0} would be a better host: the highest ping in the party would be {1} ms instead of {2} ms.", "{0} 做主机会更好：派对中最高的延迟会是 {1} 毫秒，而不是 {2} 毫秒。" } },
+            { "party.options", new[] { "If each player hosted (highest ping / average):", "如果由每位玩家做主机（最高延迟 / 平均）：" } },
+            { "party.err.gone", new[] { "The party has closed.", "派对已关闭。" } },
+            { "party.err.unreach", new[] { "The party list can't be reached right now. Check the internet connection and try again.", "现在无法连接派对列表。请检查网络连接后再试。" } },
+            { "party.err.refused", new[] { "Couldn't join: {0}", "无法加入：{0}" } },
+            { "party.err.code", new[] { "A party code has 6 letters and digits.", "派对代码由 6 个字母和数字组成。" } },
+            { "party.err.nolink", new[] { "GT5Link.exe isn't there yet: run Update.bat once.", "还没有 GT5Link.exe：请运行一次 Update.bat。" } },
+            { "party.nobat", new[] { "play.bat couldn't be prepared for the party.", "无法为派对准备 play.bat。" } },
+            { "party.fw", new[] { "Windows may ask once whether GT5Link may use the network: allow it.", "Windows 可能会询问一次是否允许 GT5Link 使用网络：请允许。" } },
             { "uname", new[] { "Player name", "玩家名称" } },
             { "uname.help", new[] { "The name the game shows on GT Life and beside the other drivers in a race, up to 16 characters. Empty: User. Used from the next start of the game.",
                                     "游戏在 GT Life 和比赛中与其他车手并列显示的名字，最多 16 个字符。留空为 User。下次启动游戏时生效。" } },
@@ -2976,7 +3020,10 @@ namespace Gt5Launcher
             header.Resize += delegate { PlaceHeaderRight(header); };
 
             var nav = new Panel { Dock = DockStyle.Left, Width = 180, BackColor = Look.Nav, Padding = new Padding(0, 8, 0, 0) };
-            string[] names = { "nav.play", "nav.display", "nav.controls", "nav.game", "nav.lan", "nav.updates", "nav.help" };
+            // Online parties only when ticked on the LAN page (GT5_PARTIES), or while this PC is in a party.
+            bool parties = S.Get("GT5_PARTIES") == "1" || File.Exists(PartyFile("link_session.json"));
+            string[] names = parties ? new[] { "nav.play", "nav.display", "nav.controls", "nav.game", "nav.lan", "nav.party", "nav.updates", "nav.help" }
+                                     : new[] { "nav.play", "nav.display", "nav.controls", "nav.game", "nav.lan", "nav.updates", "nav.help" };
             int y = 10;
             foreach (var n in names)
             {
@@ -3003,6 +3050,7 @@ namespace Gt5Launcher
             pages["nav.controls"] = BuildControlsPage();
             pages["nav.game"] = BuildGamePage();
             pages["nav.lan"] = BuildLanPage();
+            if (parties) pages["nav.party"] = BuildPartyPage();
             pages["nav.updates"] = BuildUpdatesPage();
             pages["nav.help"] = BuildHelpPage();
             foreach (var p in pages.Values)
@@ -3216,8 +3264,9 @@ namespace Gt5Launcher
             }
             // LAN play: the Master Mod may have come or gone since the page was made (Help > GT5 Master Mod): the pages
             // again, as for a change of language.
-            if (key == "nav.lan" && IsHandleCreated && MasterModInstalled() != lanReady)
+            if ((key == "nav.lan" || key == "nav.party") && IsHandleCreated && MasterModInstalled() != lanReady)
                 BeginInvoke((MethodInvoker)delegate { string pg = page; Build(); ShowPage(pg); });
+            if (key == "nav.party" && !PartyIn()) PartyFetch();
         }
 
         // -- page helpers --
@@ -3873,7 +3922,15 @@ namespace Gt5Launcher
             y = AddCombo(p, "lan.ip", "lan.ip.help", "GT5_LAN_IP", LanAddressChoices(), y);
             y = AddText(p, "lan.peers", "lan.peers.help", "GT5_LAN_PEERS", 160, y);
             y = AddText(p, "lan.pw", "lan.pw.help", "GT5_LAN_PASSWORD", 32, y, null, true);
-            AddHelp(p, T.Get("lan.fw"), y + 6, 0);
+            y = AddHelp(p, T.Get("lan.fw"), y + 6, 0);
+            // Online parties, opt-in while it is new: ticked, the pages are made again with its page in the list.
+            int c1 = p.Controls.Count;
+            AddCheck(p, "party.show", "party.show.help", "GT5_PARTIES", "1", y + 8);
+            for (int i = c1; i < p.Controls.Count; i++)
+            {
+                var box = p.Controls[i] as CheckBox;
+                if (box != null) box.CheckedChanged += delegate { if (comboQuiet) return; BeginInvoke((MethodInvoker)delegate { Build(); ShowPage("nav.lan"); }); };
+            }
             return p;
         }
 
@@ -3936,16 +3993,600 @@ namespace Gt5Launcher
             foreach (var c in LanAddressChoices()) if (c.Value != "") nets.Add(c.Value);
             if (!nets.Contains(ip) && (ip == "" || nets.Count == 1) && nets.Count > 0) { ip = nets[0]; S.Set("GT5_LAN_IP", ip); }
             if (ip == "") return;
-            var sb = new StringBuilder();
-            foreach (char ch in S.Get("PS3_USER_NAME"))
-                if ((ch >= 'a' && ch <= 'z') || (ch >= 'A' && ch <= 'Z') || (ch >= '0' && ch <= '9') || ch == '-' || ch == '_') sb.Append(ch);
-            string name = sb.ToString();
-            if (name.Length == 0 || !char.IsLetter(name[0])) name = "Player" + name;
             string last = ip.Substring(ip.LastIndexOf('.') + 1);
             int n;
             if (last.Length > 3 || !int.TryParse(last, out n)) last = "0";
-            if (name.Length > 16 - 1 - last.Length) name = name.Substring(0, 16 - 1 - last.Length);
-            S.Set("GT5_LAN_ID", name + "-" + last);
+            S.Set("GT5_LAN_ID", LanId(S.Get("PS3_USER_NAME"), last));
+        }
+
+        // The id on the network: the player name in the letters an id may have, then "-" and a number that differs per
+        // PC (the address's last number on a LAN, the player number in an online party), 16 characters at most.
+        static string LanId(string userName, string num)
+        {
+            var sb = new StringBuilder();
+            foreach (char ch in userName ?? "")
+                if ((ch >= 'a' && ch <= 'z') || (ch >= 'A' && ch <= 'Z') || (ch >= '0' && ch <= '9') || ch == '-' || ch == '_') sb.Append(ch);
+            string name = sb.ToString();
+            if (name.Length == 0 || !char.IsLetter(name[0])) name = "Player" + name;
+            if (name.Length > 16 - 1 - num.Length) name = name.Substring(0, 16 - 1 - num.Length);
+            return name + "-" + num;
+        }
+
+        // ---- Online parties (BuildPartyPage) -------------------------------------------------------------------------
+        // Parties from the lobby (a free Cloudflare worker; lobby\PLAN.md in the dev tree): GT5Link.exe joins one and
+        // carries the game's LAN play between the members' PCs, peer to peer. The game plays as 127.77.0.<player> through
+        // .gt5\party\play-party.bat: play.bat with the party's LAN values after its settings.bat line (settings.bat sets the
+        // launcher's own LAN values, so the environment can't carry them). GT5Link runs hidden on its own: the launcher can
+        // close and open again, and finds it by link.run (process id and start time). Leave = its quit file.
+        const string LobbyDefault = "https://gt5-lobby.lack-age-im.workers.dev";
+        string LobbyUrl { get { string u = Environment.GetEnvironmentVariable("GT5_LOBBY_URL"); return string.IsNullOrEmpty(u) ? LobbyDefault : u.TrimEnd('/'); } }
+        string PartyDir { get { return Path.Combine(P.Root ?? P.Gt5, ".gt5", "party"); } }
+        string PartyFile(string name) { return Path.Combine(PartyDir, name); }
+        // Next to the launcher: build-launcher.ps1 puts both in the install folder (a bare GT5 folder has them inside it).
+        string LinkExe { get { return Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "GT5Link.exe"); } }
+
+        Panel partyBrowse, partyIn;
+        ListBox partyList, partyMembers;
+        Label partyListNote, partyErr, partyTitle, partyInfo, partyAdvice;
+        TextBox partyCode, partyJoinPw, partyNameBox, partyPwBox, partyNoteBox;
+        NumericUpDown partySlots;
+        System.Windows.Forms.Timer partyTimer;
+        readonly List<Dictionary<string, object>> partyRows = new List<Dictionary<string, object>>();
+        Dictionary<string, object> partyStatus;
+        Process partyLink;
+        string partyError = "", partyListText = "", partySel = "", partyShown = "", myGame = "", myRegion = "";
+        DateTime partyListAt = DateTime.MinValue;
+        bool partyFetching, partyLeaving, partyQuiet;
+        int partyResumes;
+
+        static string PStr(Dictionary<string, object> d, string k) { object o; return d != null && d.TryGetValue(k, out o) && o != null ? Convert.ToString(o, CultureInfo.InvariantCulture) : ""; }
+        static int PNum(Dictionary<string, object> d, string k, int dflt)
+        {
+            object o;
+            if (d == null || !d.TryGetValue(k, out o) || o == null) return dflt;
+            try { return Convert.ToInt32(o, CultureInfo.InvariantCulture); } catch { return dflt; }
+        }
+        static bool PBool(Dictionary<string, object> d, string k) { object o; return d != null && d.TryGetValue(k, out o) && o is bool && (bool)o; }
+
+        Panel BuildPartyPage()
+        {
+            var p = NewPage(); int y = 0;
+            y = AddHeading(p, T.Get("nav.party"), y);
+            y = AddHelp(p, T.Get("party.intro"), y, 0);
+            if (!lanReady) y = AddHelp(p, T.Get("lan.need"), y, 0) + 4;
+            myGame = PartyGame(out myRegion);
+            // Two views in one place: the list (Join, Open a party), and the party this PC is in.
+            partyBrowse = new Panel { Location = new Point(0, y), Size = new Size(720, 520), BackColor = Look.Bg, Enabled = lanReady };
+            partyIn = new Panel { Location = new Point(0, y), Size = new Size(720, 560), BackColor = Look.Bg, Visible = false };
+            p.Controls.Add(partyBrowse); p.Controls.Add(partyIn);
+            BuildPartyBrowse(partyBrowse);
+            BuildPartyIn(partyIn);
+            partyShown = "";
+            if (Program.Screenshot) partyListText = T.Get("party.none");
+            else
+            {
+                if (partyTimer == null)
+                {
+                    partyTimer = new System.Windows.Forms.Timer { Interval = 1000 };
+                    partyTimer.Tick += delegate { PartyTick(); };
+                    partyTimer.Start();
+                }
+                PartyAttach();
+            }
+            PartyShowList();
+            PartyShow();
+            return p;
+        }
+
+        TextBox PartyBox(Panel b, int x, int y, int w, int max)
+        {
+            var t = new TextBox { MaxLength = max, BackColor = Look.Panel, ForeColor = Look.Text, BorderStyle = BorderStyle.FixedSingle, Location = new Point(x, y), Width = w };
+            b.Controls.Add(t);
+            return t;
+        }
+        void PartyLabel(Panel b, string key, int x, int y) { b.Controls.Add(new Label { Text = T.Get(key), ForeColor = Look.Text, AutoSize = true, Location = new Point(x, y + 4) }); }
+
+        void BuildPartyBrowse(Panel b)
+        {
+            int y = 0;
+            b.Controls.Add(new Label { Text = T.Get("party.list"), Font = Look.F(11f, FontStyle.Bold), ForeColor = Look.Text, AutoSize = true, Location = new Point(0, y + 4) });
+            var refresh = new FlatButton(T.Get("party.refresh"), Look.Panel, Look.NavHot) { Size = new Size(110, 30), Location = new Point(590, y) };
+            refresh.Click += delegate { partyListAt = DateTime.MinValue; PartyFetch(); };
+            b.Controls.Add(refresh);
+            y += 38;
+            partyList = new ListBox { Location = new Point(0, y), Size = new Size(700, 232), BackColor = Look.Panel, ForeColor = Look.Text, BorderStyle = BorderStyle.None,
+                                      DrawMode = DrawMode.OwnerDrawFixed, ItemHeight = 46, IntegralHeight = false };
+            partyList.DrawItem += DrawPartyRow;
+            partyList.SelectedIndexChanged += delegate
+            {
+                if (partyQuiet) return;
+                int i = partyList.SelectedIndex;
+                if (i < 0 || i >= partyRows.Count) return;
+                partySel = PStr(partyRows[i], "code");
+                partyCode.Text = partySel;
+            };
+            partyList.DoubleClick += delegate { PartyJoin(); };
+            // The note ("no open parties", "can't be reached") sits inside the list, over its empty space.
+            partyListNote = new Label { ForeColor = Look.Dim, AutoSize = false, Size = new Size(660, 40), Location = new Point(12, 16), BackColor = Look.Panel, Text = T.Get("party.loading") };
+            partyList.Controls.Add(partyListNote);
+            b.Controls.Add(partyList);
+            y += 244;
+            PartyLabel(b, "party.code", 0, y);
+            partyCode = PartyBox(b, 90, y, 100, 6);
+            partyCode.CharacterCasing = CharacterCasing.Upper;
+            PartyLabel(b, "party.pw", 210, y);
+            partyJoinPw = PartyBox(b, 300, y, 170, 32);
+            var join = new FlatButton(T.Get("party.join"), Look.Accent, Look.AccentHot) { Size = new Size(110, 30), Location = new Point(590, y - 3), Font = Look.F(10f, FontStyle.Bold) };
+            join.Click += delegate { PartyJoin(); };
+            b.Controls.Add(join);
+            y += 46;
+            b.Controls.Add(new Label { Text = T.Get("party.open"), Font = Look.F(11f, FontStyle.Bold), ForeColor = Look.Text, AutoSize = true, Location = new Point(0, y) });
+            y += 32;
+            PartyLabel(b, "party.name", 0, y);
+            partyNameBox = PartyBox(b, 90, y, 380, 40);
+            PartyLabel(b, "party.slots", 490, y);
+            partySlots = new NumericUpDown { Minimum = 2, Maximum = 16, Value = 8, Location = new Point(590, y), Width = 110, BackColor = Look.Panel, ForeColor = Look.Text, BorderStyle = BorderStyle.FixedSingle };
+            b.Controls.Add(partySlots);
+            y += 38;
+            PartyLabel(b, "party.pw", 0, y);
+            partyPwBox = PartyBox(b, 90, y, 170, 32);
+            PartyLabel(b, "party.note", 280, y);
+            partyNoteBox = PartyBox(b, 350, y, 350, 80);
+            y += 42;
+            var open = new FlatButton(T.Get("party.openbtn"), Look.Accent, Look.AccentHot) { Size = new Size(160, 34), Location = new Point(0, y), Font = Look.F(10f, FontStyle.Bold) };
+            open.Click += delegate { PartyOpen(); };
+            b.Controls.Add(open);
+            partyErr = new Label { ForeColor = Look.Text, AutoSize = false, Size = new Size(520, 40), Location = new Point(180, y - 3), TextAlign = ContentAlignment.MiddleLeft };
+            b.Controls.Add(partyErr);
+            y += 46;
+            AddHelp(b, T.Get("party.fw"), y, 0);
+        }
+
+        void BuildPartyIn(Panel b)
+        {
+            int y = 0;
+            partyTitle = new Label { Font = Look.F(12f, FontStyle.Bold), ForeColor = Look.Text, AutoSize = false, AutoEllipsis = true, Size = new Size(460, 30), Location = new Point(0, y) };
+            b.Controls.Add(partyTitle);
+            var invite = new FlatButton(T.Get("party.invite"), Look.Blue, Color.FromArgb(90, 160, 240)) { Size = new Size(120, 30), Location = new Point(470, y - 2) };
+            invite.Click += delegate { PartyInvite(); };
+            var leave = new FlatButton(T.Get("party.leave"), Look.Panel, Look.NavHot) { Size = new Size(100, 30), Location = new Point(600, y - 2) };
+            leave.Click += delegate { PartyLeave(); };
+            b.Controls.Add(invite); b.Controls.Add(leave);
+            y += 36;
+            partyInfo = new Label { ForeColor = Look.Dim, AutoSize = false, Size = new Size(700, 22), Location = new Point(0, y) };
+            b.Controls.Add(partyInfo);
+            y += 28;
+            partyMembers = new ListBox { Location = new Point(0, y), Size = new Size(700, 206), BackColor = Look.Panel, ForeColor = Look.Text, BorderStyle = BorderStyle.None,
+                                         DrawMode = DrawMode.OwnerDrawFixed, ItemHeight = 34, IntegralHeight = false, SelectionMode = SelectionMode.None };
+            partyMembers.DrawItem += DrawMemberRow;
+            b.Controls.Add(partyMembers);
+            y += 216;
+            partyAdvice = new Label { ForeColor = Look.Text, AutoSize = false, Size = new Size(700, 160), Location = new Point(0, y) };
+            b.Controls.Add(partyAdvice);
+            y += 166;
+            AddHelp(b, T.Get("party.inplay"), y, 0);
+        }
+
+        static void DrawLock(Graphics g, int x, int y, Color c)
+        {
+            g.SmoothingMode = SmoothingMode.AntiAlias;
+            using (var pen = new Pen(c, 1.6f)) g.DrawArc(pen, x + 2, y, 7, 9, 180, 180);
+            using (var pen = new Pen(c, 1.6f)) { g.DrawLine(pen, x + 2, y + 4, x + 2, y + 6); g.DrawLine(pen, x + 9, y + 4, x + 9, y + 6); }
+            using (var br = new SolidBrush(c)) g.FillRectangle(br, x, y + 6, 12, 8);
+            g.SmoothingMode = SmoothingMode.Default;
+        }
+
+        void DrawPartyRow(object sender, DrawItemEventArgs e)
+        {
+            var g = e.Graphics; var r = e.Bounds;
+            bool sel = (e.State & DrawItemState.Selected) != 0;
+            using (var bg = new SolidBrush(sel ? Look.NavHot : Look.Panel)) g.FillRectangle(bg, r);
+            using (var pen = new Pen(Look.Line)) g.DrawLine(pen, r.Left, r.Bottom - 1, r.Right, r.Bottom - 1);
+            if (e.Index < 0 || e.Index >= partyRows.Count) return;
+            var p = partyRows[e.Index];
+            string game = PStr(p, "game");
+            bool other = game != "" && myGame != "" && game != myGame;
+            int players = PNum(p, "players", 0), slots = PNum(p, "slots", 0);
+            bool full = slots > 0 && players >= slots;
+            Color main = other || full ? Look.Dim : Look.Text;
+            const TextFormatFlags flags = TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix | TextFormatFlags.SingleLine;
+            using (var f = Look.F(10.5f, FontStyle.Bold))
+            {
+                string name = PStr(p, "name");
+                TextRenderer.DrawText(g, name, f, new Rectangle(r.X + 12, r.Y + 4, 460, 22), main, flags);
+                if (PBool(p, "locked")) DrawLock(g, r.X + 16 + Math.Min(450, TextRenderer.MeasureText(g, name, f, new Size(460, 22), flags).Width), r.Y + 8, Look.Dim);
+            }
+            var bits = new List<string>();
+            if (PStr(p, "host") != "") bits.Add(PStr(p, "host"));
+            if (game != "") bits.Add(game + (other ? " (" + T.Get("party.other") + ")" : ""));
+            if (PStr(p, "region") != "") bits.Add(PStr(p, "region"));
+            if (PStr(p, "note") != "") bits.Add(PStr(p, "note"));
+            using (var f = Look.F(8.75f, FontStyle.Regular))
+            {
+                TextRenderer.DrawText(g, string.Join("  ·  ", bits.ToArray()), f, new Rectangle(r.X + 12, r.Y + 25, 520, 18), Look.Dim, flags);
+                TextRenderer.DrawText(g, players + " / " + slots + (full ? "  " + T.Get("party.full") : ""), f, new Rectangle(r.Right - 170, r.Y + 6, 158, 18), main, flags | TextFormatFlags.Right);
+            }
+            using (var f = new Font("Consolas", 10f, FontStyle.Bold))
+                TextRenderer.DrawText(g, PStr(p, "code"), f, new Rectangle(r.Right - 170, r.Y + 24, 158, 18), other || full ? Look.Dim : Look.Blue, flags | TextFormatFlags.Right);
+        }
+
+        static Color PingColor(int ms)
+        {
+            if (ms < 0) return Look.Dim;
+            if (ms < 80) return Color.FromArgb(61, 220, 151);
+            if (ms < 150) return Color.FromArgb(255, 200, 90);
+            return Color.FromArgb(255, 150, 90);
+        }
+
+        string MemberName(int slot)
+        {
+            var list = partyStatus != null && partyStatus.ContainsKey("members") ? partyStatus["members"] as object[] : null;
+            if (list != null) foreach (object o in list) { var m = o as Dictionary<string, object>; if (PNum(m, "slot", 0) == slot) return PStr(m, "name"); }
+            return "#" + slot;
+        }
+
+        void DrawMemberRow(object sender, DrawItemEventArgs e)
+        {
+            var g = e.Graphics; var r = e.Bounds;
+            using (var bg = new SolidBrush(Look.Panel)) g.FillRectangle(bg, r);
+            using (var pen = new Pen(Look.Line)) g.DrawLine(pen, r.Left, r.Bottom - 1, r.Right, r.Bottom - 1);
+            if (e.Index < 0 || e.Index >= partyMembers.Items.Count) return;
+            var m = partyMembers.Items[e.Index] as Dictionary<string, object>;
+            if (m == null) return;
+            string state = PStr(m, "state");
+            int rtt = PNum(m, "rtt_ms", -1), via = PNum(m, "via", 0);
+            bool up = state == "you" || state == "direct" || state == "relayed";
+            Color dot = up ? Color.FromArgb(61, 220, 151) : state == "reconnecting" ? Color.FromArgb(255, 200, 90) : Look.Dim;
+            g.SmoothingMode = SmoothingMode.AntiAlias;
+            using (var br = new SolidBrush(dot)) g.FillEllipse(br, r.X + 12, r.Y + 12, 10, 10);
+            g.SmoothingMode = SmoothingMode.Default;
+            const TextFormatFlags flags = TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix | TextFormatFlags.SingleLine | TextFormatFlags.VerticalCenter;
+            string name = PStr(m, "name") + (state == "you" ? "  (" + T.Get("party.you") + ")" : "");
+            int x = r.X + 32;
+            using (var f = Look.F(10f, FontStyle.Bold))
+            {
+                TextRenderer.DrawText(g, name, f, new Rectangle(x, r.Y, 300, r.Height), Look.Text, flags);
+                x += Math.Min(300, TextRenderer.MeasureText(g, name, f, new Size(300, r.Height), flags).Width) + 8;
+            }
+            if (PBool(m, "host"))
+                using (var f = Look.F(8f, FontStyle.Bold))
+                {
+                    string tag = T.Get("party.host").ToUpper(CultureInfo.InvariantCulture);
+                    var sz = TextRenderer.MeasureText(g, tag, f);
+                    var box = new Rectangle(x, r.Y + (r.Height - sz.Height - 2) / 2, sz.Width + 6, sz.Height + 2);
+                    using (var br = new SolidBrush(Color.FromArgb(70, 255, 191, 60))) g.FillRectangle(br, box);
+                    TextRenderer.DrawText(g, tag, f, box, Color.FromArgb(255, 205, 110), TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPrefix);
+                }
+            if (state == "you") return;
+            string what = state == "direct" || state == "relayed"
+                ? (via > 0 ? string.Format(T.Get("party.st.via"), MemberName(via)) : T.Get("party.st.direct"))
+                : T.Get(state == "reconnecting" ? "party.st.reconnecting" : "party.st.connecting");
+            using (var f = Look.F(9.5f, FontStyle.Regular))
+            {
+                TextRenderer.DrawText(g, what, f, new Rectangle(r.X + 340, r.Y, 250, r.Height), Look.Dim, flags | TextFormatFlags.Right);
+                TextRenderer.DrawText(g, rtt >= 0 && up ? rtt + " ms" : "–", f, new Rectangle(r.Right - 100, r.Y, 88, r.Height), PingColor(up ? rtt : -1), flags | TextFormatFlags.Right);
+            }
+        }
+
+        // "EU 2.11 + Master Mod 2.0.0" from the Master Mod's mod_installed.txt (mod: GT5_2.11_Master_Mod_2.0.0_(EU-BCES00569)),
+        // and a region from the title ID: shown in the list, where another version is greyed (LAN play needs the same one).
+        string PartyGame(out string region)
+        {
+            region = "";
+            try
+            {
+                string games = Path.Combine(P.Gt5, "hdd0", "game");
+                if (!Directory.Exists(games)) return "";
+                foreach (string g in Directory.GetDirectories(games))
+                {
+                    string f = Path.Combine(g, "USRDIR", "mod_installed.txt");
+                    if (!File.Exists(f)) continue;
+                    foreach (string l in File.ReadAllLines(f))
+                    {
+                        var m = Regex.Match(l, @"^mod:\s*GT5_([0-9.]+)_Master_Mod_([0-9.]+)_\((\w+)-(\w+)\)");
+                        if (!m.Success) continue;
+                        string id = m.Groups[4].Value;
+                        region = id.StartsWith("BCES") ? "Europe" : id.StartsWith("BCUS") ? "Americas" : id.StartsWith("BCAS") ? "Asia" : id.StartsWith("BCJS") ? "Japan" : "";
+                        return m.Groups[3].Value + " " + m.Groups[1].Value + " + Master Mod " + m.Groups[2].Value;
+                    }
+                }
+            }
+            catch { }
+            return "";
+        }
+
+        string PartyPlayer() { string n = S.Get("PS3_USER_NAME").Trim(); return n == "" ? "Player" : n; }
+        bool PartyAlive() { try { return partyLink != null && !partyLink.HasExited; } catch { return false; } }
+        bool PartyIn()
+        {
+            string st = PStr(partyStatus, "state");
+            return PartyAlive() && (st == "running" || st == "starting");
+        }
+
+        void PartyFetch()
+        {
+            if (partyFetching || Program.Screenshot) return;
+            partyFetching = true; partyListAt = DateTime.Now;
+            string url = LobbyUrl + "/api/parties";
+            ThreadPool.QueueUserWorkItem(delegate
+            {
+                string text = null;
+                try
+                {
+                    ServicePointManager.SecurityProtocol |= (SecurityProtocolType)3072;   // TLS 1.2
+                    var req = (HttpWebRequest)WebRequest.Create(url);
+                    req.Timeout = 8000; req.UserAgent = "GT5Launcher";
+                    using (var resp = req.GetResponse())
+                    using (var sr = new StreamReader(resp.GetResponseStream(), Encoding.UTF8)) text = sr.ReadToEnd();
+                }
+                catch { }
+                try { BeginInvoke((MethodInvoker)delegate { partyFetching = false; PartyListArrived(text); }); }
+                catch { partyFetching = false; partyListAt = DateTime.MinValue; }
+            });
+        }
+
+        void PartyListArrived(string text)
+        {
+            if (text == null) { if (partyRows.Count == 0) partyListText = T.Get("party.offline"); PartyShowList(); return; }
+            partyRows.Clear();
+            try
+            {
+                var d = new JavaScriptSerializer().DeserializeObject(text) as Dictionary<string, object>;
+                var list = d != null && d.ContainsKey("parties") ? d["parties"] as object[] : null;
+                if (list != null) foreach (object o in list) { var p = o as Dictionary<string, object>; if (p != null) partyRows.Add(p); }
+            }
+            catch { }
+            // This game version first, then the ones with seats left, then the newest.
+            partyRows.Sort(delegate (Dictionary<string, object> a, Dictionary<string, object> b)
+            {
+                int c = (PStr(b, "game") == myGame).CompareTo(PStr(a, "game") == myGame);
+                if (c != 0) return c;
+                c = (PNum(a, "players", 0) >= PNum(a, "slots", 0)).CompareTo(PNum(b, "players", 0) >= PNum(b, "slots", 0));
+                if (c != 0) return c;
+                return PNum(b, "since", 0).CompareTo(PNum(a, "since", 0));
+            });
+            partyListText = partyRows.Count == 0 ? T.Get("party.none") : "";
+            PartyShowList();
+        }
+
+        void PartyShowList()
+        {
+            if (partyList == null || partyList.IsDisposed) return;
+            partyQuiet = true;
+            try
+            {
+                partyList.BeginUpdate();
+                partyList.Items.Clear();
+                foreach (var p in partyRows) partyList.Items.Add(PStr(p, "code"));
+                int i = partyRows.FindIndex(p => PStr(p, "code") == partySel && partySel != "");
+                if (i >= 0) partyList.SelectedIndex = i;
+                partyList.EndUpdate();
+            }
+            finally { partyQuiet = false; }
+            partyListNote.Text = partyListText;
+            partyListNote.Visible = partyListText != "";
+            if (partyListNote.Visible) partyListNote.BringToFront();
+        }
+
+        void PartyJoin()
+        {
+            string code = partyCode.Text.Trim().ToUpperInvariant();
+            if (code.Length != 6) { partyErr.Text = T.Get("party.err.code"); return; }
+            var args = new List<string> { "--join", code, "--name", PartyPlayer(), "--game", myGame };
+            if (partyJoinPw.Text.Trim() != "") { args.Add("--password"); args.Add(partyJoinPw.Text.Trim()); }
+            PartyStart(args);
+        }
+
+        void PartyOpen()
+        {
+            string name = partyNameBox.Text.Trim();
+            if (name == "") name = string.Format(T.Get("party.defname"), PartyPlayer());
+            var args = new List<string> { "--host", name, "--name", PartyPlayer(), "--game", myGame, "--region", myRegion,
+                                          "--slots", ((int)partySlots.Value).ToString(CultureInfo.InvariantCulture) };
+            if (partyPwBox.Text.Trim() != "") { args.Add("--password"); args.Add(partyPwBox.Text.Trim()); }
+            if (partyNoteBox.Text.Trim() != "") { args.Add("--note"); args.Add(partyNoteBox.Text.Trim()); }
+            PartyStart(args);
+        }
+
+        static string Quote(string s) { return "\"" + (s ?? "").Replace("\"", "").TrimEnd('\\') + "\""; }
+
+        void PartyStart(List<string> args)
+        {
+            if (!File.Exists(LinkExe)) { partyErr.Text = T.Get("party.err.nolink"); return; }
+            if (PartyAlive() || partyLeaving) return;
+            try
+            {
+                Directory.CreateDirectory(PartyDir);
+                try { File.Delete(PartyFile("link_status.json")); } catch { }
+                var q = new List<string>();
+                foreach (string a in args) q.Add(Quote(a));
+                partyResumes = 0;
+                partyError = ""; partyErr.Text = "";
+                partyStatus = new Dictionary<string, object> { { "state", "starting" } };
+                partyLink = PartyLaunch(string.Join(" ", q.ToArray()));
+                PartyShow();
+            }
+            catch (Exception e) { partyLink = null; partyStatus = null; partyErr.Text = e.Message; PartyShow(); }
+        }
+
+        Process PartyLaunch(string args)
+        {
+            try { File.Delete(PartyFile("link.quit")); } catch { }
+            string extra = Environment.GetEnvironmentVariable("GT5_LINK_ARGS");   // tests: a local lobby, --bind 127.0.0.1 --no-stun
+            string common = " --lobby " + Quote(LobbyUrl) + " --session " + Quote(PartyFile("link_session.json")) + " --status " + Quote(PartyFile("link_status.json")) +
+                            " --log " + Quote(PartyFile("link.log")) + " --quit-file " + Quote(PartyFile("link.quit")) + (string.IsNullOrEmpty(extra) ? "" : " " + extra);
+            var psi = new ProcessStartInfo(LinkExe, args + common) { UseShellExecute = false, CreateNoWindow = true, WorkingDirectory = PartyDir };
+            var pr = Process.Start(psi);
+            try { File.WriteAllText(PartyFile("link.run"), pr.Id + " " + pr.StartTime.ToUniversalTime().Ticks.ToString(CultureInfo.InvariantCulture)); } catch { }
+            return pr;
+        }
+
+        // The launcher opened (or its pages were made again): the link that is already running, or, when it isn't but the
+        // party's session is still there (the PC restarted or slept), the link again with --resume: the same player number.
+        void PartyAttach()
+        {
+            if (partyLink != null) return;
+            try
+            {
+                string[] f = File.ReadAllText(PartyFile("link.run")).Split(new[] { ' ', '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries);
+                var pr = Process.GetProcessById(int.Parse(f[0], CultureInfo.InvariantCulture));
+                if (!pr.HasExited && pr.StartTime.ToUniversalTime().Ticks.ToString(CultureInfo.InvariantCulture) == f[1]) { partyLink = pr; PartyTick(); return; }
+            }
+            catch { }
+            if (File.Exists(PartyFile("link_session.json"))) PartyResume();
+        }
+
+        void PartyResume()
+        {
+            if (partyResumes >= 3 || partyLeaving || !File.Exists(LinkExe)) return;
+            partyResumes++;
+            try { partyStatus = new Dictionary<string, object> { { "state", "starting" } }; partyLink = PartyLaunch("--resume"); }
+            catch { partyLink = null; partyStatus = null; }
+        }
+
+        void PartyTick()
+        {
+            if (partyLink == null) { if (page == "nav.party" && !partyFetching && (DateTime.Now - partyListAt).TotalSeconds >= 10) PartyFetch(); return; }
+            Dictionary<string, object> st = null;
+            try { st = new JavaScriptSerializer().DeserializeObject(File.ReadAllText(PartyFile("link_status.json"))) as Dictionary<string, object>; } catch { }
+            if (st != null) partyStatus = st;
+            if (!PartyAlive())
+            {
+                // It ended. Turned away or the party closed: why, in the list view. Stopped while in the party: back in.
+                string state = PStr(partyStatus, "state");
+                partyLink = null;
+                if ((state == "running" || state == "starting") && !partyLeaving && File.Exists(PartyFile("link_session.json"))) PartyResume();
+                else
+                {
+                    partyError = state == "gone" ? T.Get("party.err.gone")
+                               : state == "unreachable" ? T.Get("party.err.unreach")
+                               : state == "refused" || state == "error" ? string.Format(T.Get("party.err.refused"), PStr(partyStatus, "error"))
+                               : "";
+                    partyStatus = null;
+                    try { File.Delete(PartyFile("link_status.json")); } catch { }
+                    partyListAt = DateTime.MinValue;
+                }
+            }
+            PartyShow();
+        }
+
+        void PartyShow()
+        {
+            if (partyBrowse == null || partyBrowse.IsDisposed) return;
+            bool inParty = PartyIn();
+            partyBrowse.Visible = !inParty; partyIn.Visible = inParty;
+            if (!inParty) { partyErr.Text = partyError; partyShown = ""; return; }
+            var st = partyStatus;
+            bool starting = PStr(st, "state") == "starting";
+            var members = st.ContainsKey("members") ? st["members"] as object[] : null;
+            var adv = st.ContainsKey("advice") ? st["advice"] as Dictionary<string, object> : null;
+            var js = new JavaScriptSerializer();
+            string sig = PStr(st, "state") + PStr(st, "party") + PStr(st, "code") + js.Serialize(members) + js.Serialize(adv);
+            if (sig == partyShown) return;   // the file is written every second; draw only what changed
+            partyShown = sig;
+            partyTitle.Text = starting ? T.Get("party.starting") : PStr(st, "party");
+            partyInfo.Text = starting ? "" : string.Format(T.Get("party.info"), PStr(st, "code"), PNum(st, "slot", 0));
+            partyMembers.BeginUpdate();
+            partyMembers.Items.Clear();
+            if (members != null) foreach (object o in members) partyMembers.Items.Add(o);
+            partyMembers.EndUpdate();
+            var sb = new StringBuilder();
+            if (adv != null)
+            {
+                int me = PNum(st, "slot", 0), host = PNum(adv, "host", 0), ping = PNum(adv, "your_ping_to_host_ms", -1), best = PNum(adv, "best", 0);
+                if (me == host) sb.AppendLine(T.Get("party.ishost"));
+                else if (ping >= 0) sb.AppendLine(string.Format(T.Get("party.ping"), ping));
+                var opts = adv.ContainsKey("options") ? adv["options"] as object[] : null;
+                if (PStr(adv, "suggestion") != "" && opts != null)
+                {
+                    // The link's rule (15 ms and 15 % better); the sentence made here, in the launcher's language.
+                    int bestWorst = -1, curWorst = -1;
+                    foreach (object o in opts)
+                    {
+                        var d = o as Dictionary<string, object>;
+                        if (PNum(d, "slot", 0) == best) bestWorst = PNum(d, "worst_ms", -1);
+                        if (PBool(d, "current")) curWorst = PNum(d, "worst_ms", -1);
+                    }
+                    if (bestWorst >= 0 && curWorst >= 0) sb.AppendLine(string.Format(T.Get("party.better"), MemberName(best), bestWorst, curWorst));
+                }
+                if (opts != null && opts.Length > 1)
+                {
+                    sb.AppendLine();
+                    sb.AppendLine(T.Get("party.options"));
+                    foreach (object o in opts)
+                    {
+                        var d = o as Dictionary<string, object>;
+                        sb.AppendLine("     " + PStr(d, "name") + (PBool(d, "current") ? " (" + T.Get("party.host") + ")" : "") + ":   " +
+                                      PNum(d, "worst_ms", 0) + " ms  /  " + PNum(d, "avg_ms", 0) + " ms");
+                    }
+                }
+            }
+            partyAdvice.Text = sb.ToString();
+        }
+
+        void PartyInvite()
+        {
+            string text = string.Format("Join my GT5 Recomp party \"{0}\": code {1} (launcher > Online parties, or {2})", PStr(partyStatus, "party"), PStr(partyStatus, "code"), LobbyUrl);
+            try { Clipboard.SetText(text); status.Text = T.Get("party.copied"); } catch { }
+        }
+
+        void PartyLeave()
+        {
+            if (partyLeaving) return;
+            partyLeaving = true;
+            try { File.WriteAllText(PartyFile("link.quit"), "quit"); } catch { }
+            var pr = partyLink;
+            ThreadPool.QueueUserWorkItem(delegate
+            {
+                bool ended = true;
+                try { ended = pr == null || pr.WaitForExit(8000); } catch { }
+                if (!ended) try { pr.Kill(); } catch { }   // only the link this launcher started or found, by its process
+                try { File.Delete(PartyFile("link_session.json")); } catch { }
+                try { File.Delete(PartyFile("link_status.json")); } catch { }
+                try
+                {
+                    BeginInvoke((MethodInvoker)delegate
+                    {
+                        partyLeaving = false; partyLink = null; partyStatus = null; partyError = "";
+                        partyListAt = DateTime.MinValue;
+                        PartyShow();
+                    });
+                }
+                catch { partyLeaving = false; partyLink = null; partyStatus = null; }
+            });
+        }
+
+        // play.bat for this party: the same file with HERE set to the GT5 folder (it runs from .gt5\party) and the party's
+        // LAN values after the settings.bat line. Null when play.bat doesn't have those lines.
+        string PartyBat()
+        {
+            try
+            {
+                string addr = PStr(partyStatus, "address");
+                int slot = PNum(partyStatus, "slot", 0), dot = addr.LastIndexOf('.');
+                if (slot <= 0 || dot <= 0) return null;
+                var peers = new List<string>();
+                for (int i = 1; i <= 16; i++) peers.Add(addr.Substring(0, dot) + "." + i);
+                var enc = Encoding.GetEncoding(CultureInfo.CurrentCulture.TextInfo.OEMCodePage);   // as cmd reads a .bat
+                var lines = new List<string>(File.ReadAllLines(P.PlayBat, enc));
+                int here = lines.FindIndex(l => l.TrimStart().StartsWith("set \"HERE=", StringComparison.OrdinalIgnoreCase));
+                int call = lines.FindIndex(l => !l.TrimStart().StartsWith("REM", StringComparison.OrdinalIgnoreCase) &&
+                                                l.IndexOf("call ", StringComparison.OrdinalIgnoreCase) >= 0 && l.IndexOf("settings.bat\"", StringComparison.OrdinalIgnoreCase) >= 0);
+                if (here < 0 || call < 0) return null;
+                lines[here] = "set \"HERE=" + (P.Gt5.TrimEnd('\\') + "\\").Replace("%", "%%") + "\"";
+                lines.InsertRange(call + 1, new[] {
+                    "REM Online party (the launcher's Online parties page): this PC is player " + slot + ", and GT5Link.exe carries the LAN play.",
+                    "set \"GT5_LAN=1\"",
+                    "set \"GT5_LAN_IP=" + addr + "\"",
+                    "set \"GT5_LAN_PEERS=" + string.Join(",", peers.ToArray()) + "\"",
+                    "set \"GT5_LAN_ID=" + LanId(PartyPlayer(), slot.ToString(CultureInfo.InvariantCulture)) + "\"",
+                    "set \"GT5_LAN_PASSWORD=\"" });
+                Directory.CreateDirectory(PartyDir);
+                string path = PartyFile("play-party.bat");
+                File.WriteAllLines(path, lines.ToArray(), enc);
+                return path;
+            }
+            catch { return null; }
         }
 
         List<ModInfo> LoadMods()
@@ -5072,6 +5713,14 @@ namespace Gt5Launcher
             // with the new version before the game starts. It ends at once when nothing changed; while it works, PLAY NOW
             // starts the game straight away (what isn't made yet is made when first drawn, as before).
             if (PrepareFirst()) return;
+            // In an online party: the party's copy of play.bat (PartyBat), with this PC's party address.
+            string bat = P.PlayBat;
+            if (PartyIn())
+            {
+                if (PStr(partyStatus, "state") != "running") { status.Text = T.Get("party.starting"); return; }
+                bat = PartyBat();
+                if (bat == null) { status.Text = T.Get("party.nobat"); return; }
+            }
             Process cmd;
             // Processors the install's check found calculating wrongly (pc-check.ps1, .gt5\pc-check.json) are left out
             // of the game as they were out of the build: the launcher's own processor set, inherited by play.bat and
@@ -5082,7 +5731,7 @@ namespace Gt5Launcher
             if (good != 0) { try { wasAff = me.ProcessorAffinity; me.ProcessorAffinity = new IntPtr(good); } catch { wasAff = IntPtr.Zero; } }
             try
             {
-                var psi = new ProcessStartInfo("cmd.exe", "/c \"\"" + P.PlayBat + "\"\"");
+                var psi = new ProcessStartInfo("cmd.exe", "/c \"\"" + bat + "\"\"");
                 psi.WorkingDirectory = P.Gt5; psi.UseShellExecute = false; psi.CreateNoWindow = true;
                 psi.WindowStyle = ProcessWindowStyle.Hidden;
                 cmd = Process.Start(psi);

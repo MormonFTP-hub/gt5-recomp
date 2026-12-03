@@ -9,6 +9,15 @@ release on the tested rig in [STATUS.md](STATUS.md) unless a day says otherwise.
 
 ## 2 Dec 2026
 
+🏷️ Released as **v0.1.154**
+
+🌐 **Online parties, a test version you can turn on: LAN play over the internet** (thanks Desturno and 6.2Destroyer, who asked for internet play)
+- Off unless you tick **Online parties (test version)** at the bottom of the launcher's **LAN play** page. That adds an **Online parties** page: the open parties, **Join** with a party's 6-character code (and its password if it has one), or **Open a party** with a name, 2 to 16 players, an optional password and a note. The same list is on [gt5-lobby.lack-age-im.workers.dev](https://gt5-lobby.lack-age-im.workers.dev).
+- One player hosts the game's room, as in LAN play, and the race goes straight between the players' PCs: the list only brings you together. The new GT5Link.exe (built with the launcher) carries the game's LAN traffic between the party's PCs, encrypted with a key only the party's members get, with no VPN to install. A dropped connection reconnects by itself, and a PC that restarts gets its place in the party back within 2 minutes.
+- In a party the page shows each player with their connection and ping, your ping to the host, and the highest and average ping with each player as the host; when another player would clearly be a better host, it says so. **Copy invite** copies a line with the code to paste in Discord. **Play** starts the game in the party; then Online Race > LAN Battle.
+- Needs game update 2.11 with the Master Mod on every PC, as LAN play does. Windows may ask once whether GT5Link may use the network.
+- Not tried yet: the game between two real PCs through it. Checked here: two and three links on one PC (data both ways, a 3-second dropout, a restart, leaving, a wrong code) and the launcher page (a party opened, a second player joining, the party's play.bat, the launcher closed and opened again, Leave).
+
 🏷️ Released as **v0.1.153**
 
 🎮 **Vibration: the log now shows what the game asks of the motors** (thanks daijingwen477-byte, [#69](https://github.com/MormonFTP-hub/gt5-recomp/issues/69))

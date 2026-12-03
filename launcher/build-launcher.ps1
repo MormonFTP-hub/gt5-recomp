@@ -13,6 +13,33 @@ $csc = @("$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe", "$env:WINDI
        Where-Object { Test-Path $_ } | Select-Object -First 1
 if (-not $csc) { Write-Host "launcher: .NET Framework 4 isn't installed, so the launcher can't be built (GT5\play.bat still works)." -ForegroundColor Yellow; exit 0 }
 
+# GT5Link.exe: online parties (the launcher's Online parties page starts it). A running one is set aside the same
+# way as an open launcher below, and the set-aside file goes at the next build.
+$linkSrc = Join-Path $PSScriptRoot "GT5Link.cs"
+if (Test-Path $linkSrc) {
+    $linkExe = Join-Path $root "GT5Link.exe"
+    Get-ChildItem -LiteralPath $root -Filter "GT5Link.exe.old*" -File -ErrorAction SilentlyContinue |
+        ForEach-Object { Remove-Item -LiteralPath $_.FullName -Force -ErrorAction SilentlyContinue }
+    $linkTmp = Join-Path $env:TEMP ("GT5Link-" + [guid]::NewGuid().ToString("N") + ".exe")
+    $out = & $csc /nologo /target:exe /optimize+ /codepage:65001 "/out:$linkTmp" /r:System.Web.Extensions.dll $linkSrc 2>&1
+    if ($LASTEXITCODE -ne 0 -or -not (Test-Path $linkTmp)) {
+        Write-Host "launcher: building GT5Link.exe failed (online parties won't start; everything else works):" -ForegroundColor Yellow
+        $out | ForEach-Object { Write-Host "  $_" }
+    } else {
+        try { Move-Item -LiteralPath $linkTmp -Destination $linkExe -Force -ErrorAction Stop }
+        catch {
+            $old = "$linkExe.old-" + (Get-Date -Format "yyyyMMddHHmmss")
+            try {
+                Rename-Item -LiteralPath $linkExe -NewName (Split-Path $old -Leaf) -ErrorAction Stop
+                Move-Item -LiteralPath $linkTmp -Destination $linkExe -ErrorAction Stop
+            } catch {
+                Remove-Item -LiteralPath $linkTmp -ErrorAction SilentlyContinue
+                Write-Host "launcher: GT5Link.exe couldn't be replaced ($($_.Exception.Message)); the next update tries again." -ForegroundColor Yellow
+            }
+        }
+    }
+}
+
 # The icon: the game's own, made from your disc's ICON0.PNG (the installer makes the same one).
 $icon = Join-Path $root "tools\gt5.ico"
 $png = Join-Path $root "GT5\vfs\PS3_GAME\ICON0.PNG"

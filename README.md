@@ -250,7 +250,17 @@ up, check that everyone has the same password, or none. The room connection is e
 against someone changing packets on the way; the race traffic is.
 
 Not available: voice chat, text chat, rankings and the other online services, and play over the internet
-without a VPN that puts the PCs on one network. The game sends nothing to the internet during LAN play.
+without a VPN that puts the PCs on one network (ZeroTier has worked for two players racing between Asia and
+the US: join the same ZeroTier network, then pick its address under **This PC**). The game sends nothing to
+the internet during LAN play.
+
+**Online parties (test version, off unless you turn it on):** LAN play over the internet without a VPN. Tick
+**Online parties (test version)** at the bottom of the **LAN play** page, then open the **Online parties**
+page: join a party from the list or with its code, or open one and share its code (**Copy invite**). In a
+party, **Play** starts the game in it; then **Online Race** > **LAN Battle** as above, with the party's host
+making the room. The page shows each player's ping and which player would make the best host. The party list
+only brings players together; GT5Link.exe sends the game's traffic straight between the party's PCs,
+encrypted. Not yet tried between two real PCs: say on Discord how it went.
 
 Without the launcher, in `settings.bat`: `set "GT5_LAN=1"`, `set "GT5_LAN_IP=<this PC's address>"`,
 `set "GT5_LAN_ID=Jess-23"` (your name in the room; without it, `Player-` and the address's last number)
