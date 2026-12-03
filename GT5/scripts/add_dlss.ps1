@@ -96,9 +96,10 @@ if (-not $SdkDir) {
             Stop-AddOn 1 'Fetching the SDK failed: check the internet connection and run this again. Nothing was changed.' 'No internet'
         }
         $have = git -C $sdk rev-parse HEAD 2>$null
-        if ($have -ne $Pin.Commit -or -not (Test-SdkFiles)) {
+        $missing = if ($have -eq $Pin.Commit) { Get-MissingSdkFiles $sdk $need } else { @() }
+        if ($have -ne $Pin.Commit -or $missing.Count) {
             Remove-Item -Recurse -Force $sdk -ErrorAction SilentlyContinue
-            Stop-AddOn 1 "The SDK isn't the expected release or isn't whole (commit $have, expected $($Pin.Commit)), so it was deleted. Please report this." 'Unexpected download'
+            Stop-BadSdk 'The SDK' "$have" $Pin.Commit $missing
         }
     }
 }

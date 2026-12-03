@@ -96,6 +96,28 @@ function Invoke-GitQuiet {
     $global:LASTEXITCODE = $code
 }
 
+# After a fetch of the right release: the files of $need that aren't there. When some are missing, git is asked
+# once to write the checked-out files again (it fetches any it lacks) before the list is made. A player's fetch
+# (2 Dec 2026) came back at the right commit with a file missing and no word from git.
+function Get-MissingSdkFiles([string]$sdk, [string[]]$need) {
+    $missing = @($need | Where-Object { -not (Test-Path -LiteralPath $_) })
+    if ($missing.Count) {
+        Write-Host "   $($missing.Count) of the SDK's files didn't arrive; asking git for them again"
+        Invoke-GitQuiet -C $sdk -c advice.detachedHead=false checkout --quiet --force HEAD
+        $missing = @($need | Where-Object { -not (Test-Path -LiteralPath $_) })
+    }
+    return ,$missing
+}
+
+# The message for an SDK fetch that isn't right: the wrong release, or files still missing after the retry.
+function Stop-BadSdk([string]$name, [string]$have, [string]$want, [string[]]$missing) {
+    if ($have -ne $want) {
+        Stop-AddOn 1 "$name came down as a different release (commit $have, expected $want), so it was deleted. Please report this." 'Unexpected download'
+    }
+    $list = ($missing | ForEach-Object { "  $_" }) -join "`n"
+    Stop-AddOn 1 "$name came down as the right release, but these files weren't there afterwards:`n$list`nWhat was fetched is deleted. An antivirus program that holds back or moves new files can do this. Run this again; if it happens again, please report this text." 'Download incomplete'
+}
+
 # A git download, with progress from the size of the folder it fills ($expectMB: about how big it ends up)
 # mapped onto $pct0..$pct1 of the whole run. git's own text goes to the log afterwards. Returns git's exit code.
 function Invoke-Fetch([string[]]$gitArgs, [string]$dir, [double]$expectMB, [double]$pct0, [double]$pct1, [string]$words) {

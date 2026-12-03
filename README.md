@@ -470,6 +470,9 @@ Two ways to keep new shaders from pausing the game.
 
 Launcher > **Game** > **Player name** (up to 16 characters, from the next start), or
 `set "PS3_USER_NAME=Jess"` in `settings.bat`. It changes what GT Life and races show, not your save.
+With DLC installed the game shows it as an online name: only letters, digits, `-` and `_` (3 to 16),
+starting with a letter, so "Jess K." shows as "JessK"; a name that can't be written that way shows as
+"PS3Player".
 
 <a id="saves"></a>
 **Q: Where are my saves? Can I use an RPCS3 save?**

@@ -9,6 +9,17 @@ release on the tested rig in [STATUS.md](STATUS.md) unless a day says otherwise.
 
 ## 2 Dec 2026
 
+🏷️ Released as **v0.1.152**
+
+👤 **With DLC installed, the game shows your player name again, not "PS3Player"** (thanks ToySbinotto, [#78](https://github.com/MormonFTP-hub/gt5-recomp/issues/78))
+- When DLC is installed, the port signs the game in to a stand-in PSN account so the Downloadable Content screen works, and a signed-in GT5 shows the account's online name instead of the PS3 user name. That online name was always "PS3Player", so the launcher's **Player name** was replaced by it as soon as DLC went in. Now the online name is the Player name, in the characters an online name may have: 3 to 16 letters, digits, `-` and `_`, starting with a letter ("Toy Torpedo" shows as "ToyTorpedo"). A name that can't be written that way, such as one in Chinese characters, still shows as "PS3Player".
+- Only the name changes. The console identity that saves can be tied to stays as it was, so saves load as before.
+- Checked here: with the stand-in sign-in on and the Player name "Test Driver", the game's log shows its online name as "TestDriver"; a name with no letters an online name can use still gives "PS3Player" (unit test). A race on the new build looks as before (picture check).
+
+🧩 **Adding DLSS or FSR: files missing after the download are fetched again** (thanks Matthieu)
+- A player's DLSS download came back at the right release with a file missing, and the message said the SDK "isn't the expected release" while showing the same release number twice. Now the add script asks git once more for any missing files, and if some are still missing, the message names them. A different release still stops the add as before.
+- Checked here: NVIDIA's SDK fetched the add script's way (all files there), then a DLL and the licence deleted: both came back on the retry. A file that can't come back is named in the message.
+
 🏷️ Released as **v0.1.151**
 
 🐧 **Steam Deck: setup says how to let the game set its thread priorities inside the distrobox** (thanks zarif98, [#77](https://github.com/MormonFTP-hub/gt5-recomp/pull/77))

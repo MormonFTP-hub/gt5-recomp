@@ -87197,3 +87197,74 @@ new file mode 100644
 +}
 +
 +#endif /* PS3RECOMP_NET_LAN_CRYPT_H */
+diff --git a/libs/network/np_psnr.c b/libs/network/np_psnr.c
+index 8adba0b..2bd0243 100644
+--- a/libs/network/np_psnr.c
++++ b/libs/network/np_psnr.c
+@@ -100,10 +100,21 @@ int np_psnr_enabled(void)
+     return getenv("PS3_NET_ONLINE") && getenv("PSNR_SERVER");
+ }
+ 
++/* Offline with no name set, the player's PS3 user name (PS3_USER_NAME) is the
++ * online ID, as on a PS3 whose user signed in under that name, when it can be
++ * one; else the fixed "PS3Player". GT5 signs in when DLC is installed and then
++ * shows this name instead of the user name (#78). Only the name changes: the
++ * console identity (np_psnr_identity: OpenPSID, MAC) stays as it was. */
++static char s_uname[17];
++static int  s_uname_state;  /* 0 unresolved, 1 s_uname applies, 2 none */
++
+ const char* np_psnr_online_id(void)
+ {
+     const char* id = np_psnr_identity();
+-    return id ? id : np_fake_username();
++    if (id) return id;
++    if (!s_uname_state)
++        s_uname_state = clean_online_id(getenv("PS3_USER_NAME"), s_uname) ? 1 : 2;
++    return s_uname_state == 1 ? s_uname : np_fake_username();
+ }
+ 
+ uint16_t np_psnr_p2p_port(void)
+diff --git a/libs/network/np_psnr.h b/libs/network/np_psnr.h
+index 4ff7831..da58e9c 100644
+--- a/libs/network/np_psnr.h
++++ b/libs/network/np_psnr.h
+@@ -46,7 +46,9 @@ void np_psnr_setup(const char* username, const char* server);
+  * called np_psnr_setup. */
+ const char* np_psnr_identity(void);
+ 
+-/* The player's online ID, and the P2P port this instance binds and advertises. */
++/* The player's online ID (np_psnr_identity, else the PS3 user name PS3_USER_NAME
++ * if it can be an ID, else "PS3Player"), and the P2P port this instance binds
++ * and advertises. */
+ const char* np_psnr_online_id(void);
+ uint16_t    np_psnr_p2p_port(void);
+ 
+diff --git a/libs/network/tests/test_np_identity.c b/libs/network/tests/test_np_identity.c
+index 5242fb2..78b66de 100644
+--- a/libs/network/tests/test_np_identity.c
++++ b/libs/network/tests/test_np_identity.c
+@@ -29,12 +29,24 @@ int main(void)
+ {
+     setvbuf(stdout, NULL, _IONBF, 0);
+     set_env("PS3_NP_ONLINE_ID", "");
++    set_env("PS3_USER_NAME", "");
+ 
+     /* Offline with no name: no identity, so the old fixed PSID/MAC and
+      * "PS3Player" stand and offline saves don't change. */
+     assert(resolve(NULL, NULL) == NULL);
+     assert(strcmp(np_psnr_online_id(), "PS3Player") == 0);
+ 
++    /* The PS3 user name becomes the online ID (#78), still with no identity:
++     * the PSID/MAC don't move. One that can't be an ID leaves "PS3Player". */
++    set_env("PS3_USER_NAME", "Toy Torpedo!");
++    s_uname_state = 0;
++    assert(resolve(NULL, NULL) == NULL);
++    assert(strcmp(np_psnr_online_id(), "ToyTorpedo") == 0);
++    set_env("PS3_USER_NAME", "\xE5\xB0\x8F\xE6\x98\x8E");
++    s_uname_state = 0;
++    assert(strcmp(np_psnr_online_id(), "PS3Player") == 0);
++    set_env("PS3_USER_NAME", "");
++
+     /* A name applies offline too, and the flag beats the variable. */
+     set_env("PS3_NP_ONLINE_ID", "marge");
+     assert(strcmp(resolve(NULL, NULL), "marge") == 0);
