@@ -9,6 +9,13 @@ release on the tested rig in [STATUS.md](STATUS.md) unless a day says otherwise.
 
 ## 2 Dec 2026
 
+🏷️ Released as **v0.1.155**
+
+❓ **Online parties: a Help button with tips, and hover tips on each field**
+- The **Online parties** page has a **Help** button that explains hosting, joining, what everyone needs, what the ping numbers mean and what to do when something does not work. Resting the mouse on a field or button shows a short tip.
+- The Help window has **Ask on Discord** and **Save logs for a report** buttons.
+- **Save logs for a report** now includes the party connection's log, with internet addresses left out.
+
 🏷️ Released as **v0.1.154**
 
 🌐 **Online parties, a test version you can turn on: LAN play over the internet** (thanks Desturno and 6.2Destroyer, who asked for internet play)

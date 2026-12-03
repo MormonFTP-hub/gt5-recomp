@@ -6,6 +6,7 @@ the launcher's Updates page shows the newest one's notes.
 
 | Version | Date | What changed |
 |---|---|---|
+| [v0.1.155](https://github.com/MormonFTP-hub/gt5-recomp/releases/tag/v0.1.155) | 2 Dec 2026 | Online parties: Help button with tips, hover tips, party log in reports |
 | [v0.1.154](https://github.com/MormonFTP-hub/gt5-recomp/releases/tag/v0.1.154) | 2 Dec 2026 | Online parties (test version, opt-in on the LAN play page): LAN play over the internet through GT5Link |
 | [v0.1.153](https://github.com/MormonFTP-hub/gt5-recomp/releases/tag/v0.1.153) | 2 Dec 2026 | Vibration record in the log ([rumble], #69); LAN play README: a car is needed |
 | [v0.1.152](https://github.com/MormonFTP-hub/gt5-recomp/releases/tag/v0.1.152) | 2 Dec 2026 | Player name shown with DLC installed (#78); DLSS/FSR add fetches missing files again |

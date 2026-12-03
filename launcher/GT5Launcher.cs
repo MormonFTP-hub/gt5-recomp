@@ -440,6 +440,50 @@ namespace Gt5Launcher
             { "party.err.nolink", new[] { "GT5Link.exe isn't there yet: run Update.bat once.", "还没有 GT5Link.exe：请运行一次 Update.bat。" } },
             { "party.nobat", new[] { "play.bat couldn't be prepared for the party.", "无法为派对准备 play.bat。" } },
             { "party.fw", new[] { "Windows may ask once whether GT5Link may use the network: allow it.", "Windows 可能会询问一次是否允许 GT5Link 使用网络：请允许。" } },
+            { "party.help", new[] { "Help", "帮助" } },
+            { "party.tips.title", new[] { "Online parties: how it works", "在线联机：使用方法" } },
+            { "party.tips", new[] {
+                "Hosting\r\n" +
+                "•  Open a party here, press Play, then in the game: Online Race > LAN Battle > Create New.\r\n" +
+                "•  Copy invite and paste the line in Discord, or tell your friends the 6-character code.\r\n\r\n" +
+                "Joining\r\n" +
+                "•  Pick a party in the list (or type its code) and Join. Press Play, then Online Race > LAN Battle and pick the host's room (Triangle refreshes the list).\r\n\r\n" +
+                "Everyone needs\r\n" +
+                "•  Game update 2.11 with the same Master Mod version, and a car in the garage. Parties on another version are greyed in the list.\r\n" +
+                "•  The game started with Play while in the party. Windows may ask once whether GT5Link may use the network: allow it.\r\n\r\n" +
+                "Ping\r\n" +
+                "•  Each player's ping shows in the party. Under 80 ms is smooth; over 150 ms other cars may jump.\r\n" +
+                "•  The page lists how the highest and average ping would look with each player as the host. If another player would be clearly better, the host can Leave and that player opens a new party.\r\n\r\n" +
+                "If something doesn't work\r\n" +
+                "•  \"Reconnecting\": that player's connection dropped. It keeps trying, through another player when it can, and a PC that restarts gets its place back within 2 minutes.\r\n" +
+                "•  No room in the game: check that everyone is in the same party and started the game from here, and has the same game version.\r\n" +
+                "•  Still stuck: Save logs, then ask on Discord with the zip file.",
+                "做主机\r\n" +
+                "•  在这里开一个派对，按“开始游戏”，然后在游戏中选择 Online Race > LAN Battle > Create New。\r\n" +
+                "•  点“复制邀请”并粘贴到 Discord，或把 6 位代码告诉朋友。\r\n\r\n" +
+                "加入\r\n" +
+                "•  在列表中选择派对（或输入代码）并点“加入”。按“开始游戏”，然后选择 Online Race > LAN Battle，选主机的房间（三角键刷新列表）。\r\n\r\n" +
+                "每个人都需要\r\n" +
+                "•  游戏更新 2.11 和相同版本的 Master Mod，车库里至少有一辆车。版本不同的派对在列表中显示为灰色。\r\n" +
+                "•  在派对中用“开始游戏”启动游戏。Windows 可能会询问一次是否允许 GT5Link 使用网络：请允许。\r\n\r\n" +
+                "延迟\r\n" +
+                "•  派对中会显示每位玩家的延迟。低于 80 毫秒很流畅；高于 150 毫秒时其他车可能会跳动。\r\n" +
+                "•  页面会列出由每位玩家做主机时的最高和平均延迟。如果另一位玩家明显更合适，主机可以离开，由那位玩家开新的派对。\r\n\r\n" +
+                "遇到问题时\r\n" +
+                "•  “重新连接中”：那位玩家的连接断了。它会一直重试，能的话经由其他玩家连接；电脑重启后 2 分钟内会回到原来的位置。\r\n" +
+                "•  游戏里看不到房间：确认大家在同一个派对、都从这里启动游戏，并且游戏版本相同。\r\n" +
+                "•  仍然不行：保存日志，然后带着压缩文件到 Discord 提问。" } },
+            { "party.ask", new[] { "Ask on Discord", "到 Discord 提问" } },
+            { "party.close", new[] { "Close", "关闭" } },
+            { "party.tip.list", new[] { "Open parties. Double-click one to join it. Greyed: another game version, or full.", "开放的派对。双击即可加入。灰色：游戏版本不同，或已满。" } },
+            { "party.tip.code", new[] { "The party's 6-character code, from the list or from an invite.", "派对的 6 位代码，来自列表或邀请。" } },
+            { "party.tip.pw", new[] { "Only for a party with a padlock: the host gives you the password.", "只有带锁的派对需要：密码由主机告诉你。" } },
+            { "party.tip.slots", new[] { "How many players can join, you included.", "最多可加入的人数，包括你自己。" } },
+            { "party.tip.note", new[] { "Shown in the list: the cars, the rules, a time.", "显示在列表中：用什么车、规则、时间等。" } },
+            { "party.tip.open", new[] { "Opens a party with you as the host. Then press Play and create the room in the game.", "开一个由你做主机的派对。然后按“开始游戏”，在游戏中创建房间。" } },
+            { "party.tip.invite", new[] { "Copies a line with the code to paste in Discord.", "复制一行带代码的文字，可以粘贴到 Discord。" } },
+            { "party.tip.leave", new[] { "Leaves the party. If you are the host, the party closes for everyone.", "离开派对。如果你是主机，派对会为所有人关闭。" } },
+            { "party.tip.members", new[] { "Everyone in the party, with their connection and ping to you.", "派对中的每个人，以及他们的连接和到你的延迟。" } },
             { "uname", new[] { "Player name", "玩家名称" } },
             { "uname.help", new[] { "The name the game shows on GT Life and beside the other drivers in a race, up to 16 characters. Empty: User. Used from the next start of the game.",
                                     "游戏在 GT Life 和比赛中与其他车手并列显示的名字，最多 16 个字符。留空为 User。下次启动游戏时生效。" } },
@@ -4030,6 +4074,7 @@ namespace Gt5Launcher
         Label partyListNote, partyErr, partyTitle, partyInfo, partyAdvice;
         TextBox partyCode, partyJoinPw, partyNameBox, partyPwBox, partyNoteBox;
         NumericUpDown partySlots;
+        ToolTip partyTips;
         System.Windows.Forms.Timer partyTimer;
         readonly List<Dictionary<string, object>> partyRows = new List<Dictionary<string, object>>();
         Dictionary<string, object> partyStatus;
@@ -4051,6 +4096,10 @@ namespace Gt5Launcher
         Panel BuildPartyPage()
         {
             var p = NewPage(); int y = 0;
+            partyTips = new ToolTip { AutoPopDelay = 15000, InitialDelay = 400, ReshowDelay = 100 };
+            var help = new FlatButton("?  " + T.Get("party.help"), Look.Panel, Look.NavHot) { Size = new Size(110, 30), Location = new Point(590, 0) };
+            help.Click += delegate { PartyHelp(); };
+            p.Controls.Add(help);
             y = AddHeading(p, T.Get("nav.party"), y);
             y = AddHelp(p, T.Get("party.intro"), y, 0);
             if (!lanReady) y = AddHelp(p, T.Get("lan.need"), y, 0) + 4;
@@ -4140,7 +4189,33 @@ namespace Gt5Launcher
             b.Controls.Add(partyErr);
             y += 46;
             AddHelp(b, T.Get("party.fw"), y, 0);
+            partyTips.SetToolTip(partyList, T.Get("party.tip.list"));
+            partyTips.SetToolTip(partyCode, T.Get("party.tip.code"));
+            partyTips.SetToolTip(partyJoinPw, T.Get("party.tip.pw"));
+            partyTips.SetToolTip(partySlots, T.Get("party.tip.slots"));
+            partyTips.SetToolTip(partyNoteBox, T.Get("party.tip.note"));
+            partyTips.SetToolTip(open, T.Get("party.tip.open"));
         }
+
+        // Help on the Online parties page: how hosting, joining and ping work, what to do when stuck, and the way to ask.
+        Form PartyHelpForm(Action<string> pick)
+        {
+            var f = new Form { Text = T.Get("party.tips.title"), ClientSize = new Size(660, 600), StartPosition = FormStartPosition.CenterParent,
+                               FormBorderStyle = FormBorderStyle.FixedSingle, MaximizeBox = false, MinimizeBox = false, ShowInTaskbar = false,
+                               BackColor = Look.Bg, ForeColor = Look.Text, Font = Look.F(10f, FontStyle.Regular) };
+            try { f.Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath); } catch { }
+            f.Controls.Add(new Label { Text = T.Get("party.tips.title"), Font = Look.F(14f, FontStyle.Bold), AutoSize = true, Location = new Point(24, 16) });
+            f.Controls.Add(new Label { Text = T.Get("party.tips"), AutoSize = false, Location = new Point(24, 58), Size = new Size(612, 470), Font = Look.F(9.5f, FontStyle.Regular), UseMnemonic = false });
+            var ask = new FlatButton(T.Get("party.ask"), Look.Blue, Color.FromArgb(90, 160, 240)) { Location = new Point(24, 544), Size = new Size(170, 36) };
+            ask.Click += delegate { f.Close(); pick("https://discord.gg/xvhGcuD7Kk"); };
+            var save = new FlatButton(T.Get("help.save"), Look.Panel, Look.NavHot) { Location = new Point(204, 544), Size = new Size(240, 36) };
+            save.Click += delegate { f.Close(); pick("save"); };
+            var close = new FlatButton(T.Get("party.close"), Look.Panel, Look.NavHot) { Location = new Point(536, 544), Size = new Size(100, 36) };
+            close.Click += delegate { f.Close(); };
+            f.Controls.Add(ask); f.Controls.Add(save); f.Controls.Add(close);
+            return f;
+        }
+        void PartyHelp() { using (var f = PartyHelpForm(HelpAction)) f.ShowDialog(this); }
 
         void BuildPartyIn(Panel b)
         {
@@ -4152,6 +4227,8 @@ namespace Gt5Launcher
             var leave = new FlatButton(T.Get("party.leave"), Look.Panel, Look.NavHot) { Size = new Size(100, 30), Location = new Point(600, y - 2) };
             leave.Click += delegate { PartyLeave(); };
             b.Controls.Add(invite); b.Controls.Add(leave);
+            partyTips.SetToolTip(invite, T.Get("party.tip.invite"));
+            partyTips.SetToolTip(leave, T.Get("party.tip.leave"));
             y += 36;
             partyInfo = new Label { ForeColor = Look.Dim, AutoSize = false, Size = new Size(700, 22), Location = new Point(0, y) };
             b.Controls.Add(partyInfo);
@@ -4160,6 +4237,7 @@ namespace Gt5Launcher
                                          DrawMode = DrawMode.OwnerDrawFixed, ItemHeight = 34, IntegralHeight = false, SelectionMode = SelectionMode.None };
             partyMembers.DrawItem += DrawMemberRow;
             b.Controls.Add(partyMembers);
+            partyTips.SetToolTip(partyMembers, T.Get("party.tip.members"));
             y += 216;
             partyAdvice = new Label { ForeColor = Look.Text, AutoSize = false, Size = new Size(700, 160), Location = new Point(0, y) };
             b.Controls.Add(partyAdvice);
@@ -6498,6 +6576,9 @@ namespace Gt5Launcher
             }
             string check = Path.Combine(p.Root ?? p.Gt5, ".gt5", "pc-check.json");
             if (File.Exists(check)) add("pc-check.txt", ReadText(check));
+            // An online party's link (Online parties page): its log, with the internet addresses left out (127.x stays).
+            string link = Path.Combine(p.Root ?? p.Gt5, ".gt5", "party", "link.log");
+            if (File.Exists(link)) add("party_link.txt", Regex.Replace(Tail(link, 1500), @"\b(?!127\.)\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3}\b", "<ip>"));
             return e;
         }
 
