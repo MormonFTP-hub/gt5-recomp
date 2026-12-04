@@ -9,6 +9,17 @@ release on the tested rig in [STATUS.md](STATUS.md) unless a day says otherwise.
 
 ## 4 Dec 2026
 
+🏷️ Released as **v0.1.165**
+
+🧩 **Mods: install one from a zip, share yours, and save backups**
+- **Install a mod (.zip)...** on the launcher's **Mods** page takes a mod someone shared (a zip with a `mod.json`: a game-code, data or car-stats mod) and puts it in `GT5\mods`. It is checked against your copy of the game first. Only the `mod.json`, text files and a preview picture are taken out of the zip, and nothing in it is run. A mod with a mistake that would stop the game being built is refused, with the reason.
+- **Share...** beside each mod saves it as such a zip. The **Car stats** window's mod can be shared this way too: your car changes as one file for a friend.
+- Under a mod's name the page now says when it can't work as it is: made for another version of the game, not built into the game yet, or changing the same place as another mod. A mod's own description, author and version show there too.
+- **Save backups**: **Back up the save now** writes the whole save (progress, garage, replays, ghosts, Course Maker tracks) as one zip in `GT5\save_backups`, also while the game runs. **Restore a backup...** puts one back with the game closed, after backing up the save as it is, so a restore can be undone. A backup is made by itself before the Master Mod or another mod for the game's files is installed or removed.
+- Without the launcher: `GT5\scripts\mod_tool.py` (`status`, `check`, `install`, `export`) and `GT5\scripts\save_backup.py` (`backup`, `list`, `restore`). [MODDING.md](MODDING.md) says what a mod zip holds, and has a new list of mods players ask for that nobody has made yet.
+- In every launcher language.
+- Checked here: the tools on made-up mods (a good data, code and car mod, a mod for another version, one with a wrong instruction, a zip with a program in it, a zip that isn't a mod) and on a copy of a real save (backup, change, restore: every file back as it was, the game's own data untouched); the launcher's page on screen in English, German and French, and its install, replace and backup steps run with a test program. Not tried: a shared mod in a running game (the mod formats themselves are unchanged), the Share and Restore buttons' file windows, a restore followed by a start of the game, Linux.
+
 🏷️ Released as **v0.1.164**
 
 🌐 **Online parties: a new party key after a kick**

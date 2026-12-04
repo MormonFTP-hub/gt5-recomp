@@ -686,13 +686,65 @@ namespace Gt5Launcher
             { "nav.mods", new[] { "Mods", "模组" } },
             { "mods.intro", new[] { "Everything that changes the game. A tick takes effect the next time you start the game. A mod that changes the game's code is built into the game, so after adding or removing one the game is built again (about 10 minutes).", "所有改变游戏的内容都在这里。勾选在下次启动游戏时生效。修改游戏代码的模组会构建进游戏，所以添加或移除后需要重新构建游戏（约 10 分钟）。" } },
             { "mods.game", new[] { "Game mods", "游戏模组" } },
-            { "mods.none", new[] { "No mods yet. Add patches from RPCS3 below, or put a mod's folder in GT5\\mods (MODDING.md says how).", "还没有模组。可在下方从 RPCS3 添加补丁，或把模组文件夹放进 GT5\\mods（见 MODDING.md）。" } },
+            { "mods.none", new[] { "No mods yet. Install one someone shared, add patches from RPCS3, or make your own (MODDING.md says how).", "还没有模组。可以安装别人分享的模组、从 RPCS3 添加补丁，或自己制作（见 MODDING.md）。" } },
             { "mods.by", new[] { "RPCS3 patch by {0}.", "RPCS3 补丁，作者 {0}。" } },
             { "mods.code", new[] { "Changes the game's code.", "修改游戏代码。" } },
             { "mods.data", new[] { "Changes the game's data.", "修改游戏数据。" } },
             { "mods.cars", new[] { "Changes car stats. In LAN play and online parties your name ends in -mod, so other players can see it.",
                                    "修改车辆性能数据。在局域网对战和在线派对中，你的名字会以 -mod 结尾，其他玩家都能看到。" } },
             { "mods.remove", new[] { "Remove", "移除" } },
+            // Mods as zip files (scripts\mod_tool.py): install one someone shared, share one of your own, and what a
+            // mod's row says when it can't work as it is.
+            { "mods.share", new[] { "Share...", "分享..." } },
+            { "mods.add", new[] { "Install a mod (.zip)...", "安装模组（.zip）..." } },
+            { "mods.folder", new[] { "Open the mods folder", "打开模组文件夹" } },
+            { "mods.add.help", new[] { "A mod someone shared is a zip with a mod.json in it. Install checks it against this copy of the game and puts it in GT5\\mods; Share makes such a zip from a mod of yours.",
+                                       "别人分享的模组是一个内含 mod.json 的 zip。安装时会按这份游戏进行检查，然后放进 GT5\\mods；分享则把你自己的模组打包成这样的 zip。" } },
+            { "mods.author", new[] { "By {0}.", "作者：{0}。" } },
+            { "mods.version", new[] { "Version {0}.", "版本 {0}。" } },
+            { "mods.s.other", new[] { "Made for another version of the game: it does nothing on this one.", "为其他版本的游戏制作：在这个版本上不起作用。" } },
+            { "mods.s.notbuilt", new[] { "Not in the game yet: press Build the game again.", "尚未进入游戏：请点“重新构建游戏”。" } },
+            { "mods.s.clash", new[] { "Changes the same place as {0}: only one of them can work at a time.", "与 {0} 修改同一处：同一时间只有其中一个能生效。" } },
+            { "mods.s.bad", new[] { "This mod has a mistake, and the game can't be built while it is here: remove it. ({0})", "这个模组有错误，有它在就无法构建游戏：请移除它。（{0}）" } },
+            { "mods.in.wait", new[] { "Checking the mod...", "正在检查模组..." } },
+            { "mods.in.done", new[] { "The mod is installed. It takes effect the next time you start the game.", "模组已安装。下次启动游戏时生效。" } },
+            { "mods.in.code", new[] { "The mod is installed. It changes the game's code, so the game has to be built again.", "模组已安装。它修改游戏代码，所以需要重新构建游戏。" } },
+            { "mods.in.other", new[] { "The mod is installed, but it was made for another version of the game: it does nothing on this one.", "模组已安装，但它是为其他版本的游戏制作的：在这个版本上不起作用。" } },
+            { "mods.in.rep.title", new[] { "Replace this mod?", "替换这个模组？" } },
+            { "mods.in.rep.text", new[] { "A mod with this name is already installed. The new one takes its place.", "已安装同名模组。新的会取代它。" } },
+            { "mods.in.rep.yes", new[] { "Replace", "替换" } },
+            { "mods.in.f.nozip", new[] { "That file isn't a zip that can be read.", "这个文件不是可读取的 zip。" } },
+            { "mods.in.f.nomod", new[] { "That zip isn't a mod for GT5\\mods: it has no mod.json. A mod for the game's files and a texture pack each have their own button further down.", "这个 zip 不是 GT5\\mods 的模组：里面没有 mod.json。游戏文件模组和材质包各有自己的按钮，在下方。" } },
+            { "mods.in.f.many", new[] { "That zip holds more than one mod. Install them one at a time.", "这个 zip 里有多个模组。请一次安装一个。" } },
+            { "mods.in.f.badjson", new[] { "The mod's mod.json can't be read.", "无法读取该模组的 mod.json。" } },
+            { "mods.in.f.badname", new[] { "The mod has no usable name (lowercase letters, digits and dashes).", "该模组没有可用的名称（小写字母、数字和连字符）。" } },
+            { "mods.in.f.reserved", new[] { "The mod uses a name the port keeps for itself. Its maker has to rename it.", "该模组使用了移植版自用的名称。需要由作者改名。" } },
+            { "mods.in.f.empty", new[] { "The mod changes nothing.", "该模组没有任何修改。" } },
+            { "mods.in.f.mistake", new[] { "The mod has a mistake and wasn't installed: {0}", "该模组有错误，未安装：{0}" } },
+            { "mods.in.f.other", new[] { "The mod wasn't installed: {0}", "模组未安装：{0}" } },
+            { "mods.share.done", new[] { "Saved {0}. Anyone with this port can install it from their Mods page.", "已保存 {0}。任何使用本移植版的人都可以在模组页面安装它。" } },
+            { "mods.share.fail", new[] { "The mod couldn't be saved: {0}", "无法保存模组：{0}" } },
+            // Save backups (scripts\save_backup.py): the whole save as a zip in GT5\save_backups.
+            { "mods.saves", new[] { "Save backups", "存档备份" } },
+            { "mods.saves.help", new[] { "A backup holds your whole save: progress, garage, replays, ghosts and tracks. One is made by itself before a mod for the game's files goes on or comes off.",
+                                         "备份包含你的完整存档：进度、车库、回放、幽灵车和赛道。在安装或移除游戏文件模组之前会自动备份一次。" } },
+            { "mods.saves.last", new[] { "Newest backup: {0}.", "最新备份：{0}。" } },
+            { "mods.saves.none", new[] { "No backups yet.", "还没有备份。" } },
+            { "mods.saves.now", new[] { "Back up the save now", "立即备份存档" } },
+            { "mods.saves.restore", new[] { "Restore a backup...", "恢复备份..." } },
+            { "mods.saves.folder", new[] { "Open the backups folder", "打开备份文件夹" } },
+            { "save.wait", new[] { "Backing up the save...", "正在备份存档..." } },
+            { "save.done", new[] { "The save is backed up: {0}.", "存档已备份：{0}。" } },
+            { "save.fail", new[] { "The save couldn't be backed up: {0}", "无法备份存档：{0}" } },
+            { "save.nosave", new[] { "There's no save yet. Play the game once first.", "还没有存档。请先玩一次游戏。" } },
+            { "save.ask.title", new[] { "Put this backup back?", "恢复这个备份？" } },
+            { "save.ask.text", new[] { "Your save becomes what it was when the backup was made. The save as it is now is backed up first, so this can be undone.", "你的存档会变回备份时的状态。当前存档会先被备份，所以可以撤销。" } },
+            { "save.ask.yes", new[] { "Restore", "恢复" } },
+            { "save.r.wait", new[] { "Restoring the save...", "正在恢复存档..." } },
+            { "save.r.done", new[] { "The save is restored. The save as it was is kept as {0}.", "存档已恢复。之前的存档保留为 {0}。" } },
+            { "save.r.fail", new[] { "The save wasn't restored: {0}", "存档未恢复：{0}" } },
+            { "save.r.notbackup", new[] { "That file isn't a save backup made here.", "这个文件不是这里生成的存档备份。" } },
+            { "save.r.other", new[] { "That backup is from another release of the game.", "这个备份来自其他发行版本的游戏。" } },
             { "mods.carstats", new[] { "Car stats...", "车辆参数..." } },
             { "mod.car-stats", new[] { "Car stats", "车辆参数" } },
             { "cs.title", new[] { "Car stats", "车辆参数" } },
@@ -1369,6 +1421,7 @@ namespace Gt5Launcher
         // The Mods page: its folder, where it came from ("rpcs3": an RPCS3 patch, with the patch's own name and authors),
         // whether it changes the game's code (built in) or data (written at start-up), and an RPCS3 patch's settings.
         public string Dir = "", Source = "", Title = "", Author = "";
+        public string Folder = "", Version = "";   // its folder's name in GT5\mods (what mod_tool.py knows it by)
         public bool Code, Data;
         public bool Cars;   // "cars": changes car stats (src/gt5_carstats.cpp); shown to other players in LAN play
         public List<ModValue> Values = new List<ModValue>();
@@ -1455,6 +1508,34 @@ namespace Gt5Launcher
         public static string Py(Paths P) { return Path.Combine(P.Root, "venv", "Scripts", "python.exe"); }
         public static string Script(Paths P) { return Path.Combine(P.Gt5, "scripts", "rpcs3_mods.py"); }
         public static string PatchFile(Paths P) { return Path.Combine(P.Root, "downloads", "rpcs3", "patch.yml"); }
+        // mod_tool.py: mods as zips and what each mod does on this copy of the game; save_backup.py: the save as a zip.
+        public static string Tool(Paths P) { return Path.Combine(P.Gt5, "scripts", "mod_tool.py"); }
+        public static string SaveTool(Paths P) { return Path.Combine(P.Gt5, "scripts", "save_backup.py"); }
+        public static bool Ready(Paths P, string script) { return File.Exists(script) && File.Exists(Py(P)); }
+
+        // The JSON object a tool printed with --json (its last line that is one), or null.
+        public static Dictionary<string, object> Json(string output)
+        {
+            if (string.IsNullOrEmpty(output)) return null;
+            var lines = output.Replace("\r", "").Split('\n');
+            for (int i = lines.Length - 1; i >= 0; i--)
+            {
+                string l = lines[i].Trim();
+                if (!l.StartsWith("{")) continue;
+                try { return new JavaScriptSerializer { MaxJsonLength = int.MaxValue }.Deserialize<Dictionary<string, object>>(l); } catch { }
+            }
+            return null;
+        }
+
+        // What a tool said went wrong, as the words for "why" (prefix + why) when the launcher has them, else its own sentence.
+        public static string Why(Dictionary<string, object> r, string prefix, string otherKey, string o, string e)
+        {
+            string why = Str(r, "why"), text = Str(r, "text");
+            if (text == "") text = LastLine(o, e);
+            if (why != "" && T.Get(prefix + why) != prefix + why)
+                return T.Get(prefix + why).Contains("{0}") ? string.Format(T.Get(prefix + why), text) : T.Get(prefix + why);
+            return string.Format(T.Get(otherKey), text);
+        }
 
         public static string Str(Dictionary<string, object> d, string k)
         {
@@ -1512,33 +1593,40 @@ namespace Gt5Launcher
         {
             var t = new Thread(delegate ()
             {
-                int code = -1; string o = "", e = "";
-                try
-                {
-                    var q = new List<string>();
-                    foreach (var a in args) q.Add(Quote(a));
-                    var si = new ProcessStartInfo(Py(P), string.Join(" ", q.ToArray()))
-                    {
-                        UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true, RedirectStandardError = true,
-                        WorkingDirectory = P.Gt5, StandardOutputEncoding = Encoding.UTF8, StandardErrorEncoding = Encoding.UTF8
-                    };
-                    // Another Python's settings (Anaconda and others set them for everyone) would load that one's libraries.
-                    si.EnvironmentVariables.Remove("PYTHONHOME"); si.EnvironmentVariables.Remove("PYTHONPATH");
-                    si.EnvironmentVariables["PYTHONIOENCODING"] = "utf-8";
-                    using (var pr = Process.Start(si))
-                    {
-                        var err = pr.StandardError.ReadToEndAsync();
-                        o = pr.StandardOutput.ReadToEnd();
-                        pr.WaitForExit();
-                        e = err.Result;
-                        code = pr.ExitCode;
-                    }
-                }
-                catch (Exception ex) { e = ex.Message; }
+                int code; string o, e;
+                Exec(P, args, out code, out o, out e);
                 try { owner.BeginInvoke((MethodInvoker)delegate { done(code, o, e); }); } catch { }
             });
             t.IsBackground = true;
             t.Start();
+        }
+
+        // The same, waited for: on a thread of the caller's choosing.
+        public static void Exec(Paths P, List<string> args, out int code, out string o, out string e)
+        {
+            code = -1; o = ""; e = "";
+            try
+            {
+                var q = new List<string>();
+                foreach (var a in args) q.Add(Quote(a));
+                var si = new ProcessStartInfo(Py(P), string.Join(" ", q.ToArray()))
+                {
+                    UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true, RedirectStandardError = true,
+                    WorkingDirectory = P.Gt5, StandardOutputEncoding = Encoding.UTF8, StandardErrorEncoding = Encoding.UTF8
+                };
+                // Another Python's settings (Anaconda and others set them for everyone) would load that one's libraries.
+                si.EnvironmentVariables.Remove("PYTHONHOME"); si.EnvironmentVariables.Remove("PYTHONPATH");
+                si.EnvironmentVariables["PYTHONIOENCODING"] = "utf-8";
+                using (var pr = Process.Start(si))
+                {
+                    var err = pr.StandardError.ReadToEndAsync();
+                    o = pr.StandardOutput.ReadToEnd();
+                    pr.WaitForExit();
+                    e = err.Result;
+                    code = pr.ExitCode;
+                }
+            }
+            catch (Exception ex) { e = ex.Message; }
         }
 
         // null when the list arrived, else why not.
@@ -4530,6 +4618,19 @@ namespace Gt5Launcher
                     DrawToBitmap(bmp, new Rectangle(0, 0, Width, Height));
                     bmp.Save(Path.Combine(dir, "launcher_" + k.Substring(4) + ".png"), System.Drawing.Imaging.ImageFormat.Png);
                 }
+                // For testing: GT5_SHOT_SCROLL=400,800 also saves each page scrolled down that far (launcher_<page>_s400.png).
+                foreach (string s in (Environment.GetEnvironmentVariable("GT5_SHOT_SCROLL") ?? "").Split(new[] { ',' }, StringSplitOptions.RemoveEmptyEntries))
+                {
+                    int by;
+                    if (!int.TryParse(s.Trim(), out by) || by <= 0 || pages[k].DisplayRectangle.Height <= pages[k].ClientSize.Height + by - 200) continue;
+                    pages[k].AutoScrollPosition = new Point(0, by); Application.DoEvents();
+                    using (var bmp = new Bitmap(Width, Height))
+                    {
+                        DrawToBitmap(bmp, new Rectangle(0, 0, Width, Height));
+                        bmp.Save(Path.Combine(dir, "launcher_" + k.Substring(4) + "_s" + by + ".png"), System.Drawing.Imaging.ImageFormat.Png);
+                    }
+                    pages[k].AutoScrollPosition = new Point(0, 0);
+                }
             }
             // The Help page's Game version and DLC window, with what game_version.ps1 -Show reads for this install.
             if (File.Exists(VersionScript()))
@@ -6614,6 +6715,7 @@ namespace Gt5Launcher
             y = AddSubHeading(p, T.Get("mods.game"), y + 2);
             var mods = LoadMods();
             if (mods.Count == 0) y = AddHelp(p, T.Get("mods.none"), y - 6, 0);
+            else NeedModStates();
             foreach (var m in mods) y = AddModRow(p, m, y);
             var rp = PageButton(p, T.Get("mods.rpcs3"), 0, y + 2, 260);
             rp.Click += delegate { OpenRpcs3(); };
@@ -6622,6 +6724,11 @@ namespace Gt5Launcher
             var cs = PageButton(p, T.Get("mods.carstats"), 500, y + 2, 200);
             cs.Click += delegate { OpenCarStats(); };
             y = AddHelp(p, T.Get("mods.rpcs3.help"), y + 44, 0);
+            var am = PageButton(p, T.Get("mods.add"), 0, y, 260);
+            am.Click += delegate { InstallModZip(); };
+            var mf = PageButton(p, T.Get("mods.folder"), 270, y, 220);
+            mf.Click += delegate { OpenFolder(P.Mods); };
+            y = AddHelp(p, T.Get("mods.add.help"), y + 42, 0);
 
             // Course Maker tracks high on the page, so both buttons show without scrolling.
             y = AddSubHeading(p, T.Get("mods.tracks"), y + 8);
@@ -6648,6 +6755,19 @@ namespace Gt5Launcher
                 p.Controls.Add(dcBox);
                 y = AddHelp(p, T.Get("mods.dcam.help"), y + 26, 22);
             }
+
+            // Save backups: the whole save as a zip (save_backup.py). install_mod.ps1 makes one by itself before a mod
+            // for the game's files goes on or comes off, which is why this sits under those.
+            y = AddSubHeading(p, T.Get("mods.saves"), y + 8);
+            string newest = NewestSaveBackup();
+            y = AddHelp(p, (newest != "" ? string.Format(T.Get("mods.saves.last"), newest) : T.Get("mods.saves.none")) + " " + T.Get("mods.saves.help"), y - 6, 0);
+            var sb1 = PageButton(p, T.Get("mods.saves.now"), 0, y, 260);
+            sb1.Click += delegate { BackupSave(); };
+            var sb2 = PageButton(p, T.Get("mods.saves.restore"), 270, y, 220);
+            sb2.Click += delegate { RestoreSave(); };
+            var sb3 = PageButton(p, T.Get("mods.saves.folder"), 500, y, 200);
+            sb3.Click += delegate { OpenFolder(SaveBackupDir()); };
+            y += 46;
 
             // Ghost laps: off unless ticked (GT5_GHOSTS); ticked, the Ghosts window's button shows.
             y = AddSubHeading(p, T.Get("mods.ghosts"), y + 8);
@@ -6716,9 +6836,41 @@ namespace Gt5Launcher
                                                                                   Font = Look.F(9f, FontStyle.Regular), ForeColor = Look.Dim };
             rm.Click += delegate { RemoveMod(mod); };
             p.Controls.Add(rm);
+            // Share: the mod as a zip another player installs with Install a mod. Not an RPCS3 patch (its authors' work,
+            // and anyone can add the same patch here).
+            if (mod.Source != "rpcs3")
+            {
+                var sh = new FlatButton(T.Get("mods.share"), Look.Bg, Look.NavHot) { Size = new Size(100, 28), Location = new Point(494, y - 2),
+                                                                                    Font = Look.F(9f, FontStyle.Regular), ForeColor = Look.Dim };
+                sh.Click += delegate { ShareMod(mod); };
+                p.Controls.Add(sh);
+            }
             y += 30;
             string what = mod.Source == "rpcs3" ? string.Format(T.Get("mods.by"), mod.Author != "" ? mod.Author : "RPCS3") + " " : "";
+            // A mod someone else made says what it is in its own words (as its maker wrote them).
+            if (mod.Source != "rpcs3")
+            {
+                if (mod.Description != "") what += mod.Description.Trim() + " ";
+                if (mod.Author != "") what += string.Format(T.Get("mods.author"), mod.Author) + " ";
+                if (mod.Version != "") what += string.Format(T.Get("mods.version"), mod.Version) + " ";
+            }
             y = AddHelp(p, what + T.Get(mod.Cars ? "mods.cars" : mod.Code ? "mods.code" : "mods.data"), y - 6, 22);
+            // What mod_tool.py found about it on this copy of the game, when there is something to say.
+            ModState st;
+            if (modState.TryGetValue(mod.Folder, out st))
+            {
+                string note = st.Mistake != "" ? string.Format(T.Get("mods.s.bad"), st.Mistake)
+                            : st.Fits == false ? T.Get("mods.s.other")
+                            : st.Built == false ? T.Get("mods.s.notbuilt")
+                            : st.Clashes.Count > 0 ? string.Format(T.Get("mods.s.clash"), string.Join(", ", st.Clashes.ToArray())) : "";
+                if (note != "")
+                {
+                    var nl = new Label { Text = note, ForeColor = Look.Text, Font = Look.F(8.75f, FontStyle.Regular), Location = new Point(22, y - 8),
+                                         MaximumSize = new Size(678, 0), AutoSize = true };
+                    p.Controls.Add(nl);
+                    y += nl.PreferredHeight + 6;
+                }
+            }
             if (mod.Source != "rpcs3") return y;
             foreach (var v in mod.Values)
             {
@@ -6792,6 +6944,244 @@ namespace Gt5Launcher
             if (!saved) return;
             RebuildModsPage();
             status.Text = T.Get("mods.val.done");
+        }
+
+        // ---- mods as zip files, and what each mod does on this copy of the game (scripts\mod_tool.py) ----
+
+        // What mod_tool.py's "status" says about a mod: null = it can't tell.
+        class ModState
+        {
+            public bool? Fits, Built;
+            public string Mistake = "";
+            public List<string> Clashes = new List<string>();
+        }
+        readonly Dictionary<string, ModState> modState = new Dictionary<string, ModState>(StringComparer.OrdinalIgnoreCase);
+        string modStateFor;      // the mod files (ModFilesSig) the states were asked for
+        bool modStateHooked;
+
+        // The mods in GT5\mods and when each mod.json last changed.
+        string ModFilesSig()
+        {
+            var sb = new StringBuilder();
+            try
+            {
+                if (Directory.Exists(P.Mods))
+                    foreach (var d in Directory.GetDirectories(P.Mods))
+                    {
+                        string f = Path.Combine(d, "mod.json");
+                        sb.Append('|').Append(Path.GetFileName(d)).Append(File.Exists(f) ? File.GetLastWriteTimeUtc(f).Ticks : 0);
+                    }
+            }
+            catch { }
+            return sb.ToString();
+        }
+
+        // Asks mod_tool.py once per set of mod files; when its answer has something to say, the page is made again
+        // with it. It reads the game's EBOOT and looks into gt5.exe (about half a second), so never on the window's
+        // thread, except for the screenshot run, which can't wait for a later answer.
+        void NeedModStates()
+        {
+            if (!ModTools.Ready(P, ModTools.Tool(P))) return;
+            var args = new List<string> { ModTools.Tool(P), "status", "--json" };
+            if (Program.Screenshot)
+            {
+                if (modStateFor != null) return;
+                modStateFor = ModFilesSig();
+                int code; string o, e;
+                ModTools.Exec(P, args, out code, out o, out e);
+                TakeModStates(o);
+                return;
+            }
+            if (!IsHandleCreated)
+            {
+                if (modStateHooked) return;
+                modStateHooked = true;
+                HandleCreated += delegate { BeginInvoke((MethodInvoker)NeedModStates); };
+                return;
+            }
+            string sig = ModFilesSig();
+            if (sig == modStateFor) return;
+            modStateFor = sig;
+            ModTools.Run(this, P, args, delegate (int code, string o, string e)
+            {
+                if (IsDisposed || sig != ModFilesSig()) return;
+                if (TakeModStates(o)) RebuildModsPage();
+            });
+        }
+
+        // True when a mod's row has something new to show.
+        bool TakeModStates(string output)
+        {
+            var r = ModTools.Json(output);
+            object o;
+            if (r == null || !r.TryGetValue("mods", out o) || !(o is System.Collections.IEnumerable) || o is string) return false;
+            bool had = false, any = false;
+            foreach (var st in modState.Values) if (st.Mistake != "" || st.Fits == false || st.Built == false || st.Clashes.Count > 0) had = true;
+            modState.Clear();
+            foreach (object x in (System.Collections.IEnumerable)o)
+            {
+                var d = x as Dictionary<string, object>;
+                if (d == null) continue;
+                var st = new ModState { Mistake = ModTools.Str(d, "mistake") };
+                object v;
+                if (d.TryGetValue("fits", out v) && v is bool) st.Fits = (bool)v;
+                if (d.TryGetValue("built", out v) && v is bool) st.Built = (bool)v;
+                if (d.TryGetValue("clashes", out v) && v is System.Collections.IEnumerable && !(v is string))
+                    foreach (object c in (System.Collections.IEnumerable)v) st.Clashes.Add(Convert.ToString(c, CultureInfo.InvariantCulture));
+                string folder = ModTools.Str(d, "folder");
+                if (folder == "") continue;
+                modState[folder] = st;
+                if (st.Mistake != "" || st.Fits == false || st.Built == false || st.Clashes.Count > 0) any = true;
+            }
+            return any || had;
+        }
+
+        void OpenFolder(string dir)
+        {
+            try
+            {
+                Directory.CreateDirectory(dir);
+                Process.Start("explorer.exe", "\"" + dir.TrimEnd('\\') + "\"");
+            }
+            catch (Exception e) { status.Text = e.Message; }
+        }
+
+        // Install a mod (.zip): mod_tool.py checks it against this copy of the game and puts it in GT5\mods.
+        void InstallModZip()
+        {
+            if (strip.Busy) { status.Text = T.Get("busy"); return; }
+            if (!ModTools.Ready(P, ModTools.Tool(P))) { strip.Note("nav.mods", "fail.update"); return; }
+            var dlg = new OpenFileDialog { Filter = "Mod (*.zip)|*.zip", Title = T.Get("mods.add") };
+            if (dlg.ShowDialog(this) != DialogResult.OK || string.IsNullOrEmpty(dlg.FileName)) return;
+            InstallModZip(dlg.FileName, false);
+        }
+
+        void InstallModZip(string zip, bool replace)
+        {
+            var args = new List<string> { ModTools.Tool(P), "install", zip, "--json" };
+            if (replace) args.Add("--replace");
+            status.Text = T.Get("mods.in.wait");
+            ModTools.Run(this, P, args, delegate (int code, string o, string e)
+            {
+                var r = ModTools.Json(o);
+                if (code != 0 || r == null || !ModTools.True(r, "ok"))
+                {
+                    if (!replace && ModTools.Str(r, "why") == "there")
+                    {
+                        status.Text = "";
+                        strip.Ask("mods.in.rep.title", "mods.in.rep.text", "mods.in.rep.yes", "ask.keep", delegate { InstallModZip(zip, true); }, null);
+                        return;
+                    }
+                    status.Text = ModTools.Why(r, "mods.in.f.", "mods.in.f.other", o, e);
+                    return;
+                }
+                bool code2 = ModTools.True(r, "code");
+                object fits;
+                bool other = r.TryGetValue("fits", out fits) && fits is bool && !(bool)fits;
+                modStateFor = null;
+                RebuildModsPage();
+                status.Text = T.Get(other ? "mods.in.other" : code2 ? "mods.in.code" : "mods.in.done");
+                if (code2 && !other) AskModRebuild();
+            });
+        }
+
+        // Share: the mod as <name>.zip. The Car stats window's mod is the port's own name (car-stats), so the zip's
+        // name becomes the shared mod's.
+        void ShareMod(ModInfo mod)
+        {
+            if (!ModTools.Ready(P, ModTools.Tool(P))) { strip.Note("nav.mods", "fail.update"); return; }
+            bool own = mod.Folder.Equals("car-stats", StringComparison.OrdinalIgnoreCase);
+            var dlg = new SaveFileDialog { Filter = "Mod (*.zip)|*.zip", Title = T.Get("mods.share"), FileName = (own ? "my-car-stats" : mod.Folder) + ".zip", OverwritePrompt = true };
+            if (dlg.ShowDialog(this) != DialogResult.OK || string.IsNullOrEmpty(dlg.FileName)) return;
+            var args = new List<string> { ModTools.Tool(P), "export", mod.Folder, dlg.FileName, "--json" };
+            if (own)
+            {
+                var nm = new StringBuilder();
+                foreach (char ch in Path.GetFileNameWithoutExtension(dlg.FileName).ToLowerInvariant())
+                    nm.Append(ch >= 'a' && ch <= 'z' || ch >= '0' && ch <= '9' ? ch : '-');
+                string name = nm.ToString().Trim('-');
+                if (name.Length > 40) name = name.Substring(0, 40).Trim('-');
+                if (name == "" || name == "car-stats" || name == "half-rate" || name == "unlock-fps") name = "my-car-stats";
+                args.Add("--as"); args.Add(name);
+            }
+            string file = dlg.FileName;
+            ModTools.Run(this, P, args, delegate (int code, string o, string e)
+            {
+                var r = ModTools.Json(o);
+                if (code != 0 || r == null || !ModTools.True(r, "ok")) { status.Text = ModTools.Why(r, "mods.share.f.", "mods.share.fail", o, e); return; }
+                status.Text = string.Format(T.Get("mods.share.done"), Path.GetFileName(file));
+                try { Process.Start("explorer.exe", "/select,\"" + file + "\""); } catch { }
+            });
+        }
+
+        // ---- save backups (scripts\save_backup.py) ----
+
+        string SaveBackupDir() { return Path.Combine(P.Gt5, "save_backups"); }
+
+        // The newest backup's date and time as its name has them ("2026-12-04 07:43"), "" when there is none.
+        string NewestSaveBackup()
+        {
+            try
+            {
+                if (!Directory.Exists(SaveBackupDir())) return "";
+                string best = "";
+                foreach (string f in Directory.GetFiles(SaveBackupDir(), "save-????????-??????*.zip"))
+                {
+                    string n = Path.GetFileName(f);
+                    if (string.CompareOrdinal(n.Substring(0, 20), best == "" ? "" : best.Substring(0, 20)) > 0) best = n;
+                }
+                if (best == "") return "";
+                string s = best.Substring(5, 15);
+                return s.Substring(0, 4) + "-" + s.Substring(4, 2) + "-" + s.Substring(6, 2) + " " + s.Substring(9, 2) + ":" + s.Substring(11, 2);
+            }
+            catch { return ""; }
+        }
+
+        // Safe while the game runs: it only reads the save.
+        void BackupSave()
+        {
+            if (!ModTools.Ready(P, ModTools.SaveTool(P))) { strip.Note("mods.saves", "fail.update"); return; }
+            status.Text = T.Get("save.wait");
+            ModTools.Run(this, P, new List<string> { ModTools.SaveTool(P), "backup", "--json" }, delegate (int code, string o, string e)
+            {
+                var r = ModTools.Json(o);
+                if (code != 0 || r == null || !ModTools.True(r, "ok"))
+                {
+                    status.Text = ModTools.Str(r, "why") == "nosave" ? T.Get("save.nosave") : string.Format(T.Get("save.fail"), r != null ? ModTools.Str(r, "text") : ModTools.LastLine(o, e));
+                    return;
+                }
+                RebuildModsPage();
+                status.Text = string.Format(T.Get("save.done"), ModTools.Str(r, "name"));
+            });
+        }
+
+        void RestoreSave()
+        {
+            if (strip.Busy) { status.Text = T.Get("busy"); return; }
+            if (GameRunning() || running) { strip.Note("mods.saves", "fail.game"); return; }
+            if (!ModTools.Ready(P, ModTools.SaveTool(P))) { strip.Note("mods.saves", "fail.update"); return; }
+            var dlg = new OpenFileDialog { Filter = "Save backup (save-*.zip)|save-*.zip", Title = T.Get("mods.saves.restore") };
+            try { if (Directory.Exists(SaveBackupDir())) dlg.InitialDirectory = SaveBackupDir(); } catch { }
+            if (dlg.ShowDialog(this) != DialogResult.OK || string.IsNullOrEmpty(dlg.FileName)) return;
+            string zip = dlg.FileName;
+            strip.Ask("save.ask.title", "save.ask.text", "save.ask.yes", "ask.keep", delegate
+            {
+                if (GameRunning() || running) { strip.Note("mods.saves", "fail.game"); return; }
+                status.Text = T.Get("save.r.wait");
+                ModTools.Run(this, P, new List<string> { ModTools.SaveTool(P), "restore", zip, "--json" }, delegate (int code, string o, string e)
+                {
+                    var r = ModTools.Json(o);
+                    if (code != 0 || r == null || !ModTools.True(r, "ok"))
+                    {
+                        string why = ModTools.Str(r, "why");
+                        status.Text = why == "notbackup" ? T.Get("save.r.notbackup") : why == "othergame" ? T.Get("save.r.other") : why == "game" ? T.Get("fail.game")
+                                    : string.Format(T.Get("save.r.fail"), r != null ? ModTools.Str(r, "text") : ModTools.LastLine(o, e));
+                        return;
+                    }
+                    RebuildModsPage();
+                    status.Text = string.Format(T.Get("save.r.done"), ModTools.Str(r, "kept"));
+                });
+            }, null);
         }
 
         void OpenTracks()
@@ -6920,6 +7310,7 @@ namespace Gt5Launcher
             }
             catch { }
             foreach (var pk in TexturePacks()) sb.Append('|').Append(pk[0]).Append(pk[1]);
+            sb.Append("|save ").Append(NewestSaveBackup());
             return sb.ToString();
         }
 
@@ -7034,8 +7425,18 @@ namespace Gt5Launcher
                         var m = new ModInfo { Name = label != "mod." + name.ToLowerInvariant() ? label : name, Description = "" };
                         m.Default = d.TryGetValue("default", out o) && o is bool && (bool)o;
                         m.Switch = "GT5_MOD_" + name.Replace("-", "_").ToUpperInvariant();
-                        m.Dir = dir;
+                        m.Dir = dir; m.Folder = Path.GetFileName(dir);
                         m.Source = ModTools.Str(d, "source"); m.Title = ModTools.Str(d, "title"); m.Author = ModTools.Str(d, "author");
+                        m.Version = ModTools.Str(d, "version");
+                        // Its maker's own words, for a mod that isn't the port's or an RPCS3 patch (those have theirs).
+                        if (label == "mod." + name.ToLowerInvariant() && m.Source != "rpcs3")
+                        {
+                            m.Description = ModTools.Str(d, "description");
+                            if (m.Description.Length > 300) m.Description = m.Description.Substring(0, 300).TrimEnd() + "...";
+                            if (m.Author.Length > 60) m.Author = m.Author.Substring(0, 60);
+                            if (m.Version.Length > 20) m.Version = m.Version.Substring(0, 20);
+                        }
+                        else if (m.Source != "rpcs3") { m.Author = ""; m.Version = ""; }
                         m.Code = ModTools.Has(d, "patches"); m.Data = ModTools.Has(d, "data"); m.Cars = d.ContainsKey("cars");
                         if (m.Source == "rpcs3" && m.Title != "") m.Name = m.Title;
                         m.Values = ModValue.ListFrom(d);

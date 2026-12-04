@@ -83,7 +83,8 @@ window, then **Play**.
 - **Controls:** trigger layout, steering wheel, force feedback, [mouse steering](#mouse-steering),
   [keyboard keys](#keyboard-keys).
 - **Game:** [cockpit and outside camera](#cockpit-view), [player name](#player-name), language, volume.
-- **Mods:** the mods in `GT5\mods` with their settings, [RPCS3's community patches](#rpcs3-patches), the
+- **Mods:** the mods in `GT5\mods` with their settings ([install one from a zip, or share yours](#sharing-mods)),
+  [save backups](#save-backups), [RPCS3's community patches](#rpcs3-patches), the
   [Master Mod](#game-mods) and other mods for the game's files (with the Master Mod's Debug Cam add-on as a
   tick), texture packs, **Car stats** (a car's weight, power and torque; [MODDING.md](MODDING.md) has the
   details), and [Course Maker tracks](#course-maker-tracks) to export and import.
@@ -736,8 +737,9 @@ button reads **Update to x.y.z**; **Remove it** restores the game's own files. *
 another `PDIPFS` mod or a zip you downloaded.
 
 Replaced files are kept in `USRDIR\PDIPFS_before_mod`, and nothing in the zip is run. The first start
-afterwards takes longer. A save made with the mod may not load without it, so back up `GT5\gamedata`
-first. Without the launcher: `GT5\scripts\master_mod.ps1 -Get` (game at 2.11) or `-Remove`.
+afterwards takes longer. A save made with the mod may not load without it, so the save is
+[backed up](#save-backups) by itself before the mod goes on or comes off. Without the launcher:
+`GT5\scripts\master_mod.ps1 -Get` (game at 2.11) or `-Remove`.
 
 **Debug Cam add-on.** The Master Mod's zip also has an optional add-on: in Photo Mode during a replay, a
 free debug camera takes the place of the walking camera. With the Master Mod installed, the **Mods** page
@@ -745,6 +747,35 @@ shows a **Debug Cam add-on** tick (off until you tick it). Ticking it puts the a
 mod and keeps the mod's own in `USRDIR\PDIPFS_before_addon`; unticking puts them back. Removing or
 updating the Master Mod takes the add-on off first. Without the launcher:
 `GT5\scripts\install_mod.ps1 -Addon Debug_Cam_Addon` (add `-Off` to take it off).
+
+<a id="sharing-mods"></a>
+### Installing and sharing mods
+
+A mod for `GT5\mods` (a game-code, data or car-stats mod; [MODDING.md](MODDING.md#3-game-code-mods-gt5mods)
+says how to make one) travels as a zip with its `mod.json` in it.
+
+- **Install a mod (.zip)...** on the **Mods** page checks the zip against your copy of the game and puts the
+  mod in `GT5\mods`. Only the `mod.json`, text files and a preview picture are taken out of a zip; anything
+  else in it is left out, and nothing is ever run. A mod with a mistake that would stop the game being built
+  is refused with the reason.
+- **Share...** beside a mod saves it as a zip for someone else to install. The mod the **Car stats** window
+  writes gets the zip's name as its own. RPCS3 patches aren't shared this way: anyone can add the same patch.
+- Under a mod's name the page says when it **can't work as it is**: made for another version of the game,
+  not built into the game yet (press **Build the game again**), or changing the same place as another mod.
+
+Without the launcher: `venv\Scripts\python.exe GT5\scripts\mod_tool.py status` (also `check`, `install` and
+`export`; its first lines say how).
+
+<a id="save-backups"></a>
+### Save backups
+
+Launcher > **Mods** > **Save backups** > **Back up the save now** writes your whole save (progress, garage,
+replays, ghosts and Course Maker tracks) as one zip in `GT5\save_backups`. It can be done while the game
+runs. **Restore a backup...** puts one back, with the game closed: the save as it is at that moment is
+backed up first, so a restore can be undone. A backup is also made by itself before a mod for the game's
+files (the Master Mod) is installed or removed; the newest 10 of those are kept, and the ones you make
+yourself are never deleted. Updating the port doesn't touch the folder. Without the launcher:
+`venv\Scripts\python.exe GT5\scripts\save_backup.py backup` (also `list` and `restore <zip>`).
 
 <a id="rpcs3-patches"></a>
 ### RPCS3 patches

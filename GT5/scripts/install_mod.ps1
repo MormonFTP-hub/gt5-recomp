@@ -59,8 +59,19 @@ function Game-Ver([string]$dir) {
     if ($s -and $s["APP_VER"]) { return ([string]$s["APP_VER"]).Trim().TrimStart("0") }
     return ""
 }
+# The save as it is now, kept as a zip in GT5\save_backups before a mod goes on or comes off (a save made with a mod
+# may not load without it). save_backup.py does it and keeps the newest 10 of these; a failure here stops nothing.
+function Keep-Save([string]$why) {
+    try {
+        $tool = Join-Path $PSScriptRoot "save_backup.py"
+        $py = Join-Path (Split-Path $Gt5 -Parent) "venv\Scripts\python.exe"
+        if (-not (Test-Path -LiteralPath $tool) -or -not (Test-Path -LiteralPath $py)) { return }
+        $out = & $py $tool backup --auto --reason $why --gt5 $Gt5 2>$null
+        if ($LASTEXITCODE -eq 0 -and $out) { Say "  $(@($out)[-1])" }
+    } catch { }
+}
 
-# ---- The game folders in GT5\hdd0 (one per release that was installed or updated here) ----------------------
+# ---- The game folders in GT5\hdd0(one per release that was installed or updated here) ----------------------
 $gameRoot = Join-Path $Gt5 "hdd0\game"
 $games = @()
 if (Test-Path -LiteralPath $gameRoot) {
@@ -163,6 +174,7 @@ if ($Remove) {
         $usr = Join-Path $g.FullName "USRDIR"
         if (-not (Test-Path -LiteralPath (Join-Path $usr "mod_installed.txt"))) { continue }
         $name = ([IO.File]::ReadAllLines((Join-Path $usr "mod_installed.txt")) | Where-Object { $_ -like "mod: *" } | Select-Object -First 1) -replace '^mod: ', ''
+        if (-not $done) { Keep-Save "before removing $name" }
         $n = Remove-Mod $usr
         Say "Removed the mod from $($g.Name): $name ($n files; the game's own files are back)." Green
         $done++
@@ -354,6 +366,7 @@ try {
     $keep = Join-Path $usr "PDIPFS_before_mod"
     $tv = Game-Ver $target.FullName
     Say "Game: $($target.Name) $(if ($tv) { $tv } else { '(an update whose version can''t be read: no PARAM.SFO)' })" White
+    Keep-Save "before installing $modName"
     # A mod already in this game is taken out first, so what gets kept below is the game's own files.
     if (Test-Path -LiteralPath (Join-Path $usr "mod_installed.txt")) {
         $n = Remove-Mod $usr

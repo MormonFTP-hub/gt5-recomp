@@ -2,7 +2,7 @@
 
 There are four ways into the port, from no code at all to changing the PC side itself. The launcher's
 **Mods** page has the ones a player uses in one place: the mods in `GT5\mods` (a tick each, and an RPCS3
-patch's settings), RPCS3's community patches, the GT5 Master Mod and other mods for the game's files (and
+patch's settings; **Install a mod (.zip)** and **Share** move them between players), RPCS3's community patches, the GT5 Master Mod and other mods for the game's files (and
 the Master Mod's Debug Cam add-on, a tick), texture packs, and Course Maker tracks to export and import
 (README: [Course Maker tracks](README.md#course-maker-tracks)). Whatever you make, share **your own work only**: never the game's files, `gt5.exe` builds or the generated code.
 When you've made something, tell us with the
@@ -127,6 +127,25 @@ or the mod is left out for that copy. Two mods may replace the same instruction;
 whose name sorts first wins. `GT5\mods\half-rate` works this way: it makes the game draw 30 frames a
 second at real speed (it steps its simulation twice a frame), for about half the frames' work.
 
+**Sharing a mod.** A mod travels as a zip: its `mod.json`, at the top or in one folder, with text files
+(`.txt`, `.md`) and a `preview.png` or `preview.jpg` beside it if you like. On the launcher's Mods page,
+**Share...** beside a mod makes that zip and **Install a mod (.zip)...** takes one in; by hand it is
+`scripts\mod_tool.py export <name> <out.zip>` and `scripts\mod_tool.py install <mod.zip>`.
+
+- `"name"` is lowercase letters, digits and dashes (48 at most) and is the folder the mod lands in. Three
+  names are the port's own: `half-rate`, `unlock-fps` and `car-stats` (the Car stats window's mod; when you
+  share that one, the zip's name becomes the mod's).
+- `"description"`, `"author"` and `"version"` are shown under the mod's name on the Mods page. Write the
+  description as one or two plain sentences.
+- Nothing but the `mod.json`, the text files and the preview picture is copied out of a zip, and nothing in
+  it is run: a mod is data the port reads.
+- Before a mod goes in, its `"patches"` are checked against the player's EBOOT as a re-lift checks them. A
+  mod whose `orig` doesn't match under that EBOOT's own SHA-1 is refused, because it would stop the next
+  build of the game. A mod with no list for the player's copy is installed and marked as doing nothing there.
+- `scripts\mod_tool.py status` says for every mod in `GT5\mods` whether it fits this copy of the game,
+  whether the game was built with it, and which other mods change the same place; the Mods page shows the
+  same under each mod.
+
 `GT5\mods\unlock-fps` is the example of the format, and of what a one-instruction change can and can't
 do. It takes out the game's own wait for the next screen refresh (RPCS3's "Unlock FPS" patch is the same
 change), and that alone does **not** make the game run faster than 60 frames a second here: the port
@@ -230,8 +249,24 @@ git -C ps3recomp diff --output=../GT5/patches/ps3recomp.patch
 
 ## Ideas people would like
 
-Tuning the new steering-wheel support (button and pedal defaults for more wheels, rev lights), a
-resolution or render-scale setting, a wider field of view,
-a frame-rate unlock that keeps the clock at real time, HUD toggles for screenshots, and anything that
-makes setup easier. If you start on one, say so in the
+Mods that players of this game and of other racing games ask for most, and that nobody has made for this
+port yet. Each line says where such a mod would start. If you start on one, say so in the
 [discussions](https://github.com/MormonFTP-hub/gt5-recomp/discussions) so work isn't doubled.
+
+| Mod | Where it would start |
+|---|---|
+| Telemetry out (speed, revs, gear, tyres, lap times) for SimHub dashboards, bass shakers and spotter apps | The port side: read the car's state each frame and send it over UDP. GT6 and later games have such a feed; GT5 never did. |
+| Head tracking (TrackIR, OpenTrack) in the cockpit view | The cockpit camera the port already moves (`PS3_COCKPIT_HEAD` and the settings beside it), fed from OpenTrack's UDP output. |
+| Your own music in races and menus | GT5 played music from the PS3's own music library; the port would give it a folder of your files. |
+| Engine sound packs | The game's car sound files (in its own data: section 1), one set per car. |
+| Career changes: new events, prize cars, bigger grids, harder computer drivers, credit and experience multipliers | The game's event and car databases, as a mod for the game's files or as a `"cars"`-style part for more tables. |
+| A HUD switch for videos and screenshots, and extra HUD pieces (lap delta, inputs, tyre data) | The port's own overlay (the F1 menu draws with it), or a data mod on the game's HUD. |
+| Replay to video file | The port side: write the frames it presents and the sound it plays while a replay runs. |
+| Photo Mode pictures above 1080p | The Photo Mode render target's size, with the render-resolution setting as the example. |
+| More car numbers in the Car stats window (tyres, gears, drivetrain, an engine from another car) | `"cars"` already takes any column by table and offset; the columns have to be worked out (`GT5_CARSTATS_LOG=1`). |
+| A garage and save editor (credits, cars, paint) | The save's files (`README.md`: Save backups lists where they are); `scripts\course_tracks.py` shows how they are read. |
+| Random prize cars and randomized careers | The same databases as the career changes. |
+| New HD texture packs, and a pack maker that upscales a whole dump | Section 2. |
+
+Also welcome: tuning the steering-wheel support (button and pedal defaults for more wheels, rev lights),
+a frame-rate unlock that keeps the clock at real time, and anything that makes setup easier.

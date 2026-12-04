@@ -649,7 +649,6 @@ Menu size	Taille du menu
 # Mods page (v0.1.157)
 Everything that changes the game. A tick takes effect the next time you start the game. A mod that changes the game's code is built into the game, so after adding or removing one the game is built again (about 10 minutes).	Tout ce qui modifie le jeu. Une case cochée prend effet au prochain lancement du jeu. Un mod qui modifie le code du jeu y est intégré : après en avoir ajouté ou supprimé un, le jeu est recompilé (environ 10 minutes).
 Game mods	Mods du jeu
-No mods yet. Add patches from RPCS3 below, or put a mod's folder in GT5\\mods (MODDING.md says how).	Aucun mod pour l'instant. Ajoutez des patchs de RPCS3 ci-dessous, ou placez le dossier d'un mod dans GT5\\mods (MODDING.md explique comment).
 RPCS3 patch by {0}.	Patch RPCS3 de {0}.
 Changes the game's code.	Modifie le code du jeu.
 Changes the game's data.	Modifie les données du jeu.
@@ -827,3 +826,51 @@ Wrong password.	Mot de passe erroné.
 There is no open party with that code.	Aucun groupe ouvert n'a ce code.
 The party is full.	Le groupe est complet.
 The party list is full right now. Try again later.	La liste des groupes est pleine pour le moment. Réessayez plus tard.
+Share...	Partager...
+Install a mod (.zip)...	Installer un mod (.zip)...
+Open the mods folder	Ouvrir le dossier des mods
+A mod someone shared is a zip with a mod.json in it. Install checks it against this copy of the game and puts it in GT5\\mods; Share makes such a zip from a mod of yours.	Un mod partagé est un zip contenant un mod.json. Installer le vérifie avec cette copie du jeu et le place dans GT5\\mods ; Partager crée un tel zip à partir de l'un de vos mods.
+By {0}.	Par {0}.
+Version {0}.	Version {0}.
+Made for another version of the game: it does nothing on this one.	Conçu pour une autre version du jeu : il ne fait rien sur celle-ci.
+Not in the game yet: press Build the game again.	Pas encore dans le jeu : appuyez sur Recompiler le jeu.
+Changes the same place as {0}: only one of them can work at a time.	Modifie le même endroit que {0} : un seul des deux peut fonctionner à la fois.
+This mod has a mistake, and the game can't be built while it is here: remove it. ({0})	Ce mod contient une erreur, et le jeu ne peut pas être compilé tant qu'il est là : supprimez-le. ({0})
+Checking the mod...	Vérification du mod...
+The mod is installed. It takes effect the next time you start the game.	Le mod est installé. Il prendra effet au prochain lancement du jeu.
+The mod is installed. It changes the game's code, so the game has to be built again.	Le mod est installé. Il modifie le code du jeu, donc le jeu doit être recompilé.
+The mod is installed, but it was made for another version of the game: it does nothing on this one.	Le mod est installé, mais il a été conçu pour une autre version du jeu : il ne fait rien sur celle-ci.
+Replace this mod?	Remplacer ce mod ?
+A mod with this name is already installed. The new one takes its place.	Un mod portant ce nom est déjà installé. Le nouveau prend sa place.
+Replace	Remplacer
+That file isn't a zip that can be read.	Ce fichier n'est pas un zip lisible.
+That zip isn't a mod for GT5\\mods: it has no mod.json. A mod for the game's files and a texture pack each have their own button further down.	Ce zip n'est pas un mod pour GT5\\mods : il n'a pas de mod.json. Un mod de fichiers du jeu et un pack de textures ont chacun leur bouton plus bas.
+That zip holds more than one mod. Install them one at a time.	Ce zip contient plusieurs mods. Installez-les un par un.
+The mod's mod.json can't be read.	Le mod.json du mod est illisible.
+The mod has no usable name (lowercase letters, digits and dashes).	Le mod n'a pas de nom utilisable (minuscules, chiffres et tirets).
+The mod uses a name the port keeps for itself. Its maker has to rename it.	Le mod utilise un nom que le portage se réserve. Son auteur doit le renommer.
+The mod changes nothing.	Le mod ne modifie rien.
+The mod has a mistake and wasn't installed: {0}	Le mod contient une erreur et n'a pas été installé : {0}
+The mod wasn't installed: {0}	Le mod n'a pas été installé : {0}
+Saved {0}. Anyone with this port can install it from their Mods page.	{0} enregistré. Toute personne ayant ce portage peut l'installer depuis sa page Mods.
+The mod couldn't be saved: {0}	Impossible d'enregistrer le mod : {0}
+Save backups	Copies de la sauvegarde
+A backup holds your whole save: progress, garage, replays, ghosts and tracks. One is made by itself before a mod for the game's files goes on or comes off.	Une copie contient toute votre sauvegarde : progression, garage, replays, fantômes et circuits. Une copie est faite automatiquement avant d'installer ou de retirer un mod de fichiers du jeu.
+Newest backup: {0}.	Copie la plus récente : {0}.
+No backups yet.	Aucune copie pour l'instant.
+Back up the save now	Copier la sauvegarde maintenant
+Restore a backup...	Restaurer une copie...
+Open the backups folder	Ouvrir le dossier des copies
+Backing up the save...	Copie de la sauvegarde...
+The save is backed up: {0}.	Sauvegarde copiée : {0}.
+The save couldn't be backed up: {0}	Impossible de copier la sauvegarde : {0}
+There's no save yet. Play the game once first.	Il n'y a pas encore de sauvegarde. Jouez d'abord une fois.
+Put this backup back?	Restaurer cette copie ?
+Your save becomes what it was when the backup was made. The save as it is now is backed up first, so this can be undone.	Votre sauvegarde redevient ce qu'elle était au moment de la copie. La sauvegarde actuelle est d'abord copiée, donc cela peut être annulé.
+Restore	Restaurer
+Restoring the save...	Restauration de la sauvegarde...
+The save is restored. The save as it was is kept as {0}.	La sauvegarde est restaurée. L'ancienne est conservée sous {0}.
+The save wasn't restored: {0}	La sauvegarde n'a pas été restaurée : {0}
+That file isn't a save backup made here.	Ce fichier n'est pas une copie de sauvegarde faite ici.
+That backup is from another release of the game.	Cette copie vient d'une autre édition du jeu.
+No mods yet. Install one someone shared, add patches from RPCS3, or make your own (MODDING.md says how).	Aucun mod pour l'instant. Installez-en un que quelqu'un a partagé, ajoutez des patchs de RPCS3 ou créez le vôtre (MODDING.md explique comment).

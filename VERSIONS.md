@@ -6,6 +6,7 @@ the launcher's Updates page shows the newest one's notes.
 
 | Version | Date | What changed |
 |---|---|---|
+| [v0.1.165](https://github.com/MormonFTP-hub/gt5-recomp/releases/tag/v0.1.165) | 4 Dec 2026 | Mods page: install a mod from a zip and share your own; each mod says when it can't work; save backups (made by themselves before a game-file mod) |
 | [v0.1.164](https://github.com/MormonFTP-hub/gt5-recomp/releases/tag/v0.1.164) | 4 Dec 2026 | Online parties: a new party key after a kick |
 | [v0.1.163](https://github.com/MormonFTP-hub/gt5-recomp/releases/tag/v0.1.163) | 4 Dec 2026 | Yas Marina taken out of the real circuits (it doesn't finish loading); notes on computer cars and point-to-point finishes |
 | [v0.1.162](https://github.com/MormonFTP-hub/gt5-recomp/releases/tag/v0.1.162) | 4 Dec 2026 | Party hosts can kick a player; plain reasons when you leave a party or the relay says no; GT5 Course Maker easier to use |
