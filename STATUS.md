@@ -135,7 +135,9 @@ performance matters more than the graphics card.
 
 The last few days; the full history since 1 November is in [CHANGELOG.md](CHANGELOG.md).
 
-- **2 Dec 2026 (latest):** installing a game update from a .pkg ends with the update's executable and asks for the rebuild, also for the disc's own DATA000.PKG and for a newer update on top of an older one (#69) (v0.1.150).
+- **3 Dec 2026 (latest):** a Mods page in the launcher: the mods in `GT5\mods`, RPCS3's community patches for your copy of the game (9 of 19 work on the European 2.11), the Master Mod and texture packs, in one place (v0.1.157).
+- **3 Dec 2026:** the launcher and the F1 menu in Spanish, Portuguese (Brazil), French, Italian and German (v0.1.156).
+- **2 Dec 2026:** installing a game update from a .pkg ends with the update's executable and asks for the rebuild, also for the disc's own DATA000.PKG and for a newer update on top of an older one (#69) (v0.1.150).
 - **1 Dec 2026:** problem reports from the launcher also hold the logs of game updates, DLC, the Master Mod and rebuilds (#69) (v0.1.149).
 - **1 Dec 2026 (evening):** with the Xbox button symbols, START in a replay's pause bar and in Photo Travel shows the Xbox Menu button too (#69) (v0.1.148).
 - **1 Dec 2026 (afternoon):** LAN play can have a password: the game's network traffic is then encrypted, and only PCs with the same password see each other's rooms. Tried with two copies on one PC (v0.1.147).

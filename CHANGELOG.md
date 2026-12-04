@@ -9,6 +9,16 @@ release on the tested rig in [STATUS.md](STATUS.md) unless a day says otherwise.
 
 ## 3 Dec 2026
 
+🏷️ Released as **v0.1.157**
+
+🧩 **A Mods page in the launcher, with RPCS3's community patches**
+- The launcher has a new **Mods** page with the ways a player mods the game in one place: the mods in `GT5\mods` with a tick each (and their settings), **Add patches from RPCS3**, the GT5 Master Mod and other mods for the game's files, and texture packs. The Master Mod is still under **Help** too. The page is in every launcher language.
+- **Add patches from RPCS3** > **Get the newest list** fetches RPCS3's community patch list from rpcs3.net and shows the patches made for your copy of the game (release and update). The ones that can work in this port can be ticked, with their settings (Aspect Ratio's screen shape, for one); the rest are greyed with the reason, such as a patch that adds code of its own. On the European release with update 2.11 that is 9 of its 19 patches, on the European 1.00 2. The patches are their authors' work and stay on your PC.
+- A patch that changes the game's data takes effect the next time you start the game. One that changes the game's code is built into it: the launcher offers **Build the game again** (about 10 minutes).
+- Texture packs: each folder in `GT5\textures\replace` shows as a pack with a tick (an unticked pack waits in `GT5\textures\off`). **Install a texture pack** unpacks a pack's zip into a folder of its own, and **Save the game's textures** saves them for pack makers.
+- For mod makers: a `mod.json` can have a `"data"` list of byte changes, written when the game loads and only where the original bytes match, with no rebuild. [MODDING.md](MODDING.md) has the details.
+- Checked here: RPCS3's current list read against the European 1.00 and 2.11 executables, and Aspect Ratio made into a mod; a data mod written at a real start (the log says so); the Mods page and the RPCS3 window on screen; a race looks as before (picture check). Not tried yet: a code patch built in with **Build the game again**.
+
 🏷️ Released as **v0.1.156**
 
 🌍 **The launcher and the F1 menu in Spanish, Portuguese (Brazil), French, Italian and German**

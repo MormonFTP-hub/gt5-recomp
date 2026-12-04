@@ -621,6 +621,66 @@ namespace Gt5Launcher
             { "lang.help", new[] { "Only languages your disc has.", "仅限光盘包含的语言。" } },
             { "lang.system", new[] { "Same as Windows", "与 Windows 相同" } },
             { "mods", new[] { "Mods", "模组" } },
+            // The Mods page (BuildModsPage), Add patches from RPCS3 (Rpcs3Form), the update window for -Mods.
+            { "nav.mods", new[] { "Mods", "模组" } },
+            { "mods.intro", new[] { "Everything that changes the game. A tick takes effect the next time you start the game. A mod that changes the game's code is built into the game, so after adding or removing one the game is built again (about 10 minutes).", "所有改变游戏的内容都在这里。勾选在下次启动游戏时生效。修改游戏代码的模组会构建进游戏，所以添加或移除后需要重新构建游戏（约 10 分钟）。" } },
+            { "mods.game", new[] { "Game mods", "游戏模组" } },
+            { "mods.none", new[] { "No mods yet. Add patches from RPCS3 below, or put a mod's folder in GT5\\mods (MODDING.md says how).", "还没有模组。可在下方从 RPCS3 添加补丁，或把模组文件夹放进 GT5\\mods（见 MODDING.md）。" } },
+            { "mods.by", new[] { "RPCS3 patch by {0}.", "RPCS3 补丁，作者 {0}。" } },
+            { "mods.code", new[] { "Changes the game's code.", "修改游戏代码。" } },
+            { "mods.data", new[] { "Changes the game's data.", "修改游戏数据。" } },
+            { "mods.remove", new[] { "Remove", "移除" } },
+            { "mods.rpcs3", new[] { "Add patches from RPCS3...", "从 RPCS3 添加补丁..." } },
+            { "mods.rebuild", new[] { "Build the game again", "重新构建游戏" } },
+            { "mods.rpcs3.help", new[] { "RPCS3's community patches for this copy of the game, the ones that can work in this port. The list comes from rpcs3.net when you ask for it.", "RPCS3 社区为这份游戏制作的补丁中，能在本移植版中使用的那些。列表在你请求时从 rpcs3.net 获取。" } },
+            { "mods.mm.on", new[] { "Installed: {0}", "已安装：{0}" } },
+            { "mods.mm.off", new[] { "Not installed. It brings back unused tracks and adds LAN Battle, among other things, for the game at version 2.11.", "未安装。它为 2.11 版游戏恢复未使用的赛道并加入局域网对战等内容。" } },
+            { "mods.mm.open", new[] { "GT5 Master Mod...", "GT5 Master Mod..." } },
+            { "mods.file.add", new[] { "Install a mod for the game's files (.zip)...", "安装游戏文件模组（.zip）..." } },
+            { "mods.file.remove", new[] { "Remove the installed mod", "移除已安装的模组" } },
+            { "mods.file.help", new[] { "Mods for the game's files replace files in the game's update data, one mod at a time. The Master Mod is one of them.", "游戏文件模组会替换游戏更新数据中的文件，一次只能装一个。Master Mod 就是其中之一。" } },
+            { "mods.tex", new[] { "Texture packs", "纹理包" } },
+            { "mods.tex.none", new[] { "No texture packs yet. A pack is a folder of pictures in GT5\\textures\\replace.", "还没有纹理包。纹理包是 GT5\\textures\\replace 中的一个图片文件夹。" } },
+            { "mods.tex.add", new[] { "Install a texture pack (.zip)...", "安装纹理包（.zip）..." } },
+            { "mods.tex.folder", new[] { "Open the textures folder", "打开纹理文件夹" } },
+            { "mods.tex.help", new[] { "Ticked packs are used the next time you start the game, with the DirectX 12 renderer. To make your own, tick Save the game's textures: what the game draws is saved in GT5\\textures\\dump, named the way a pack needs.", "勾选的纹理包会在下次启动游戏时使用（DirectX 12 渲染器）。要自己制作，请勾选“保存游戏的纹理”：游戏绘制的内容会以纹理包需要的名称保存到 GT5\\textures\\dump。" } },
+            { "texdump", new[] { "Save the game's textures", "保存游戏的纹理" } },
+            { "mods.rb.title", new[] { "Build the game again?", "重新构建游戏？" } },
+            { "mods.rb.text", new[] { "Mods that change the game's code are built into it. This takes about 10 minutes; the launcher closes and opens again when it's done.", "修改游戏代码的模组需要构建进游戏。大约需要 10 分钟；启动器会关闭，完成后再次打开。" } },
+            { "mods.rb.yes", new[] { "Build now", "立即构建" } },
+            { "mods.rb.later", new[] { "Later", "稍后" } },
+            { "mods.rm.title", new[] { "Remove this mod?", "移除此模组？" } },
+            { "mods.rm.text", new[] { "Its folder in GT5\\mods is deleted.", "它在 GT5\\mods 中的文件夹将被删除。" } },
+            { "mods.rm.done", new[] { "The mod was removed.", "模组已移除。" } },
+            { "mods.rm.fail", new[] { "The mod couldn't be removed: {0}", "无法移除模组：{0}" } },
+            { "mods.nolist", new[] { "Get RPCS3's list first: Add patches from RPCS3, then Get the newest list.", "请先获取 RPCS3 的列表：点击“从 RPCS3 添加补丁”，再点“获取最新列表”。" } },
+            { "mods.val.wait", new[] { "Changing the mod...", "正在更改模组..." } },
+            { "mods.val.done", new[] { "Done. It takes effect the next time you start the game.", "完成。下次启动游戏时生效。" } },
+            { "mods.val.fail", new[] { "The mod couldn't be changed: {0}", "无法更改模组：{0}" } },
+            { "tex.title", new[] { "Adding a texture pack", "正在添加纹理包" } },
+            { "tex.done", new[] { "The pack is used the next time you start the game.", "纹理包会在下次启动游戏时使用。" } },
+            { "tex.notdone", new[] { "The pack wasn't added.", "纹理包未添加。" } },
+            { "tex.on", new[] { "The pack is used the next time you start the game.", "纹理包会在下次启动游戏时使用。" } },
+            { "tex.off", new[] { "The pack is kept but not used.", "纹理包已保留，但不会使用。" } },
+            { "tex.fail", new[] { "The pack couldn't be moved: {0}", "无法移动纹理包：{0}" } },
+            { "tex.f.none", new[] { "This zip has no texture files (.dds or .png) in it.", "此 zip 中没有纹理文件（.dds 或 .png）。" } },
+            { "tex.f.there", new[] { "A pack with that name is already there. Remove it first.", "已有同名的纹理包。请先移除它。" } },
+            { "r3.title", new[] { "Patches from RPCS3", "来自 RPCS3 的补丁" } },
+            { "r3.intro", new[] { "RPCS3's community patches for this copy of the game, made by the people named with each. Tick the ones you want and press Apply. Greyed ones can't work in this port (it says why). A patch that changes the game's code needs the game built again.", "RPCS3 社区为这份游戏制作的补丁，作者列在每一项旁边。勾选想要的补丁后点“应用”。灰色的无法在本移植版中使用（会说明原因）。修改游戏代码的补丁需要重新构建游戏。" } },
+            { "r3.get", new[] { "Get the newest list", "获取最新列表" } },
+            { "r3.apply", new[] { "Apply", "应用" } },
+            { "r3.none", new[] { "Press Get the newest list to fetch RPCS3's patches from rpcs3.net.", "点击“获取最新列表”从 rpcs3.net 获取 RPCS3 的补丁。" } },
+            { "r3.getting", new[] { "Getting the list from rpcs3.net...", "正在从 rpcs3.net 获取列表..." } },
+            { "r3.reading", new[] { "Reading the list...", "正在读取列表..." } },
+            { "r3.applying", new[] { "Applying...", "正在应用..." } },
+            { "r3.listed", new[] { "{0} patches for this copy, {1} can be used. List from {2}.", "这份游戏有 {0} 个补丁，其中 {1} 个可用。列表日期 {2}。" } },
+            { "r3.empty", new[] { "RPCS3's list has no patches for this copy of the game.", "RPCS3 的列表中没有适用于这份游戏的补丁。" } },
+            { "r3.fail", new[] { "That didn't work: {0}", "未成功：{0}" } },
+            { "r3.no", new[] { "Can't be used: {0}.", "无法使用：{0}。" } },
+            { "r3.kcode", new[] { "Changes code (build again)", "修改代码（需重新构建）" } },
+            { "r3.kdata", new[] { "Changes data", "修改数据" } },
+            { "uw.mtitle", new[] { "Building the game with your mods", "正在用你的模组构建游戏" } },
+            { "uw.mdone", new[] { "Built with your mods", "已用你的模组构建" } },
             // Mods the port ships have a few words here by their folder name ("mod.<name>", GT5\mods\<name>) in place of
             // mod.json's text; another mod shows its own name only. (half-rate is Frame rate's 30 now: no tick of its own.)
             { "sound", new[] { "Sound", "声音" } },
@@ -1143,7 +1203,454 @@ namespace Gt5Launcher
     {
         public string Name, Description, Switch;
         public bool Default;
+        // The Mods page: its folder, where it came from ("rpcs3": an RPCS3 patch, with the patch's own name and authors),
+        // whether it changes the game's code (built in) or data (written at start-up), and an RPCS3 patch's settings.
+        public string Dir = "", Source = "", Title = "", Author = "";
+        public bool Code, Data;
+        public List<ModValue> Values = new List<ModValue>();
     }
+
+    // A setting of an RPCS3 patch made into a mod (rpcs3_mods.py: "values" in mod.json and in its --json list).
+    class ModValue
+    {
+        public string Name = "", Type = "", Min = "", Max = "", Default = "", Value = "";
+        public List<string[]> Allowed = new List<string[]>();   // [label, value]: a list to pick from; empty: a number
+
+        public static ModValue From(Dictionary<string, object> d)
+        {
+            var v = new ModValue { Name = ModTools.Str(d, "name"), Type = ModTools.Str(d, "type"), Min = ModTools.Str(d, "min"),
+                                   Max = ModTools.Str(d, "max"), Default = ModTools.Str(d, "default") };
+            // mod.json: "value" is the one chosen; the --json list: "value" is the patch's default, "current" the chosen one.
+            v.Value = d.ContainsKey("current") ? ModTools.Str(d, "current") : ModTools.Str(d, "value");
+            if (v.Default == "") v.Default = ModTools.Str(d, "value");
+            object o;
+            if (d.TryGetValue("allowed", out o) && o is System.Collections.IEnumerable && !(o is string))
+                foreach (object pair in (System.Collections.IEnumerable)o)
+                {
+                    var l = new List<string>();
+                    if (pair is System.Collections.IEnumerable && !(pair is string))
+                        foreach (object x in (System.Collections.IEnumerable)pair) l.Add(Convert.ToString(x, CultureInfo.InvariantCulture));
+                    if (l.Count == 2) v.Allowed.Add(l.ToArray());
+                }
+            return v;
+        }
+
+        public static List<ModValue> ListFrom(Dictionary<string, object> d)
+        {
+            var list = new List<ModValue>();
+            object o;
+            if (d != null && d.TryGetValue("values", out o) && o is System.Collections.IEnumerable && !(o is string))
+                foreach (object x in (System.Collections.IEnumerable)o)
+                {
+                    var vd = x as Dictionary<string, object>;
+                    if (vd != null) list.Add(ModValue.From(vd));
+                }
+            return list;
+        }
+
+        int Index(string val)
+        {
+            for (int i = 0; i < Allowed.Count; i++) if (Allowed[i][0] == val || Allowed[i][1] == val) return i;
+            return -1;
+        }
+
+        // A list or a number box at (x, y) showing cur; changed(the new value) when the player picks another.
+        public Control Make(int x, int y, string cur, Action<string> changed)
+        {
+            if (Allowed.Count > 0)
+            {
+                var cb = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, FlatStyle = FlatStyle.Flat, BackColor = Look.Panel, ForeColor = Look.Text,
+                                        Location = new Point(x, y), Width = 240, DrawMode = DrawMode.OwnerDrawFixed, ItemHeight = 22 };
+                cb.DrawItem += LauncherForm.DrawDarkItem;
+                foreach (var a in Allowed) cb.Items.Add(a[0]);
+                int i = Index(cur);
+                cb.SelectedIndex = i >= 0 ? i : Math.Max(0, Index(Default));
+                cb.SelectedIndexChanged += delegate { if (cb.SelectedIndex >= 0) changed(Allowed[cb.SelectedIndex][0]); };
+                return cb;
+            }
+            decimal lo, hi, now;
+            if (!decimal.TryParse(Min, NumberStyles.Float, CultureInfo.InvariantCulture, out lo)) lo = -100000m;
+            if (!decimal.TryParse(Max, NumberStyles.Float, CultureInfo.InvariantCulture, out hi)) hi = 100000m;
+            if (hi < lo) hi = lo;
+            if (!decimal.TryParse(cur, NumberStyles.Float, CultureInfo.InvariantCulture, out now)) now = lo;
+            var n = new NumericUpDown { Minimum = lo, Maximum = hi, DecimalPlaces = 3, Increment = hi - lo > 20m ? 1m : 0.05m,
+                                        BackColor = Look.Panel, ForeColor = Look.Text, BorderStyle = BorderStyle.FixedSingle,
+                                        Location = new Point(x, y), Width = 110, TextAlign = HorizontalAlignment.Right };
+            n.Value = Math.Max(lo, Math.Min(hi, now));
+            n.ValueChanged += delegate { changed(n.Value.ToString("0.###", CultureInfo.InvariantCulture)); };
+            return n;
+        }
+    }
+
+    // The Mods page's tools: rpcs3_mods.py through the install's own Python (no window, answered on the window's
+    // thread), and RPCS3's patch list, fetched from rpcs3.net when the player asks (the same address RPCS3's own patch
+    // manager uses; its answer is JSON whose "patch" is patch.yml's text), kept in <install>\downloads\rpcs3.
+    static class ModTools
+    {
+        public const string ListUrl = "https://rpcs3.net/compatibility?patch&api=v1&v=1.2";
+        public static string Py(Paths P) { return Path.Combine(P.Root, "venv", "Scripts", "python.exe"); }
+        public static string Script(Paths P) { return Path.Combine(P.Gt5, "scripts", "rpcs3_mods.py"); }
+        public static string PatchFile(Paths P) { return Path.Combine(P.Root, "downloads", "rpcs3", "patch.yml"); }
+
+        public static string Str(Dictionary<string, object> d, string k)
+        {
+            object o;
+            return d != null && d.TryGetValue(k, out o) && o != null ? Convert.ToString(o, CultureInfo.InvariantCulture) : "";
+        }
+        public static bool True(Dictionary<string, object> d, string k)
+        {
+            object o;
+            return d != null && d.TryGetValue(k, out o) && o is bool && (bool)o;
+        }
+        // "patches" / "data" in mod.json: {EBOOT SHA-1: [...]}, with something in it.
+        public static bool Has(Dictionary<string, object> d, string k)
+        {
+            object o;
+            if (d == null || !d.TryGetValue(k, out o)) return false;
+            var m = o as Dictionary<string, object>;
+            if (m == null) return false;
+            foreach (var kv in m)
+            {
+                var c = kv.Value as System.Collections.ICollection;
+                if (c != null && c.Count > 0) return true;
+            }
+            return false;
+        }
+
+        public static string LastLine(string a, string b)
+        {
+            foreach (string s in new[] { a, b })
+            {
+                if (string.IsNullOrEmpty(s)) continue;
+                var lines = s.Replace("\r", "").Split('\n');
+                for (int i = lines.Length - 1; i >= 0; i--) if (lines[i].Trim() != "") return lines[i].Trim();
+            }
+            return "?";
+        }
+
+        static string Quote(string a)
+        {
+            if (a.Length > 0 && a.IndexOfAny(new[] { ' ', '\t', '"' }) < 0) return a;
+            var sb = new StringBuilder("\"");
+            int bs = 0;
+            foreach (char c in a)
+            {
+                if (c == '\\') { bs++; continue; }
+                if (c == '"') { sb.Append('\\', bs * 2 + 1); sb.Append('"'); bs = 0; continue; }
+                sb.Append('\\', bs); bs = 0; sb.Append(c);
+            }
+            sb.Append('\\', bs * 2); sb.Append('"');
+            return sb.ToString();
+        }
+
+        // (exit code, its output, its errors); -1 when Python couldn't start.
+        public static void Run(Control owner, Paths P, List<string> args, Action<int, string, string> done)
+        {
+            var t = new Thread(delegate ()
+            {
+                int code = -1; string o = "", e = "";
+                try
+                {
+                    var q = new List<string>();
+                    foreach (var a in args) q.Add(Quote(a));
+                    var si = new ProcessStartInfo(Py(P), string.Join(" ", q.ToArray()))
+                    {
+                        UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true, RedirectStandardError = true,
+                        WorkingDirectory = P.Gt5, StandardOutputEncoding = Encoding.UTF8, StandardErrorEncoding = Encoding.UTF8
+                    };
+                    // Another Python's settings (Anaconda and others set them for everyone) would load that one's libraries.
+                    si.EnvironmentVariables.Remove("PYTHONHOME"); si.EnvironmentVariables.Remove("PYTHONPATH");
+                    si.EnvironmentVariables["PYTHONIOENCODING"] = "utf-8";
+                    using (var pr = Process.Start(si))
+                    {
+                        var err = pr.StandardError.ReadToEndAsync();
+                        o = pr.StandardOutput.ReadToEnd();
+                        pr.WaitForExit();
+                        e = err.Result;
+                        code = pr.ExitCode;
+                    }
+                }
+                catch (Exception ex) { e = ex.Message; }
+                try { owner.BeginInvoke((MethodInvoker)delegate { done(code, o, e); }); } catch { }
+            });
+            t.IsBackground = true;
+            t.Start();
+        }
+
+        // null when the list arrived, else why not.
+        public static string Download(Paths P)
+        {
+            try
+            {
+                ServicePointManager.SecurityProtocol |= SecurityProtocolType.Tls12;
+                string json;
+                using (var wc = new WebClient())
+                {
+                    wc.Encoding = Encoding.UTF8;
+                    wc.Headers[HttpRequestHeader.UserAgent] = "GT5Launcher";
+                    json = wc.DownloadString(ListUrl);
+                }
+                var d = new JavaScriptSerializer { MaxJsonLength = int.MaxValue }.Deserialize<Dictionary<string, object>>(json);
+                if (Str(d, "return_code") != "0" || !(d["patch"] is string) || ((string)d["patch"]).Length < 100) return "rpcs3.net sent no list";
+                string f = PatchFile(P);
+                Directory.CreateDirectory(Path.GetDirectoryName(f));
+                File.WriteAllText(f + ".part", (string)d["patch"], new UTF8Encoding(false));
+                if (File.Exists(f)) File.Delete(f);
+                File.Move(f + ".part", f);
+                return null;
+            }
+            catch (Exception e) { return e.Message; }
+        }
+
+        // rpcs3_mods.py --add for one patch, with its settings.
+        public static List<string> AddArgs(Paths P, string name, Dictionary<string, string> values)
+        {
+            var a = new List<string> { Script(P), PatchFile(P), "--add", name };
+            if (values != null)
+                foreach (var kv in values) { a.Add("--set"); a.Add(kv.Key + "=" + kv.Value); }
+            return a;
+        }
+
+        // A mod folder rpcs3_mods.py made (the only ones the RPCS3 window removes).
+        public static bool FromRpcs3(string dir)
+        {
+            try
+            {
+                var d = new JavaScriptSerializer().Deserialize<Dictionary<string, object>>(File.ReadAllText(Path.Combine(dir, "mod.json")));
+                return Str(d, "source") == "rpcs3";
+            }
+            catch { return false; }
+        }
+    }
+
+    // Mods > Add patches from RPCS3: RPCS3's community patches for this copy of the game, as rpcs3_mods.py lists them, a
+    // tick each for the ones that can work in the port (greyed, with the reason, for the rest), their settings under the
+    // list. Apply adds the ticked ones as mods (GT5\mods\rpcs3-<name>) and removes the ones unticked.
+    class Rpcs3Form : Form
+    {
+        [DllImport("dwmapi.dll")] static extern int DwmSetWindowAttribute(IntPtr h, int attr, ref int v, int size);
+        readonly Paths P;
+        readonly ListView list;
+        readonly Label notes, state;
+        readonly Panel settings;
+        readonly FlatButton getBtn, applyBtn, closeBtn;
+        readonly Dictionary<string, Dictionary<string, string>> chosen = new Dictionary<string, Dictionary<string, string>>();
+        bool busy, filling;
+        public int Changed;          // mods added, changed or removed
+        public bool CodeChanged;     // one of them changes the game's code: the game needs building again
+        public bool Ready;           // the list is shown (or there is none to show): for the screenshots
+
+        public Rpcs3Form(Paths p)
+        {
+            P = p;
+            Text = T.Get("r3.title");
+            ClientSize = new Size(820, 620);
+            StartPosition = FormStartPosition.CenterParent;
+            FormBorderStyle = FormBorderStyle.FixedSingle; MaximizeBox = false; MinimizeBox = false; ShowInTaskbar = false;
+            BackColor = Look.Bg; ForeColor = Look.Text; Font = Look.F(10f, FontStyle.Regular);
+            try { Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath); } catch { }
+            int x = 20, y = 16;
+            Controls.Add(new Label { Text = T.Get("r3.title"), Font = Look.F(14f, FontStyle.Bold), AutoSize = true, Location = new Point(x, y) });
+            y += 40;
+            var intro = new Label { Text = T.Get("r3.intro"), ForeColor = Look.Dim, Font = Look.F(9f, FontStyle.Regular), Location = new Point(x, y),
+                                    MaximumSize = new Size(780, 0), AutoSize = true };
+            Controls.Add(intro);
+            y += intro.PreferredHeight + 10;
+            list = new ListView { View = View.Details, CheckBoxes = true, FullRowSelect = true, HideSelection = false, MultiSelect = false,
+                                  HeaderStyle = ColumnHeaderStyle.None, BackColor = Look.Panel, ForeColor = Look.Text, BorderStyle = BorderStyle.None,
+                                  Location = new Point(x, y), Size = new Size(780, 250) };
+            list.Columns.Add("", 330); list.Columns.Add("", 170); list.Columns.Add("", 258);
+            list.ItemCheck += delegate (object s, ItemCheckEventArgs e)
+            {
+                if (filling) return;
+                var r = list.Items[e.Index].Tag as Dictionary<string, object>;
+                if (busy || r == null || !ModTools.True(r, "fits")) e.NewValue = e.CurrentValue;
+            };
+            list.SelectedIndexChanged += delegate { ShowRow(list.SelectedItems.Count > 0 ? list.SelectedItems[0].Tag as Dictionary<string, object> : null); };
+            Controls.Add(list);
+            y += 258;
+            notes = new Label { ForeColor = Look.Dim, Font = Look.F(9f, FontStyle.Regular), Location = new Point(x, y), Size = new Size(780, 52), AutoEllipsis = true };
+            Controls.Add(notes);
+            y += 56;
+            settings = new Panel { Location = new Point(x, y), Size = new Size(780, 560 - y), BackColor = Look.Bg, AutoScroll = true };
+            Controls.Add(settings);
+            state = new Label { ForeColor = Look.Dim, Font = Look.F(9f, FontStyle.Regular), AutoSize = false, Location = new Point(x, 570), Size = new Size(330, 40),
+                                TextAlign = ContentAlignment.MiddleLeft };
+            Controls.Add(state);
+            getBtn = new FlatButton(T.Get("r3.get"), Look.Panel, Look.NavHot) { Location = new Point(360, 574), Size = new Size(180, 34) };
+            getBtn.Click += delegate { GetList(); };
+            applyBtn = new FlatButton(T.Get("r3.apply"), Look.Blue, Color.FromArgb(90, 160, 240)) { Location = new Point(550, 574), Size = new Size(120, 34) };
+            applyBtn.Click += delegate { Apply(); };
+            closeBtn = new FlatButton(T.Get("uw.close"), Look.Panel, Look.NavHot) { Location = new Point(680, 574), Size = new Size(120, 34) };
+            closeBtn.Click += delegate { Close(); };
+            Controls.Add(getBtn); Controls.Add(applyBtn); Controls.Add(closeBtn);
+            Shown += delegate
+            {
+                try { int on = 1; DwmSetWindowAttribute(Handle, 20, ref on, 4); } catch { }
+                if (File.Exists(ModTools.PatchFile(P))) ListPatches(); else { state.Text = T.Get("r3.none"); Ready = true; }
+            };
+            FormClosing += delegate (object s, FormClosingEventArgs e) { if (busy) e.Cancel = true; };
+        }
+
+        void Busy(bool on, string key)
+        {
+            busy = on;
+            getBtn.Enabled = applyBtn.Enabled = closeBtn.Enabled = !on;
+            Cursor = on ? Cursors.AppStarting : Cursors.Default;
+            if (key != null) state.Text = T.Get(key);
+        }
+
+        void GetList()
+        {
+            Busy(true, "r3.getting");
+            var t = new Thread(delegate ()
+            {
+                string err = ModTools.Download(P);
+                try
+                {
+                    BeginInvoke((MethodInvoker)delegate
+                    {
+                        Busy(false, null);
+                        if (err != null) state.Text = string.Format(T.Get("r3.fail"), err); else ListPatches();
+                    });
+                }
+                catch { }
+            });
+            t.IsBackground = true;
+            t.Start();
+        }
+
+        void ListPatches()
+        {
+            Busy(true, "r3.reading");
+            ModTools.Run(this, P, new List<string> { ModTools.Script(P), ModTools.PatchFile(P), "--json" }, delegate (int code, string o, string e)
+            {
+                Busy(false, null);
+                Ready = true;
+                if (code != 0) { state.Text = string.Format(T.Get("r3.fail"), ModTools.LastLine(e, o)); return; }
+                try
+                {
+                    var d = new JavaScriptSerializer { MaxJsonLength = int.MaxValue }.Deserialize<Dictionary<string, object>>(o);
+                    object ps;
+                    Fill(d.TryGetValue("patches", out ps) ? ps as System.Collections.IEnumerable : null);
+                }
+                catch (Exception ex) { state.Text = string.Format(T.Get("r3.fail"), ex.Message); }
+            });
+        }
+
+        static int Code(Dictionary<string, object> r) { int n; return int.TryParse(ModTools.Str(r, "code"), out n) ? n : 0; }
+
+        void Fill(System.Collections.IEnumerable ps)
+        {
+            filling = true;
+            list.BeginUpdate();
+            list.Items.Clear();
+            int n = 0, ok = 0;
+            var rows = new List<Dictionary<string, object>>();
+            if (ps != null) foreach (object o in ps) { var r = o as Dictionary<string, object>; if (r != null) rows.Add(r); }
+            // The ones that can be used first.
+            foreach (bool fits in new[] { true, false })
+                foreach (var r in rows)
+                {
+                    if (ModTools.True(r, "fits") != fits) continue;
+                    n++; if (fits) ok++;
+                    var it = new ListViewItem(ModTools.Str(r, "name")) { Tag = r, Checked = fits && ModTools.True(r, "added") };
+                    it.SubItems.Add(ModTools.Str(r, "author"));
+                    it.SubItems.Add(fits ? T.Get(Code(r) > 0 ? "r3.kcode" : "r3.kdata") : ModTools.Str(r, "why"));
+                    if (!fits) it.ForeColor = Look.Dim;
+                    list.Items.Add(it);
+                }
+            list.EndUpdate();
+            filling = false;
+            string when = File.GetLastWriteTime(ModTools.PatchFile(P)).ToString("d", CultureInfo.CurrentCulture);
+            state.Text = n == 0 ? T.Get("r3.empty") : string.Format(T.Get("r3.listed"), n, ok, when);
+            if (list.Items.Count > 0) list.Items[0].Selected = true; else ShowRow(null);
+        }
+
+        string Current(string patch, ModValue v)
+        {
+            Dictionary<string, string> c;
+            string s;
+            return chosen.TryGetValue(patch, out c) && c.TryGetValue(v.Name, out s) ? s : v.Value;
+        }
+
+        void ShowRow(Dictionary<string, object> r)
+        {
+            settings.Controls.Clear();
+            if (r == null) { notes.Text = ""; return; }
+            string name = ModTools.Str(r, "name"), n = ModTools.Str(r, "notes");
+            bool fits = ModTools.True(r, "fits");
+            notes.Text = fits ? n : string.Format(T.Get("r3.no"), ModTools.Str(r, "why")) + (n != "" ? "  " + n : "");
+            int yy = 0;
+            foreach (var v in ModValue.ListFrom(r))
+            {
+                settings.Controls.Add(new Label { Text = v.Name, AutoSize = true, ForeColor = Look.Text, Location = new Point(0, yy + 4) });
+                var vv = v;
+                var c = v.Make(250, yy, Current(name, v), delegate (string nv)
+                {
+                    if (!chosen.ContainsKey(name)) chosen[name] = new Dictionary<string, string>();
+                    chosen[name][vv.Name] = nv;
+                });
+                c.Enabled = fits;
+                settings.Controls.Add(c);
+                yy += 34;
+            }
+        }
+
+        // Ticked and new, or already a mod with a setting changed here.
+        bool WantsAdd(ListViewItem it, Dictionary<string, object> r)
+        {
+            if (!it.Checked || !ModTools.True(r, "fits")) return false;
+            if (!ModTools.True(r, "added")) return true;
+            string name = ModTools.Str(r, "name");
+            foreach (var v in ModValue.ListFrom(r)) if (Current(name, v) != v.Value) return true;
+            return false;
+        }
+
+        void Apply()
+        {
+            var adds = new List<Dictionary<string, object>>();
+            foreach (ListViewItem it in list.Items)
+            {
+                var r = (Dictionary<string, object>)it.Tag;
+                if (WantsAdd(it, r)) { adds.Add(r); continue; }
+                if (it.Checked || !ModTools.True(r, "added")) continue;
+                string dir = Path.Combine(P.Mods, ModTools.Str(r, "mod"));
+                try
+                {
+                    if (Directory.Exists(dir) && ModTools.FromRpcs3(dir)) Directory.Delete(dir, true);
+                    Changed++;
+                    if (Code(r) > 0) CodeChanged = true;
+                }
+                catch (Exception ex) { state.Text = string.Format(T.Get("r3.fail"), ex.Message); return; }
+            }
+            if (adds.Count == 0) { Close(); return; }
+            Busy(true, "r3.applying");
+            AddNext(adds, 0);
+        }
+
+        void AddNext(List<Dictionary<string, object>> adds, int i)
+        {
+            if (i >= adds.Count) { Busy(false, null); Close(); return; }
+            var r = adds[i];
+            string name = ModTools.Str(r, "name");
+            Dictionary<string, string> vals;
+            chosen.TryGetValue(name, out vals);
+            ModTools.Run(this, P, ModTools.AddArgs(P, name, vals), delegate (int code, string o, string e)
+            {
+                if (code != 0)
+                {
+                    Busy(false, null);
+                    state.Text = string.Format(T.Get("r3.fail"), ModTools.LastLine(o, e));
+                    return;
+                }
+                Changed++;
+                if (Code(r) > 0) CodeChanged = true;
+                AddNext(adds, i + 1);
+            });
+        }
+    }
+
 
     // ---- Keyboard keys: PS3_KEYS, as the game reads it (ps3recomp libs\input\cellPad.c, kb_init) -------
     // "button:key[/key...]" pairs split by commas. A bound button takes only its keys; the others keep
@@ -1579,6 +2086,7 @@ namespace Gt5Launcher
         readonly Paths P;
         readonly string relaunch;
         readonly string[] updArgs;
+        readonly bool modsOnly;   // -Mods: the game built again for the mods (Mods page), no switch
         Process proc;
         readonly object qlock = new object();
         readonly List<string> queue = new List<string>();
@@ -1606,9 +2114,10 @@ namespace Gt5Launcher
             P = new Paths(root);
             relaunch = launcher;
             updArgs = args;
+            modsOnly = Array.IndexOf(args, "-Mods") >= 0;
             try { T.SetLang(new Settings(P.Settings).Get("GT5_LAUNCHER_LANG")); } catch { }
             step = T.Get("uw.start");
-            Text = T.Get("uw.title");
+            Text = T.Get(modsOnly ? "uw.mtitle" : "uw.title");
             ClientSize = new Size(960, 540);
             StartPosition = FormStartPosition.CenterScreen;
             FormBorderStyle = FormBorderStyle.FixedSingle; MaximizeBox = false;
@@ -1830,7 +2339,7 @@ namespace Gt5Launcher
                 return;
             }
             within = 1; shown = Math.Max(shown, 0.999);
-            step = upToDate ? T.Get("uw.uptodate") : label != "" ? string.Format(T.Get("uw.done"), label) : T.Get("uw.donegen");
+            step = modsOnly ? T.Get("uw.mdone") : upToDate ? T.Get("uw.uptodate") : label != "" ? string.Format(T.Get("uw.done"), label) : T.Get("uw.donegen");
             sub = T.Get("uw.opening");
         }
 
@@ -1924,7 +2433,7 @@ namespace Gt5Launcher
 
             using (var f = UF(9.5f, FontStyle.Bold))
             using (var br = new SolidBrush(Color.FromArgb(200, Look.Text)))
-                if (!details.Visible) g.DrawString(T.Get("uw.title").ToUpperInvariant(), f, br, 24, 20);
+                if (!details.Visible) g.DrawString(T.Get(modsOnly ? "uw.mtitle" : "uw.title").ToUpperInvariant(), f, br, 24, 20);
 
             // The step, its detail and the time so far.
             using (var f = UF(15f, FontStyle.Bold))
@@ -3006,6 +3515,24 @@ namespace Gt5Launcher
                     f.Close();
                 }
             }
+            // And Mods > Add patches from RPCS3, with this copy's list when one was fetched before.
+            if (File.Exists(ModTools.Script(P)))
+            {
+                using (var f = new Rpcs3Form(P))
+                {
+                    f.StartPosition = FormStartPosition.Manual; f.Location = new Point(-4000, -4000);
+                    f.Show();
+                    var until = DateTime.Now.AddSeconds(30);
+                    while (!f.Ready && DateTime.Now < until) { Application.DoEvents(); Thread.Sleep(50); }
+                    Application.DoEvents();
+                    using (var bmp = new Bitmap(f.Width, f.Height))
+                    {
+                        f.DrawToBitmap(bmp, new Rectangle(0, 0, f.Width, f.Height));
+                        bmp.Save(Path.Combine(dir, "launcher_rpcs3.png"), System.Drawing.Imaging.ImageFormat.Png);
+                    }
+                    f.Close();
+                }
+            }
         }
 
         // (A first start used to pick 720p from the processor count: a graphics choice made from the CPU, while the
@@ -3148,8 +3675,8 @@ namespace Gt5Launcher
             var nav = new Panel { Dock = DockStyle.Left, Width = 180, BackColor = Look.Nav, Padding = new Padding(0, 8, 0, 0) };
             // Online parties only when ticked on the LAN page (GT5_PARTIES), or while this PC is in a party.
             bool parties = S.Get("GT5_PARTIES") == "1" || File.Exists(PartyFile("link_session.json"));
-            string[] names = parties ? new[] { "nav.play", "nav.display", "nav.controls", "nav.game", "nav.lan", "nav.party", "nav.updates", "nav.help" }
-                                     : new[] { "nav.play", "nav.display", "nav.controls", "nav.game", "nav.lan", "nav.updates", "nav.help" };
+            string[] names = parties ? new[] { "nav.play", "nav.display", "nav.controls", "nav.game", "nav.mods", "nav.lan", "nav.party", "nav.updates", "nav.help" }
+                                     : new[] { "nav.play", "nav.display", "nav.controls", "nav.game", "nav.mods", "nav.lan", "nav.updates", "nav.help" };
             int y = 10;
             foreach (var n in names)
             {
@@ -3175,6 +3702,7 @@ namespace Gt5Launcher
             pages["nav.display"] = BuildDisplayPage();
             pages["nav.controls"] = BuildControlsPage();
             pages["nav.game"] = BuildGamePage();
+            pages["nav.mods"] = BuildModsPage();
             pages["nav.lan"] = BuildLanPage();
             if (parties) pages["nav.party"] = BuildPartyPage();
             pages["nav.updates"] = BuildUpdatesPage();
@@ -3393,6 +3921,8 @@ namespace Gt5Launcher
             if ((key == "nav.lan" || key == "nav.party") && IsHandleCreated && MasterModInstalled() != lanReady)
                 BeginInvoke((MethodInvoker)delegate { string pg = page; Build(); ShowPage(pg); });
             if (key == "nav.party" && !PartyIn()) PartyFetch();
+            // The Mods page: a mod, the Master Mod or a texture pack may have come or gone since it was made.
+            if (key == "nav.mods" && ModsSignature() != modsSig) RebuildModsPage();
         }
 
         // -- page helpers --
@@ -3626,7 +4156,7 @@ namespace Gt5Launcher
 
         // Dark dropdowns: Windows draws DropDownList boxes in light colours unless they're drawn by hand. A choice
         // whose add-on isn't there is drawn greyed.
-        static void DrawDarkItem(object sender, DrawItemEventArgs e)
+        internal static void DrawDarkItem(object sender, DrawItemEventArgs e)
         {
             var cb = (ComboBox)sender;
             bool hot = (e.State & DrawItemState.Selected) != 0 && (e.State & DrawItemState.ComboBoxEdit) == 0;
@@ -3998,21 +4528,7 @@ namespace Gt5Launcher
             y = AddHeading(p, T.Get("sound"), y + 10);
             y = AddNumber(p, "volume", null, "GT5_VOLUME", 0m, 100m, 5m, 100m, 0, "%", y);
             y = AddCheck(p, "bgmute", null, "GT5_MUTE_BACKGROUND", "1", y);
-            // Mods built from GT5\mods: a tick each (GT5_MOD_<NAME>, 1 / 0). The section only when there is one. The
-            // unlock-fps example is not offered: the game never goes past 60 with it (and its text says otherwise);
-            // half-rate is Frame rate's 30 (Display page).
-            var mods = LoadMods();
-            if (mods.Count > 0) y = AddHeading(p, T.Get("mods"), y + 10);
-            foreach (var m in mods)
-            {
-                var c = new CheckBox { Text = m.Name, AutoSize = true, Location = new Point(0, y), ForeColor = Look.Text };
-                var mod = m;
-                Func<bool> stored = delegate { string cur = S.Get(mod.Switch); return cur == "" ? mod.Default : cur == "1"; };
-                c.Checked = stored();
-                c.CheckedChanged += delegate { if (comboQuiet) return; S.Set(mod.Switch, c.Checked ? "1" : "0"); SaveQuiet(); };
-                refreshers.Add(delegate { bool on = stored(); if (c.Checked != on) c.Checked = on; });
-                p.Controls.Add(c); y += 30;
-            }
+            // Mods: the Mods page.
             y = AddHeading(p, T.Get("launcher"), y + 10);
             var uiLangs = new List<Choice> { new Choice("", T.Get("lang.system")), new Choice("en", "English"), new Choice("zh", "中文（简体）") };
             foreach (var l in T.More) if (T.Has(l[0])) uiLangs.Add(new Choice(l[0], l[1]));
@@ -4751,6 +5267,283 @@ namespace Gt5Launcher
             catch { return null; }
         }
 
+        // ---- Mods: everything that changes the game, in one place ------------------------------------------------
+        // Game mods: GT5\mods\<name>\mod.json, a tick each (GT5_MOD_<NAME>, 1 / 0, read at the next start). One that changes
+        // the game's code is built into it, so adding or removing one asks to build the game again (update.ps1 -Mods: a
+        // re-lift, then the build); one that only changes data is written into memory at start-up (src\gt5_moddata.cpp).
+        // RPCS3's community patches become such mods through rpcs3_mods.py (Rpcs3Form), with their settings here. The GT5
+        // Master Mod and other mods for the game's files: install_mod.ps1, as on the Help page. Texture packs: the folders
+        // in textures\replace (the game reads them with DirectX 12), switched off by moving them to textures\off.
+        string modsSig = "";
+
+        Panel BuildModsPage()
+        {
+            var p = NewPage(); int y = 0;
+            y = AddHeading(p, T.Get("nav.mods"), y);
+            y = AddHelp(p, T.Get("mods.intro"), y - 6, 0);
+
+            y = AddSubHeading(p, T.Get("mods.game"), y + 2);
+            var mods = LoadMods();
+            if (mods.Count == 0) y = AddHelp(p, T.Get("mods.none"), y - 6, 0);
+            foreach (var m in mods) y = AddModRow(p, m, y);
+            var rp = PageButton(p, T.Get("mods.rpcs3"), 0, y + 2, 260);
+            rp.Click += delegate { OpenRpcs3(); };
+            var rb = PageButton(p, T.Get("mods.rebuild"), 270, y + 2, 220);
+            rb.Click += delegate { AskModRebuild(); };
+            y = AddHelp(p, T.Get("mods.rpcs3.help"), y + 44, 0);
+
+            y = AddSubHeading(p, T.Get("help.mm"), y + 8);
+            string inst = GameFileModName();
+            y = AddHelp(p, inst != "" ? string.Format(T.Get("mods.mm.on"), inst) : T.Get("mods.mm.off"), y - 6, 0);
+            var mm = PageButton(p, T.Get("mods.mm.open"), 0, y, 260);
+            mm.Click += delegate { OpenMasterMod(); };
+            var gz = PageButton(p, T.Get(inst != "" ? "mods.file.remove" : "mods.file.add"), 270, y, 300);
+            gz.Click += delegate { OpenGameFileMod(); };
+            y = AddHelp(p, T.Get("mods.file.help"), y + 42, 0);
+
+            y = AddSubHeading(p, T.Get("mods.tex"), y + 8);
+            var packs = TexturePacks();
+            if (packs.Count == 0) y = AddHelp(p, T.Get("mods.tex.none"), y - 6, 0);
+            foreach (var pk in packs)
+            {
+                var c = new CheckBox { Text = pk[0], AutoSize = true, Location = new Point(0, y), ForeColor = Look.Text, Checked = pk[1] == "1" };
+                string name = pk[0];
+                c.CheckedChanged += delegate { if (comboQuiet) return; SetTexturePack(name, c.Checked, c); };
+                p.Controls.Add(c);
+                y += 30;
+            }
+            y = AddCheck(p, "texdump", null, "PS3_TEX_DUMP", "1", y + 2);
+            var ti = PageButton(p, T.Get("mods.tex.add"), 0, y + 2, 260);
+            ti.Click += delegate { AddTexturePack(); };
+            var tf = PageButton(p, T.Get("mods.tex.folder"), 270, y + 2, 220);
+            tf.Click += delegate { OpenTextureFolder(); };
+            y = AddHelp(p, T.Get("mods.tex.help"), y + 44, 0);
+            modsSig = ModsSignature();
+            return p;
+        }
+
+        int AddSubHeading(Panel p, string text, int y)
+        {
+            p.Controls.Add(new Label { Text = text, Font = Look.F(11f, FontStyle.Bold), ForeColor = Look.Text, AutoSize = true, Location = new Point(0, y + 2) });
+            return y + 34;
+        }
+
+        FlatButton PageButton(Panel p, string text, int x, int y, int w)
+        {
+            var b = new FlatButton(text, Look.Panel, Look.NavHot) { Location = new Point(x, y), Size = new Size(w, 34), Font = Look.F(9.5f, FontStyle.Regular) };
+            p.Controls.Add(b);
+            return b;
+        }
+
+        // One game mod: its tick, Remove, a line on what it is, and an RPCS3 patch's settings (each change made into the mod
+        // again by rpcs3_mods.py, a moment after the last click).
+        int AddModRow(Panel p, ModInfo m, int y)
+        {
+            var mod = m;
+            var c = new CheckBox { Text = m.Name, AutoSize = true, Location = new Point(0, y), ForeColor = Look.Text };
+            Func<bool> stored = delegate { string cur = S.Get(mod.Switch); return cur == "" ? mod.Default : cur == "1"; };
+            c.Checked = stored();
+            c.CheckedChanged += delegate { if (comboQuiet) return; S.Set(mod.Switch, c.Checked ? "1" : "0"); SaveQuiet(); };
+            p.Controls.Add(c);
+            var rm = new FlatButton(T.Get("mods.remove"), Look.Bg, Look.NavHot) { Size = new Size(100, 28), Location = new Point(600, y - 2),
+                                                                                  Font = Look.F(9f, FontStyle.Regular), ForeColor = Look.Dim };
+            rm.Click += delegate { RemoveMod(mod); };
+            p.Controls.Add(rm);
+            y += 30;
+            string what = mod.Source == "rpcs3" ? string.Format(T.Get("mods.by"), mod.Author != "" ? mod.Author : "RPCS3") + " " : "";
+            y = AddHelp(p, what + T.Get(mod.Code ? "mods.code" : "mods.data"), y - 6, 22);
+            if (mod.Source != "rpcs3") return y;
+            foreach (var v in mod.Values)
+            {
+                var vv = v;
+                p.Controls.Add(new Label { Text = v.Name, AutoSize = true, ForeColor = Look.Text, Location = new Point(22, y + 4) });
+                var wait = new System.Windows.Forms.Timer { Interval = 700 };
+                string pending = null;
+                wait.Tick += delegate { wait.Stop(); if (pending != null) SetModValue(mod, vv, pending); pending = null; };
+                var ctl = v.Make(250, y, v.Value, delegate (string nv) { pending = nv; wait.Stop(); wait.Start(); });
+                WheelScrollsPage(ctl);
+                p.Controls.Add(ctl);
+                y += 36;
+            }
+            return y + 4;
+        }
+
+        void SetModValue(ModInfo mod, ModValue v, string value)
+        {
+            if (value == v.Value) return;
+            if (!File.Exists(ModTools.PatchFile(P))) { strip.Note("nav.mods", "mods.nolist"); return; }
+            var vals = new Dictionary<string, string>();
+            foreach (var o in mod.Values) vals[o.Name] = o == v ? value : o.Value;
+            status.Text = T.Get("mods.val.wait");
+            ModTools.Run(this, P, ModTools.AddArgs(P, mod.Title, vals), delegate (int code, string o, string e)
+            {
+                if (code != 0) { status.Text = string.Format(T.Get("mods.val.fail"), ModTools.LastLine(o, e)); return; }
+                v.Value = value;
+                modsSig = ModsSignature();
+                status.Text = T.Get("mods.val.done");
+                if (mod.Code) AskModRebuild();
+            });
+        }
+
+        void RemoveMod(ModInfo mod)
+        {
+            if (GameRunning()) { strip.Note("nav.mods", "fail.game"); return; }
+            strip.Ask("mods.rm.title", "mods.rm.text", "addon.remove", "ask.keep", delegate
+            {
+                try { Directory.Delete(mod.Dir, true); }
+                catch (Exception e) { status.Text = string.Format(T.Get("mods.rm.fail"), e.Message); return; }
+                S.V.Remove(mod.Switch); SaveQuiet();
+                RebuildModsPage();
+                status.Text = T.Get("mods.rm.done");
+                if (mod.Code) AskModRebuild();
+            }, null);
+        }
+
+        void AskModRebuild()
+        {
+            if (strip.Busy) { status.Text = T.Get("busy"); return; }
+            strip.Ask("mods.rb.title", "mods.rb.text", "mods.rb.yes", "mods.rb.later", delegate { RunUpdate("-Mods"); }, null);
+        }
+
+        void OpenRpcs3()
+        {
+            if (strip.Busy) { status.Text = T.Get("busy"); return; }
+            if (!File.Exists(ModTools.Script(P))) { strip.Note("nav.mods", "fail.update"); return; }
+            int changed; bool code;
+            using (var f = new Rpcs3Form(P)) { f.ShowDialog(this); changed = f.Changed; code = f.CodeChanged; }
+            if (changed == 0) return;
+            RebuildModsPage();
+            status.Text = T.Get("mods.val.done");
+            if (code) AskModRebuild();
+        }
+
+        // The Mods page made again in its place (after a mod came or went), the others left as they are.
+        void RebuildModsPage()
+        {
+            Panel old;
+            if (!pages.TryGetValue("nav.mods", out old)) return;
+            int sy = old.AutoScrollPosition.Y;
+            rows.Remove("PS3_TEX_DUMP");   // the page's one settings row (greyed with Vulkan): made again with the page
+            var np = BuildModsPage();
+            foreach (Control c in np.Controls) builtTop[c] = c.Top;
+            np.Dock = DockStyle.Fill; np.Visible = old.Visible;
+            np.HorizontalScroll.Maximum = 0; np.HorizontalScroll.Visible = false;
+            np.AutoScroll = true;
+            DarkScroll(np);
+            int i = content.Controls.GetChildIndex(old);
+            content.Controls.Add(np);
+            content.Controls.SetChildIndex(np, i);
+            pages["nav.mods"] = np;
+            content.Controls.Remove(old);
+            old.Dispose();
+            ApplyRows();
+            np.AutoScrollPosition = new Point(0, -sy);
+        }
+
+        // What the Mods page shows, in a few words: when it differs from the page's, the page is made again.
+        string ModsSignature()
+        {
+            var sb = new StringBuilder(GameFileModName());
+            try
+            {
+                if (Directory.Exists(P.Mods))
+                    foreach (var d in Directory.GetDirectories(P.Mods))
+                    {
+                        string f = Path.Combine(d, "mod.json");
+                        sb.Append('|').Append(Path.GetFileName(d)).Append(File.Exists(f) ? File.GetLastWriteTimeUtc(f).Ticks : 0);
+                    }
+            }
+            catch { }
+            foreach (var pk in TexturePacks()) sb.Append('|').Append(pk[0]).Append(pk[1]);
+            return sb.ToString();
+        }
+
+        // The mod for the game's files that is installed (install_mod.ps1's list in the update data), "" when none.
+        string GameFileModName()
+        {
+            try
+            {
+                string games = Path.Combine(P.Gt5, "hdd0", "game");
+                if (Directory.Exists(games))
+                    foreach (string g in Directory.GetDirectories(games))
+                    {
+                        string f = Path.Combine(g, "USRDIR", "mod_installed.txt");
+                        if (!File.Exists(f)) continue;
+                        foreach (string l in File.ReadAllLines(f))
+                            if (l.StartsWith("mod:")) return l.Substring(4).Trim().Replace('_', ' ');
+                        return "?";
+                    }
+            }
+            catch { }
+            return "";
+        }
+
+        string TexDir(string sub) { return Path.Combine(P.Gt5, "textures", sub); }
+
+        // [name, "1" used / "0" kept but not used]
+        List<string[]> TexturePacks()
+        {
+            var l = new List<string[]>();
+            foreach (var sub in new[] { "replace", "off" })
+            {
+                try
+                {
+                    if (Directory.Exists(TexDir(sub)))
+                        foreach (var d in Directory.GetDirectories(TexDir(sub))) l.Add(new[] { Path.GetFileName(d), sub == "replace" ? "1" : "0" });
+                }
+                catch { }
+            }
+            l.Sort(delegate (string[] a, string[] b) { return string.Compare(a[0], b[0], StringComparison.OrdinalIgnoreCase); });
+            return l;
+        }
+
+        void SetTexturePack(string name, bool on, CheckBox c)
+        {
+            string from = Path.Combine(TexDir(on ? "off" : "replace"), name), to = Path.Combine(TexDir(on ? "replace" : "off"), name);
+            try
+            {
+                Directory.CreateDirectory(Path.GetDirectoryName(to));
+                Directory.Move(from, to);
+                status.Text = T.Get(on ? "tex.on" : "tex.off");
+            }
+            catch (Exception e)
+            {
+                status.Text = string.Format(T.Get("tex.fail"), e.Message);
+                comboQuiet = true; c.Checked = !on; comboQuiet = false;
+            }
+            modsSig = ModsSignature();
+        }
+
+        void AddTexturePack()
+        {
+            if (strip.Busy) { status.Text = T.Get("busy"); return; }
+            string script = Path.Combine(P.Gt5, "scripts", "add_texpack.ps1");
+            if (!File.Exists(script)) { strip.Note("nav.mods", "fail.update"); return; }
+            var dlg = new OpenFileDialog { Filter = "Texture pack (*.zip)|*.zip", Title = T.Get("mods.tex.add") };
+            if (dlg.ShowDialog(this) != DialogResult.OK || string.IsNullOrEmpty(dlg.FileName)) return;
+            var j = new HelperJob { TitleKey = "tex.title", Script = script, Log = "add_texpack", DoneKey = "tex.done", AutoHide = false };
+            j.Args.Add(dlg.FileName);
+            j.Explain = delegate (string l, bool worked)
+            {
+                if (worked) return null;
+                if (l.StartsWith("This zip has no texture files")) return "tex.f.none";
+                if (l.StartsWith("A pack named")) return "tex.f.there";
+                return null;
+            };
+            j.Ended = delegate (bool ok) { RebuildModsPage(); status.Text = T.Get(ok ? "tex.done" : "tex.notdone"); };
+            StartJob(j);
+        }
+
+        void OpenTextureFolder()
+        {
+            try
+            {
+                Directory.CreateDirectory(TexDir("replace"));
+                Process.Start("explorer.exe", "\"" + TexDir("replace") + "\"");
+            }
+            catch (Exception e) { status.Text = e.Message; }
+        }
+
         List<ModInfo> LoadMods()
         {
             var list = new List<ModInfo>();
@@ -4776,6 +5569,11 @@ namespace Gt5Launcher
                         var m = new ModInfo { Name = label != "mod." + name.ToLowerInvariant() ? label : name, Description = "" };
                         m.Default = d.TryGetValue("default", out o) && o is bool && (bool)o;
                         m.Switch = "GT5_MOD_" + name.Replace("-", "_").ToUpperInvariant();
+                        m.Dir = dir;
+                        m.Source = ModTools.Str(d, "source"); m.Title = ModTools.Str(d, "title"); m.Author = ModTools.Str(d, "author");
+                        m.Code = ModTools.Has(d, "patches"); m.Data = ModTools.Has(d, "data");
+                        if (m.Source == "rpcs3" && m.Title != "") m.Name = m.Title;
+                        m.Values = ModValue.ListFrom(d);
                         list.Add(m);
                     }
                     catch { }
@@ -4996,57 +5794,8 @@ namespace Gt5Launcher
                     InstallPkg(dlg.FileNames);
                     return;
                 }
-                if (what == "mm")
-                {
-                    if (strip.Busy) { status.Text = T.Get("busy"); return; }
-                    if (GameRunning() || running) { strip.Note("help.mm", "fail.game"); return; }
-                    if (!File.Exists(MasterScript()) || !File.Exists(ModScript())) { strip.Note("help.mm", "fail.update"); return; }
-                    string choice; bool toVer;
-                    Cursor = Cursors.WaitCursor;
-                    using (var f = new MasterModForm(MasterScript(), P.Gt5))
-                    {
-                        Cursor = Cursors.Default;
-                        f.ShowDialog(this);
-                        choice = f.Choice; toVer = f.NeedsVersion;
-                    }
-                    if (choice == null) return;
-                    if (GameRunning() || running) { strip.Note("help.mm", "fail.game"); return; }
-                    if (choice == "get") { RunMasterMod(toVer); return; }
-                    if (choice == "remove")
-                    {
-                        strip.Ask("mod.ask.remove", "mod.ask.remove.text", "addon.remove", "ask.keep", delegate
-                        {
-                            if (GameRunning() || running) { strip.Note("help.mm", "fail.game"); return; }
-                            RunMod(null);
-                        }, null);
-                        return;
-                    }
-                    var zd = new OpenFileDialog();
-                    zd.Filter = "Game mod (*.zip)|*.zip"; zd.Title = T.Get("help.mod");
-                    if (zd.ShowDialog(this) != DialogResult.OK || string.IsNullOrEmpty(zd.FileName)) return;
-                    RunMod(zd.FileName);
-                    return;
-                }
-                if (what == "mod")
-                {
-                    if (strip.Busy) { status.Text = T.Get("busy"); return; }
-                    if (GameRunning() || running) { strip.Note("help.mod", "fail.game"); return; }
-                    if (!File.Exists(ModScript())) { strip.Note("help.mod", "fail.update"); return; }
-                    if (ModInstalled())
-                    {
-                        strip.Ask("mod.ask.remove", "mod.ask.remove.text", "addon.remove", "ask.keep", delegate
-                        {
-                            if (GameRunning() || running) { strip.Note("help.mod", "fail.game"); return; }
-                            RunMod(null);
-                        }, null);
-                        return;
-                    }
-                    var dlg = new OpenFileDialog();
-                    dlg.Filter = "Game mod (*.zip)|*.zip"; dlg.Title = T.Get("help.mod");
-                    if (dlg.ShowDialog(this) != DialogResult.OK || string.IsNullOrEmpty(dlg.FileName)) return;
-                    RunMod(dlg.FileName);
-                    return;
-                }
+                if (what == "mm") { OpenMasterMod(); return; }
+                if (what == "mod") { OpenGameFileMod(); return; }
                 if (what == "save")
                 {
                     string desk = Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory);
@@ -5254,6 +6003,7 @@ namespace Gt5Launcher
                 RefreshPlayButton();
                 if (inner != null) inner(ok);
                 if (playRefresh != null) playRefresh();   // joining the game's data may have made Play possible
+                if (page == "nav.mods" && ModsSignature() != modsSig) RebuildModsPage();
             };
             running = true;
             playButton.Enabled = false;
@@ -5599,6 +6349,59 @@ namespace Gt5Launcher
 
         // The GT5 Master Mod in one go: the game to 2.11 when it isn't there (game_version.ps1), then master_mod.ps1 -Get
         // (the newest zip for the game's ID from the mod's own site, installed by install_mod.ps1), then the build for 2.11.
+        // Help > GT5 Master Mod and the Mods page: the Master Mod's window, then what was picked in it.
+        void OpenMasterMod()
+        {
+            if (strip.Busy) { status.Text = T.Get("busy"); return; }
+            if (GameRunning() || running) { strip.Note("help.mm", "fail.game"); return; }
+            if (!File.Exists(MasterScript()) || !File.Exists(ModScript())) { strip.Note("help.mm", "fail.update"); return; }
+            string choice; bool toVer;
+            Cursor = Cursors.WaitCursor;
+            using (var f = new MasterModForm(MasterScript(), P.Gt5))
+            {
+                Cursor = Cursors.Default;
+                f.ShowDialog(this);
+                choice = f.Choice; toVer = f.NeedsVersion;
+            }
+            if (choice == null) return;
+            if (GameRunning() || running) { strip.Note("help.mm", "fail.game"); return; }
+            if (choice == "get") { RunMasterMod(toVer); return; }
+            if (choice == "remove")
+            {
+                strip.Ask("mod.ask.remove", "mod.ask.remove.text", "addon.remove", "ask.keep", delegate
+                {
+                    if (GameRunning() || running) { strip.Note("help.mm", "fail.game"); return; }
+                    RunMod(null);
+                }, null);
+                return;
+            }
+            var zd = new OpenFileDialog();
+            zd.Filter = "Game mod (*.zip)|*.zip"; zd.Title = T.Get("help.mod");
+            if (zd.ShowDialog(this) != DialogResult.OK || string.IsNullOrEmpty(zd.FileName)) return;
+            RunMod(zd.FileName);
+        }
+
+        // Help > Install a game mod and the Mods page: a mod for the game's files from a zip, or the installed one removed.
+        void OpenGameFileMod()
+        {
+            if (strip.Busy) { status.Text = T.Get("busy"); return; }
+            if (GameRunning() || running) { strip.Note("help.mod", "fail.game"); return; }
+            if (!File.Exists(ModScript())) { strip.Note("help.mod", "fail.update"); return; }
+            if (ModInstalled())
+            {
+                strip.Ask("mod.ask.remove", "mod.ask.remove.text", "addon.remove", "ask.keep", delegate
+                {
+                    if (GameRunning() || running) { strip.Note("help.mod", "fail.game"); return; }
+                    RunMod(null);
+                }, null);
+                return;
+            }
+            var dlg = new OpenFileDialog();
+            dlg.Filter = "Game mod (*.zip)|*.zip"; dlg.Title = T.Get("help.mod");
+            if (dlg.ShowDialog(this) != DialogResult.OK || string.IsNullOrEmpty(dlg.FileName)) return;
+            RunMod(dlg.FileName);
+        }
+
         string MasterScript() { return Path.Combine(P.Gt5, "scripts", "master_mod.ps1"); }
         void RunMasterMod(bool toVersion)
         {

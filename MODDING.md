@@ -1,7 +1,9 @@
 # Modding
 
-There are four ways into the port, from no code at all to changing the PC side itself. Whatever you
-make, share **your own work only**: never the game's files, `gt5.exe` builds or the generated code.
+There are four ways into the port, from no code at all to changing the PC side itself. The launcher's
+**Mods** page has the ones a player uses in one place: the mods in `GT5\mods` (a tick each, and an RPCS3
+patch's settings), RPCS3's community patches, the GT5 Master Mod and other mods for the game's files, and
+texture packs. Whatever you make, share **your own work only**: never the game's files, `gt5.exe` builds or the generated code.
 When you've made something, tell us with the
 [fork/mod form](https://github.com/MormonFTP-hub/gt5-recomp/issues/new?template=4-my-fork-or-mod.yml)
 or in the [Workshop Discord](https://discord.gg/9cVPS7r5Ha) (#dev-chat).
@@ -57,6 +59,9 @@ start the game uses it instead of its own.
 - For DXT textures the file holds the channels as the game stores them, and the game's channel
   mapping still applies on top (normal maps, for instance, keep working). For the other formats the
   PNG is the finished picture and is used as it is.
+- The launcher's **Mods** page lists the folders in `textures\replace` as packs, a tick each: unticking
+  one moves it to `GT5\textures\off` (kept, not read). **Install a texture pack** unpacks a pack's zip
+  into a folder of its own there, and **Save the game's textures** is the same as `PS3_TEX_DUMP=1`.
 - `set "PS3_TEX_REPLACE=0"` turns replacement off without moving any files, and
   `set "PS3_TEX_DIR=<folder>"` uses another folder instead of `GT5\textures` (it holds `dump\` and
   `replace\`).
@@ -93,7 +98,26 @@ A game-code mod changes instructions in the game's own code. It lives in a folde
   instruction into the game, so a mod costs nothing while it's off. It is switched at start-up by the
   environment variable `GT5_MOD_<NAME>` (`set "GT5_MOD_UNLOCK_FPS=1"` in `play.bat`), or by
   `"default"` when that isn't set. `logs\play.err` lists each mod as on or off.
-- After adding or changing a mod, run `scripts\relift.ps1` and `scripts\build.cmd gt5` again.
+- After adding or changing a mod, run `scripts\relift.ps1` and `scripts\build.cmd gt5` again (the
+  launcher's Mods page does both with **Build the game again**, which runs `update.ps1 -Mods`).
+
+**Data.** A mod can also change data the game loads with its code (a constant, a table, a piece of
+text). Those writes go in a `"data"` list, per release like `"patches"`, as hex bytes (here RPCS3's
+Aspect Ratio patch for the European game at 2.11, set to 21:9: the screen shape 16:9 becomes 2.39:1):
+
+```json
+  "data": {
+    "D0EBF42A4F805FE2AF550A6ED089CDFED705DDB4": [
+      {"addr": "0x0148EEE0", "orig": "3FE38E39", "new": "4018E38E"},
+      {"addr": "0x01494170", "orig": "3FE38E39", "new": "4018E38E"}
+    ]
+  }
+```
+
+They are written into the game's memory once the EBOOT is loaded, before the game starts
+(`src\gt5_moddata.cpp`), and only when every `orig` matches what is there, so a list made for another
+release is never written. A mod with only `"data"` needs no re-lift and no build: it takes effect at the
+next start, switched by the same `GT5_MOD_<NAME>` (`logs\play.err`: `[mods] data: <name> on, ...`).
 
 A patch can also name its place by the code around it, for every release at once: put it in a list
 under `"*"` as `{"find": "8089001C 88A90019 7C8407B4", "new": "0x38800002"}`. The first word of that run of
@@ -118,27 +142,27 @@ Checked on v0.1.100 (17 Nov 2026): `half-rate` gives 29.97 game frames a second 
 clock's speed with about 40% less CPU, and 60 frames on screen with frame generation; the in-game
 menu (F1) keeps `GT5_MOD_...` lines and your own lines when it saves `settings.bat`.
 
-**RPCS3 patches.** RPCS3's game patches (`patch.yml`, from RPCS3's patch manager) can become mods
-when they only change instructions in place. `scripts\rpcs3_mods.py` finds the patches written for
-exactly your copy (release and update) and says which ones fit:
+**RPCS3 patches.** RPCS3's game patches can become mods: on the launcher's Mods page, **Add patches
+from RPCS3** gets RPCS3's patch list from rpcs3.net (the same list RPCS3's patch manager uses), shows
+the patches written for exactly your copy (release and update), greys the ones that can't work here
+with the reason, and adds the ones you tick, with their settings. By hand, with any `patch.yml`:
 
 ```
 venv\Scripts\python.exe GT5\scripts\rpcs3_mods.py "C:\path\to\patch.yml"
-venv\Scripts\python.exe GT5\scripts\rpcs3_mods.py "C:\path\to\patch.yml" --add "Disable Dithering"
+venv\Scripts\python.exe GT5\scripts\rpcs3_mods.py "C:\path\to\patch.yml" --add "Aspect Ratio" --set "Aspect Ratio=21:9 (3440x1440)"
 ```
 
-`--add` writes `GT5\mods\rpcs3-<name>\mod.json` (on by default; it shows in the launcher's mod list),
-then run `scripts\relift.ps1` and `scripts\build.cmd gt5`. RPCS3 writes its patches into the game's
-code while the game runs, but here the code was turned into PC code ahead of time, so patches that
-add code of their own (most long ones), change data, take a configurable value or point a branch
-somewhere new don't fit and are left out whole. The patches are their authors' work: keep the
-generated mods on your PC.
+`--add` writes `GT5\mods\rpcs3-<name>\mod.json` (on by default): instruction changes go in
+`"patches"` (then re-lift and build), everything else in `"data"` (next start). RPCS3 writes its
+patches while the game runs, but here the code was turned into PC code ahead of time, so a patch that
+adds code of its own (most long ones), points a branch somewhere new, or changes code the port didn't
+convert is left out whole. The patches are their authors' work: keep the generated mods on your PC.
 
-Some changes are data rather than instructions, such as a constant the game reads. Try one without
-building anything with `set "PS3_POKE32=<address>=<value>"` (hex, big-endian 32-bit words, comma
-separated; `logs\play.err` shows the old values). To keep one, do as `GT5\src\gt5_widescreen.cpp`
-does for ultrawide: a function registered with `ps3_on_loaded` runs once the EBOOT is loaded and
-before the game starts, checks the values it expects, and writes the new ones.
+To try a data change without making a mod, use `set "PS3_POKE32=<address>=<value>"` (hex, big-endian
+32-bit words, comma separated; `logs\play.err` shows the old values). A change that has to work out
+its values while the game loads does as `GT5\src\gt5_widescreen.cpp` does for ultrawide: a function
+registered with `ps3_on_loaded` runs once the EBOOT is loaded and before the game starts, checks the
+values it expects, and writes the new ones.
 
 Finding what to change: the lifted code in `GT5\generated` is readable C++ with one function per game
 function (`func_<address>`), and the scripts help you watch the running game:

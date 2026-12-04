@@ -10,6 +10,8 @@
 # -NoBuild switches without building (build later with GT5\scripts\build.cmd gt5); -Force re-lifts and
 # rebuilds even when nothing changed. Easiest: the launcher's Updates page, or double-click Update.bat.
 # (-Relaunch <exe>: the launcher's Update button; this opens it again when done.)
+# -Mods builds this version again for the game-code mods in GT5\mods (the launcher's Mods page does it after
+# adding or removing one): re-lifted when they changed, then built, with no switch and nothing fetched.
 #
 # Kept: your saves (GT5\hdd0), your game files, the shader cache, and edits you made to files such as
 # play.bat (set aside during the switch and put back). The previous gt5.exe is kept as
@@ -18,8 +20,10 @@
 # fetched once, also for an install made before that), and its add-ons are built again for the new version.
 # (-AfterSwitch -PrevVersion -NewLabel: used by update.ps1 itself. When the version it switched to has a different
 # update.ps1, that one does the rest, so each update runs the new version's own steps.)
-param([string]$Version, [switch]$List, [switch]$Dev, [switch]$Test, [switch]$NoBuild, [switch]$Force, [switch]$Here, [string]$Relaunch,
+param([string]$Version, [switch]$List, [switch]$Dev, [switch]$Test, [switch]$NoBuild, [switch]$Force, [switch]$Here, [switch]$Mods, [string]$Relaunch,
       [switch]$AfterSwitch, [string]$PrevVersion, [string]$NewLabel)
+# -Mods: no switch (as -Here), but on to the re-lift and the build.
+if ($Mods) { $Here = $true }
 # This file as it was when it started: after the switch, a different one on disk is the new version's.
 $selfHash = $null
 try { $selfHash = (Get-FileHash -LiteralPath $PSCommandPath -Algorithm SHA256).Hash } catch {}
@@ -375,7 +379,7 @@ if (Test-Path $py) {
     if ($LASTEXITCODE -ne 0) { Warn "The Python packages couldn't be brought to this version's (see above): the tools run with the ones in place." }
 }
 
-if ($Here -or $NoBuild) {
+if (($Here -and -not $Mods) -or $NoBuild) {
     if (-not $Here) { Write-Host "Switched to $label. Build with GT5\scripts\build.cmd gt5 (or run update.ps1 -Force) when you're ready." }
     exit 0
 }
@@ -459,7 +463,7 @@ Remove-Item -LiteralPath $pendingFile -Force -ErrorAction SilentlyContinue
 # The add-ons follow the game: their small plug-ins are built for one version of it, so they are built again
 # now. AMD FSR 3, which needs no agreement, always (added when it is missing); NVIDIA DLSS on an NVIDIA RTX card
 # when it is there or the installer showed its licence by the Install button (.gt5\installer-licences.txt).
-if ($addOns) {
+if ($addOns -and -not $Mods) {
     Write-Host "Finishing up..."
     $r = Invoke-AddOn (Join-Path $gt5 "scripts\add_fsr.ps1") @() "add_fsr" $logs
     if ($r -eq 1) { Write-Host "  AMD FSR 3: not built this time (GT5\logs\add_fsr.log says why). The next update tries again." }
@@ -475,12 +479,18 @@ if ($addOns) {
 # the game starts (gt5.exe --prepare-shaders; its "GT5_SHADERS done total" lines are the progress, its words go to
 # GT5\logs\prepare.log). Never a stop: a shader not made here is made when first drawn, as before.
 $gt5exe = Join-Path $gt5 "build\gt5.exe"
-if (Test-Path -LiteralPath $gt5exe) {
+if ((Test-Path -LiteralPath $gt5exe) -and -not $Mods) {
     Write-Host "Preparing shaders..."
     $p = Start-Process -FilePath $gt5exe -ArgumentList "--prepare-shaders" -WorkingDirectory $gt5 -NoNewWindow -Wait -PassThru -RedirectStandardError (Join-Path $logs "prepare.log")
     if ($p.ExitCode -ne 0) { Write-Host "  Shaders: not all made this time (GT5\logs\prepare.log says why). The game makes the rest as it needs them." }
 }
 Write-Host ""
+if ($Mods) {
+    Write-Host "Done: the game was built again with your mods." -ForegroundColor Green
+    Write-Host "The previous build is GT5uild\gt5.previous.exe."
+    if ($Relaunch) { Write-Host "Opening the launcher again..."; Start-Sleep -Seconds 2 }
+    Finish 0
+}
 Write-Host "Done: $from -> $label. Saves, game files, settings and the shader cache were kept." -ForegroundColor Green
 Write-Host "The previous build is GT5\build\gt5.previous.exe; to go back, run update.ps1 -Version <version> (see -List)."
 if ($Relaunch) { Write-Host "Opening the launcher again..."; Start-Sleep -Seconds 2 }

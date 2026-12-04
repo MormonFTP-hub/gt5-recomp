@@ -82,8 +82,9 @@ window, then **Play**.
   frame rate (60 or 30) and [asynchronous shader loading](#shaders).
 - **Controls:** trigger layout, steering wheel, force feedback, [mouse steering](#mouse-steering),
   [keyboard keys](#keyboard-keys).
-- **Game:** [cockpit and outside camera](#cockpit-view), [player name](#player-name), language, volume,
-  mods from `GT5\mods`.
+- **Game:** [cockpit and outside camera](#cockpit-view), [player name](#player-name), language, volume.
+- **Mods:** the mods in `GT5\mods` with their settings, [RPCS3's community patches](#rpcs3-patches), the
+  [Master Mod](#game-mods) and other mods for the game's files, and texture packs.
 - **LAN play:** [racing other PCs on your network](#lan-play).
 - **Updates:** your version, the newest one and what changed. **Update now** installs it.
 - **Help:** **Save logs for a report** (one `.zip` on the desktop, with your Windows user name, PC name and
@@ -687,7 +688,7 @@ disc's executable, the game stops on a black screen before the main menu.
 
 ### Game mods (the GT5 Master Mod)
 
-Launcher > **Help** > **GT5 Master Mod** > **Install it**. It brings the game to 2.11 if needed, downloads
+Launcher > **Mods** (or **Help**) > **GT5 Master Mod** > **Install it**. It brings the game to 2.11 if needed, downloads
 the newest [Master Mod](https://gt5mm.gt-mod.site/) (by Nenkai and ddm) for your release from the mod's site
 (about 400 MB), checks that it fits your game, installs it and rebuilds. When a new version comes out the
 button reads **Update to x.y.z**; **Remove it** restores the game's own files. **From a zip...** installs
@@ -696,6 +697,20 @@ another `PDIPFS` mod or a zip you downloaded.
 Replaced files are kept in `USRDIR\PDIPFS_before_mod`, and nothing in the zip is run. The first start
 afterwards takes longer. A save made with the mod may not load without it, so back up `GT5\gamedata`
 first. Without the launcher: `GT5\scripts\master_mod.ps1 -Get` (game at 2.11) or `-Remove`.
+
+<a id="rpcs3-patches"></a>
+### RPCS3 patches
+
+Launcher > **Mods** > **Add patches from RPCS3...** > **Get the newest list**. It fetches RPCS3's
+community patch list from rpcs3.net and shows the patches made for your exact copy of the game (release
+and update). The ones that can work in this port can be ticked; the rest are greyed with the reason (a
+patch that adds code of its own can't be brought over to code that was converted ahead of time). Tick the
+ones you want, pick their settings (Aspect Ratio's screen shape, for one) and press **Apply**.
+
+A patch that changes data takes effect the next time you start the game. One that changes the game's
+code is built into it: the launcher offers **Build the game again** (about 10 minutes). The patches are
+their authors' work, named with each; they stay on your PC. [MODDING.md](MODDING.md#3-game-code-mods-gt5mods)
+has the details.
 
 <a id="dlc"></a>
 
@@ -831,8 +846,8 @@ endorsed by or connected to Sony Interactive Entertainment or Polyphony Digital.
 
 Forks are welcome (MIT license). If you make something good, open a pull request or
 [show it here](https://github.com/MormonFTP-hub/gt5-recomp/issues/new?template=4-my-fork-or-mod.yml).
-[MODDING.md](MODDING.md) covers texture dumps and HD texture packs, game-code mods in `GT5\mods`, and the
-graphics, controller and sound code. [CONTRIBUTING.md](CONTRIBUTING.md) has the rules.
+[MODDING.md](MODDING.md) covers texture dumps and HD texture packs, game-code and data mods in `GT5\mods`,
+RPCS3 patches, and the graphics, controller and sound code. [CONTRIBUTING.md](CONTRIBUTING.md) has the rules.
 
 <a id="credits"></a>
 

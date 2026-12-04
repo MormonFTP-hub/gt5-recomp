@@ -645,3 +645,59 @@ Cockpit view: seat forward / back	Visão do cockpit: banco para frente / trás
 Cockpit view: seat height	Visão do cockpit: altura do banco
 Menu language	Idioma do menu
 Menu size	Tamanho do menu
+# Mods page (v0.1.157)
+Everything that changes the game. A tick takes effect the next time you start the game. A mod that changes the game's code is built into the game, so after adding or removing one the game is built again (about 10 minutes).	Tudo o que muda o jogo. Uma caixa marcada vale a partir da próxima vez que você iniciar o jogo. Um mod que muda o código do jogo é incorporado a ele, então depois de adicionar ou remover um, o jogo é compilado de novo (cerca de 10 minutos).
+Game mods	Mods do jogo
+No mods yet. Add patches from RPCS3 below, or put a mod's folder in GT5\\mods (MODDING.md says how).	Nenhum mod ainda. Adicione patches do RPCS3 abaixo ou coloque a pasta de um mod em GT5\\mods (o MODDING.md explica como).
+RPCS3 patch by {0}.	Patch do RPCS3 por {0}.
+Changes the game's code.	Muda o código do jogo.
+Changes the game's data.	Muda os dados do jogo.
+Add patches from RPCS3...	Adicionar patches do RPCS3...
+Build the game again	Compilar o jogo de novo
+RPCS3's community patches for this copy of the game, the ones that can work in this port. The list comes from rpcs3.net when you ask for it.	Os patches da comunidade do RPCS3 para esta cópia do jogo, os que podem funcionar neste port. A lista vem de rpcs3.net quando você pede.
+Not installed. It brings back unused tracks and adds LAN Battle, among other things, for the game at version 2.11.	Não instalado. Ele traz de volta pistas não usadas e adiciona o LAN Battle, entre outras coisas, para o jogo na versão 2.11.
+GT5 Master Mod...	GT5 Master Mod...
+Install a mod for the game's files (.zip)...	Instalar um mod de arquivos do jogo (.zip)...
+Remove the installed mod	Remover o mod instalado
+Mods for the game's files replace files in the game's update data, one mod at a time. The Master Mod is one of them.	Mods de arquivos do jogo substituem arquivos nos dados de atualização do jogo, um mod por vez. O Master Mod é um deles.
+Texture packs	Pacotes de texturas
+No texture packs yet. A pack is a folder of pictures in GT5\\textures\\replace.	Nenhum pacote de texturas ainda. Um pacote é uma pasta de imagens em GT5\\textures\\replace.
+Install a texture pack (.zip)...	Instalar um pacote de texturas (.zip)...
+Open the textures folder	Abrir a pasta de texturas
+Ticked packs are used the next time you start the game, with the DirectX 12 renderer. To make your own, tick Save the game's textures: what the game draws is saved in GT5\\textures\\dump, named the way a pack needs.	Os pacotes marcados são usados na próxima vez que você iniciar o jogo, com o renderizador DirectX 12. Para fazer o seu, marque Salvar as texturas do jogo: o que o jogo desenha é salvo em GT5\\textures\\dump, com os nomes de que um pacote precisa.
+Build the game again?	Compilar o jogo de novo?
+Mods that change the game's code are built into it. This takes about 10 minutes; the launcher closes and opens again when it's done.	Os mods que mudam o código do jogo são incorporados a ele. Leva cerca de 10 minutos; o launcher fecha e abre de novo quando terminar.
+Build now	Compilar agora
+Later	Mais tarde
+Remove this mod?	Remover este mod?
+Its folder in GT5\\mods is deleted.	A pasta dele em GT5\\mods é apagada.
+The mod was removed.	O mod foi removido.
+The mod couldn't be removed: {0}	Não foi possível remover o mod: {0}
+Get RPCS3's list first: Add patches from RPCS3, then Get the newest list.	Primeiro pegue a lista do RPCS3: Adicionar patches do RPCS3 e depois Obter a lista mais recente.
+Changing the mod...	Alterando o mod...
+Done. It takes effect the next time you start the game.	Pronto. Vale a partir da próxima vez que você iniciar o jogo.
+The mod couldn't be changed: {0}	Não foi possível alterar o mod: {0}
+Adding a texture pack	Adicionando um pacote de texturas
+The pack is used the next time you start the game.	O pacote será usado na próxima vez que você iniciar o jogo.
+The pack wasn't added.	O pacote não foi adicionado.
+The pack is kept but not used.	O pacote é mantido, mas não é usado.
+The pack couldn't be moved: {0}	Não foi possível mover o pacote: {0}
+This zip has no texture files (.dds or .png) in it.	Este zip não tem arquivos de textura (.dds ou .png).
+A pack with that name is already there. Remove it first.	Já existe um pacote com esse nome. Remova-o primeiro.
+Patches from RPCS3	Patches do RPCS3
+RPCS3's community patches for this copy of the game, made by the people named with each. Tick the ones you want and press Apply. Greyed ones can't work in this port (it says why). A patch that changes the game's code needs the game built again.	Os patches da comunidade do RPCS3 para esta cópia do jogo, feitos pelas pessoas indicadas em cada um. Marque os que quiser e clique em Aplicar. Os cinza não podem funcionar neste port (o motivo aparece). Um patch que muda o código do jogo exige compilar o jogo de novo.
+Get the newest list	Obter a lista mais recente
+Apply	Aplicar
+Press Get the newest list to fetch RPCS3's patches from rpcs3.net.	Clique em Obter a lista mais recente para baixar os patches do RPCS3 de rpcs3.net.
+Getting the list from rpcs3.net...	Obtendo a lista de rpcs3.net...
+Reading the list...	Lendo a lista...
+Applying...	Aplicando...
+{0} patches for this copy, {1} can be used. List from {2}.	{0} patches para esta cópia, {1} podem ser usados. Lista de {2}.
+RPCS3's list has no patches for this copy of the game.	A lista do RPCS3 não tem patches para esta cópia do jogo.
+That didn't work: {0}	Não funcionou: {0}
+Can't be used: {0}.	Não pode ser usado: {0}.
+Changes code (build again)	Muda código (compilar de novo)
+Changes data	Muda dados
+Building the game with your mods	Compilando o jogo com seus mods
+Built with your mods	Compilado com seus mods
+Save the game's textures	Salvar as texturas do jogo

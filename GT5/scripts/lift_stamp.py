@@ -6,10 +6,12 @@
     python scripts/lift_stamp.py --check   exit 0 when the last lift is still current, 1 when a re-lift is due
 
 The fingerprint covers the lift tools in ps3recomp/tools, the GT5 lift scripts, the game-code mods and
-this copy's EBOOT.elf. Runtime-only changes (graphics, sound, input) leave it alone: those need a
+this copy's EBOOT.elf. A mod that only writes data ("data", no "patches") is left out: the game writes
+it into memory at start-up (src/gt5_moddata.cpp), so adding, changing or removing one needs no re-lift. Runtime-only changes (graphics, sound, input) leave it alone: those need a
 rebuild, not a re-lift.
 """
 import hashlib
+import json
 import sys
 from pathlib import Path
 
@@ -20,10 +22,18 @@ SCRIPTS = ["relift.ps1", "filter_functions.py", "setjmp_patch.py", "version_addr
            "lift_spu_jobs.py", "spu_jobs_from_eboot.py", "spu_static_entries.txt"]
 
 
+def code_mod(path):
+    """True unless the mod.json reads and has no game-code patches (a data-only mod)."""
+    try:
+        return bool(json.loads(path.read_text(encoding="utf-8")).get("patches"))
+    except (OSError, ValueError, AttributeError):
+        return True
+
+
 def inputs():
     files = sorted((BASE / "ps3recomp" / "tools").glob("*.py"))
     files += [GT5 / "scripts" / s for s in SCRIPTS]
-    files += sorted((GT5 / "mods").glob("*/mod.json")) if (GT5 / "mods").is_dir() else []
+    files += [m for m in sorted((GT5 / "mods").glob("*/mod.json")) if code_mod(m)] if (GT5 / "mods").is_dir() else []
     files += [GT5 / "input" / "EBOOT.elf"]
     return files
 
