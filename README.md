@@ -353,6 +353,7 @@ Every report helps, good or bad, especially from laptops, integrated graphics an
 | Resolution above 1080p? | Yes: up to 5K (launcher, Display, Resolution). |
 | Cockpit field of view, seat position, level horizon? | Yes: launcher, Game, Camera ([more](#cockpit-view)). |
 | Free camera? | Yes: **F6** in a race or replay ([more](#free-camera)). |
+| Hide the HUD? | Yes: **F7** ([more](#hide-hud)). |
 | Trophies? | Yes: kept on this PC and listed in the launcher ([more](#trophies)). |
 | US or Asian copy? | Yes. Japanese untried. |
 | Game updates (2.xx), DLC, Master Mod? | Yes: the launcher installs them ([more](#game-updates)). |
@@ -466,6 +467,16 @@ off or change the key.
 | Faster / slower | `Shift` / `Ctrl` | R1 / L1 |
 | Zoom | Mouse wheel, `+` / `-` | D-pad up / down |
 | Reset zoom | Middle button, `R` | R3 |
+
+<a id="hide-hud"></a>
+**Q: Can I hide the HUD for a video or a screenshot?**
+
+Yes: **F7**, and F7 again to bring it back (or **Hide the HUD** on the F1 menu's Game page). While it is
+hidden, nothing is drawn over the 3D picture: the speedometer, map and lap times go, and so do the game's
+own menus over a race or replay, so bring it back before you pause. Screens without a 3D picture are not
+touched. It is never saved: the HUD is there again at the next start. `set "GT5_HUD_KEY=F9"` in
+`settings.bat` picks another key, `none` no key. If F7 is one of your driving keys, it stays yours.
+Together with the [free camera](#free-camera) it gives clean replay shots.
 
 **Q: What resolution does it render at?**
 

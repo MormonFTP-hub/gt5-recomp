@@ -98,6 +98,7 @@ unsigned     frame_w();
 unsigned     frame_h();
 void         note_changed();                 // a setting changed: save soon
 int          notices_get(char out[][192], int max);   // the notices to show now, in the menu's language
+void         hud_set_hidden(bool hidden);    // [hudoff] the HUD off or on (g_gt5_hud_hidden), with its notice
 
 // gt5_menu.cpp, for the renderers' files. Starting: core_begin (the window, the size of the picture the
 // menu is drawn into, the About page's texts), the renderer's own objects, core_context (Dear ImGui's

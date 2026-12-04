@@ -9,6 +9,14 @@ release on the tested rig in [STATUS.md](STATUS.md) unless a day says otherwise.
 
 ## 4 Dec 2026
 
+🏷️ Released as **v0.1.169**
+
+🎬 **Hide the HUD (F7)**
+- **F7** switches off everything the game draws over its 3D picture, and F7 again brings it back: for videos and screenshots, and with the free camera (F6) for clean replay shots. Also a row on the F1 menu's Game page. DirectX 12 and Vulkan.
+- The game's own menus over a race or replay go too while it is hidden, so bring the HUD back before you pause. Screens without a 3D picture (menus, movies) are drawn as always. Never saved: the HUD is back at the next start.
+- `GT5_HUD_KEY` in settings.bat names another key (`none`: no key). A key you drive with (the Keyboard page) is never taken.
+- Checked here: the game builds; the rule is the same line between 3D picture and HUD that frame generation and DLSS already use. Not tried: in a race or replay, on either renderer. If something that belongs to the 3D picture disappears with the HUD, or part of the HUD stays, please report it with the view you were in.
+
 🏷️ Released as **v0.1.168**
 
 🏆 **Trophies**

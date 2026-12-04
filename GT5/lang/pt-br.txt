@@ -899,3 +899,7 @@ Wheel not responding	O volante não responde
 Turn the wheel a little	Gire um pouco o volante
 Pedals not found	Pedais não encontrados
 Wheel buttons not found	Botões do volante não encontrados
+Hide the HUD	Ocultar o HUD
+For videos and screenshots: nothing is drawn over the 3D picture, the game's own menus in a race included. The F7 key switches it too. Shown again at the next start.	Para vídeos e capturas: nada é desenhado sobre a imagem 3D, nem os menus do jogo durante uma corrida. A tecla F7 também alterna. Volta a aparecer na próxima vez que o jogo iniciar.
+HUD hidden: its key brings it back	HUD oculto: a tecla dele o traz de volta
+HUD hidden: the menu's Game page brings it back	HUD oculto: a página Jogo do menu o traz de volta

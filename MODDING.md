@@ -259,7 +259,7 @@ port yet. Each line says where such a mod would start. If you start on one, say 
 | Your own music in races and menus | GT5 played music from the PS3's own music library; the port would give it a folder of your files. |
 | Engine sound packs | The game's car sound files (in its own data: section 1), one set per car. |
 | Career changes: new events, prize cars, bigger grids, harder computer drivers, credit and experience multipliers | The game's event and car databases, as a mod for the game's files or as a `"cars"`-style part for more tables. |
-| A HUD switch for videos and screenshots, and extra HUD pieces (lap delta, inputs, tyre data) | The port's own overlay (the F1 menu draws with it), or a data mod on the game's HUD. |
+| Extra HUD pieces (lap delta, inputs, tyre data) | The port's own overlay (the F1 menu draws with it), or a data mod on the game's HUD. |
 | Replay to video file | The port side: write the frames it presents and the sound it plays while a replay runs. |
 | Photo Mode pictures above 1080p | The Photo Mode render target's size, with the render-resolution setting as the example. |
 | More car numbers in the Car stats window (tyres, gears, drivetrain, an engine from another car) | `"cars"` already takes any column by table and offset; the columns have to be worked out (`GT5_CARSTATS_LOG=1`). |

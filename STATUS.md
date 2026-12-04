@@ -135,7 +135,8 @@ performance matters more than the graphics card.
 
 The last few days; the full history since 1 November is in [CHANGELOG.md](CHANGELOG.md).
 
-- **4 Dec 2026 (latest):** trophies: a list in the launcher (Play page) and a "Trophy earned" notice in the game; the platinum is given with the last of the others.
+- **4 Dec 2026 (latest):** F7 hides the HUD (everything drawn over the 3D picture) for videos and screenshots.
+- **4 Dec 2026 (v0.1.168):** trophies: a list in the launcher (Play page) and a "Trophy earned" notice in the game; the platinum is given with the last of the others.
 - **4 Dec 2026 (v0.1.167):** head tracking in the cockpit view (OpenTrack's UDP output; launcher > Game > Camera).
 - **4 Dec 2026 (v0.1.166):** frames reach the screen evenly spaced with vertical sync off (JohnnyGusta's choppy 60); Linux builds get the native SPU code (pull request #79 by zarif98).
 - **4 Dec 2026 (v0.1.165):** mods can be installed from a zip and shared as one (launcher > Mods), each mod says when it can't work as it is, and the save can be backed up and restored there.

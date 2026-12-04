@@ -53,6 +53,15 @@ const gt5_setting_def k_freecam_rows[] = {
       NULL, NULL, 0, 0, 0, 0, NULL, NULL, 0 },
 };
 
+// [hudoff] The HUD off, on the Game page. Not in the settings registry and never saved: on or off now
+// (g_gt5_hud_hidden, which the renderer reads). Its key: F7, or GT5_HUD_KEY in settings.bat.
+const gt5_setting_def k_hud_row =
+    { "GT5_HUD_HIDDEN", GT5_SET_BOOL, GT5_APPLY_LIVE, GT5_PAGE_GAME, 0, "",
+      "Hide the HUD", "隐藏 HUD",
+      "For videos and screenshots: nothing is drawn over the 3D picture, the game's own menus in a race included. The F7 key switches it too. Shown again at the next start.",
+      "用于录像和截图：3D 画面上不再绘制任何内容，包括比赛中的游戏菜单。也可按 F7 键切换。下次启动时恢复显示。",
+      "1", "", 0, 0, 0, 0, NULL, NULL, 0 };
+
 // [outfov] The outside views' field of view, under the cockpit view's on the Game page. Not in the
 // settings registry: PS3_OUTSIDE_FOV in settings.bat, read by gt5_cockpit.cpp at once. Shown only when the
 // executable has the race camera it needs.
@@ -649,6 +658,10 @@ void setting_row(const gt5_setting_def* d, const PadEdges& pad)
         // [freecam] on or off now: it starts when the menu closes, from where the game's camera is
         bool v = gt5_freecam_on() != 0;
         if (toggle(&v, &focused, &hovered)) gt5_freecam_set(v ? 1 : 0);
+    } else if (!strcmp(d->key, "GT5_HUD_HIDDEN")) {
+        // [hudoff] on or off now, never saved
+        bool v = g_gt5_hud_hidden != 0;
+        if (toggle(&v, &focused, &hovered)) hud_set_hidden(v);
     } else if (!strcmp(d->key, "GT5_FREECAM_KEY")) {
         char name[48];
         if (!_stricmp(cur, "none")) snprintf(name, sizeof name, "%s", T("None", "无"));
@@ -877,6 +890,7 @@ void settings_page(int page, const PadEdges& pad)
     }
     if (page == GT5_PAGE_GAME && gt5_freecam_found())        // [freecam]
         for (const gt5_setting_def& d : k_freecam_rows) setting_row(&d, pad);
+    if (page == GT5_PAGE_GAME) setting_row(&k_hud_row, pad);  // [hudoff]
     if (page == GT5_PAGE_PERFORMANCE && gt5_car_detail_found())   // [carlod]
         setting_row(&k_car_detail_row, pad);
     pending_note();

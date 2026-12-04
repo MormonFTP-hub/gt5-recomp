@@ -30,6 +30,7 @@
 
 volatile long g_gt5_menu_captured;   // gt5_menu.h; `long` there so that plain C on any platform can read it
 volatile long g_gt5_menu_pause_want; // gt5_menu.h: the menu or the quit question is open ([win] GT5_MENU_PAUSE)
+volatile long g_gt5_hud_hidden;      // gt5_menu.h: [hudoff] the HUD switched off (its key, or the Game page's row); never saved
 
 // [freecam] The free camera (GT5/src/gt5_freecam.cpp): its key, the keys, mouse and controller that fly it
 // come from here. While it is on, the game has no input, as while the menu is open.
@@ -110,6 +111,9 @@ struct State {
     // [freecam]
     int freecam_vk = VK_F6;               // GT5_FREECAM_KEY, 0 = none
     char freecam_key[32] = "F6";          // its name, for the notice
+    // [hudoff]
+    int hud_vk = VK_F7;                   // GT5_HUD_KEY, 0 = none
+    char hud_key[32] = "F7";              // its name, for the notice
     unsigned fc_keys = 0;                 // the flying keys held (gt5_freecam_keys)
     bool fc_mouse_fresh = true;           // the next mouse movement only centres the cursor
     int fc_last_x = 0, fc_last_y = 0;     // the last position, when the window isn't in front (no centring)
@@ -137,6 +141,23 @@ void update_captured()
 
 // ---- settings the menu itself goes by ------------------------------------------------------------------
 
+// [hudoff] Is this key one the player drives with (PS3_KEYS, as the Keyboard page writes it)? Whole names
+// only: "F7" is not in "F70".
+bool key_in_game_map(const char* name)
+{
+    static char keys[4096];
+    gt5_setting_str("PS3_KEYS", keys, sizeof keys);
+    const size_t n = strlen(name);
+    if (!n) return false;
+    for (const char* p = keys; *p; p++) {
+        if (_strnicmp(p, name, n) != 0) continue;
+        const bool left = p == keys || !isalnum((unsigned char)p[-1]);
+        const bool right = !isalnum((unsigned char)p[n]);
+        if (left && right) return true;
+    }
+    return false;
+}
+
 void refresh_settings()
 {
     if (s.gen == gt5_settings_gen()) return;
@@ -154,6 +175,17 @@ void refresh_settings()
         s.freecam_vk = fk ? fk : VK_F6;
         snprintf(s.freecam_key, sizeof s.freecam_key, "%s", fk ? b : "F6");
         if (s.freecam_vk == s.menu_vk || s.freecam_vk == VK_F11 || s.freecam_vk == VK_ESCAPE) { s.freecam_vk = 0; s.freecam_key[0] = 0; }
+    }
+    // [hudoff] GT5_HUD_KEY: F7 unless set; "none" = no key (the Game page's row still switches it). Never the
+    // menu's own key, the free camera's, F11 or Esc, and never a key the player drives with (PS3_KEYS).
+    gt5_setting_str("GT5_HUD_KEY", b, sizeof b);
+    if (!_stricmp(b, "none")) { s.hud_vk = 0; s.hud_key[0] = 0; }
+    else {
+        const int hk = b[0] ? gt5_kb_vk(b) : 0;
+        s.hud_vk = hk ? hk : VK_F7;
+        snprintf(s.hud_key, sizeof s.hud_key, "%s", hk ? b : "F7");
+        if (s.hud_vk == s.menu_vk || s.hud_vk == s.freecam_vk || s.hud_vk == VK_F11 || s.hud_vk == VK_ESCAPE ||
+            key_in_game_map(s.hud_key)) { s.hud_vk = 0; s.hud_key[0] = 0; }
     }
     gt5_setting_str("GT5_MENU_PAD", b, sizeof b);
     s.guide_mode = !_stricmp(b, "guide");
@@ -318,6 +350,8 @@ const int kNoticeFreecam = GT5_NOTICE_COUNT - 1;
 // looks a notice's first line up among them.
 [[maybe_unused]] const char* const kRuntimeNotices[][2] = {
     { "Trophy earned", "获得奖杯" },
+    { "HUD hidden: its key brings it back", "已隐藏 HUD：再按一次该键即可恢复" },
+    { "HUD hidden: the menu's Game page brings it back", "已隐藏 HUD：可在菜单的“游戏”页恢复" },
     { "Wheel not found", "未找到方向盘" },
     { "Wheel not responding", "方向盘无响应" },
     { "Turn the wheel a little", "请稍微转动方向盘" },
@@ -405,6 +439,28 @@ void fc_switch()
         s.fc_shown = 0;
     }
     update_captured();
+}
+
+// ---- [hudoff] the HUD off and on, for videos and screenshots ---------------------------------------------
+// The renderer reads g_gt5_hud_hidden at the start of each frame and then draws nothing over the 3D picture.
+// A few words say how to get it back, in the corner for three seconds (a recording waits them out).
+void hud_switch(bool hidden)
+{
+    InterlockedExchange(&g_gt5_hud_hidden, hidden ? 1 : 0);
+    if (hidden) {
+        char en[128], zh[128];
+        if (s.hud_key[0]) {
+            snprintf(en, sizeof en, "HUD hidden: its key brings it back\n%s", s.hud_key);
+            snprintf(zh, sizeof zh, "已隐藏 HUD：再按一次该键即可恢复\n%s", s.hud_key);
+        } else {
+            snprintf(en, sizeof en, "HUD hidden: the menu's Game page brings it back");
+            snprintf(zh, sizeof zh, "已隐藏 HUD：可在菜单的“游戏”页恢复");
+        }
+        gt5_menu_notice(GT5_NOTICE_HUD, en, zh, 3000);
+    } else {
+        gt5_menu_notice(GT5_NOTICE_HUD, nullptr, nullptr, 0);
+    }
+    fprintf(stderr, "[menu] HUD %s\n", hidden ? "hidden" : "shown");
 }
 
 // Each frame, on the window's thread: the cursor let go when the free camera is off (or the menu has the
@@ -798,6 +854,8 @@ bool pad_connected()
     return c;
 }
 
+void hud_set_hidden(bool hidden) { hud_switch(hidden); }   // [hudoff] the Game page's row
+
 int notices_get(char out[][192], int max)
 {
     int n = 0;
@@ -1008,6 +1066,12 @@ extern "C" int gt5_menu_wndproc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp, LRESU
             // [freecam] its key, and while it is on the keys that fly it
             if (msg == WM_KEYDOWN && s.freecam_vk && (int)wp == s.freecam_vk) {
                 if (!repeat) fc_switch();
+                s.swallow_up_vk = (int)wp;
+                return 1;
+            }
+            // [hudoff] its key
+            if (msg == WM_KEYDOWN && s.hud_vk && (int)wp == s.hud_vk) {
+                if (!repeat) hud_switch(!g_gt5_hud_hidden);
                 s.swallow_up_vk = (int)wp;
                 return 1;
             }

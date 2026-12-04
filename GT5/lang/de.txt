@@ -899,3 +899,7 @@ Wheel not responding	Lenkrad reagiert nicht
 Turn the wheel a little	Lenkrad ein wenig drehen
 Pedals not found	Pedale nicht gefunden
 Wheel buttons not found	Lenkradtasten nicht gefunden
+Hide the HUD	HUD ausblenden
+For videos and screenshots: nothing is drawn over the 3D picture, the game's own menus in a race included. The F7 key switches it too. Shown again at the next start.	Für Videos und Screenshots: Über dem 3D-Bild wird nichts gezeichnet, auch nicht die Menüs des Spiels im Rennen. Die Taste F7 schaltet es ebenfalls um. Beim nächsten Start ist es wieder da.
+HUD hidden: its key brings it back	HUD ausgeblendet: seine Taste holt es zurück
+HUD hidden: the menu's Game page brings it back	HUD ausgeblendet: die Seite Spiel des Menüs holt es zurück
