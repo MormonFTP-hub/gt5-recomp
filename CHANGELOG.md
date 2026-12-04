@@ -9,6 +9,18 @@ release on the tested rig in [STATUS.md](STATUS.md) unless a day says otherwise.
 
 ## 4 Dec 2026
 
+🏷️ Released as **v0.1.166**
+
+🎞️ **Even frame spacing with vertical sync off (JohnnyGusta)**
+- The game drew 60 frames a second, but each frame went to the screen the moment it was done, and frames finish a slightly different time after each beat: they reached the screen 14 to 19 ms apart, which feels choppy even with the counter at 60. A frame cap of 59 in the graphics driver hid it by holding every frame. Now a frame that is ready early waits for its place on an even 60 (or 30) a second grid, about 1 ms on average; a late frame is shown at once and the grid follows it.
+- On with vertical sync off, and with vertical sync on a screen of 90 Hz or more (a variable-refresh screen shows each frame when it arrives there too). Not with frame generation, which spaces its own frames. Direct3D 12 only for now.
+- Not tried in a race here: players test this one. `LD_PRESENT_PACE=0` in settings.bat turns it off; `2` also uses it with vertical sync on a slower screen. A `[pace]` line in the log every 5 seconds says how many frames waited and how evenly they went out.
+
+🐧 **Linux: the native SPU code (pull request #79 by zarif98)**
+- Linux builds now get the native SPU code and the direct-branch copies of the SPU jobs that Windows builds already had. Before, Linux built every SPU job from the plain converted code. On a Steam Deck (North America 1.00, Arcade car select) zarif98 measured the frame time going from 64 ms to 17 ms, with the geometry job w018CAD00 going from 37 % to 10 % of the processor profile.
+- The natives tied to one exact converted file (sound mixer, reverb, EQ and two geometry jobs) still run as converted code on Linux for now: their checks compare Windows line endings. Added `-fdeclspec` for the native files on Linux. The Windows build is unchanged (same compiled code).
+- Not built here: Linux players test this one.
+
 🏷️ Released as **v0.1.165**
 
 🧩 **Mods: install one from a zip, share yours, and save backups**

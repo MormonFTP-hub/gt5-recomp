@@ -135,7 +135,8 @@ performance matters more than the graphics card.
 
 The last few days; the full history since 1 November is in [CHANGELOG.md](CHANGELOG.md).
 
-- **4 Dec 2026 (latest):** mods can be installed from a zip and shared as one (launcher > Mods), each mod says when it can't work as it is, and the save can be backed up and restored there.
+- **4 Dec 2026 (latest):** frames reach the screen evenly spaced with vertical sync off (JohnnyGusta's choppy 60); Linux builds get the native SPU code (pull request #79 by zarif98).
+- **4 Dec 2026 (v0.1.165):** mods can be installed from a zip and shared as one (launcher > Mods), each mod says when it can't work as it is, and the save can be backed up and restored there.
 - **4 Dec 2026 (v0.1.164):** a new party key after a kick.
 - **4 Dec 2026 (v0.1.163):** Yas Marina taken out of the real circuits (it doesn't finish loading); a full lap of Silverstone checked; computer cars don't get round real circuits yet.
 - **4 Dec 2026 (v0.1.162):** party hosts can kick a player; plain reasons when you leave a party or the relay says no; GT5 Course Maker is easier to use (start card, help, plain words, sharp at high scaling).
