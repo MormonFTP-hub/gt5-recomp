@@ -9,6 +9,15 @@ release on the tested rig in [STATUS.md](STATUS.md) unless a day says otherwise.
 
 ## 4 Dec 2026
 
+🏷️ Released as **v0.1.173**
+
+🎵 **Your own music, and Photo Mode's export**
+- **Your own music.** On a PS3, GT5 could play songs from the console's music library in races and menus. The port now gives it a folder of your files: launcher, **Game**, **Sound**, **Play my own music in the game**, put files in the `music` folder beside the game (**Open the music folder**) or name another in **Music folder**, then choose your own music in the game's options where it offers it. Name order or **Shuffle the music**; MP3, M4A/AAC, FLAC, OGG, Opus, WAV, WMA and most other kinds; surround files are mixed down to stereo. Off unless switched on: the game is then told there is no music, as before.
+- **Photo Mode's export** saves the picture as a file in the `photos` folder beside the game (or **Photos folder**), named by date and time, never over an existing file. Before, the PS3 function it starts with was not answered, so every export was refused.
+- **The game's own "export replay as a video"** used the PS3's recorder, which the port does not have: the request was answered "yes" and then never finished. It is now told at once that it failed. To record a replay, record the window (OBS, Xbox Game Bar).
+- avformat-63.dll (from the FFmpeg package setup already downloads) now sits next to gt5.exe: it reads the music files.
+- Checked here: the music and photo code on its own, outside the game, 20 test runs: about thirty kinds of file decoded and compared with what they should contain (pitch within 1 part in a million, level exact on lossless files, no seams between chunks), order, shuffle, skip and repeat, damaged and unreadable files, 3000 files, long and non-English folder names, two threads at once; photos by name, type and never-overwrite. The game builds and starts. Not tried: any of the three in the game itself. Which menu of the game offers your own music was read from its code, not seen; a OneDrive folder that isn't downloaded, a network share and a slow USB drive can stall the music; Linux needs libavformat's development files (setup.sh adds them on Debian and Ubuntu).
+
 🏷️ Released as **v0.1.172**
 
 🎨 **Colour looks**

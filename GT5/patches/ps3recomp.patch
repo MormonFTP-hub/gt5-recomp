@@ -41472,6 +41472,7 @@ diff --git a/runtime/syscalls/sys_ppu_thread.c b/runtime/syscalls/sys_ppu_thread
      return CELL_OK;
  }
 diff --git a/runtime/ppu/ppu_sysprx.cpp b/runtime/ppu/ppu_sysprx.cpp
+index 9cb5040..26ae5ca 100644
 --- a/runtime/ppu/ppu_sysprx.cpp
 +++ b/runtime/ppu/ppu_sysprx.cpp
 @@ -17,6 +17,12 @@
@@ -41495,7 +41496,7 @@ diff --git a/runtime/ppu/ppu_sysprx.cpp b/runtime/ppu/ppu_sysprx.cpp
  
  extern "C" uint8_t* vm_base;
  extern "C" void ps3_hle_register_ctx(uint32_t nid, const char* name, void (*fn)(ppu_context*));
-@@ -68,18 +75,22 @@
+@@ -68,19 +75,23 @@ static void sys_initialize_tls(ppu_context* ctx)
   * lands here) paced the intro at ~1/10th speed: video decoded at <1 fps,
   * the audio preload threshold took forever to fill (movie stayed silent),
   * and every frontend animation timed off it crawled. */
@@ -41514,14 +41515,15 @@ diff --git a/runtime/ppu/ppu_sysprx.cpp b/runtime/ppu/ppu_sysprx.cpp
 -    ctx->gpr[3] = host_monotonic_ns() / 1000ull;
 +    return host_monotonic_ns() / 1000ull;
  #endif
-+}
+ }
 +static void sys_time_get_system_time(ppu_context* ctx)
 +{
 +    ctx->gpr[3] = ps3_guest_system_time_us();
- }
++}
  
  /* sys_process_is_stack(u32 addr) -> 1 if addr is in the stack region. We model
-@@ -157,9 +168,15 @@
+  * a single stack just below the TLS region; good enough for boot checks. */
+@@ -157,9 +168,15 @@ static void sys_lwmutex_create(ppu_context* ctx)
   * we stamp (only the holder ever writes owner=self, so the re-lock check is
   * race-free). Keyed by guest address in an open-addressed table. */
  #define LWM_HASH 65536u
@@ -41538,7 +41540,7 @@ diff --git a/runtime/ppu/ppu_sysprx.cpp b/runtime/ppu/ppu_sysprx.cpp
  extern "C" { extern volatile long long g_gcm_ref_pub_count;    /* cellGcmSys.c */
               unsigned long long ppu_thread_cpu_us(unsigned tid);   /* sys_ppu_thread.c */
               unsigned ppu_thread_prof_pc(unsigned tid); }
-@@ -177,41 +194,92 @@
+@@ -177,41 +194,92 @@ static long long lwm_now_us(void){
       * counter times 1e6 overflows after a few hours of uptime. */
      return (long long)((c.QuadPart/freq.QuadPart)*1000000ll + (c.QuadPart%freq.QuadPart)*1000000ll/freq.QuadPart);
  }
@@ -41613,9 +41615,6 @@ diff --git a/runtime/ppu/ppu_sysprx.cpp b/runtime/ppu/ppu_sysprx.cpp
 -            _InterlockedExchange(&g_lwm_tab_lock, 0);
 -            if (r) return r;
 -            /* someone else claimed this slot for a different addr -> keep probing */
--        }
--    }
--    return nullptr;   /* table full (raise LWM_HASH) */
 +            tomb->state = 0;                          /* free */
 +            tomb->users = 0; tomb->holder = 0;
 +            tomb->addr = (long)addr;   /* publish AFTER init (x86 TSO: readers see init) */
@@ -41624,8 +41623,9 @@ diff --git a/runtime/ppu/ppu_sysprx.cpp b/runtime/ppu/ppu_sysprx.cpp
 +        } else {
 +            static long full;
 +            if (!full++) say = 3;
-+        }
-+    }
+         }
+     }
+-    return nullptr;   /* table full (raise LWM_HASH) */
 +    const long live = g_lwm_live, used = g_lwm_used;
 +    _InterlockedExchange(&g_lwm_tab_lock, 0);
 +    if (say == 3)
@@ -41653,7 +41653,7 @@ diff --git a/runtime/ppu/ppu_sysprx.cpp b/runtime/ppu/ppu_sysprx.cpp
  }
  /* The lock itself is the slot's state word: 0 free, 1 held, 2 held with a
   * thread waiting (or that was). Taking a free lock and releasing one nobody
-@@ -242,9 +310,17 @@
+@@ -242,9 +310,17 @@ static int lwm_acquire(struct LwmSlot* sl, uint64_t timeout_us)
      }
      return 1;
  }
@@ -41671,7 +41671,7 @@ diff --git a/runtime/ppu/ppu_sysprx.cpp b/runtime/ppu/ppu_sysprx.cpp
  }
  /* Contention-probe window flag: 0 by default (prints stay bounded). A title's
   * diagnostic code may set it around a suspect wait to uncap the [LWM-BLOCK]
-@@ -285,7 +361,10 @@
+@@ -285,7 +361,10 @@ static void sys_lwmutex_lock(ppu_context* ctx)
                      (unsigned long long)ctx->thread_id, lwm, h, held, vm_read32(lwm + LWM_OWNER)); fflush(stderr); }
              ppu_thread_note_block(ctx->thread_id);
              long long _blk_start = lwm_trace() ? lwm_now_us() : 0;
@@ -41683,7 +41683,7 @@ diff --git a/runtime/ppu/ppu_sysprx.cpp b/runtime/ppu/ppu_sysprx.cpp
                  if (lwm_trace()) fprintf(stderr, "[LWM-CONVOY] tid=%llu TIMED-OUT on lwm=0x%08X after %lldus (ETIMEDOUT, retry)\n",
                      (unsigned long long)ctx->thread_id, lwm, lwm_now_us() - _blk_start);
                  ctx->gpr[3] = (uint64_t)(int64_t)(int32_t)0x8001000Bu;
-@@ -394,46 +473,202 @@
+@@ -394,46 +473,202 @@ static void sys_lwmutex_unlock(ppu_context* ctx)
   * lwmutex. The CRT and (newly) libsre's cellSpurs create/wait/signal these. Like
   * sys_lwmutex above, model it directly in guest memory so the args stay GUEST
   * EAs (the generic adapter would pass them raw and the C sysPrxForUser impl
@@ -41803,8 +41803,9 @@ diff --git a/runtime/ppu/ppu_sysprx.cpp b/runtime/ppu/ppu_sysprx.cpp
      uint32_t lwmutex = (uint32_t)ctx->gpr[4];
      vm_write32(lwcond + 0x00, lwmutex);
 -    vm_write32(lwcond + 0x04, ++s_lwcond_id);
--    ctx->gpr[3] = 0;
--}
++    vm_write32(lwcond + 0x04, s_lwcond_id.fetch_add(1, std::memory_order_relaxed) + 1);
+     ctx->gpr[3] = 0;
+ }
 -static void sys_lwcond_destroy(ppu_context* ctx)    { ctx->gpr[3] = 0; }
 -static void sys_lwcond_signal(ppu_context* ctx)     { ctx->gpr[3] = 0; }
 -static void sys_lwcond_signal_all(ppu_context* ctx) { ctx->gpr[3] = 0; }
@@ -41813,9 +41814,6 @@ diff --git a/runtime/ppu/ppu_sysprx.cpp b/runtime/ppu/ppu_sysprx.cpp
 - * signaler. Release the paired lwmutex, wait briefly, reacquire (poll-style: the
 - * guest's while(!predicate) loop re-checks; signalers stay no-ops). Handles the
 - * common single (non-recursive) hold. */
-+    vm_write32(lwcond + 0x04, s_lwcond_id.fetch_add(1, std::memory_order_relaxed) + 1);
-+    ctx->gpr[3] = 0;
-+}
 +static void sys_lwcond_destroy(ppu_context* ctx)
 +{
 +    const uint32_t id = vm_read32((uint32_t)ctx->gpr[3] + 0x04);
@@ -41914,7 +41912,7 @@ diff --git a/runtime/ppu/ppu_sysprx.cpp b/runtime/ppu/ppu_sysprx.cpp
  }
  
  /* sys_ppu_thread_get_id(vm::ptr<u64> id) -> *id = calling thread's real id.
-@@ -456,7 +691,7 @@
+@@ -456,7 +691,7 @@ static void sys_ppu_thread_get_id(ppu_context* ctx)
  /* id -> size so sys_mmapper_search_and_map (lv2 337) can lay blocks out
   * without overlap. Ids are dense from 0x1000. */
  static uint32_t s_mm_sizes[256];
@@ -41923,7 +41921,7 @@ diff --git a/runtime/ppu/ppu_sysprx.cpp b/runtime/ppu/ppu_sysprx.cpp
  extern "C" uint32_t ps3_mmapper_block_size(uint32_t mem_id)
  {
      uint32_t i = mem_id - 0x1000u;
-@@ -465,7 +700,7 @@
+@@ -465,7 +700,7 @@ extern "C" uint32_t ps3_mmapper_block_size(uint32_t mem_id)
  
  static uint32_t mmapper_new_id(uint32_t size)
  {
@@ -41932,45 +41930,19 @@ diff --git a/runtime/ppu/ppu_sysprx.cpp b/runtime/ppu/ppu_sysprx.cpp
      if (id - 0x1000u < 256) s_mm_sizes[id - 0x1000u] = size;
      return id;
  }
-@@ -496,6 +731,37 @@
+@@ -496,6 +731,11 @@ static void sys_mmapper_allocate_memory_from_container(ppu_context* ctx)
      ctx->gpr[3] = 0;
  }
  
-+/* cellMusicDecode2: the firmware's music decoder, GT5's custom soundtracks. Each
-+ * request answers through the title's callback on a later sysutil poll, and GT5
-+ * waits for that answer with no timeout, so answering CELL_OK alone hangs it.
-+ * There is no music library here: nothing can be chosen or decoded. */
-+extern "C" int cellSysutilQueueGuestCallbackArgs(uint32_t opd, const uint64_t args[8]);
-+#define MUSIC_DECODE_CANCELED      1u
-+#define MUSIC_DECODE_ERROR_GENERIC 0x8002C1FFu
-+static uint32_t s_music_cb, s_music_arg;
-+
-+static void music_answer(ppu_context* ctx, uint32_t event, uint32_t result)
-+{
-+    const uint64_t args[8] = {event, result, s_music_arg, 0, 0, 0, 0, 0};
-+    cellSysutilQueueGuestCallbackArgs(s_music_cb, args);
-+    ctx->gpr[3] = 0;
-+}
-+static void cellMusicDecodeInitialize2(ppu_context* ctx)
-+{
-+    s_music_cb = (uint32_t)ctx->gpr[6];
-+    s_music_arg = (uint32_t)ctx->gpr[7];
-+    music_answer(ctx, 1, 0);
-+}
-+static void cellMusicDecodeFinalize2(ppu_context* ctx) { music_answer(ctx, 2, 0); }
-+static void cellMusicDecodeSelectContents2(ppu_context* ctx) { music_answer(ctx, 3, MUSIC_DECODE_CANCELED); }
-+static void cellMusicDecodeSetDecodeCommand2(ppu_context* ctx)
-+{
-+    /* Command 0 is stop, which always works; the rest need something to play. */
-+    music_answer(ctx, 4, (uint32_t)ctx->gpr[3] == 0 ? 0 : MUSIC_DECODE_ERROR_GENERIC);
-+}
-+static void cellMusicDecodeSetSelectionContext2(ppu_context* ctx) { music_answer(ctx, 5, MUSIC_DECODE_ERROR_GENERIC); }
-+static void music_no_content(ppu_context* ctx) { ctx->gpr[3] = (uint64_t)(int64_t)(int32_t)MUSIC_DECODE_ERROR_GENERIC; }
++/* cellMusicDecode2 (GT5's custom soundtracks) is libs/misc/cellMusicDecode2_hle.c,
++ * the player's own music folder behind GT5_MUSIC; cellPhotoExport is
++ * libs/misc/cellPhotoExport_hle.c. Both register below with the other
++ * context handlers (music_decode2_register_ctx, photo_export_register_ctx). */
 +
  /* A handful of CRT helpers the early boot tends to hit; accept and continue. */
  static void crt_ok(ppu_context* ctx) { ctx->gpr[3] = 0; }
  static void sys_lwmutex_destroy_counted(ppu_context* ctx)
-@@ -504,6 +770,7 @@
+@@ -504,6 +744,7 @@ static void sys_lwmutex_destroy_counted(ppu_context* ctx)
        if (getenv("LWM_COUNT") && (_n<=24 || (_n%50000)==0))
          fprintf(stderr, "[LWM] destroy #%lld lwm=0x%08X r4=0x%08X r5=0x%08X\n", _n,
                  (uint32_t)ctx->gpr[3], (uint32_t)ctx->gpr[4], (uint32_t)ctx->gpr[5]); }
@@ -41978,7 +41950,7 @@ diff --git a/runtime/ppu/ppu_sysprx.cpp b/runtime/ppu/ppu_sysprx.cpp
      ctx->gpr[3] = 0;
  }
  
-@@ -594,6 +861,9 @@
+@@ -594,8 +835,14 @@ static void hle_cellGcmInitBody(ppu_context* ctx)
  #define SYS_NET_EWOULDBLOCK_V 35
  extern "C" void ps3_net_host_register(unsigned int (*guest_alloc)(unsigned int, unsigned int));
  extern "C" void np_score_register_ctx(void);   /* libs/network/sceNpScore.c */
@@ -41987,8 +41959,13 @@ diff --git a/runtime/ppu/ppu_sysprx.cpp b/runtime/ppu/ppu_sysprx.cpp
 +extern "C" void osk_register_ctx(void);        /* libs/misc/cellOskDialog.c */
  extern "C" void cellSaveData_register_ctx_handlers(void); /* libs/system/cellSaveData.c */
  extern "C" void avconf_register_ctx(void);     /* libs/misc/cellAvconfExt.c */
++extern "C" void music_decode2_register_ctx(void); /* libs/misc/cellMusicDecode2_hle.c */
++extern "C" void photo_export_register_ctx(void);  /* libs/misc/cellPhotoExport_hle.c */
++extern "C" void rec_register_ctx(void);           /* libs/misc/cellRec_hle.c */
  static uint32_t g_net_errno_ea = 0;
-@@ -639,8 +909,100 @@
+ static void hle_net_errno_loc(ppu_context* ctx)
+ {
+@@ -639,8 +886,100 @@ static void hle_net_poll(ppu_context* ctx)
      ctx->gpr[3] = 0;                  /* 0 fds ready */
  }
  /* Distinct small fds: the unresolved default handed EVERY socket() call fd 0,
@@ -42091,7 +42068,7 @@ diff --git a/runtime/ppu/ppu_sysprx.cpp b/runtime/ppu/ppu_sysprx.cpp
  /* sendto: report the full length as sent (packets vanish into the void, matching
   * the RPCS3-offline oracle where broadcasts go out and nothing answers). */
  static void hle_net_sendto(ppu_context* ctx) { ctx->gpr[3] = (uint32_t)ctx->gpr[5]; }
-@@ -926,6 +1288,9 @@
+@@ -926,12 +1265,23 @@ extern "C" void ppu_sysprx_register(void)
      /* sceNpScore ranking calls take up to 15 arguments: the ones past r10
       * come off the stack, so they need the full context. */
      np_score_register_ctx();
@@ -42101,7 +42078,21 @@ diff --git a/runtime/ppu/ppu_sysprx.cpp b/runtime/ppu/ppu_sysprx.cpp
      /* cellSaveDataUserAutoLoad/UserAutoSave take nine arguments; the ninth
       * (userdata) is on the guest stack, so they need the full context too.
       * Registered here so no project has to remember the call. */
-@@ -942,10 +1307,12 @@
+     cellSaveData_register_ctx_handlers();
+     /* cellVideoOutSetGamma's float argument is in f1. */
+     avconf_register_ctx();
++    /* cellMusicDecode2 answers through the title's callback on a later sysutil
++     * poll (GT5 waits for it with no timeout); GT5_MUSIC plays the player's
++     * music folder, unset it answers "nothing to pick" as before. */
++    music_decode2_register_ctx();
++    /* cellPhotoExport: an exported photo becomes a file in photos/. */
++    photo_export_register_ctx();
++    /* cellRecOpen, cellVideoExportInitialize2: no recorder here, say so at once. */
++    rec_register_ctx();
+     /* sys_net offline model (NIDs from PSL1GHT libnet exports). Covers every
+      * sys_net NID LBP imports so none fall to the unresolved-NID default. */
+     ps3_hle_register_ctx(0x6005CDE1u, "_sys_net_errno_loc",     hle_net_errno_loc);
+@@ -942,10 +1292,12 @@ extern "C" void ppu_sysprx_register(void)
      ps3_hle_register_ctx(0x3F09E20Au, "sys_net_bnet_select",    hle_net_select);
      ps3_hle_register_ctx(0x139A9E9Bu, "netInitializeNetworkEx", hle_net_zero);   /* lib init ok */
      ps3_hle_register_ctx(0x9C056962u, "netSocket",              hle_net_socket);
@@ -42116,20 +42107,6 @@ diff --git a/runtime/ppu/ppu_sysprx.cpp b/runtime/ppu/ppu_sysprx.cpp
      ps3_hle_register_ctx(0x71F4C717u, "netGetHostByName",       hle_net_zero);   /* NULL: DNS down */
      ps3_hle_register_ctx(0xB68D5625u, "netFinalizeNetwork",     hle_net_zero);
      ps3_hle_register_ctx(0xFDB8F926u, "netFreethreadContext",   hle_net_zero);
-@@ -988,6 +1355,13 @@
-     ps3_hle_register_ctx(ps3_compute_nid("sys_ppu_thread_exit"),        "sys_ppu_thread_exit",        hle_ppu_thread_exit);
-     ps3_hle_register_ctx(ps3_compute_nid("sys_mmapper_allocate_memory"), "sys_mmapper_allocate_memory", sys_mmapper_allocate_memory);
-     ps3_hle_register_ctx(ps3_compute_nid("sys_mmapper_allocate_memory_from_container"), "sys_mmapper_allocate_memory_from_container", sys_mmapper_allocate_memory_from_container);
-+    ps3_hle_register_ctx(ps3_compute_nid("cellMusicDecodeInitialize2"), "cellMusicDecodeInitialize2", cellMusicDecodeInitialize2);
-+    ps3_hle_register_ctx(ps3_compute_nid("cellMusicDecodeFinalize2"), "cellMusicDecodeFinalize2", cellMusicDecodeFinalize2);
-+    ps3_hle_register_ctx(ps3_compute_nid("cellMusicDecodeSelectContents2"), "cellMusicDecodeSelectContents2", cellMusicDecodeSelectContents2);
-+    ps3_hle_register_ctx(ps3_compute_nid("cellMusicDecodeSetDecodeCommand2"), "cellMusicDecodeSetDecodeCommand2", cellMusicDecodeSetDecodeCommand2);
-+    ps3_hle_register_ctx(ps3_compute_nid("cellMusicDecodeSetSelectionContext2"), "cellMusicDecodeSetSelectionContext2", cellMusicDecodeSetSelectionContext2);
-+    ps3_hle_register_ctx(ps3_compute_nid("cellMusicDecodeGetSelectionContext2"), "cellMusicDecodeGetSelectionContext2", music_no_content);
-+    ps3_hle_register_ctx(ps3_compute_nid("cellMusicDecodeRead2"), "cellMusicDecodeRead2", music_no_content);
-     ps3_hle_register_ctx(ps3_compute_nid("sys_mmapper_map_memory"),     "sys_mmapper_map_memory",     crt_ok);
-     ps3_hle_register_ctx(ps3_compute_nid("sys_mmapper_unmap_memory"),   "sys_mmapper_unmap_memory",   crt_ok);
-     ps3_hle_register_ctx(ps3_compute_nid("sys_mmapper_free_memory"),    "sys_mmapper_free_memory",    crt_ok);
 diff --git a/runtime/syscalls/sys_timer.c b/runtime/syscalls/sys_timer.c
 --- a/runtime/syscalls/sys_timer.c
 +++ b/runtime/syscalls/sys_timer.c
@@ -87735,3 +87712,1837 @@ index 5242fb2..78b66de 100644
      /* A name applies offline too, and the flag beats the variable. */
      set_env("PS3_NP_ONLINE_ID", "marge");
      assert(strcmp(resolve(NULL, NULL), "marge") == 0);
+diff --git a/libs/codec/music_host.c b/libs/codec/music_host.c
+new file mode 100644
+--- /dev/null
++++ b/libs/codec/music_host.c
+@@ -0,0 +1,1141 @@
++/*
++ * ps3recomp - the player's own music, decoded on the host (see music_host.h)
++ */
++
++#include "music_host.h"
++
++#include <stdio.h>
++#include <stdlib.h>
++#include <string.h>
++#include <math.h>
++#include <time.h>
++
++#ifdef _WIN32
++#ifndef WIN32_LEAN_AND_MEAN
++#define WIN32_LEAN_AND_MEAN
++#endif
++#include <windows.h>
++#else
++#include <dirent.h>
++#include <sys/stat.h>
++#include <pthread.h>
++#include <dlfcn.h>
++#endif
++
++/* libavformat is optional at build time: Android's FFmpeg and some Linux
++ * header packages carry only libavcodec/libavutil. Without it the music folder
++ * is simply never played. */
++#if defined(PS3RECOMP_FFMPEG_RUNTIME) && defined(__has_include)
++#  if __has_include(<libavformat/avformat.h>)
++#    define MUSIC_HAVE_AVFORMAT 1
++#  endif
++#endif
++
++#ifdef MUSIC_HAVE_AVFORMAT
++#include "ffmpeg_runtime.h"
++#include <libavformat/avformat.h>
++#include <libavutil/channel_layout.h>
++#endif
++
++#define MUSIC_MAX_FILES  20000
++#define MUSIC_MAX_DEPTH  16
++#define MUSIC_PATH_CAP   2048        /* UTF-8 bytes of one path */
++#define MUSIC_RESTART_GRACE_FRAMES (10 * MUSIC_HOST_RATE)   /* see music_host_command */
++
++/* ------------------------------------------------------------------------- */
++/* lock                                                                       */
++/* ------------------------------------------------------------------------- */
++#ifdef _WIN32
++static SRWLOCK s_lock = SRWLOCK_INIT;
++static void mh_lock(void)   { AcquireSRWLockExclusive(&s_lock); }
++static void mh_unlock(void) { ReleaseSRWLockExclusive(&s_lock); }
++#else
++static pthread_mutex_t s_lock = PTHREAD_MUTEX_INITIALIZER;
++static void mh_lock(void)   { pthread_mutex_lock(&s_lock); }
++static void mh_unlock(void) { pthread_mutex_unlock(&s_lock); }
++#endif
++
++/* ------------------------------------------------------------------------- */
++/* the folder                                                                 */
++/* ------------------------------------------------------------------------- */
++static int  s_cfg_done;
++static char s_root[MUSIC_PATH_CAP];          /* UTF-8, no trailing separator */
++#ifdef _WIN32
++static wchar_t s_root_w[MUSIC_PATH_CAP];
++static wchar_t s_scan_w[MUSIC_PATH_CAP];     /* the same folder as a \\?\ path, for the scan */
++#endif
++
++static void strip_trailing_sep(char* s)
++{
++    size_t n = strlen(s);
++    while (n > 1 && (s[n - 1] == '/' || s[n - 1] == '\\')) s[--n] = 0;
++}
++
++#ifdef _WIN32
++/* The scan lists folders with the \\?\ form of the full path, so a folder or
++ * file deeper than the old 260-character limit is still found (FFmpeg opens
++ * such paths by itself). Falls back to the folder as given. */
++static void scan_root_make(void)
++{
++    wchar_t in[MUSIC_PATH_CAP + 2], full[MUSIC_PATH_CAP];
++    size_t n = wcslen(s_root_w);
++    memcpy(s_scan_w, s_root_w, (n + 1) * sizeof(wchar_t));
++    memcpy(in, s_root_w, (n + 1) * sizeof(wchar_t));
++    if (n == 2 && in[1] == L':') { in[2] = L'\\'; in[3] = 0; }       /* "E:" means the drive's root here */
++    DWORD got = GetFullPathNameW(in, MUSIC_PATH_CAP, full, NULL);
++    if (got == 0 || got >= MUSIC_PATH_CAP - 8) return;
++    while (got > 0 && (full[got - 1] == L'\\' || full[got - 1] == L'/')) full[--got] = 0;
++    if (got == 0) return;
++    if (wcsncmp(full, L"\\\\?\\", 4) == 0 || wcsncmp(full, L"\\\\.\\", 4) == 0)
++        memcpy(s_scan_w, full, (got + 1) * sizeof(wchar_t));
++    else if (full[0] == L'\\' && full[1] == L'\\')                    /* \\server\share */
++        swprintf(s_scan_w, MUSIC_PATH_CAP, L"\\\\?\\UNC\\%ls", full + 2);
++    else
++        swprintf(s_scan_w, MUSIC_PATH_CAP, L"\\\\?\\%ls", full);
++}
++#endif
++
++/* Under s_lock. */
++static void cfg_load(void)
++{
++    if (s_cfg_done) return;
++    s_cfg_done = 1;
++#ifdef _WIN32
++    /* The wide environment, so a folder outside the ANSI code page works. */
++    static const wchar_t dflt[] = L"music";
++    DWORD got = GetEnvironmentVariableW(L"GT5_MUSIC_DIR", s_root_w, MUSIC_PATH_CAP);
++    if (got == 0 || got >= MUSIC_PATH_CAP) memcpy(s_root_w, dflt, sizeof dflt);
++    {
++        size_t n = wcslen(s_root_w);
++        while (n > 1 && (s_root_w[n - 1] == L'/' || s_root_w[n - 1] == L'\\')) s_root_w[--n] = 0;
++    }
++    if (!WideCharToMultiByte(CP_UTF8, 0, s_root_w, -1, s_root, (int)sizeof s_root, NULL, NULL)) {
++        /* Too long as UTF-8: both names must still be the same folder. */
++        memcpy(s_root_w, dflt, sizeof dflt);
++        snprintf(s_root, sizeof s_root, "music");
++    }
++    scan_root_make();
++#else
++    const char* e = getenv("GT5_MUSIC_DIR");
++    snprintf(s_root, sizeof s_root, "%s", (e && *e) ? e : "music");
++#endif
++    strip_trailing_sep(s_root);
++}
++
++const char* music_host_dir(void)
++{
++    mh_lock();
++    cfg_load();
++    mh_unlock();
++    return s_root;
++}
++
++/* ------------------------------------------------------------------------- */
++/* folder scan                                                                */
++/* ------------------------------------------------------------------------- */
++typedef struct { char** v; int n, cap; } PathList;
++
++static void list_free(PathList* l)
++{
++    for (int i = 0; i < l->n; i++) free(l->v[i]);
++    free(l->v);
++    l->v = NULL; l->n = l->cap = 0;
++}
++
++static void list_add(PathList* l, const char* s)
++{
++    if (l->n >= MUSIC_MAX_FILES) return;
++    if (l->n == l->cap) {
++        int cap = l->cap ? l->cap * 2 : 64;
++        char** v = (char**)realloc(l->v, (size_t)cap * sizeof *v);
++        if (!v) return;
++        l->v = v; l->cap = cap;
++    }
++    size_t n = strlen(s) + 1;
++    char* c = (char*)malloc(n);
++    if (!c) return;
++    memcpy(c, s, n);
++    l->v[l->n++] = c;
++}
++
++static int ascii_lower(int c) { return (c >= 'A' && c <= 'Z') ? c + 32 : c; }
++static int is_digit(int c)    { return c >= '0' && c <= '9'; }
++
++/* Audio files FFmpeg reads; anything else in the folder (covers, playlists,
++ * text) is left alone. */
++static int is_audio_name(const char* name)
++{
++    static const char* const ext[] = {
++        "mp3", "mp2", "mpa", "m4a", "m4b", "aac", "flac", "ogg", "oga", "opus",
++        "wav", "wma", "aif", "aiff", "ape", "wv", "mka", "ac3", "caf", "mpc", "tta",
++    };
++    const char* dot = strrchr(name, '.');
++    if (!dot || !dot[1]) return 0;
++    char e[8];
++    size_t n = strlen(dot + 1);
++    if (n >= sizeof e) return 0;
++    for (size_t i = 0; i <= n; i++) e[i] = (char)ascii_lower((unsigned char)dot[1 + i]);
++    for (size_t i = 0; i < sizeof ext / sizeof ext[0]; i++)
++        if (strcmp(e, ext[i]) == 0) return 1;
++    return 0;
++}
++
++/* Name order: case-insensitive, runs of digits by value, a folder separator
++ * before any other character (so "A/x" comes before "A b/x"). */
++static int sort_key(int c)
++{
++    if (c == '/' || c == '\\') return 1;
++    return ascii_lower(c) + 2;
++}
++
++static int natural_cmp(const char* a, const char* b)
++{
++    const char* a0 = a; const char* b0 = b;
++    while (*a && *b) {
++        unsigned char ca = (unsigned char)*a, cb = (unsigned char)*b;
++        if (is_digit(ca) && is_digit(cb)) {
++            const char* sa = a; while (*sa == '0') sa++;
++            const char* sb = b; while (*sb == '0') sb++;
++            const char* ea = sa; while (is_digit((unsigned char)*ea)) ea++;
++            const char* eb = sb; while (is_digit((unsigned char)*eb)) eb++;
++            size_t la = (size_t)(ea - sa), lb = (size_t)(eb - sb);
++            if (la != lb) return la < lb ? -1 : 1;
++            int c = memcmp(sa, sb, la);
++            if (c) return c;
++            while (is_digit((unsigned char)*a)) a++;
++            while (is_digit((unsigned char)*b)) b++;
++            continue;
++        }
++        int ka = sort_key(ca), kb = sort_key(cb);
++        if (ka != kb) return ka - kb;
++        a++; b++;
++    }
++    if (*a || *b) return *a ? 1 : -1;
++    return strcmp(a0, b0);   /* equal but for case or zeros: still a fixed order */
++}
++
++static int qsort_paths(const void* x, const void* y)
++{
++    return natural_cmp(*(const char* const*)x, *(const char* const*)y);
++}
++
++/* The scan runs on a game thread whose host stack is not ours to spend, so
++ * each folder level keeps its path buffers on the heap. */
++#ifdef _WIN32
++typedef struct {
++    WIN32_FIND_DATAW fd;
++    wchar_t pat[MUSIC_PATH_CAP];
++    wchar_t sub[MUSIC_PATH_CAP];
++    char    n8[MAX_PATH * 4];
++    char    p8[MUSIC_PATH_CAP];
++} ScanLevel;
++
++static void scan_dir(const wchar_t* dir_w, const char* dir_u8, int depth, PathList* out)
++{
++    size_t dl = wcslen(dir_w);
++    if (dl + 3 >= MUSIC_PATH_CAP) return;
++    ScanLevel* s = (ScanLevel*)malloc(sizeof *s);
++    if (!s) return;
++    memcpy(s->pat, dir_w, dl * sizeof(wchar_t));
++    s->pat[dl] = L'\\'; s->pat[dl + 1] = L'*'; s->pat[dl + 2] = 0;
++
++    HANDLE h = FindFirstFileExW(s->pat, FindExInfoBasic, &s->fd, FindExSearchNameMatch, NULL, 0);
++    if (h == INVALID_HANDLE_VALUE) { free(s); return; }
++    do {
++        const wchar_t* n = s->fd.cFileName;
++        DWORD attr = s->fd.dwFileAttributes;
++        if (n[0] == L'.') continue;                        /* ".", "..", dot files */
++        if (attr & (FILE_ATTRIBUTE_HIDDEN | FILE_ATTRIBUTE_SYSTEM)) continue;
++        if (!WideCharToMultiByte(CP_UTF8, 0, n, -1, s->n8, (int)sizeof s->n8, NULL, NULL)) continue;
++        if (snprintf(s->p8, sizeof s->p8, "%s/%s", dir_u8, s->n8) >= (int)sizeof s->p8) continue;
++        if (attr & FILE_ATTRIBUTE_DIRECTORY) {
++            /* Junctions and links are not followed: they can loop. Other
++             * reparse points are ordinary folders to us: OneDrive marks its
++             * folders that way (a cloud tag). */
++            if (depth >= MUSIC_MAX_DEPTH) continue;
++            if ((attr & FILE_ATTRIBUTE_REPARSE_POINT) &&
++                (s->fd.dwReserved0 == IO_REPARSE_TAG_MOUNT_POINT || s->fd.dwReserved0 == IO_REPARSE_TAG_SYMLINK))
++                continue;
++            size_t nl = wcslen(n);
++            if (dl + 1 + nl + 1 > MUSIC_PATH_CAP) continue;
++            memcpy(s->sub, dir_w, dl * sizeof(wchar_t));
++            s->sub[dl] = L'\\';
++            memcpy(s->sub + dl + 1, n, (nl + 1) * sizeof(wchar_t));
++            scan_dir(s->sub, s->p8, depth + 1, out);
++        } else if (is_audio_name(s->n8)) {
++            list_add(out, s->p8);
++        }
++    } while (out->n < MUSIC_MAX_FILES && FindNextFileW(h, &s->fd));
++    FindClose(h);
++    free(s);
++}
++#else
++static void scan_dir(const char* dir, int depth, PathList* out)
++{
++    DIR* d = opendir(dir);
++    if (!d) return;
++    char* p = (char*)malloc(MUSIC_PATH_CAP);
++    if (!p) { closedir(d); return; }
++    struct dirent* e;
++    while (out->n < MUSIC_MAX_FILES && (e = readdir(d)) != NULL) {
++        if (e->d_name[0] == '.') continue;
++        if (snprintf(p, MUSIC_PATH_CAP, "%s/%s", dir, e->d_name) >= MUSIC_PATH_CAP) continue;
++        struct stat st;
++        if (stat(p, &st) != 0) continue;
++        if (S_ISDIR(st.st_mode)) {
++            if (depth < MUSIC_MAX_DEPTH) scan_dir(p, depth + 1, out);   /* depth bounds link loops */
++        } else if (S_ISREG(st.st_mode) && is_audio_name(e->d_name)) {
++            list_add(out, p);
++        }
++    }
++    free(p);
++    closedir(d);
++}
++#endif
++
++/* ------------------------------------------------------------------------- */
++/* FFmpeg with libavformat                                                    */
++/* ------------------------------------------------------------------------- */
++#ifdef MUSIC_HAVE_AVFORMAT
++
++typedef struct {
++    unsigned (*avformat_version)(void);
++    int  (*avformat_open_input)(AVFormatContext** ps, const char* url, const AVInputFormat* fmt, AVDictionary** options);
++    int  (*avformat_find_stream_info)(AVFormatContext* ic, AVDictionary** options);
++    int  (*av_find_best_stream)(AVFormatContext* ic, enum AVMediaType type, int wanted, int related,
++                                const AVCodec** decoder_ret, int flags);
++    int  (*av_read_frame)(AVFormatContext* s, AVPacket* pkt);
++    void (*avformat_close_input)(AVFormatContext** s);
++    int  (*avcodec_parameters_to_context)(AVCodecContext* codec, const AVCodecParameters* par);
++    void (*av_packet_unref)(AVPacket* pkt);
++} MusicFF;
++
++static MusicFF s_mf;
++static const PS3FFmpeg* s_ff;      /* avcodec/avutil, shared with the movie decoders */
++static int s_ff_state;             /* 1 usable, -1 not */
++
++#define MF_MAJ_F AV_STRINGIFY(LIBAVFORMAT_VERSION_MAJOR)
++#define MF_MAJ_C AV_STRINGIFY(LIBAVCODEC_VERSION_MAJOR)
++#if defined(_WIN32)
++#define MF_AVFORMAT_NAME "avformat-" MF_MAJ_F ".dll"
++#define MF_AVCODEC_NAME  "avcodec-" MF_MAJ_C ".dll"
++#elif defined(__APPLE__)
++#define MF_AVFORMAT_NAME "libavformat." MF_MAJ_F ".dylib"
++#define MF_AVCODEC_NAME  "libavcodec." MF_MAJ_C ".dylib"
++#elif defined(__ANDROID__)
++#define MF_AVFORMAT_NAME "libavformat.so"
++#define MF_AVCODEC_NAME  "libavcodec.so"
++#else
++#define MF_AVFORMAT_NAME "libavformat.so." MF_MAJ_F
++#define MF_AVCODEC_NAME  "libavcodec.so." MF_MAJ_C
++#endif
++
++#ifdef _WIN32
++static void* mf_open(const char* p) { return (void*)LoadLibraryA(p); }
++static void* mf_sym(void* l, const char* n) { return (void*)(uintptr_t)GetProcAddress((HMODULE)l, n); }
++#else
++static void* mf_open(const char* p) { return dlopen(p, RTLD_NOW | RTLD_LOCAL); }
++static void* mf_sym(void* l, const char* n) { return dlsym(l, n); }
++#endif
++
++static int mf_load(void)
++{
++    s_ff = ps3_ffmpeg_get();       /* prints its own line; honours PS3RECOMP_FFMPEG=0 */
++    if (!s_ff) {
++        fprintf(stderr, "[music] FFmpeg is not loaded, so your own music can't play\n");
++        return -1;
++    }
++    const char* fp = getenv("PS3RECOMP_FFMPEG_AVFORMAT");
++    const char* cp = getenv("PS3RECOMP_FFMPEG_AVCODEC");
++    if (!fp || !*fp) fp = MF_AVFORMAT_NAME;
++    if (!cp || !*cp) cp = MF_AVCODEC_NAME;
++    void* fmt = mf_open(fp);
++    void* cod = mf_open(cp);       /* already loaded: this only finds it */
++    if (!fmt || !cod) {
++        fprintf(stderr, "[music] %s not found (it goes next to the game's exe), so your own music can't play\n",
++                fmt ? cp : fp);
++        return -1;
++    }
++    int missing = 0;
++#define MF_RESOLVE(lib, fn) \
++    do { *(void**)&s_mf.fn = mf_sym(lib, #fn); \
++         if (!s_mf.fn) { fprintf(stderr, "[music] FFmpeg has no %s\n", #fn); missing = 1; } } while (0)
++    MF_RESOLVE(fmt, avformat_version);
++    MF_RESOLVE(fmt, avformat_open_input);
++    MF_RESOLVE(fmt, avformat_find_stream_info);
++    MF_RESOLVE(fmt, av_find_best_stream);
++    MF_RESOLVE(fmt, av_read_frame);
++    MF_RESOLVE(fmt, avformat_close_input);
++    MF_RESOLVE(cod, avcodec_parameters_to_context);
++    MF_RESOLVE(cod, av_packet_unref);
++#undef MF_RESOLVE
++    if (!missing && (s_mf.avformat_version() >> 16) != LIBAVFORMAT_VERSION_MAJOR) {
++        fprintf(stderr, "[music] libavformat is version %u, built for %d; your own music can't play\n",
++                s_mf.avformat_version() >> 16, LIBAVFORMAT_VERSION_MAJOR);
++        missing = 1;
++    }
++    if (missing) {
++        memset(&s_mf, 0, sizeof s_mf);
++        return -1;                  /* the libraries stay loaded; nothing else uses these handles */
++    }
++    unsigned v = s_mf.avformat_version();
++    fprintf(stderr, "[music] libavformat %u.%u.%u loaded\n", v >> 16, (v >> 8) & 0xFF, v & 0xFF);
++    return 1;
++}
++
++#ifdef _WIN32
++static INIT_ONCE s_mf_once = INIT_ONCE_STATIC_INIT;
++static BOOL CALLBACK mf_once(PINIT_ONCE o, PVOID p, PVOID* c)
++{
++    (void)o; (void)p; (void)c;
++    s_ff_state = mf_load();
++    return TRUE;
++}
++#else
++static pthread_once_t s_mf_once = PTHREAD_ONCE_INIT;
++static void mf_once(void) { s_ff_state = mf_load(); }
++#endif
++
++int music_host_decoder_ready(void)
++{
++#ifdef _WIN32
++    InitOnceExecuteOnce(&s_mf_once, mf_once, NULL, NULL);
++#else
++    pthread_once(&s_mf_once, mf_once);
++#endif
++    return s_ff_state > 0;
++}
++
++#else /* !MUSIC_HAVE_AVFORMAT */
++
++int music_host_decoder_ready(void)
++{
++    static int said;
++    if (!said) {
++        said = 1;
++        fprintf(stderr, "[music] this build has no libavformat (FFmpeg headers), so your own music can't play\n");
++    }
++    return 0;
++}
++
++#endif /* MUSIC_HAVE_AVFORMAT */
++
++/* ------------------------------------------------------------------------- */
++/* one open file: demux, decode, mix to stereo, resample to 48 kHz            */
++/* ------------------------------------------------------------------------- */
++#define RS_HALF   16                      /* taps each side */
++#define RS_TAPS   (2 * RS_HALF)
++#define RS_PHASES 256
++#define MIX_MAX   32
++#define MH_PI     3.14159265358979323846
++
++typedef struct {
++#ifdef MUSIC_HAVE_AVFORMAT
++    AVFormatContext* fmt;
++    AVCodecContext*  dec;
++    AVPacket*        pkt;
++    AVFrame*         frm;
++#endif
++    int stream;
++    int errors;                           /* decode errors in a row */
++    int demux_eof;                        /* no more packets: the decoder got its flush */
++    int tail_done;                        /* every sample is in the output queue */
++    /* down-mix */
++    int   mix_nch;
++    float mix_l[MIX_MAX], mix_r[MIX_MAX];
++    /* resampler: input frames (stereo) and position */
++    int      in_rate;
++    int      passthrough;                 /* input is already 48 kHz */
++    float*   rin; int rin_n, rin_cap;
++    int      rpos;                        /* integer input frame of the next output */
++    uint32_t rfrac;                       /* its fraction, 0.32 */
++    uint64_t rstep;                       /* input frames per output frame, 32.32 */
++    float*   kern;                        /* (RS_PHASES + 1) x RS_TAPS */
++    /* output queue, 48 kHz stereo */
++    float* out; int out_n, out_cap, out_r;
++} Track;
++
++static void track_close(Track* t)
++{
++#ifdef MUSIC_HAVE_AVFORMAT
++    if (s_ff) {
++        if (t->frm) s_ff->av_frame_free(&t->frm);
++        if (t->pkt) s_ff->av_packet_free(&t->pkt);
++        if (t->dec) s_ff->avcodec_free_context(&t->dec);
++    }
++    if (t->fmt && s_mf.avformat_close_input) s_mf.avformat_close_input(&t->fmt);
++#endif
++    free(t->rin); free(t->out); free(t->kern);
++    memset(t, 0, sizeof *t);
++}
++
++#ifdef MUSIC_HAVE_AVFORMAT
++
++static int grow(float** buf, int* cap, int need_frames)
++{
++    if (need_frames <= *cap) return 1;
++    int c = *cap ? *cap : 4096;
++    while (c < need_frames) c *= 2;
++    float* nb = (float*)realloc(*buf, (size_t)c * 2 * sizeof(float));
++    if (!nb) return 0;
++    *buf = nb; *cap = c;
++    return 1;
++}
++
++static int out_avail(const Track* t) { return t->out_n - t->out_r; }
++
++static void out_push(Track* t, float l, float r)
++{
++    if (t->out_r > 0 && t->out_r * 2 >= t->out_n) {      /* drop what was read */
++        memmove(t->out, t->out + 2 * t->out_r, (size_t)(t->out_n - t->out_r) * 2 * sizeof(float));
++        t->out_n -= t->out_r; t->out_r = 0;
++    }
++    if (!grow(&t->out, &t->out_cap, t->out_n + 1)) return;
++    t->out[2 * t->out_n] = l; t->out[2 * t->out_n + 1] = r;
++    t->out_n++;
++}
++
++static void rin_push(Track* t, float l, float r)
++{
++    if (!grow(&t->rin, &t->rin_cap, t->rin_n + 1)) return;
++    t->rin[2 * t->rin_n] = l; t->rin[2 * t->rin_n + 1] = r;
++    t->rin_n++;
++}
++
++/* Windowed-sinc (Blackman) table for one cut-off, RS_PHASES + 1 rows so a
++ * position between two rows can be interpolated; each row sums to 1. */
++static void kern_build(float* k, double fc)
++{
++    for (int p = 0; p <= RS_PHASES; p++) {
++        float* row = k + (size_t)p * RS_TAPS;
++        double frac = (double)p / RS_PHASES, sum = 0;
++        for (int j = 0; j < RS_TAPS; j++) {
++            double d = (double)(j - (RS_HALF - 1)) - frac;     /* tap distance in input frames */
++            double x = d * fc;
++            double s = fabs(x) < 1e-9 ? 1.0 : sin(MH_PI * x) / (MH_PI * x);
++            double w = d / RS_HALF;
++            w = fabs(w) >= 1.0 ? 0.0 : 0.42 + 0.5 * cos(MH_PI * w) + 0.08 * cos(2.0 * MH_PI * w);
++            row[j] = (float)(s * w);
++            sum += row[j];
++        }
++        for (int j = 0; j < RS_TAPS; j++) row[j] = (float)(row[j] / sum);
++    }
++}
++
++static void rs_setup(Track* t, int rate)
++{
++    t->in_rate = rate;
++    t->passthrough = (rate == MUSIC_HOST_RATE);
++    t->rin_n = 0;
++    t->rpos = RS_HALF - 1;
++    t->rfrac = 0;
++    if (t->passthrough) return;
++    t->rstep = ((uint64_t)(uint32_t)rate << 32) / MUSIC_HOST_RATE;
++    if (!t->kern) t->kern = (float*)malloc((size_t)(RS_PHASES + 1) * RS_TAPS * sizeof(float));
++    if (t->kern) {
++        /* Cut-off a little under the lower of the two Nyquist rates. */
++        double fc = rate > MUSIC_HOST_RATE ? (double)MUSIC_HOST_RATE / rate : 1.0;
++        kern_build(t->kern, fc * 0.97);
++    }
++    for (int i = 0; i < RS_HALF - 1; i++) rin_push(t, 0.0f, 0.0f);   /* history before the first sample */
++}
++
++static void rs_run(Track* t)
++{
++    if (t->passthrough || !t->kern) return;
++    while (t->rpos + RS_HALF < t->rin_n) {
++        uint32_t p = t->rfrac >> 24;                               /* RS_PHASES = 256 */
++        float a = (float)(t->rfrac & 0xFFFFFFu) * (1.0f / 16777216.0f);
++        const float* k0 = t->kern + (size_t)p * RS_TAPS;
++        const float* k1 = k0 + RS_TAPS;
++        const float* x = t->rin + 2 * (t->rpos - (RS_HALF - 1));
++        float l = 0.0f, r = 0.0f;
++        for (int j = 0; j < RS_TAPS; j++) {
++            float c = k0[j] + (k1[j] - k0[j]) * a;
++            l += c * x[2 * j];
++            r += c * x[2 * j + 1];
++        }
++        out_push(t, l, r);
++        uint64_t s = (uint64_t)t->rfrac + t->rstep;
++        t->rpos += (int)(s >> 32);
++        t->rfrac = (uint32_t)s;
++    }
++    int drop = t->rpos - (RS_HALF - 1);                            /* keep the history the next output needs */
++    if (drop > 0) {
++        if (drop > t->rin_n) drop = t->rin_n;
++        memmove(t->rin, t->rin + 2 * drop, (size_t)(t->rin_n - drop) * 2 * sizeof(float));
++        t->rin_n -= drop;
++        t->rpos -= drop;
++    }
++}
++
++static void track_put(Track* t, float l, float r)
++{
++    if (t->passthrough) out_push(t, l, r);
++    else rin_push(t, l, r);
++}
++
++/* Which speaker channel i of a layout is, or -1. */
++static int chan_id(const AVChannelLayout* l, int i)
++{
++    if (l->order == AV_CHANNEL_ORDER_NATIVE) {
++        uint64_t m = l->u.mask;
++        for (int b = 0; b < 64; b++) {
++            if (!(m & (1ULL << b))) continue;
++            if (i-- == 0) return b;
++        }
++        return -1;
++    }
++    if (l->order == AV_CHANNEL_ORDER_CUSTOM && l->u.map) return (int)l->u.map[i].id;
++    return -1;
++}
++
++/* Mono to both sides; otherwise left and right speakers to their side, the
++ * centre and the rest at -3 dB, LFE left out, then scaled so a full-scale
++ * signal on every channel stays at full scale. Unknown layouts: the first two
++ * channels. */
++static void mix_setup(Track* t, const AVChannelLayout* l)
++{
++    int n = l->nb_channels < MIX_MAX ? l->nb_channels : MIX_MAX;
++    memset(t->mix_l, 0, sizeof t->mix_l);
++    memset(t->mix_r, 0, sizeof t->mix_r);
++    t->mix_nch = l->nb_channels;
++    if (n <= 0) return;
++    if (n == 1) { t->mix_l[0] = t->mix_r[0] = 1.0f; return; }
++    const float h = 0.70710678f;
++    int known = 0;
++    for (int i = 0; i < n; i++) {
++        int id = chan_id(l, i);
++        switch (id) {
++        case AV_CHAN_FRONT_LEFT: case AV_CHAN_FRONT_LEFT_OF_CENTER:   t->mix_l[i] = 1.0f; break;
++        case AV_CHAN_FRONT_RIGHT: case AV_CHAN_FRONT_RIGHT_OF_CENTER: t->mix_r[i] = 1.0f; break;
++        case AV_CHAN_FRONT_CENTER:                                     t->mix_l[i] = t->mix_r[i] = h; break;
++        case AV_CHAN_BACK_LEFT: case AV_CHAN_SIDE_LEFT:
++        case AV_CHAN_TOP_FRONT_LEFT: case AV_CHAN_TOP_BACK_LEFT:       t->mix_l[i] = h; break;
++        case AV_CHAN_BACK_RIGHT: case AV_CHAN_SIDE_RIGHT:
++        case AV_CHAN_TOP_FRONT_RIGHT: case AV_CHAN_TOP_BACK_RIGHT:     t->mix_r[i] = h; break;
++        case AV_CHAN_BACK_CENTER: case AV_CHAN_TOP_CENTER:
++        case AV_CHAN_TOP_FRONT_CENTER: case AV_CHAN_TOP_BACK_CENTER:   t->mix_l[i] = t->mix_r[i] = 0.5f; break;
++        default: break;                                                /* LFE and the rest */
++        }
++        if (id >= 0) known++;
++    }
++    if (!known) {
++        memset(t->mix_l, 0, sizeof t->mix_l);
++        memset(t->mix_r, 0, sizeof t->mix_r);
++        t->mix_l[0] = 1.0f; t->mix_r[1] = 1.0f;
++        return;
++    }
++    float sl = 0, sr = 0;
++    for (int i = 0; i < n; i++) { sl += t->mix_l[i]; sr += t->mix_r[i]; }
++    float g = sl > sr ? sl : sr;
++    if (g > 1.0f) for (int i = 0; i < n; i++) { t->mix_l[i] /= g; t->mix_r[i] /= g; }
++}
++
++static float smp(const AVFrame* f, int nch, int c, int i)
++{
++    switch (f->format) {
++    case AV_SAMPLE_FMT_U8:   return ((int)f->data[0][(size_t)i * nch + c] - 128) * (1.0f / 128.0f);
++    case AV_SAMPLE_FMT_U8P:  return ((int)f->extended_data[c][i] - 128) * (1.0f / 128.0f);
++    case AV_SAMPLE_FMT_S16:  { int16_t v; memcpy(&v, f->data[0] + ((size_t)i * nch + c) * 2, 2); return v * (1.0f / 32768.0f); }
++    case AV_SAMPLE_FMT_S16P: { int16_t v; memcpy(&v, f->extended_data[c] + (size_t)i * 2, 2); return v * (1.0f / 32768.0f); }
++    case AV_SAMPLE_FMT_S32:  { int32_t v; memcpy(&v, f->data[0] + ((size_t)i * nch + c) * 4, 4); return (float)(v * (1.0 / 2147483648.0)); }
++    case AV_SAMPLE_FMT_S32P: { int32_t v; memcpy(&v, f->extended_data[c] + (size_t)i * 4, 4); return (float)(v * (1.0 / 2147483648.0)); }
++    case AV_SAMPLE_FMT_S64:  { int64_t v; memcpy(&v, f->data[0] + ((size_t)i * nch + c) * 8, 8); return (float)((double)v * (1.0 / 9223372036854775808.0)); }
++    case AV_SAMPLE_FMT_S64P: { int64_t v; memcpy(&v, f->extended_data[c] + (size_t)i * 8, 8); return (float)((double)v * (1.0 / 9223372036854775808.0)); }
++    case AV_SAMPLE_FMT_FLT:  { float v; memcpy(&v, f->data[0] + ((size_t)i * nch + c) * 4, 4); return v; }
++    case AV_SAMPLE_FMT_FLTP: { float v; memcpy(&v, f->extended_data[c] + (size_t)i * 4, 4); return v; }
++    case AV_SAMPLE_FMT_DBL:  { double v; memcpy(&v, f->data[0] + ((size_t)i * nch + c) * 8, 8); return (float)v; }
++    case AV_SAMPLE_FMT_DBLP: { double v; memcpy(&v, f->extended_data[c] + (size_t)i * 8, 8); return (float)v; }
++    default: return 0.0f;
++    }
++}
++
++static void consume_frame(Track* t, const AVFrame* f)
++{
++    int n = f->nb_samples, nch = f->ch_layout.nb_channels;
++    if (n <= 0 || nch <= 0) return;
++    if (f->sample_rate > 0 && f->sample_rate != t->in_rate) {
++        /* A rate change inside a file (rare: some broadcasts). Start the
++         * resampler over; what is queued already stays. */
++        rs_setup(t, f->sample_rate);
++    }
++    if (nch != t->mix_nch) mix_setup(t, &f->ch_layout);
++    int m = nch < MIX_MAX ? nch : MIX_MAX;
++    for (int i = 0; i < n; i++) {
++        float l = 0.0f, r = 0.0f;
++        for (int c = 0; c < m; c++) {
++            if (t->mix_l[c] == 0.0f && t->mix_r[c] == 0.0f) continue;
++            float s = smp(f, nch, c, i);
++            l += t->mix_l[c] * s;
++            r += t->mix_r[c] * s;
++        }
++        track_put(t, l, r);
++    }
++}
++
++/* Decode until one more audio frame was taken in, or the file ended (0). A
++ * damaged spot (a bad frame in an old rip) is skipped like FFmpeg's own player
++ * does; only a long run of nothing but errors ends the file there. */
++#define MUSIC_MAX_DECODE_ERRORS 64
++static int track_step(Track* t)
++{
++    for (;;) {
++        int r = s_ff->avcodec_receive_frame(t->dec, t->frm);
++        if (r == 0) {
++            t->errors = 0;
++            consume_frame(t, t->frm);
++            s_ff->av_frame_unref(t->frm);
++            return 1;
++        }
++        if (r == AVERROR_EOF || t->demux_eof) return 0;
++        if (r != AVERROR(EAGAIN) && ++t->errors > MUSIC_MAX_DECODE_ERRORS) return 0;
++        r = s_mf.av_read_frame(t->fmt, t->pkt);
++        if (r < 0) {                                   /* end of file (or a read error) */
++            t->demux_eof = 1;
++            s_ff->avcodec_send_packet(t->dec, NULL);   /* drain the decoder */
++            continue;
++        }
++        if (t->pkt->stream_index == t->stream) {
++            r = s_ff->avcodec_send_packet(t->dec, t->pkt);   /* a bad packet is skipped */
++            if (r < 0 && r != AVERROR(EAGAIN) && ++t->errors > MUSIC_MAX_DECODE_ERRORS) {
++                s_mf.av_packet_unref(t->pkt);
++                return 0;
++            }
++        }
++        s_mf.av_packet_unref(t->pkt);
++    }
++}
++
++static int track_open(Track* t, const char* path, char* info, size_t info_cap)
++{
++    memset(t, 0, sizeof *t);
++    t->stream = -1;
++    char url[MUSIC_PATH_CAP + 8];
++    snprintf(url, sizeof url, "file:%s", path);      /* never read as a URL or a protocol */
++    if (s_mf.avformat_open_input(&t->fmt, url, NULL, NULL) < 0) {
++        snprintf(info, info_cap, "not a readable audio file");
++        t->fmt = NULL;
++        return 0;
++    }
++    /* Best effort; most files play without it. It runs on the game's music
++     * thread under the lock. By default it reads up to 5 s or 5 MB, and on a
++     * 16-bit WAV FFmpeg also checks 32 packets for DTS hidden in the PCM: on
++     * a 16-bit 7.1 WAV that was 2 MB of checks and 105 ms. The time limit
++     * alone does not stop those checks; the size limit does. 128 KiB and half
++     * a second are plenty for the rate and channels of an audio file (the
++     * tags, cover pictures and MP4 index are read before this). */
++    t->fmt->max_analyze_duration = AV_TIME_BASE / 2;
++    t->fmt->probesize = 128 * 1024;
++    s_mf.avformat_find_stream_info(t->fmt, NULL);
++    const AVCodec* codec = NULL;
++    int si = s_mf.av_find_best_stream(t->fmt, AVMEDIA_TYPE_AUDIO, -1, -1, &codec, 0);
++    if (si < 0 || !codec) {
++        snprintf(info, info_cap, "no audio FFmpeg can decode");
++        track_close(t);
++        return 0;
++    }
++    t->stream = si;
++    for (unsigned i = 0; i < t->fmt->nb_streams; i++)
++        if ((int)i != si) t->fmt->streams[i]->discard = AVDISCARD_ALL;   /* cover pictures */
++    t->dec = s_ff->avcodec_alloc_context3(codec);
++    t->pkt = s_ff->av_packet_alloc();
++    t->frm = s_ff->av_frame_alloc();
++    if (!t->dec || !t->pkt || !t->frm ||
++        s_mf.avcodec_parameters_to_context(t->dec, t->fmt->streams[si]->codecpar) < 0) {
++        snprintf(info, info_cap, "out of memory");
++        track_close(t);
++        return 0;
++    }
++    t->dec->pkt_timebase = t->fmt->streams[si]->time_base;
++    if (s_ff->avcodec_open2(t->dec, codec, NULL) < 0 || t->dec->sample_rate <= 0) {
++        snprintf(info, info_cap, "the %s decoder would not open", codec->name ? codec->name : "audio");
++        track_close(t);
++        return 0;
++    }
++    rs_setup(t, t->dec->sample_rate);
++    if (!t->passthrough && !t->kern) {
++        snprintf(info, info_cap, "out of memory");
++        track_close(t);
++        return 0;
++    }
++    mix_setup(t, &t->dec->ch_layout);
++    long secs = t->fmt->duration > 0 ? (long)(t->fmt->duration / AV_TIME_BASE) : -1;
++    if (secs >= 0)
++        snprintf(info, info_cap, "%s, %d Hz, %d ch, %ld:%02ld", codec->name ? codec->name : "?",
++                 t->dec->sample_rate, t->dec->ch_layout.nb_channels, secs / 60, secs % 60);
++    else
++        snprintf(info, info_cap, "%s, %d Hz, %d ch", codec->name ? codec->name : "?",
++                 t->dec->sample_rate, t->dec->ch_layout.nb_channels);
++    return 1;
++}
++
++/* Queue at least `want` output frames unless the file ends first. */
++static void track_fill(Track* t, int want)
++{
++    while (out_avail(t) < want && !t->tail_done) {
++        if (!track_step(t)) {
++            if (!t->passthrough) {
++                for (int i = 0; i <= RS_HALF; i++) rin_push(t, 0.0f, 0.0f);   /* flush the filter */
++                rs_run(t);
++            }
++            t->tail_done = 1;
++            break;
++        }
++        rs_run(t);
++    }
++}
++
++#endif /* MUSIC_HAVE_AVFORMAT */
++
++/* ------------------------------------------------------------------------- */
++/* the player                                                                 */
++/* ------------------------------------------------------------------------- */
++static struct {
++    PathList list;          /* the selection, in name order */
++    int*     order;         /* play order: indices into list */
++    unsigned char* bad;     /* per list entry: it would not play the last time it was tried */
++    int      last_played;   /* list index of the file whose first chunk went out last, or -1 */
++    int      pos;           /* index into order of the current file */
++    uint32_t list_id;
++    int      shuffle;
++    int      fresh;         /* selected, not started yet: START plays order[0] */
++    int      playing;
++    int      reopen;        /* pos changed: open order[pos] at the next read */
++    int      is_open;
++    int      sent_start;    /* the current file's first chunk went out */
++    int      end_pending;   /* a first chunk was also the last: report its end next */
++    uint64_t frames_out;    /* 48 kHz frames of the current file handed out */
++    uint64_t rng;
++    Track    t;
++} P;
++
++static uint32_t rng_next(void)
++{
++    if (!P.rng) P.rng = ((uint64_t)time(NULL) << 16) ^ (uint64_t)(uintptr_t)&P ^ 0x9E3779B97F4A7C15ull;
++    P.rng ^= P.rng << 13; P.rng ^= P.rng >> 7; P.rng ^= P.rng << 17;
++    return (uint32_t)(P.rng >> 16);
++}
++
++/* A new random order; when `avoid_first` is a valid index it does not come
++ * first (no file twice in a row across the wrap). Files that would not play
++ * the last time go to the end of the deal, so the file that actually comes
++ * first is a playable one and the rule holds even when the old deal ended on
++ * a file that was skipped. */
++static void shuffle_order(int avoid_first)
++{
++    int n = P.list.n;
++    for (int i = 0; i < n; i++) P.order[i] = i;
++    for (int i = n - 1; i > 0; i--) {
++        int j = (int)(rng_next() % (uint32_t)(i + 1));
++        int x = P.order[i]; P.order[i] = P.order[j]; P.order[j] = x;
++    }
++    int good = n;
++    if (P.bad) {
++        good = 0;
++        for (int i = 0; i < n; i++)
++            if (!P.bad[P.order[i]]) { int x = P.order[good]; P.order[good] = P.order[i]; P.order[i] = x; good++; }
++        if (good == 0) good = n;
++    }
++    if (good > 1 && P.order[0] == avoid_first) {
++        int j = 1 + (int)(rng_next() % (uint32_t)(good - 1));
++        int x = P.order[0]; P.order[0] = P.order[j]; P.order[j] = x;
++    }
++}
++
++static const char* rel_name(const char* path)
++{
++    size_t n = strlen(s_root);
++    if (strncmp(path, s_root, n) == 0 && (path[n] == '/' || path[n] == '\\')) return path + n + 1;
++    return path;
++}
++
++static void player_close_file(void)
++{
++    if (P.is_open) track_close(&P.t);
++    P.is_open = 0;
++    P.sent_start = 0;
++    P.end_pending = 0;
++}
++
++/* Move by d files (wrapping; a shuffled list is dealt again at the wrap). The
++ * file opens at the next read. */
++static void player_move(int d)
++{
++    int n = P.list.n;
++    if (n <= 0) return;
++    int np = P.pos + d;
++    if (np >= n) {
++        np = 0;
++        if (P.shuffle) shuffle_order(P.last_played >= 0 ? P.last_played : P.order[P.pos]);
++    } else if (np < 0) {
++        np = n - 1;
++    }
++    P.pos = np;
++    P.reopen = 1;
++    P.frames_out = 0;
++    P.end_pending = 0;
++}
++
++static void player_forget(void)
++{
++    player_close_file();
++    list_free(&P.list);
++    free(P.order);
++    P.order = NULL;
++    free(P.bad);
++    P.bad = NULL;
++    P.last_played = -1;
++    P.pos = 0;
++    P.fresh = P.playing = P.reopen = 0;
++    P.frames_out = 0;
++    P.list_id = 0;
++}
++
++int music_host_select(void)
++{
++    if (!music_host_decoder_ready()) {
++        mh_lock();
++        player_forget();
++        mh_unlock();
++        fprintf(stderr, "[music] nothing selected: FFmpeg's libavformat is missing (see the first [music] line)\n");
++        return 0;
++    }
++    mh_lock();
++    cfg_load();
++    player_forget();
++    PathList l = {0};
++#ifdef _WIN32
++    scan_dir(s_scan_w, s_root, 0, &l);
++#else
++    scan_dir(s_root, 0, &l);
++#endif
++    if (l.n > 1) qsort(l.v, (size_t)l.n, sizeof l.v[0], qsort_paths);
++    P.list = l;
++    int n = l.n;
++    if (n > 0) {
++        P.order = (int*)malloc((size_t)n * sizeof(int));
++        if (!P.order) { list_free(&P.list); n = 0; }
++        P.bad = (unsigned char*)calloc((size_t)(n > 0 ? n : 1), 1);   /* NULL is fine too */
++    }
++    if (n > 0) {
++        const char* sh = getenv("GT5_MUSIC_SHUFFLE");
++        P.shuffle = sh && *sh && strcmp(sh, "0") != 0;
++        if (P.shuffle) shuffle_order(-1);
++        else for (int i = 0; i < n; i++) P.order[i] = i;
++        uint32_t h = 2166136261u;                      /* FNV-1a over the folder and names */
++        for (const char* c = s_root; *c; c++) { h ^= (unsigned char)*c; h *= 16777619u; }
++        for (int i = 0; i < n; i++) {
++            h ^= '\n'; h *= 16777619u;
++            for (const char* c = rel_name(P.list.v[i]); *c; c++) { h ^= (unsigned char)*c; h *= 16777619u; }
++        }
++        P.list_id = h ? h : 1;
++        P.pos = 0;
++        P.fresh = 1;
++        P.reopen = 1;
++        fprintf(stderr, "[music] %d file%s in %s%s; first: %s\n", n, n == 1 ? "" : "s", s_root,
++                P.shuffle ? " (shuffled)" : "", rel_name(P.list.v[P.order[0]]));
++        if (n >= MUSIC_MAX_FILES)
++            fprintf(stderr, "[music] only the first %d files are used\n", MUSIC_MAX_FILES);
++    } else {
++        fprintf(stderr, "[music] no music files in %s (mp3, flac, ogg, opus, wav, m4a, aac, wma, ...)\n", s_root);
++    }
++    mh_unlock();
++    return n;
++}
++
++int music_host_count(void)
++{
++    mh_lock();
++    int n = P.list.n;
++    mh_unlock();
++    return n;
++}
++
++uint32_t music_host_list_id(void)
++{
++    mh_lock();
++    uint32_t v = P.list_id;
++    mh_unlock();
++    return v;
++}
++
++int music_host_shuffled(void)
++{
++    mh_lock();
++    int v = P.shuffle;
++    mh_unlock();
++    return v;
++}
++
++int music_host_command(int cmd)
++{
++    mh_lock();
++    int ok = 0;
++    if (P.list.n <= 0) {
++        ok = (cmd == MUSIC_HOST_CMD_STOP) ? 0 : -1;
++        mh_unlock();
++        return ok;
++    }
++    switch (cmd) {
++    case MUSIC_HOST_CMD_STOP:
++        P.playing = 0;
++        break;
++    case MUSIC_HOST_CMD_START:
++        if (P.fresh) {
++            P.fresh = 0;
++            P.pos = 0;
++            P.reopen = 1;
++            P.frames_out = 0;
++            P.end_pending = 0;
++        } else if (P.frames_out >= MUSIC_RESTART_GRACE_FRAMES) {
++            player_move(1);         /* the title stops and starts at each scene: go on to the next file */
++        } else {
++            P.reopen = 1;           /* barely started: play it again from the top */
++            P.frames_out = 0;
++            P.end_pending = 0;
++        }
++        P.playing = 1;
++        break;
++    case MUSIC_HOST_CMD_NEXT:
++        P.fresh = 0;
++        player_move(1);
++        break;
++    case MUSIC_HOST_CMD_PREV:
++        P.fresh = 0;
++        player_move(-1);
++        break;
++    default:
++        ok = -1;
++        break;
++    }
++    mh_unlock();
++    return ok;
++}
++
++#ifdef MUSIC_HAVE_AVFORMAT
++/* One sample for the title: big-endian float, held to +-1.0. Decoders go past
++ * full scale (a loud master's peaks, a damaged mp3 frame gave 2.8 in the
++ * tests) and the resampler can overshoot a little; the title's s16 conversion
++ * is not ours to trust with that. NaN becomes silence. */
++static void put_sample(uint8_t* p, float f)
++{
++    if (!(f == f)) f = 0.0f;
++    else if (f > 1.0f) f = 1.0f;
++    else if (f < -1.0f) f = -1.0f;
++    uint32_t u;
++    memcpy(&u, &f, 4);
++    p[0] = (uint8_t)(u >> 24); p[1] = (uint8_t)(u >> 16); p[2] = (uint8_t)(u >> 8); p[3] = (uint8_t)u;
++}
++
++/* The most one read hands out: bounds the work done under the lock whatever
++ * a title asks for (GT5 asks for 2048 frames at most). */
++#define MUSIC_READ_MAX_FRAMES 16384
++#endif
++
++int music_host_read(void* dst, int max_frames, int* frames, int* position, uint32_t* start_ms)
++{
++    *frames = 0;
++    *position = MUSIC_HOST_POS_NONE;
++    *start_ms = 0;
++#ifndef MUSIC_HAVE_AVFORMAT
++    (void)dst; (void)max_frames;
++    return MUSIC_HOST_NO_CONTENT;
++#else
++    if (max_frames <= 0) return MUSIC_HOST_NO_DATA;
++    if (max_frames > MUSIC_READ_MAX_FRAMES) max_frames = MUSIC_READ_MAX_FRAMES;
++    mh_lock();
++    if (P.list.n <= 0 || !s_ff) { mh_unlock(); return MUSIC_HOST_NO_CONTENT; }
++    if (!P.playing)            { mh_unlock(); return MUSIC_HOST_NO_DATA; }
++
++    if (P.end_pending) {                         /* the bare end of a file that fit in one chunk */
++        P.end_pending = 0;
++        *position = MUSIC_HOST_POS_END;
++        *start_ms = (uint32_t)(P.frames_out * 1000 / MUSIC_HOST_RATE);
++        player_close_file();
++        player_move(1);
++        mh_unlock();
++        return MUSIC_HOST_OK;
++    }
++
++    /* Every file once at most: a list where nothing decodes stops instead of spinning. */
++    for (int attempt = 0; attempt <= P.list.n; attempt++) {
++        if (P.reopen || !P.is_open) {
++            player_close_file();
++            P.reopen = 0;
++            const char* path = P.list.v[P.order[P.pos]];
++            char info[160];
++            if (!track_open(&P.t, path, info, sizeof info)) {
++                fprintf(stderr, "[music] skipped %s: %s\n", rel_name(path), info);
++                if (P.bad) P.bad[P.order[P.pos]] = 1;
++                player_move(1);
++                P.reopen = 0;                    /* opened just below on the next pass */
++                continue;
++            }
++            P.is_open = 1;
++            P.frames_out = 0;
++            fprintf(stderr, "[music] playing %d/%d: %s (%s)\n", P.pos + 1, P.list.n, rel_name(path), info);
++        }
++
++        track_fill(&P.t, max_frames);
++        int n = out_avail(&P.t) < max_frames ? out_avail(&P.t) : max_frames;
++        int finished_after = P.t.tail_done && out_avail(&P.t) - n == 0;
++
++        if (n == 0) {
++            if (!P.t.tail_done) { mh_unlock(); return MUSIC_HOST_NO_DATA; }
++            if (!P.sent_start) {                 /* opened but held no sound */
++                fprintf(stderr, "[music] skipped %s: no sound in it\n", rel_name(P.list.v[P.order[P.pos]]));
++                if (P.bad) P.bad[P.order[P.pos]] = 1;
++                player_close_file();
++                player_move(1);
++                P.reopen = 0;
++                continue;
++            }
++            *position = MUSIC_HOST_POS_END;      /* the end fell exactly on the last chunk */
++            *start_ms = (uint32_t)(P.frames_out * 1000 / MUSIC_HOST_RATE);
++            player_close_file();
++            player_move(1);
++            mh_unlock();
++            return MUSIC_HOST_OK;
++        }
++
++        uint8_t* o = (uint8_t*)dst;
++        const float* s = P.t.out + 2 * P.t.out_r;
++        for (int i = 0; i < 2 * n; i++) put_sample(o + 4 * i, s[i]);
++        P.t.out_r += n;
++
++        int first = !P.sent_start;
++        P.sent_start = 1;
++        if (first) {
++            if (P.bad) P.bad[P.order[P.pos]] = 0;
++            P.last_played = P.order[P.pos];
++        }
++        *frames = n;
++        *start_ms = (uint32_t)(P.frames_out * 1000 / MUSIC_HOST_RATE);
++        P.frames_out += (uint64_t)n;
++        if (first && finished_after) {
++            *position = MUSIC_HOST_POS_START;
++            P.end_pending = 1;
++        } else if (finished_after) {
++            *position = MUSIC_HOST_POS_END;
++            player_close_file();
++            player_move(1);
++        } else {
++            *position = first ? MUSIC_HOST_POS_START : MUSIC_HOST_POS_MID;
++        }
++        mh_unlock();
++        return MUSIC_HOST_OK;
++    }
++    fprintf(stderr, "[music] none of the %d files in %s could be played\n", P.list.n, s_root);
++    P.playing = 0;
++    mh_unlock();
++    return MUSIC_HOST_FAILED;
++#endif
++}
++
++void music_host_release(void)
++{
++    mh_lock();
++    player_forget();
++    mh_unlock();
++}
+diff --git a/libs/codec/music_host.h b/libs/codec/music_host.h
+new file mode 100644
+--- /dev/null
++++ b/libs/codec/music_host.h
+@@ -0,0 +1,96 @@
++/*
++ * ps3recomp - the player's own music, decoded on the host
++ *
++ * Backs cellMusicDecode2 (libs/misc/cellMusicDecode2_hle.c): a folder of the
++ * player's files stands in for the PS3 music library. The folder is "music"
++ * beside the game (the working directory) or $GT5_MUSIC_DIR; every file with
++ * a known audio extension in it and its sub-folders is the playlist, in name
++ * order (case-insensitive, numbers by value: "2 x" before "10 x").
++ * $GT5_MUSIC_SHUFFLE=1 plays it in a random order instead.
++ *
++ * Decoding goes through FFmpeg, loaded at run time: libavcodec/libavutil via
++ * libs/codec/ffmpeg_runtime.c, plus libavformat (avformat-63.dll /
++ * libavformat.so.63 / libavformat.so on Android, or $PS3RECOMP_FFMPEG_AVFORMAT)
++ * opened here. A build whose FFmpeg headers have no libavformat, or a run
++ * where the library is missing, simply finds no music.
++ *
++ * Output is what cellMusicDecodeRead2 hands the title: interleaved stereo
++ * 32-bit float at 48 kHz, BIG-endian, range +-1.0. Any input rate is resampled
++ * here (windowed sinc) and any channel count mixed down to stereo.
++ *
++ * Threads: every function may be called from any thread. One lock covers all
++ * state; music_host_read holds it while it decodes (a few ms; opening a file
++ * can take longer), so a command issued meanwhile waits for that read.
++ */
++
++#ifndef PS3RECOMP_MUSIC_HOST_H
++#define PS3RECOMP_MUSIC_HOST_H
++
++#include <stdint.h>
++
++#ifdef __cplusplus
++extern "C" {
++#endif
++
++#define MUSIC_HOST_RATE 48000
++
++/* music_host_read results */
++#define MUSIC_HOST_OK          0
++#define MUSIC_HOST_NO_DATA     1   /* nothing now, ask again (stopped, or between files) */
++#define MUSIC_HOST_NO_CONTENT  2   /* nothing selected, or the list is empty */
++#define MUSIC_HOST_FAILED      3   /* no file in the list could be decoded */
++
++/* where a read chunk lies in its file (the PS3's CELL_MUSIC_DECODE2 positions) */
++#define MUSIC_HOST_POS_NONE    0
++#define MUSIC_HOST_POS_START   1   /* the chunk holds the file's first sample */
++#define MUSIC_HOST_POS_MID     2
++#define MUSIC_HOST_POS_END     3   /* the chunk holds the file's last sample */
++
++/* commands (the PS3's CELL_MUSIC_DECODE2 commands) */
++#define MUSIC_HOST_CMD_STOP    0
++#define MUSIC_HOST_CMD_START   1
++#define MUSIC_HOST_CMD_NEXT    2
++#define MUSIC_HOST_CMD_PREV    3
++
++/* 1 when FFmpeg with libavformat is usable. Loads it the first time; the
++ * outcome is printed once ("[music] ...") and then cached. */
++int music_host_decoder_ready(void);
++
++/* The folder, as printed in log lines (UTF-8). */
++const char* music_host_dir(void);
++
++/* Scan the folder again and select all of it; playback starts at the first
++ * file (or a random one with shuffle) on the next START. Returns the number of
++ * files, 0 when there are none or nothing can decode them. */
++int music_host_select(void);
++
++/* Files in the current selection (0 = nothing selected). */
++int music_host_count(void);
++
++/* A 32-bit id of the selected list (folder and names), for the selection
++ * context the title saves. */
++uint32_t music_host_list_id(void);
++
++/* 1 when the selection is shuffled. */
++int music_host_shuffled(void);
++
++/* START, STOP, NEXT, PREV. Returns 0, or -1 when nothing is selected (STOP
++ * always succeeds). START after a STOP goes on with the next file once the
++ * current one has played for 10 s, else starts the current one again. */
++int music_host_command(int cmd);
++
++/* Decode up to max_frames stereo frames into dst as big-endian float32
++ * (8 bytes a frame). One call never crosses from one file into the next.
++ * On MUSIC_HOST_OK, *frames is the count written (0 is possible: the bare end
++ * of a very short file), *position one of MUSIC_HOST_POS_*, and *start_ms the
++ * file time of the first frame. */
++int music_host_read(void* dst, int max_frames, int* frames, int* position, uint32_t* start_ms);
++
++/* Close the open file and forget the selection (cellMusicDecodeFinalize2). */
++void music_host_release(void);
++
++#ifdef __cplusplus
++}
++#endif
++
++#endif /* PS3RECOMP_MUSIC_HOST_H */
+diff --git a/libs/misc/cellMusicDecode2_hle.c b/libs/misc/cellMusicDecode2_hle.c
+new file mode 100644
+--- /dev/null
++++ b/libs/misc/cellMusicDecode2_hle.c
+@@ -0,0 +1,243 @@
++/*
++ * ps3recomp - cellMusicDecode2: the player's own music (custom soundtracks)
++ *
++ * On a PS3 the title asks the system to pick songs from its music library
++ * (SelectContents2, a system dialog), keeps the pick as a 2048-byte "selection
++ * context" in its save (Get/SetSelectionContext2), tells the decoder to start,
++ * stop or skip (SetDecodeCommand2) and pulls decoded sound from its own thread
++ * (Read2). Every request but Read2 and GetSelectionContext2 is answered
++ * through the callback given to Initialize2, on a later sysutil poll.
++ *
++ * GT5 (1.00 and 2.11 alike; the 1.00 code is 00975A24..00977EF0):
++ *   - Initialize2(0, container, 0xFA, cb, obj, 0, 0x70000); it then polls a
++ *     per-event slot that its callback fills, every 2 ms, with no timeout,
++ *     for events 1 (init), 3 (select), 4 (command), 5 (set context), and for
++ *     2 (finalize) for up to 3 s. So every answer must come as a callback, and
++ *     a call that returns 0 must queue exactly one.
++ *   - Read2 is called by GT5's own music thread every 25 ms or so for at most
++ *     16 KiB: big-endian float32 stereo at 48 kHz, which its SPU job
++ *     (job_sysbgm) turns into s16 for a 2-channel 48 kHz game sound stream.
++ *     NO_LPCM_DATA means "try again"; any other error closes its stream.
++ *   - The callbacks run on GT5's sysutil thread, which polls every 16 ms.
++ *
++ * Here the music library is a folder (libs/codec/music_host.c): "Select" picks
++ * the whole folder without a dialog; no folder or no files is answered as a
++ * cancel. GT5_MUSIC unset or "0" keeps the answers this runtime always gave
++ * (nothing to pick, nothing to decode), so the feature is opt-in.
++ *
++ * Threads: Initialize2, Finalize2, SelectContents2, the selection contexts and
++ * SetDecodeCommand2 come from GT5's script/game thread; Read2 from its music
++ * thread; music_host.c serialises them. s_cb/s_ud are written by Initialize2
++ * before GT5 starts its music thread and only read afterwards.
++ */
++
++#include <stdio.h>
++#include <stdlib.h>
++#include <string.h>
++#include <stdint.h>
++
++#include "../../runtime/ppu/ppu_memory.h"   /* vm_base, vm_write32/64, ppu_context */
++#include "../system/cellSysutil.h"          /* cellSysutilQueueGuestCallbackArgs */
++#include "../codec/music_host.h"
++
++extern void ps3_hle_register_ctx(uint32_t nid, const char* name, void (*fn)(ppu_context*));
++
++/* results */
++#define MD2_OK                     0x00000000u
++#define MD2_CANCELED               0x00000001u
++#define MD2_ERR_PARAM              0x8002C102u
++#define MD2_ERR_NO_ACTIVE_CONTENT  0x8002C104u
++#define MD2_ERR_NO_MATCH_FOUND     0x8002C105u
++#define MD2_ERR_INVALID_CONTEXT    0x8002C106u
++#define MD2_ERR_DECODE_FAILURE     0x8002C107u
++#define MD2_ERR_NO_LPCM_DATA       0x8002C10Bu
++#define MD2_ERR_GENERIC            0x8002C1FFu
++
++/* callback events */
++#define MD2_EV_INITIALIZE          1
++#define MD2_EV_FINALIZE            2
++#define MD2_EV_SELECT_CONTENTS     3
++#define MD2_EV_SET_DECODE_COMMAND  4
++#define MD2_EV_SET_SELECTION_CTX   5
++
++#define MD2_CONTEXT_SIZE           2048
++static const char k_ctx_magic[8] = { 'P', 'C', 'M', 'U', 'S', 'I', 'C', '1' };
++
++static uint32_t s_cb, s_ud;
++
++static int md2_on(void)
++{
++    static int v = -1;
++    if (v < 0) {
++        const char* e = getenv("GT5_MUSIC");
++        v = (e && *e && strcmp(e, "0") != 0) ? 1 : 0;
++    }
++    return v;
++}
++
++static void md2_answer(ppu_context* ctx, uint32_t event, uint32_t result)
++{
++    const uint64_t args[8] = { event, result, s_ud, 0, 0, 0, 0, 0 };
++    cellSysutilQueueGuestCallbackArgs(s_cb, args);
++    ctx->gpr[3] = 0;
++}
++
++static void md2_ret(ppu_context* ctx, uint32_t v)
++{
++    ctx->gpr[3] = (uint64_t)(int64_t)(int32_t)v;
++}
++
++/* cellMusicDecodeInitialize2(mode, container, spuPriority, func, userData, speakerChoice, bufSize) */
++static void hle_md2_initialize(ppu_context* ctx)
++{
++    s_cb = (uint32_t)ctx->gpr[6];
++    s_ud = (uint32_t)ctx->gpr[7];
++    if (md2_on()) {
++        static int said;
++        if (!said) {
++            said = 1;
++            fprintf(stderr, "[music] your own music is on; folder: %s\n", music_host_dir());
++            music_host_decoder_ready();       /* says now if FFmpeg can't decode it */
++        }
++    }
++    md2_answer(ctx, MD2_EV_INITIALIZE, MD2_OK);
++}
++
++/* cellMusicDecodeFinalize2() */
++static void hle_md2_finalize(ppu_context* ctx)
++{
++    if (md2_on()) music_host_release();
++    md2_answer(ctx, MD2_EV_FINALIZE, MD2_OK);
++}
++
++/* cellMusicDecodeSelectContents2(): the PS3 opens its music picker here. */
++static void hle_md2_select_contents(ppu_context* ctx)
++{
++    if (!md2_on()) {
++        md2_answer(ctx, MD2_EV_SELECT_CONTENTS, MD2_CANCELED);
++        return;
++    }
++    int n = music_host_select();
++    if (n > 0)
++        fprintf(stderr, "[music] selected the whole folder\n");
++    else
++        fprintf(stderr, "[music] nothing to select: answered as a cancel\n");
++    md2_answer(ctx, MD2_EV_SELECT_CONTENTS, n > 0 ? MD2_OK : MD2_CANCELED);
++}
++
++/* cellMusicDecodeSetDecodeCommand2(command): 0 stop, 1 start, 2 next, 3 prev */
++static void hle_md2_set_decode_command(ppu_context* ctx)
++{
++    static const char* const names[] = { "stop", "start", "next", "previous" };
++    uint32_t cmd = (uint32_t)ctx->gpr[3];
++    if (!md2_on()) {
++        /* Stop always works; the rest need something to play. */
++        md2_answer(ctx, MD2_EV_SET_DECODE_COMMAND, cmd == 0 ? MD2_OK : MD2_ERR_GENERIC);
++        return;
++    }
++    if (cmd > 3) {
++        md2_answer(ctx, MD2_EV_SET_DECODE_COMMAND, MD2_ERR_PARAM);
++        return;
++    }
++    int r = music_host_command((int)cmd);
++    fprintf(stderr, "[music] %s%s\n", names[cmd], r == 0 ? "" : ": nothing selected");
++    md2_answer(ctx, MD2_EV_SET_DECODE_COMMAND, r == 0 ? MD2_OK : MD2_ERR_NO_ACTIVE_CONTENT);
++}
++
++/* cellMusicDecodeSetSelectionContext2(context): a pick restored from the save.
++ * Ours (PCMUSIC1) or one a PS3 made: either way the folder is the selection,
++ * scanned again so files added since are in it. */
++static void hle_md2_set_selection_context(ppu_context* ctx)
++{
++    uint32_t ea = (uint32_t)ctx->gpr[3];
++    if (!md2_on()) {
++        md2_answer(ctx, MD2_EV_SET_SELECTION_CTX, MD2_ERR_GENERIC);
++        return;
++    }
++    if (!ea) {
++        md2_answer(ctx, MD2_EV_SET_SELECTION_CTX, MD2_ERR_PARAM);
++        return;
++    }
++    const uint8_t* c = vm_base + ea;
++    int any = 0;
++    for (int i = 0; i < MD2_CONTEXT_SIZE && !any; i++) any = c[i] != 0;
++    if (!any) {
++        fprintf(stderr, "[music] the saved selection is empty\n");
++        md2_answer(ctx, MD2_EV_SET_SELECTION_CTX, MD2_ERR_INVALID_CONTEXT);
++        return;
++    }
++    int ours = memcmp(c, k_ctx_magic, sizeof k_ctx_magic) == 0;
++    int n = music_host_select();
++    fprintf(stderr, "[music] saved selection (%s) restored: %s\n", ours ? "made on PC" : "made on a PS3",
++            n > 0 ? "the whole folder" : "the folder has no music now");
++    md2_answer(ctx, MD2_EV_SET_SELECTION_CTX, n > 0 ? MD2_OK : MD2_ERR_NO_MATCH_FOUND);
++}
++
++static void put_be32(uint8_t* p, uint32_t v)
++{
++    p[0] = (uint8_t)(v >> 24); p[1] = (uint8_t)(v >> 16); p[2] = (uint8_t)(v >> 8); p[3] = (uint8_t)v;
++}
++
++/* cellMusicDecodeGetSelectionContext2(context): synchronous; GT5 saves the
++ * 2048 bytes. Ours hold a magic, a version, the file count, a list id and the
++ * shuffle flag -- no path, so a shared save shows nothing of the PC. */
++static void hle_md2_get_selection_context(ppu_context* ctx)
++{
++    uint32_t ea = (uint32_t)ctx->gpr[3];
++    if (!md2_on()) { md2_ret(ctx, MD2_ERR_GENERIC); return; }
++    if (!ea)       { md2_ret(ctx, MD2_ERR_PARAM); return; }
++    int n = music_host_count();
++    if (n <= 0)    { md2_ret(ctx, MD2_ERR_NO_ACTIVE_CONTENT); return; }
++    uint8_t c[MD2_CONTEXT_SIZE];
++    memset(c, 0, sizeof c);
++    memcpy(c, k_ctx_magic, sizeof k_ctx_magic);
++    put_be32(c + 0x08, 1);
++    put_be32(c + 0x0C, (uint32_t)n);
++    put_be32(c + 0x10, music_host_list_id());
++    put_be32(c + 0x14, (uint32_t)music_host_shuffled());
++    memcpy(vm_base + ea, c, sizeof c);
++    md2_ret(ctx, MD2_OK);
++}
++
++/* cellMusicDecodeRead2(buf, u32* startTime, u64 reqSize, u64* readSize, s32* position) */
++static void hle_md2_read(ppu_context* ctx)
++{
++    if (!md2_on()) { md2_ret(ctx, MD2_ERR_GENERIC); return; }
++    uint32_t buf    = (uint32_t)ctx->gpr[3];
++    uint32_t st_ea  = (uint32_t)ctx->gpr[4];
++    uint64_t req    = ctx->gpr[5];
++    uint32_t rs_ea  = (uint32_t)ctx->gpr[6];
++    uint32_t pos_ea = (uint32_t)ctx->gpr[7];
++    if (rs_ea) vm_write64(rs_ea, 0);
++    if (!buf || req > 0x7FFFFFFFull) { md2_ret(ctx, MD2_ERR_PARAM); return; }
++    /* Room for less than one whole frame: nothing now, ask again. Any error but
++     * NO_LPCM_DATA would close GT5's music stream for good. */
++    if (req < 8) { md2_ret(ctx, MD2_ERR_NO_LPCM_DATA); return; }
++
++    int frames = 0, position = MUSIC_HOST_POS_NONE;
++    uint32_t start_ms = 0;
++    int r = music_host_read(vm_base + buf, (int)(req / 8), &frames, &position, &start_ms);
++    switch (r) {
++    case MUSIC_HOST_OK:
++        if (st_ea)  vm_write32(st_ea, start_ms);
++        if (rs_ea)  vm_write64(rs_ea, (uint64_t)frames * 8u);
++        if (pos_ea) vm_write32(pos_ea, (uint32_t)position);
++        md2_ret(ctx, MD2_OK);
++        break;
++    case MUSIC_HOST_NO_DATA:    md2_ret(ctx, MD2_ERR_NO_LPCM_DATA); break;
++    case MUSIC_HOST_NO_CONTENT: md2_ret(ctx, MD2_ERR_NO_ACTIVE_CONTENT); break;
++    default:                    md2_ret(ctx, MD2_ERR_DECODE_FAILURE); break;
++    }
++}
++
++/* Called from runtime/ppu/ppu_sysprx.cpp with the other context handlers. */
++void music_decode2_register_ctx(void)
++{
++    ps3_hle_register_ctx(0xF80E31E5u, "cellMusicDecodeInitialize2",          hle_md2_initialize);
++    ps3_hle_register_ctx(0x4AEF2877u, "cellMusicDecodeFinalize2",            hle_md2_finalize);
++    ps3_hle_register_ctx(0xC22563C4u, "cellMusicDecodeSelectContents2",      hle_md2_select_contents);
++    ps3_hle_register_ctx(0x2EF701ECu, "cellMusicDecodeSetDecodeCommand2",    hle_md2_set_decode_command);
++    ps3_hle_register_ctx(0x491D6BA5u, "cellMusicDecodeSetSelectionContext2", hle_md2_set_selection_context);
++    ps3_hle_register_ctx(0xF91639F9u, "cellMusicDecodeGetSelectionContext2", hle_md2_get_selection_context);
++    ps3_hle_register_ctx(0xB2D054DFu, "cellMusicDecodeRead2",                hle_md2_read);
++}
+diff --git a/libs/misc/cellPhotoExport_hle.c b/libs/misc/cellPhotoExport_hle.c
+new file mode 100644
+--- /dev/null
++++ b/libs/misc/cellPhotoExport_hle.c
+@@ -0,0 +1,271 @@
++/*
++ * ps3recomp - cellPhotoExport: a photo exported to the PS3's Photo library
++ * lands as a normal file in the "photos" folder beside the game.
++ *
++ * GT5 (pdiext::MPhotoSysUtil, 1.00 008DDEC4..008DE4E0; 2.11 alike):
++ *   initialize: cellPhotoExportInitialize2(0, finish, obj). Its callback marks
++ *               the utility ready only when the result is 0; export refuses
++ *               until then, so an unanswered Initialize2 (this runtime's old
++ *               unresolved-NID default) made every export fail.
++ *   export:     sets its busy flag, then
++ *               cellPhotoExportFromFileWithCopy(dir, file, &param, finish, obj)
++ *               with param = { photo title, "GranTurismo5", comment, 0 }.
++ *               Its callback clears the busy flag on 0, else sets it to -1
++ *               (failed); the script polls that flag.
++ *   finalize:   cellPhotoExportFinalize(finish, obj).
++ * Every finish callback is (s32 result, void* userdata), delivered here on
++ * GT5's next sysutil poll. The copy is made at once, on the calling thread.
++ *
++ * Files are named GT5_<year>-<month>-<day>_<hour>-<min>-<sec>.<ext> in local
++ * time, _2, _3 ... added when the name is taken: an existing file is never
++ * overwritten (the new one is created exclusively). $GT5_PHOTO_DIR puts them
++ * elsewhere. Always on.
++ */
++
++#include <stdio.h>
++#include <stdlib.h>
++#include <string.h>
++#include <stdint.h>
++#include <time.h>
++#include <errno.h>
++#include <fcntl.h>
++#include <sys/stat.h>
++#ifdef _WIN32
++#include <io.h>
++#include <direct.h>
++#else
++#include <unistd.h>
++#endif
++
++#include "../../runtime/ppu/ppu_memory.h"   /* vm_base, vm_read32, ppu_context */
++#include "../system/cellSysutil.h"          /* cellSysutilQueueGuestCallbackArgs */
++
++extern void ps3_hle_register_ctx(uint32_t nid, const char* name, void (*fn)(ppu_context*));
++extern const char* ppu_vfs_root;                                   /* runtime/ppu/ppu_fs.cpp */
++extern void ps3_vfs_ps3game_fallback(char* path, size_t cap);      /* runtime/syscalls/sys_fs.c */
++
++#define PE_OK               0x00000000u
++#define PE_ERR_PARAM        0x8002C203u
++#define PE_ERR_ACCESS       0x8002C204u
++#define PE_ERR_MOVE         0x8002C209u
++
++static void pe_finish(uint32_t func, uint32_t result, uint32_t userdata)
++{
++    const uint64_t args[8] = { result, userdata, 0, 0, 0, 0, 0, 0 };
++    cellSysutilQueueGuestCallbackArgs(func, args);
++}
++
++static void guest_str(char* dst, size_t cap, uint32_t ea)
++{
++    size_t i = 0;
++    if (ea) for (; i + 1 < cap; i++) {
++        char c = (char)vm_base[ea + i];
++        if (!c) break;
++        dst[i] = c;
++    }
++    dst[i] = 0;
++}
++
++static void fwd_slashes(char* p) { for (; *p; p++) if (*p == '\\') *p = '/'; }
++
++/* The guest path as the game's own file reads see it: the same rules as
++ * host_path() in runtime/ppu/ppu_fs.cpp (PS3_HDD0_ROOT, PS3_HDD1_ROOT, the
++ * mount prefixes under ppu_vfs_root, then the PS3_GAME fallback). */
++static void photo_host_path(char* out, size_t cap, const char* guest)
++{
++    const char* h0 = getenv("PS3_HDD0_ROOT");
++    if (h0 && *h0 && strncmp(guest, "/dev_hdd0/", 10) == 0) {
++        snprintf(out, cap, "%s/%s", h0, guest + 10);
++        fwd_slashes(out);
++        return;
++    }
++    const char* h1 = getenv("PS3_HDD1_ROOT");
++    if (h1 && *h1 && strncmp(guest, "/dev_hdd1/", 10) == 0) {
++        snprintf(out, cap, "%s/%s", h1, guest + 10);
++        fwd_slashes(out);
++        return;
++    }
++    static const char* const mounts[] = {
++        "/dev_bdvd/", "/app_home/", "/dev_hdd0/", "/dev_hdd1/",
++        "/dev_flash/", "/host_root/", "/dev_usb000/", "/dev_usb/"
++    };
++    const char* rel = guest;
++    for (size_t i = 0; i < sizeof mounts / sizeof mounts[0]; i++) {
++        size_t n = strlen(mounts[i]);
++        if (strncmp(guest, mounts[i], n) == 0) { rel = guest + n; break; }
++    }
++    if (rel == guest && guest[0] == '/') rel = guest + 1;
++    snprintf(out, cap, "%s/%s", (ppu_vfs_root && *ppu_vfs_root) ? ppu_vfs_root : ".", rel);
++    fwd_slashes(out);
++    ps3_vfs_ps3game_fallback(out, cap);
++}
++
++static const char* photo_dir(void)
++{
++    const char* d = getenv("GT5_PHOTO_DIR");
++    return (d && *d) ? d : "photos";
++}
++
++static void make_dir(const char* d)
++{
++#ifdef _WIN32
++    _mkdir(d);
++#else
++    mkdir(d, 0755);
++#endif
++}
++
++/* Create `path` only if nothing is there yet. */
++static FILE* create_new(const char* path)
++{
++#ifdef _WIN32
++    int fd = _open(path, _O_WRONLY | _O_CREAT | _O_EXCL | _O_BINARY, _S_IREAD | _S_IWRITE);
++    if (fd < 0) return NULL;
++    FILE* f = _fdopen(fd, "wb");
++    if (!f) _close(fd);
++#else
++    int fd = open(path, O_WRONLY | O_CREAT | O_EXCL, 0644);
++    if (fd < 0) return NULL;
++    FILE* f = fdopen(fd, "wb");
++    if (!f) close(fd);
++#endif
++    return f;
++}
++
++/* ".jpg"/".png" from the first bytes; a 3D photo (.mpo) keeps its name, as
++ * does anything else the source was called. */
++static void pick_ext(char* ext, size_t cap, const unsigned char* head, size_t n, const char* src_name)
++{
++    const char* dot = strrchr(src_name, '.');
++    char se[16] = "";
++    if (dot && strlen(dot) < sizeof se && !strchr(dot, '/')) {
++        for (size_t i = 0; dot[i]; i++) se[i] = (char)((dot[i] >= 'A' && dot[i] <= 'Z') ? dot[i] + 32 : dot[i]);
++        se[strlen(dot)] = 0;
++    }
++    if (strcmp(se, ".mpo") == 0)                                  snprintf(ext, cap, ".mpo");
++    else if (n >= 3 && head[0] == 0xFF && head[1] == 0xD8 && head[2] == 0xFF) snprintf(ext, cap, ".jpg");
++    else if (n >= 8 && memcmp(head, "\x89PNG\r\n\x1a\n", 8) == 0)  snprintf(ext, cap, ".png");
++    else if (se[0])                                                snprintf(ext, cap, "%s", se);
++    else                                                           snprintf(ext, cap, ".jpg");
++}
++
++static uint32_t photo_copy(const char* guest, const char* title)
++{
++    char src[1024];
++    photo_host_path(src, sizeof src, guest);
++    FILE* in = fopen(src, "rb");
++    if (!in) {
++        fprintf(stderr, "[photo] can't read %s (%s): not exported\n", guest, src);
++        return PE_ERR_ACCESS;
++    }
++    unsigned char head[8];
++    size_t hn = fread(head, 1, sizeof head, in);
++    const char* base = strrchr(guest, '/');
++    char ext[16];
++    pick_ext(ext, sizeof ext, head, hn, base ? base + 1 : guest);
++
++    const char* dir = photo_dir();
++    make_dir(dir);
++    time_t now = time(NULL);
++    struct tm tmv;
++#ifdef _WIN32
++    localtime_s(&tmv, &now);
++#else
++    localtime_r(&now, &tmv);
++#endif
++    char stamp[32];
++    strftime(stamp, sizeof stamp, "%Y-%m-%d_%H-%M-%S", &tmv);
++
++    char dst[1024];
++    FILE* out = NULL;
++    for (int k = 1; k < 1000 && !out; k++) {
++        if (k == 1) snprintf(dst, sizeof dst, "%s/GT5_%s%s", dir, stamp, ext);
++        else        snprintf(dst, sizeof dst, "%s/GT5_%s_%d%s", dir, stamp, k, ext);
++        out = create_new(dst);
++        if (!out && errno != EEXIST) break;
++    }
++    if (!out) {
++        fprintf(stderr, "[photo] can't create a file in %s: not exported\n", dir);
++        fclose(in);
++        return PE_ERR_MOVE;
++    }
++
++    int ok = fwrite(head, 1, hn, out) == hn;
++    const size_t cap = 65536;                 /* on the heap: guest threads' host stacks are not ours to spend */
++    unsigned char* buf = (unsigned char*)malloc(cap);
++    size_t n, total = hn;
++    if (!buf) ok = 0;
++    while (ok && (n = fread(buf, 1, cap, in)) > 0) {
++        ok = fwrite(buf, 1, n, out) == n;
++        total += n;
++    }
++    free(buf);
++    if (ferror(in)) ok = 0;
++    fclose(in);
++    if (fclose(out) != 0) ok = 0;
++    if (!ok) {
++        remove(dst);
++        fprintf(stderr, "[photo] writing %s failed: not exported\n", dst);
++        return PE_ERR_MOVE;
++    }
++    if (title && *title)
++        fprintf(stderr, "[photo] saved %s (%zu bytes, \"%s\")\n", dst, total, title);
++    else
++        fprintf(stderr, "[photo] saved %s (%zu bytes)\n", dst, total);
++    return PE_OK;
++}
++
++/* cellPhotoExportInitialize2(u32 version, funcFinish, userdata) */
++static void hle_pe_initialize2(ppu_context* ctx)
++{
++    uint32_t func = (uint32_t)ctx->gpr[4], ud = (uint32_t)ctx->gpr[5];
++    static int said;
++    if (!said) {
++        said = 1;
++        fprintf(stderr, "[photo] exported photos are saved in %s\n", photo_dir());
++    }
++    pe_finish(func, PE_OK, ud);
++    ctx->gpr[3] = 0;
++}
++
++/* cellPhotoExportFromFileWithCopy(srcHddDir, srcHddFile, CellPhotoExportSetParam*, funcFinish, userdata)
++ * CellPhotoExportSetParam: { char* photo_title; char* game_title; char* game_comment; void* reserved; } */
++static void hle_pe_from_file_with_copy(ppu_context* ctx)
++{
++    uint32_t dir_ea = (uint32_t)ctx->gpr[3], file_ea = (uint32_t)ctx->gpr[4];
++    uint32_t param  = (uint32_t)ctx->gpr[5];
++    uint32_t func   = (uint32_t)ctx->gpr[6], ud = (uint32_t)ctx->gpr[7];
++    char dir[512], file[256], title[256], guest[800];
++    guest_str(dir, sizeof dir, dir_ea);
++    guest_str(file, sizeof file, file_ea);
++    title[0] = 0;
++    if (param) guest_str(title, sizeof title, vm_read32(param));
++    uint32_t result;
++    if (!dir[0] || !file[0]) {
++        fprintf(stderr, "[photo] export without a file name: not exported\n");
++        result = PE_ERR_PARAM;
++    } else {
++        size_t dl = strlen(dir);
++        snprintf(guest, sizeof guest, "%s%s%s", dir, (dir[dl - 1] == '/') ? "" : "/", file);
++        result = photo_copy(guest, title);
++    }
++    /* Always 0 here, the outcome in the callback: GT5 set its busy flag before
++     * the call, and only the callback clears it. */
++    pe_finish(func, result, ud);
++    ctx->gpr[3] = 0;
++}
++
++/* cellPhotoExportFinalize(funcFinish, userdata) */
++static void hle_pe_finalize(ppu_context* ctx)
++{
++    pe_finish((uint32_t)ctx->gpr[3], PE_OK, (uint32_t)ctx->gpr[4]);
++    ctx->gpr[3] = 0;
++}
++
++/* Called from runtime/ppu/ppu_sysprx.cpp with the other context handlers. */
++void photo_export_register_ctx(void)
++{
++    ps3_hle_register_ctx(0x08CBD8E1u, "cellPhotoExportInitialize2",      hle_pe_initialize2);
++    ps3_hle_register_ctx(0x8D14D09Bu, "cellPhotoExportFromFileWithCopy", hle_pe_from_file_with_copy);
++    ps3_hle_register_ctx(0xED4A0148u, "cellPhotoExportFinalize",         hle_pe_finalize);
++}
+diff --git a/libs/misc/cellRec_hle.c b/libs/misc/cellRec_hle.c
+new file mode 100644
+--- /dev/null
++++ b/libs/misc/cellRec_hle.c
+@@ -0,0 +1,58 @@
++/*
++ * ps3recomp - cellRec and cellVideoExport: the PS3's video recorder and its
++ * "save to the Video library" are not here, and the game is told so.
++ *
++ * GT5 (pdistd::MRecorder 1.00 00BF4E44..00BF5280, MVideoExport 00BF49E0..):
++ * its "export the replay as a video" opens the recorder with
++ *   cellRecQueryMemSize(&param)  -> a size it allocates
++ *   cellRecOpen(dir, file, &param, memory, callback, obj)
++ * and, when that returns 0, waits for the recorder's callback to report that
++ * it opened. Both imports were unresolved: the default answers 0 and no
++ * callback ever comes, so the game waited for a recorder that does not exist.
++ * cellVideoExportInitialize2(0, finish, obj) is the same story for the copy
++ * to the Video library: 0 with a finish callback that never arrives.
++ *
++ * So: cellRecOpen and cellVideoExportInitialize2 answer with an error at
++ * once, which the game's own code handles (its functions hand the result
++ * straight back to the script that asked). Nothing else changes: the other
++ * calls of both libraries keep the default, and are not reached once the
++ * open has failed.
++ */
++
++#include <stdio.h>
++#include <stdint.h>
++
++#include "../../runtime/ppu/ppu_memory.h"   /* ppu_context */
++
++extern void ps3_hle_register_ctx(uint32_t nid, const char* name, void (*fn)(ppu_context*));
++
++#define CELL_REC_ERROR_FATAL                 0x8002C502u
++#define CELL_VIDEO_EXPORT_UTIL_ERROR_INTERNAL 0x8002CA02u
++
++static void say_once(int* said, const char* what)
++{
++    if (*said) return;
++    *said = 1;
++    fprintf(stderr, "[rec] %s: this port has no video recorder, the game is told it failed "
++                    "(record the window with OBS or the Xbox Game Bar instead)\n", what);
++}
++
++static void hle_rec_open(ppu_context* ctx)
++{
++    static int said;
++    say_once(&said, "the game asked to record a replay as a video");
++    ctx->gpr[3] = (uint64_t)(int64_t)(int32_t)CELL_REC_ERROR_FATAL;
++}
++
++static void hle_video_export_initialize2(ppu_context* ctx)
++{
++    static int said;
++    say_once(&said, "the game asked for the PS3's Video library");
++    ctx->gpr[3] = (uint64_t)(int64_t)(int32_t)CELL_VIDEO_EXPORT_UTIL_ERROR_INTERNAL;
++}
++
++void rec_register_ctx(void)
++{
++    ps3_hle_register_ctx(0x39651E01u, "cellRecOpen",                hle_rec_open);
++    ps3_hle_register_ctx(0x2F457571u, "cellVideoExportInitialize2", hle_video_export_initialize2);
++}

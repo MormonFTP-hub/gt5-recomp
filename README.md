@@ -357,6 +357,8 @@ Every report helps, good or bad, especially from laptops, integrated graphics an
 | SimHub dashboards, rev lights, bass shakers? | Yes, as an option: car data over UDP ([more](#car-data)). |
 | Pedal display, lap time difference? | Yes, as options ([more](#race-displays)). |
 | Colour presets (vivid, warm, black and white)? | Yes, as an option with DirectX 12 ([more](#colour-look)). |
+| My own music in races and menus? | Yes, as an option: a folder of your files ([more](#own-music)). |
+| Photo Mode export? | Yes: the picture is saved as a file ([more](#photo-export)). |
 | Trophies? | Yes: kept on this PC and listed in the launcher ([more](#trophies)). |
 | US or Asian copy? | Yes. Japanese untried. |
 | Game updates (2.xx), DLC, Master Mod? | Yes: the launcher installs them ([more](#game-updates)). |
@@ -548,6 +550,44 @@ not. It works with DirectX 12 and not together with frame generation; with Vulka
 rows. Screenshots the game saves itself (Photo Mode) keep the game's own colours. In `settings.bat` the
 keys are `GT5_LOOK` (`vivid`, `warm`, `cool`, `soft`, `mono`), `GT5_LOOK_COLOUR`, `GT5_LOOK_CONTRAST`,
 `GT5_LOOK_BRIGHT` and `GT5_LOOK_WARM`.
+
+<a id="own-music"></a>
+**Q: Can the game play my own music?**
+
+Yes, as an option. On a PS3, GT5 could play songs from the console's music library in races and menus;
+the port gives it a folder of your files instead.
+
+1. Launcher > **Game** > **Sound** > **Play my own music in the game**.
+2. Put music in the folder named `music` beside the game (**Open the music folder** makes and opens
+   it), or name another folder in **Music folder**. Folders inside it are played too.
+3. In the game's own options, choose your own music where it offers it (the game calls it personal BGM;
+   on a PS3 that opened the console's music list). The port answers with the whole folder at once: there
+   is no list to pick from.
+
+Files play in name order (`2 - song` before `10 - song`), or mixed with **Shuffle the music**, and begin
+again after the last one. MP3, M4A and AAC, FLAC, OGG, Opus, WAV, WMA and most other kinds FFmpeg reads
+work; a file that can't be read is skipped and named in the log. Surround files are mixed down to
+stereo.
+
+| In `GT5\settings.bat` | What it does |
+|---|---|
+| `set "GT5_MUSIC=1"` | Your own music is on (unset = the game is told there is none, as before) |
+| `set "GT5_MUSIC_DIR=<folder>"` | The folder, with its full path (unset = `music` beside the game) |
+| `set "GT5_MUSIC_SHUFFLE=1"` | Mixed order |
+
+Reading and decoding the files was tested on its own with about thirty kinds of file. The game's side was
+written from the game's code and has not been tried in the game yet: say in the
+[discussions](https://github.com/MormonFTP-hub/gt5-recomp/discussions) how it goes. On Linux the build
+needs FFmpeg's libavformat development files (Debian and Ubuntu: `libavformat-dev`, which
+`setup.sh --install` adds); without them the option does nothing.
+
+<a id="photo-export"></a>
+**Q: Where do exported Photo Mode pictures go?**
+
+Photo Mode's export (to the PS3's photo library) saves the picture as a file in the folder named `photos`
+beside the game, named by date and time (`GT5_2026-12-04_18-30-05.jpg`); nothing is ever overwritten.
+Launcher > **Game** > **Sound** has **Photos folder** just under the music rows to put them elsewhere
+(`GT5_PHOTO_DIR`). Not tried in the game yet.
 
 **Q: What resolution does it render at?**
 

@@ -502,10 +502,12 @@ target_link_libraries(gt5 PRIVATE ps3recomp_runtime dbghelp user32 gdi32 winmm)
 # Line numbers for the runtime too, so a profile names the RSX thread's hot lines (used to be a hand edit
 # of build.ninja that every CMake regeneration lost).
 target_compile_options(ps3recomp_runtime PRIVATE /Z7)
-# The DLLs the runtime opens sit next to the exe.
+# The DLLs the runtime opens sit next to the exe. avformat-63.dll reads the player's own music files
+# (GT5_MUSIC, libs/codec/music_host.c); it needs only avcodec and avutil beside it.
 if(PS3RECOMP_FFMPEG_RUNTIME)
     add_custom_command(TARGET gt5 POST_BUILD COMMAND ${CMAKE_COMMAND} -E copy_if_different
         "${GT5_FFMPEG_DIR}/bin/avcodec-63.dll" "${GT5_FFMPEG_DIR}/bin/avutil-61.dll" "${GT5_FFMPEG_DIR}/bin/swresample-7.dll"
+        "${GT5_FFMPEG_DIR}/bin/avformat-63.dll"
         "$<TARGET_FILE_DIR:gt5>")
 endif()
 if(PS3RECOMP_RSX_VULKAN)

@@ -954,6 +954,14 @@ namespace Gt5Launcher
             { "sound", new[] { "Sound", "声音" } },
             { "volume", new[] { "Volume", "音量" } },
             { "bgmute", new[] { "Mute when in the background", "在后台时静音" } },
+            { "mymusic", new[] { "Play my own music in the game", "在游戏中播放我自己的音乐" } },
+            { "mymusic.help", new[] { "Where the game offers music from the PS3's music library (its options call it your own or personal music), it gets the files in the music folder, in name order: MP3, M4A, FLAC, OGG, Opus, WAV, WMA and others. README: Your own music.", "游戏中提供 PS3 音乐库音乐的地方（游戏选项里称为自选或个人音乐）将播放音乐文件夹中的文件，按名称排序：MP3、M4A、FLAC、OGG、Opus、WAV、WMA 等。README：Your own music。" } },
+            { "musicdir", new[] { "Music folder", "音乐文件夹" } },
+            { "musicdir.help", new[] { "Empty: the folder named music beside the game. Folders inside it are played too.", "留空：游戏旁名为 music 的文件夹。其中的子文件夹也会播放。" } },
+            { "mshuffle", new[] { "Shuffle the music", "随机播放音乐" } },
+            { "musicopen", new[] { "Open the music folder", "打开音乐文件夹" } },
+            { "photodir", new[] { "Photos folder", "照片文件夹" } },
+            { "photodir.help", new[] { "Photo Mode's export saves a file here. Empty: the folder named photos beside the game.", "照片模式的导出会在此保存文件。留空：游戏旁名为 photos 的文件夹。" } },
             { "launcher", new[] { "Launcher", "启动器" } },
             { "ui", new[] { "Launcher language", "启动器语言" } },
             { "hide", new[] { "Minimize the launcher while playing", "游戏时最小化启动器" } },
@@ -1281,6 +1289,7 @@ namespace Gt5Launcher
             new[] { "PS3_COCKPIT_HEAD", "" }, new[] { "PS3_COCKPIT_LEVEL", "" }, new[] { "PS3_COCKPIT_LOOK", "" },
             new[] { "PS3_HEADTRACK", "" }, new[] { "PS3_HEADTRACK_PORT", "" },
             new[] { "GT5_LOOK", "" }, new[] { "GT5_LOOK_COLOUR", "" }, new[] { "GT5_LOOK_CONTRAST", "" }, new[] { "GT5_LOOK_BRIGHT", "" }, new[] { "GT5_LOOK_WARM", "" },
+            new[] { "GT5_MUSIC", "" }, new[] { "GT5_MUSIC_DIR", "" }, new[] { "GT5_MUSIC_SHUFFLE", "" }, new[] { "GT5_PHOTO_DIR", "" },
             new[] { "GT5_HUD_INPUTS", "" }, new[] { "GT5_HUD_DELTA", "" }, new[] { "GT5_TELEMETRY", "" }, new[] { "GT5_TELEMETRY_ADDR", "" },
             new[] { "PS3_OUTSIDE_FOV", "" }, new[] { "PS3_USER_NAME", "" },
             // LAN play (BuildLanPage; play.bat turns them into the game's network settings).
@@ -6263,6 +6272,21 @@ namespace Gt5Launcher
             y = AddHeading(p, T.Get("sound"), y + 10);
             y = AddNumber(p, "volume", null, "GT5_VOLUME", 0m, 100m, 5m, 100m, 0, "%", y);
             y = AddCheck(p, "bgmute", null, "GT5_MUTE_BACKGROUND", "1", y);
+            // Your own music (ps3recomp libs/codec/music_host.c, libs/misc/cellMusicDecode2_hle.c): where the game asks
+            // the PS3 for music from its library it gets a folder of files ("" = off; the folder "" = GT5/music).
+            // Photo Mode's export (libs/misc/cellPhotoExport_hle.c) saves a file ("" = GT5/photos).
+            y = AddCheck(p, "mymusic", "mymusic.help", "GT5_MUSIC", "1", y + 4);
+            y = AddText(p, "musicdir", "musicdir.help", "GT5_MUSIC_DIR", 240, y);
+            y = AddCheck(p, "mshuffle", null, "GT5_MUSIC_SHUFFLE", "1", y);
+            var mo = PageButton(p, T.Get("musicopen"), 250, y, 240);
+            mo.Click += delegate
+            {
+                string d = S.Get("GT5_MUSIC_DIR").Trim();
+                if (d == "") d = "music";
+                try { if (!Path.IsPathRooted(d)) d = Path.Combine(P.Gt5, d); Directory.CreateDirectory(d); OpenFolder(d); } catch { }
+            };
+            y += 46;
+            y = AddText(p, "photodir", "photodir.help", "GT5_PHOTO_DIR", 240, y);
             // Mods: the Mods page.
             y = AddHeading(p, T.Get("launcher"), y + 10);
             var uiLangs = new List<Choice> { new Choice("", T.Get("lang.system")), new Choice("en", "English"), new Choice("zh", "中文（简体）") };

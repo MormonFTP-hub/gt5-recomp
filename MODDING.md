@@ -256,12 +256,11 @@ port yet. Each line says where such a mod would start. If you start on one, say 
 | Mod | Where it would start |
 |---|---|
 | More in the car data feed (`README.md`: Car data for other programs): the car's place on the track and which way it points, tyres, suspension, wheel speeds | `GT5\src\gt5_telemetry.cpp` reads what was found so far; these are not kept as plain numbers and still have to be traced in the game's code. |
-| Your own music in races and menus | GT5 played music from the PS3's own music library; the port would give it a folder of your files. |
 | Engine sound packs | The game's car sound files (in its own data: section 1), one set per car. |
 | Career changes: new events, prize cars, bigger grids, harder computer drivers, credit and experience multipliers | The game's event and car databases, as a mod for the game's files or as a `"cars"`-style part for more tables. |
 | More HUD pieces (a radar, tyre data, sector times) | The port's own overlay: `ui_build_car` in `GT5\src\menu\gt5_menu_ui.cpp` draws the pedal display and the lap time difference from the car data. |
 | More colour looks (film grain, a vignette, a LUT file), and the same for Vulkan and with frame generation | `GT5\src\menu\gt5_look_dx12.cpp`: one pixel shader over the finished picture, with a stand-alone test idea in its `model()`. |
-| Replay to video file | The port side: write the frames it presents and the sound it plays while a replay runs. |
+| Replay to video file | The port side: write the frames it presents and the sound it plays while a replay runs. The game's own export asks the PS3's recorder (cellRec), which `libs/misc/cellRec_hle.c` in the runtime answers with a failure today. |
 | Photo Mode pictures above 1080p | The Photo Mode render target's size, with the render-resolution setting as the example. |
 | More car numbers in the Car stats window (tyres, gears, drivetrain, an engine from another car) | `"cars"` already takes any column by table and offset; the columns have to be worked out (`GT5_CARSTATS_LOG=1`). |
 | A garage and save editor (credits, cars, paint) | The save's files (`README.md`: Save backups lists where they are); `scripts\course_tracks.py` shows how they are read. |

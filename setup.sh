@@ -70,7 +70,7 @@ echo "Tools:"
 PM=""; PKGS=""
 if have apt-get; then
     PM="sudo apt-get install -y"
-    PKGS="git python3 python3-venv python3-pip clang lld cmake ninja-build pkg-config libsdl2-dev libvulkan-dev glslang-dev glslang-tools libavcodec-dev libvulkan1 mesa-vulkan-drivers"
+    PKGS="git python3 python3-venv python3-pip clang lld cmake ninja-build pkg-config libsdl2-dev libvulkan-dev glslang-dev glslang-tools libavcodec-dev libavformat-dev libvulkan1 mesa-vulkan-drivers"
 elif have dnf; then
     PM="sudo dnf install -y"
     PKGS="git python3 clang lld cmake ninja-build pkgconf-pkg-config SDL2-devel vulkan-headers vulkan-loader glslang-devel glslang ffmpeg-free-devel mesa-vulkan-drivers"

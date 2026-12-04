@@ -941,3 +941,11 @@ Warmth	Calidez
 Colour strength and Contrast: 100 is the game's own. Brightness and Warmth: 0 is the game's own; a higher Warmth is more red, a lower one more blue.	Intensidad del color y Contraste: 100 es lo del propio juego. Brillo y Calidez: 0 es lo del propio juego; una Calidez más alta es más roja, una más baja, más azul.
 100 is the game's own. Lower is paler, 0 is black and white.	100 es lo del propio juego. Más bajo es más pálido, 0 es blanco y negro.
 100 is the game's own.	100 es lo del propio juego.
+Play my own music in the game	Reproducir mi propia música en el juego
+Where the game offers music from the PS3's music library (its options call it your own or personal music), it gets the files in the music folder, in name order: MP3, M4A, FLAC, OGG, Opus, WAV, WMA and others. README: Your own music.	Donde el juego ofrece música de la biblioteca de música de la PS3 (sus opciones la llaman música propia o personal), recibe los archivos de la carpeta de música, por orden de nombre: MP3, M4A, FLAC, OGG, Opus, WAV, WMA y otros. README: Your own music.
+Music folder	Carpeta de música
+Empty: the folder named music beside the game. Folders inside it are played too.	Vacío: la carpeta llamada music junto al juego. Las carpetas que contiene también se reproducen.
+Shuffle the music	Música en orden aleatorio
+Open the music folder	Abrir la carpeta de música
+Photos folder	Carpeta de fotos
+Photo Mode's export saves a file here. Empty: the folder named photos beside the game.	La exportación del modo Foto guarda aquí un archivo. Vacío: la carpeta llamada photos junto al juego.

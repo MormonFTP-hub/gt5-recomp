@@ -135,7 +135,8 @@ performance matters more than the graphics card.
 
 The last few days; the full history since 1 November is in [CHANGELOG.md](CHANGELOG.md).
 
-- **4 Dec 2026 (latest):** colour looks (Vivid, Warm, Cool, Soft, Black and white, and four numbers of your own), launcher > Display > Colours; DirectX 12.
+- **4 Dec 2026 (latest):** your own music in the game from a folder of files (launcher > Game > Sound), and Photo Mode's export saves a file.
+- **4 Dec 2026 (v0.1.172):** colour looks (Vivid, Warm, Cool, Soft, Black and white, and four numbers of your own), launcher > Display > Colours; DirectX 12.
 - **4 Dec 2026 (v0.1.171):** car data over UDP for dashboards, rev lights and shakers (DiRT Rally or OutGauge format), a pedal display and a lap time difference; all options, launcher > Game > In a race.
 - **4 Dec 2026 (v0.1.170):** camera presets in the launcher (Game > Camera): a few starting points and your own.
 - **4 Dec 2026 (v0.1.169):** F7 hides the HUD (everything drawn over the 3D picture) for videos and screenshots.
