@@ -801,8 +801,8 @@ namespace Gt5Launcher
             { "mods.carstats", new[] { "Car stats...", "车辆参数..." } },
             { "mod.car-stats", new[] { "Car stats", "车辆参数" } },
             { "cs.title", new[] { "Car stats", "车辆参数" } },
-            { "cs.intro", new[] { "Change a car's numbers. A number sets the value, x1.5 multiplies it, +20 or -20 adds to it, and an empty box keeps the game's value. Weight is in kg, power in PS (1 PS is 0.986 hp), torque in kgfm, the rev limit in rpm, drag as the Cd figure (for example 0.30), front weight as the share of the weight on the front wheels, and the price in credits. The changes take effect the next time you start the game. While this is on, your name ends in -mod in LAN play and online parties.",
-                                  "修改车辆的数值。填数字即设为该值，x1.5 表示乘以 1.5，+20 或 -20 表示加减，留空则保持游戏原值。重量单位为 kg，马力为 PS（1 PS 约等于 0.986 hp），扭矩为 kgfm，转速上限为 rpm，风阻填 Cd 值（例如 0.30），前轴配重为前轮承担的重量比例，价格为游戏内的 Cr.。更改在下次启动游戏时生效。开启期间，你在局域网对战和在线派对中的名字会以 -mod 结尾。" } },
+            { "cs.intro", new[] { "Change a car's numbers. A number sets the value, x1.5 multiplies it, +20 or -20 adds to it, and an empty box keeps the game's value. Weight is in kg, power in PS (1 PS is 0.986 hp), torque in kgfm, the rev limit in rpm, drag as the Cd figure (for example 0.30), front weight as the share of the weight on the front wheels, and the price in credits. The car * is every car that has no line of its own. The changes take effect the next time you start the game. While this is on, your name ends in -mod in LAN play and online parties.",
+                                  "修改车辆的数值。填数字即设为该值，x1.5 表示乘以 1.5，+20 或 -20 表示加减，留空则保持游戏原值。重量单位为 kg，马力为 PS（1 PS 约等于 0.986 hp），扭矩为 kgfm，转速上限为 rpm，风阻填 Cd 值（例如 0.30），前轴配重为前轮承担的重量比例，价格为游戏内的 Cr.。车辆 * 代表所有没有单独一行的车辆。更改在下次启动游戏时生效。开启期间，你在局域网对战和在线派对中的名字会以 -mod 结尾。" } },
             { "cs.car", new[] { "Car", "车辆" } },
             { "cs.nolist", new[] { "The list of cars shows here after you save and start the game once. Until then, type a car's label (for example _500_f_68).",
                                    "保存并启动一次游戏后，这里会显示车辆列表。在此之前，请输入车辆的标签（例如 _500_f_68）。" } },
@@ -2020,6 +2020,7 @@ namespace Gt5Launcher
             car = new ComboBox { DropDownStyle = ComboBoxStyle.DropDown, Location = new Point(x + 170, y), Width = 300, BackColor = Look.Panel, ForeColor = Look.Text,
                                  FlatStyle = FlatStyle.Flat, AutoCompleteMode = AutoCompleteMode.SuggestAppend, AutoCompleteSource = AutoCompleteSource.ListItems,
                                  MaxDropDownItems = 20 };
+            if (labels.Count > 0) car.Items.Add("*");   // every car (src\gt5_carstats.cpp)
             car.Items.AddRange(labels.ToArray());
             Controls.Add(car);
             y += 32;

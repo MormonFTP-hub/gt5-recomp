@@ -5,7 +5,9 @@
 //   "cars": {"_500_f_68": {"weight": 450, "power": "x1.5"}, "m3_04": {"CHASSIS+6:u16": 1400}}
 //
 // The keys are the game's car labels (its GENERIC_CAR table's; mods\car_labels.txt lists them once the database has
-// been read; a mod that is on with an empty "cars" part is enough for that). A value that is a number sets the field, "x1.5" multiplies it, "+20" / "-20" adds. Named fields:
+// been read; a mod that is on with an empty "cars" part is enough for that). The key "*" is every car: its fields go
+// to each car that has no entry of its own for the same field (in any mod that is on). A value that is a number
+// sets the field, "x1.5" multiplies it, "+20" / "-20" adds. Named fields:
 //   weight  kg       CHASSIS (68-byte rows): +6, and +12 (a second copy; 0 in some cars, then left so)
 //   power   PS       ENGINE (116-byte rows): +28 the figure the game shows; the torque curve scales with it, and
 //                    the curve is what drives: 24 points of u16 kgfm x 100 from +34 (byte +87 says how many are
@@ -263,37 +265,76 @@ void finish()
         else a->second.clear();
     }
     size_t rows = 0, left = 0;
-    for (const Change& c : g_changes) {
-        std::string name = upper(c.table);
-        if (!g_db.count(name)) {
-            auto a = alias.find(c.table);
-            name = a != alias.end() ? a->second : "";
+    // The table a change names: its name, or its labels' prefix. nullptr: not in this game, or another layout.
+    auto table_of = [&](const Change& c, std::string* name) -> const Table* {
+        *name = upper(c.table);
+        if (!g_db.count(*name)) {
+            auto al = alias.find(c.table);
+            *name = al != alias.end() ? al->second : "";
         }
-        auto t = g_db.find(name);
-        if (name.empty() || t == g_db.end() || !t->second.key) {
+        auto t = g_db.find(*name);
+        if (name->empty() || t == g_db.end() || !t->second.key) {
             fprintf(stderr, "[carstats] %s: %s: no table \"%s\" in this game (left out)\n", c.mod.c_str(), c.car.c_str(),
                     c.table.c_str());
-            left++;
-            continue;
+            return nullptr;
         }
         if (c.need_len && t->second.len != c.need_len) {
             fprintf(stderr, "[carstats] %s: %s: this game's %s rows are not the layout \"%s\" knows (left out)\n",
-                    c.mod.c_str(), c.car.c_str(), name.c_str(), c.field.c_str());
-            left++;
-            continue;
+                    c.mod.c_str(), c.car.c_str(), name->c_str(), c.field.c_str());
+            return nullptr;
         }
-        const auto& ids = t->second.ids;
-        const std::string& pre = t->second.prefix;
-        auto it = pre.empty() ? ids.end() : ids.find(pre + "_" + c.car + "_a");
-        if (it == ids.end() && !pre.empty()) it = ids.find(pre + "_" + c.car);
-        if (it == ids.end()) it = ids.find(c.car);   // a row label given whole
-        if (it == ids.end()) {
+        return &t->second;
+    };
+    // A car's own row in a table: "<prefix>_<car>_a", "<prefix>_<car>", or the label as it is.
+    auto row_of = [](const Table& t, const std::string& car) {
+        const auto& ids = t.ids;
+        const std::string& pre = t.prefix;
+        auto it = pre.empty() ? ids.end() : ids.find(pre + "_" + car + "_a");
+        if (it == ids.end() && !pre.empty()) it = ids.find(pre + "_" + car);
+        if (it == ids.end()) it = ids.find(car);   // a row label given whole
+        return it;
+    };
+    std::unordered_map<std::string, bool> own;   // "<TABLE>:<row id>:<field>": a car's own entry has this field
+    for (const Change& c : g_changes) {
+        if (c.car == "*") continue;
+        std::string name;
+        const Table* t = table_of(c, &name);
+        if (!t) { left++; continue; }
+        auto it = row_of(*t, c.car);
+        if (it == t->ids.end()) {
             fprintf(stderr, "[carstats] %s: no %s row for car \"%s\" in this game (left out)\n", c.mod.c_str(),
                     name.c_str(), c.car.c_str());
             left++;
             continue;
         }
-        g_rows[name + ":" + std::to_string(it->second)].push_back(&c);
+        const std::string key = name + ":" + std::to_string(it->second);
+        g_rows[key].push_back(&c);
+        own[key + ":" + c.field] = true;
+        rows++;
+    }
+    // "*": every car of the game's car list that has no entry of its own for the field.
+    auto cars = g_db.find("GENERIC_CAR");
+    for (const Change& c : g_changes) {
+        if (c.car != "*") continue;
+        std::string name;
+        const Table* t = table_of(c, &name);
+        if (!t) { left++; continue; }
+        if (cars == g_db.end() || cars->second.ids.empty()) {
+            fprintf(stderr, "[carstats] %s: * %s: this game's car list was not read (left out)\n", c.mod.c_str(),
+                    c.field.c_str());
+            left++;
+            continue;
+        }
+        size_t n = 0;
+        for (const auto& car : cars->second.ids) {
+            auto it = row_of(*t, car.first);
+            if (it == t->ids.end()) continue;
+            const std::string key = name + ":" + std::to_string(it->second);
+            if (own.count(key + ":" + c.field)) continue;
+            g_rows[key].push_back(&c);
+            n++;
+        }
+        fprintf(stderr, "[carstats] %s: * %s: %zu car(s)\n", c.mod.c_str(), c.field.c_str(), n);
         rows++;
     }
     fprintf(stderr, "[carstats] %zu table(s) known; %zu change(s) ready, %zu left out\n", g_db.size(), rows, left);

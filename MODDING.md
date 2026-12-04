@@ -207,6 +207,8 @@ labels:
   copy of the car, yours and the computer's, and are gone when the mod is off.
 - The car labels: after a start with a car-stats mod on, `GT5\mods\car_labels.txt` lists every car
   label of your game (`_500_f_68` is the Fiat 500 F '68).
+- The label `"*"` is every car: `"*": {"price": "x0.5"}` halves every price at the dealers. A car's
+  own entry wins for the fields it sets, and the rest of `"*"` still reaches it.
 - Any other column, by table and byte offset in the row: `"CHASSIS+22:u16": 1400` (the tables of the
   game's car database, such as CHASSIS and ENGINE; types u8, s8, u16, s16, u32, s32, f32). With
   `set "GT5_CARSTATS_LOG=1"` the log lists every row the game reads, to work columns out. The key can

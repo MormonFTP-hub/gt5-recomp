@@ -9,6 +9,12 @@ release on the tested rig in [STATUS.md](STATUS.md) unless a day says otherwise.
 
 ## 4 Dec 2026
 
+🏷️ Released as **v0.1.175**
+
+🏎️ **Car stats: one line for every car**
+- In the **Car stats** window (launcher > **Mods**) the car `*` stands for every car, and in a mod's `"cars"` part it is the label `"*"`. So `"*": {"price": "x0.5"}` halves every price at the dealers, and `"*": {"weight": "x0.9"}` makes every car a tenth lighter. A car with a line of its own keeps its own number for the fields it sets and still gets the rest.
+- Checked here: the real code on its own against the 1.00 game's car database: the line reached 1085 of the game's cars, the three cars with their own number kept it, 24 rows compared byte for byte. Not tried: in the game.
+
 🏷️ Released as **v0.1.174**
 
 🏎️ **Car stats: rev limit, drag, weight split and price, and power on every car**
