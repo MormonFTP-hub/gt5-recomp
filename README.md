@@ -1064,7 +1064,9 @@ the launcher.
 | `PS3_TEX_REPLACE=0` | Ignore `GT5\textures\replace` (HD texture packs). |
 | `GT5_MOD_<NAME>=1` | Turn on a game-code mod from `GT5\mods` ([MODDING.md](MODDING.md)). |
 | `GT5_MODS_DUMP=1` | For mod makers: write every file the game loads whole to `GT5\mods_dump`, unpacked, to start a `files` mod from ([MODDING.md](MODDING.md#3-game-code-mods-gt5mods)). |
-| `GT5_MODS_LOG=1` | List each mod file in `play.err` as the game takes it. |
+| `GT5_MODS_LOG=1` | List each mod file in `play.err` as the game takes it. `2` also lists every path the game looks up. |
+| `GT5_MODS_STREAM=1` | Experimental: a mod's `files` folder also reaches the files the game streams (models, textures, sounds, scripts). Tried with scripts and a menu pack only ([MODDING.md](MODDING.md#3-game-code-mods-gt5mods)). |
+| `GT5_MODS_FETCH=<path>;<path>` | With `GT5_MODS_DUMP=1`: have the game load these files once at the start, so the dump has them. For files it does not load whole. |
 | `GT5_EVENTS_LOG=1` | A line in `play.err` for each event file a mod's `"events"` part changed. |
 | `PS3_THREAD_STATS=0` | No `[threads]` line in `play.err` (by default every 5 s: how busy each kind of thread is; a number sets the period). |
 | `GCM_DRAIN_STAT=1` | Timing lines every 5 s in `play.err`. |

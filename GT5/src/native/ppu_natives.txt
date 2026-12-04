@@ -65,3 +65,6 @@
 # Europe 2.11 (pinned on the installer-test lift, not yet run here):
 00A6D85C wrap:modfile_load 8fc617b1e78c66c2e9c548b04079c064b641e990
 00A6D52C hook:modfile_stat 645a5500afa02b17ffa416a3c628e86af47ce5d2
+# The file layer's path lookup (its alias resolver), for the files the game streams (GT5_MODS_STREAM=1). 1.00, 2.11:
+00BC9B58 hook:modfile_alias f7cfa377cf83a86a4a4c1a9a039b32b135661dc0
+00A6ED64 hook:modfile_alias 53f055ba45c17aabbd3daf2f0dd2f7e93283c7b8

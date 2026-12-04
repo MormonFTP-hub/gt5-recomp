@@ -9,6 +9,15 @@ release on the tested rig in [STATUS.md](STATUS.md) unless a day says otherwise.
 
 ## 4 Dec 2026
 
+🏷️ Released as **v0.1.178**
+
+📦 **Mods' files: a switch for the files the game streams (experimental)**
+- A mod's `files` folder (v0.1.176) only reached the files the game loads whole. With `set "GT5_MODS_STREAM=1"` in `GT5\settings.bat` it also reaches the ones the game opens and reads piece by piece: its scripts, the menus' packs, and in the same way car and track models, textures, sounds, music and movies. At the start the port sets the mods' files out in a `gt5mods` folder inside the game's data folder on the PC (links, which take no room; copies when the mods are on another drive), and the game is sent there when it looks up a path a mod has. Off unless you add the line; the game's own files never change.
+- For mod makers: `GT5_MODS_FETCH=<path>;<path>` beside `GT5_MODS_DUMP=1` has the game load the named files once at the start, so the dump has originals of files it never loads whole. `GT5_MODS_LOG=2` lists every path the game looks up, which is how to find a file's path. [MODDING.md](MODDING.md#3-game-code-mods-gt5mods) (section 3, **Files**) has the details.
+- Fixed: `GT5_MODS_DUMP=1` no longer writes files during the port's own shader preparation pass.
+- Europe 1.00 and 2.11, as with the rest of the `files` folder.
+- Checked here: hidden starts of the 1.00 game. The path list showed 176 paths at the start, 80 of them never loaded whole. The fetch wrote two scripts and a menu pack to the dump and reported a made-up path as missing. A test mod with those three files, a car table, a font list and a picture: the game was sent to the mod's copy of each of the three and started as before, and with whole-file loading switched off for the test the table and the picture came back through the game's own reader byte for byte the mod's files. Not tried: a model, texture, sound, music or movie file, a changed script, anything past the start of the game, 2.11, Linux.
+
 🏷️ Released as **v0.1.177**
 
 🏆 **Event changes: prize money, experience and race length**

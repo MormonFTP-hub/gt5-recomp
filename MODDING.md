@@ -256,12 +256,26 @@ GT5\mods\my-cars\files\specdb\GT5_JP3009\GENERIC_CAR.dbt
   (`projects\...\rtext.rt2`), XML and text lists (`textdata\...`), fonts, the menus' sound banks, scripts,
   event and course data, the music list. What the dump below writes is what a mod can replace. It does
   **not** cover what the game streams or reads piece by piece: car and track models, textures, car
-  sounds, music, movies. Those still come from the game's own data (section 1; for textures, section 2).
+  sounds, music, movies, the game's scripts and the menus' own packs. Those come from the game's own data
+  (section 1; for textures, section 2) unless the switch below is on.
+- **Streamed files (experimental, off unless you add the line).** `set "GT5_MODS_STREAM=1"` in
+  `GT5\settings.bat` lets a mod's `files` folder reach the files the game reads piece by piece too. At the
+  start the port sets the mods' files out in a `gt5mods` folder inside the game's data folder on the PC
+  (as links, which take no room; as copies when the mods are on another drive), and when the game looks up
+  a path that a mod has, it is sent to that file and opens and reads it itself. With `GT5_MODS_LOG=1` the
+  log has a `[modfiles] sent ...` line for each. Tried here only at the start of the game, with two of its
+  scripts and a menu pack: models, textures, sounds, music and movies have not been tried, so some kinds
+  may not work yet. Say what you find in the
+  [discussions](https://github.com/MormonFTP-hub/gt5-recomp/discussions).
 - To get a file to start from, add `set "GT5_MODS_DUMP=1"` to `GT5\settings.bat`, start the game and go to
   the part you want to change. Every file the game loads this way is written, unpacked, to
   `GT5\mods_dump\` under its path. Copy the one you want into your mod's `files` folder, keep its path,
   and change it. Take the line out again when you have your files. `set "GT5_MODS_LOG=1"` lists each mod
   file in `logs\play.err` as the game takes it (`[modfiles] served ...`), so you can see that yours was used.
+- A file the game does not load whole never reaches the dump by itself. Name it and the game loads it once
+  at the start, so the dump has it: `set "GT5_MODS_FETCH=scripts/gt5/bootstrap.adc;scripts/gt5/init_sound.adc"`
+  beside the dump line (paths with `;` between them). To find a file's path, `set "GT5_MODS_LOG=2"` lists
+  every path the game looks up as you play (`[modfiles] path: ...`).
 - A mod file has to be unpacked (the dump writes them that way), not empty and at most 256 MB. Some files
   are loaded into room the game set aside beforehand: a mod file larger than that room is not taken, and
   the game reads its own (the log says so). The same goes for the few files the game reads with a key.
@@ -364,7 +378,7 @@ port yet. Each line says where such a mod would start. If you start on one, say 
 | Mod | Where it would start |
 |---|---|
 | More in the car data feed (`README.md`: Car data for other programs): the car's place on the track and which way it points, tyres, suspension, wheel speeds | `GT5\src\gt5_telemetry.cpp` reads what was found so far; these are not kept as plain numbers and still have to be traced in the game's code. |
-| Engine sound packs | The game's car sound files (in its own data: section 1), one set per car. They are streamed, so a mod's `files` folder (section 3) does not reach them yet. |
+| Engine sound packs | The game's car sound files (in its own data: section 1), one set per car. They are streamed: a mod's `files` folder reaches them only with the experimental `GT5_MODS_STREAM=1` (section 3, **Files**), which has not been tried with sounds. |
 | Career changes: new events, prize cars, bigger grids, harder computer drivers | Prize money, experience and laps are done (section 3, **Events**), and the same `"events"` part reaches any other number of an event file. New events and prize cars need whole files: a mod's `files` folder (section 3, **Files**) with the event XML, and the prize-car tables still have to be found. |
 | More HUD pieces (a radar, tyre data, sector times) | The port's own overlay: `ui_build_car` in `GT5\src\menu\gt5_menu_ui.cpp` draws the pedal display and the lap time difference from the car data. |
 | More colour looks (film grain, a vignette, a LUT file), and the same for Vulkan and with frame generation | `GT5\src\menu\gt5_look_dx12.cpp`: one pixel shader over the finished picture, with a stand-alone test idea in its `model()`. |
@@ -373,7 +387,7 @@ port yet. Each line says where such a mod would start. If you start on one, say 
 | More car numbers in the Car stats window (gears and final drive with the save handled properly, tyre grip, an engine from another car) | `"cars"` already takes any column by table and offset, and the table above lists the ones found so far. Tyre grip is per tyre compound, not per car, so it needs a part of its own; the rest has to be worked out (`GT5_CARSTATS_LOG=1`). |
 | A garage and save editor (credits, cars, paint) | The save's files (`README.md`: Save backups lists where they are); `scripts\course_tracks.py` shows how they are read. |
 | Random prize cars and randomized careers | The same databases as the career changes, written by a script into a mod's `files` folder. |
-| Models, textures, sounds and liveries from a mod's `files` folder | `GT5\src\gt5_modfiles.cpp` serves the files the game loads whole. The streamed ones go through the game's path lookup instead, which would have to send a mod's path to a folder on the PC. |
+| Models, textures, sounds and liveries from a mod's `files` folder | `GT5\src\gt5_modfiles.cpp` serves the files the game loads whole, and with `GT5_MODS_STREAM=1` its path lookup hook sends the streamed ones to the mod's file. That part has only been tried with scripts and a menu pack: each kind of file still has to be tried, and the formats worked out. |
 | New HD texture packs, and a pack maker that upscales a whole dump | Section 2. |
 
 Also welcome: tuning the steering-wheel support (button and pedal defaults for more wheels, rev lights),
