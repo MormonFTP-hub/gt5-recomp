@@ -801,21 +801,25 @@ namespace Gt5Launcher
             { "mods.carstats", new[] { "Car stats...", "车辆参数..." } },
             { "mod.car-stats", new[] { "Car stats", "车辆参数" } },
             { "cs.title", new[] { "Car stats", "车辆参数" } },
-            { "cs.intro", new[] { "Change a car's weight, power and torque. A number sets the value, x1.5 multiplies it, +20 or -20 adds to it, and an empty box keeps the game's value. Weight is in kg, power in PS (1 PS is 0.986 hp), torque in kgfm. The changes take effect the next time you start the game. While this is on, your name ends in -mod in LAN play and online parties.",
-                                  "修改车辆的重量、马力和扭矩。填数字即设为该值，x1.5 表示乘以 1.5，+20 或 -20 表示加减，留空则保持游戏原值。重量单位为 kg，马力为 PS（1 PS 约等于 0.986 hp），扭矩为 kgfm。更改在下次启动游戏时生效。开启期间，你在局域网对战和在线派对中的名字会以 -mod 结尾。" } },
+            { "cs.intro", new[] { "Change a car's numbers. A number sets the value, x1.5 multiplies it, +20 or -20 adds to it, and an empty box keeps the game's value. Weight is in kg, power in PS (1 PS is 0.986 hp), torque in kgfm, the rev limit in rpm, drag as the Cd figure (for example 0.30), front weight as the share of the weight on the front wheels, and the price in credits. The changes take effect the next time you start the game. While this is on, your name ends in -mod in LAN play and online parties.",
+                                  "修改车辆的数值。填数字即设为该值，x1.5 表示乘以 1.5，+20 或 -20 表示加减，留空则保持游戏原值。重量单位为 kg，马力为 PS（1 PS 约等于 0.986 hp），扭矩为 kgfm，转速上限为 rpm，风阻填 Cd 值（例如 0.30），前轴配重为前轮承担的重量比例，价格为游戏内的 Cr.。更改在下次启动游戏时生效。开启期间，你在局域网对战和在线派对中的名字会以 -mod 结尾。" } },
             { "cs.car", new[] { "Car", "车辆" } },
             { "cs.nolist", new[] { "The list of cars shows here after you save and start the game once. Until then, type a car's label (for example _500_f_68).",
                                    "保存并启动一次游戏后，这里会显示车辆列表。在此之前，请输入车辆的标签（例如 _500_f_68）。" } },
             { "cs.weight", new[] { "Weight (kg)", "重量 (kg)" } },
             { "cs.power", new[] { "Power (PS)", "马力 (PS)" } },
             { "cs.torque", new[] { "Torque (kgfm)", "扭矩 (kgfm)" } },
+            { "cs.revlimit", new[] { "Rev limit (rpm)", "转速上限 (rpm)" } },
+            { "cs.drag", new[] { "Drag (Cd)", "风阻 (Cd)" } },
+            { "cs.frontw", new[] { "Front weight (%)", "前轴配重 (%)" } },
+            { "cs.price", new[] { "Price (Cr.)", "价格 (Cr.)" } },
             { "cs.add", new[] { "Add or change", "添加或修改" } },
             { "cs.remove", new[] { "Remove car", "移除车辆" } },
             { "cs.save", new[] { "Save", "保存" } },
             { "cs.pick", new[] { "Pick a car first.", "请先选择一辆车。" } },
             { "cs.unknown", new[] { "\"{0}\" is not in this game's list of cars.", "“{0}”不在本游戏的车辆列表中。" } },
             { "cs.bad", new[] { "\"{0}\" is not a number, x1.5 or +20.", "“{0}”不是数字、x1.5 或 +20 这样的写法。" } },
-            { "cs.empty", new[] { "Fill in at least one of weight, power and torque.", "请至少填写重量、马力、扭矩中的一项。" } },
+            { "cs.empty", new[] { "Fill in at least one box.", "请至少填写一项。" } },
             { "cs.added", new[] { "{0} is in the list. Save to keep it.", "{0} 已加入列表。点保存以保留。" } },
             { "cs.saved", new[] { "Saved. The changes take effect the next time you start the game.", "已保存。更改在下次启动游戏时生效。" } },
             { "cs.saved.none", new[] { "Saved with no cars. Start the game once and the list of cars shows here.", "已保存（没有车辆）。启动一次游戏后，这里会显示车辆列表。" } },
@@ -1971,21 +1975,25 @@ namespace Gt5Launcher
 
     // ---- Car stats (Mods page): the player's own car-stats mod, GT5\mods\car-stats\mod.json ------------------------
     // A car (its label, from mods\car_labels.txt, which the game writes once it has read its car database) and new
-    // weight / power / torque: a number sets, "x1.5" multiplies, "+20" / "-20" adds, empty keeps the game's. The game
-    // applies them as it reads the car (src\gt5_carstats.cpp). Saved with no car, the mod still has the game write the
-    // car list at its next start.
+    // weight / power / torque / rev limit / drag / front weight / price: a number sets, "x1.5" multiplies, "+20" /
+    // "-20" adds, empty keeps the game's. The game applies them as it reads the car (src\gt5_carstats.cpp). Saved
+    // with no car, the mod still has the game write the car list at its next start. Fields this window does not show
+    // (raw columns written into the mod.json by hand) are kept as they are when it saves.
     class CarStatsForm : Form
     {
         [DllImport("dwmapi.dll")] static extern int DwmSetWindowAttribute(IntPtr h, int attr, ref int v, int size);
         public const string ModName = "car-stats";
-        static readonly string[] Fields = { "weight", "power", "torque" };
+        static readonly string[] Fields = { "weight", "power", "torque", "rev_limit", "drag", "front_weight", "price" };
+        static readonly string[] Names = { "cs.weight", "cs.power", "cs.torque", "cs.revlimit", "cs.drag", "cs.frontw", "cs.price" };
+        const int N = 7;
         static readonly Regex Value = new Regex(@"^\s*((x|X|\*)?\d+(\.\d+)?|[+-]\d+(\.\d+)?)\s*$");
         readonly Paths P;
         readonly ComboBox car;
-        readonly TextBox[] boxes = new TextBox[3];
+        readonly TextBox[] boxes = new TextBox[N];
         readonly ListView list;
         readonly Label state;
         readonly SortedDictionary<string, string[]> cars = new SortedDictionary<string, string[]>(StringComparer.Ordinal);
+        readonly Dictionary<string, List<string>> others = new Dictionary<string, List<string>>(StringComparer.Ordinal);   // car -> "\"field\": value" this window does not show
         public bool Saved;
 
         public static string Dir(Paths p) { return Path.Combine(p.Mods, ModName); }
@@ -1994,7 +2002,7 @@ namespace Gt5Launcher
         {
             P = p;
             Text = T.Get("cs.title");
-            ClientSize = new Size(720, 600);
+            ClientSize = new Size(920, 640);
             StartPosition = FormStartPosition.CenterParent;
             FormBorderStyle = FormBorderStyle.FixedSingle; MaximizeBox = false; MinimizeBox = false; ShowInTaskbar = false;
             BackColor = Look.Bg; ForeColor = Look.Text; Font = Look.F(10f, FontStyle.Regular);
@@ -2003,13 +2011,13 @@ namespace Gt5Launcher
             Controls.Add(new Label { Text = T.Get("cs.title"), Font = Look.F(14f, FontStyle.Bold), AutoSize = true, Location = new Point(x, y) });
             y += 40;
             var intro = new Label { Text = T.Get("cs.intro"), ForeColor = Look.Dim, Font = Look.F(9f, FontStyle.Regular), Location = new Point(x, y),
-                                    MaximumSize = new Size(680, 0), AutoSize = true };
+                                    MaximumSize = new Size(880, 0), AutoSize = true };
             Controls.Add(intro);
             y += intro.PreferredHeight + 12;
 
             var labels = LoadLabels();
             Controls.Add(new Label { Text = T.Get("cs.car"), AutoSize = true, Location = new Point(x, y + 4) });
-            car = new ComboBox { DropDownStyle = ComboBoxStyle.DropDown, Location = new Point(x + 130, y), Width = 300, BackColor = Look.Panel, ForeColor = Look.Text,
+            car = new ComboBox { DropDownStyle = ComboBoxStyle.DropDown, Location = new Point(x + 170, y), Width = 300, BackColor = Look.Panel, ForeColor = Look.Text,
                                  FlatStyle = FlatStyle.Flat, AutoCompleteMode = AutoCompleteMode.SuggestAppend, AutoCompleteSource = AutoCompleteSource.ListItems,
                                  MaxDropDownItems = 20 };
             car.Items.AddRange(labels.ToArray());
@@ -2017,38 +2025,41 @@ namespace Gt5Launcher
             y += 32;
             if (labels.Count == 0)
             {
-                var nl = new Label { Text = T.Get("cs.nolist"), ForeColor = Look.Dim, Font = Look.F(9f, FontStyle.Regular), Location = new Point(x + 130, y),
-                                     MaximumSize = new Size(550, 0), AutoSize = true };
+                var nl = new Label { Text = T.Get("cs.nolist"), ForeColor = Look.Dim, Font = Look.F(9f, FontStyle.Regular), Location = new Point(x + 170, y),
+                                     MaximumSize = new Size(700, 0), AutoSize = true };
                 Controls.Add(nl);
                 y += nl.PreferredHeight + 6;
             }
-            string[] names = { T.Get("cs.weight"), T.Get("cs.power"), T.Get("cs.torque") };
-            for (int i = 0; i < 3; i++)
+            const int rows = 4;   // two columns of boxes: the first four fields, then the rest
+            for (int i = 0; i < N; i++)
             {
-                Controls.Add(new Label { Text = names[i], AutoSize = true, Location = new Point(x, y + 4) });
-                boxes[i] = new TextBox { Location = new Point(x + 130, y), Width = 120, BackColor = Look.Panel, ForeColor = Look.Text, BorderStyle = BorderStyle.FixedSingle };
+                int bx = x + (i / rows) * 450, by = y + (i % rows) * 32;
+                Controls.Add(new Label { Text = T.Get(Names[i]), AutoSize = true, Location = new Point(bx, by + 4) });
+                boxes[i] = new TextBox { Location = new Point(bx + 170, by), Width = 120, BackColor = Look.Panel, ForeColor = Look.Text, BorderStyle = BorderStyle.FixedSingle,
+                                         TabIndex = 10 + i };
                 Controls.Add(boxes[i]);
-                y += 32;
             }
-            var add = new FlatButton(T.Get("cs.add"), Look.Panel, Look.NavHot) { Location = new Point(x + 130, y + 2), Size = new Size(180, 32) };
+            y += rows * 32;
+            var add = new FlatButton(T.Get("cs.add"), Look.Panel, Look.NavHot) { Location = new Point(x + 170, y + 2), Size = new Size(180, 32) };
             add.Click += delegate { AddCar(); };
-            var del = new FlatButton(T.Get("cs.remove"), Look.Panel, Look.NavHot) { Location = new Point(x + 320, y + 2), Size = new Size(180, 32) };
+            var del = new FlatButton(T.Get("cs.remove"), Look.Panel, Look.NavHot) { Location = new Point(x + 360, y + 2), Size = new Size(180, 32) };
             del.Click += delegate { RemoveCar(); };
             Controls.Add(add); Controls.Add(del);
             y += 44;
             list = new ListView { View = View.Details, FullRowSelect = true, HideSelection = false, MultiSelect = false,
                                   BackColor = Look.Panel, ForeColor = Look.Text, BorderStyle = BorderStyle.None,
-                                  Location = new Point(x, y), Size = new Size(680, 536 - y) };
-            list.Columns.Add(T.Get("cs.car"), 290); list.Columns.Add(T.Get("cs.weight"), 125); list.Columns.Add(T.Get("cs.power"), 125);
-            list.Columns.Add(T.Get("cs.torque"), 125);
+                                  Location = new Point(x, y), Size = new Size(880, 576 - y) };
+            int[] widths = { 90, 90, 105, 115, 85, 125, 100 };
+            list.Columns.Add(T.Get("cs.car"), 170);
+            for (int i = 0; i < N; i++) list.Columns.Add(T.Get(Names[i]), widths[i]);
             list.SelectedIndexChanged += delegate { ShowSelected(); };
             Controls.Add(list);
-            state = new Label { ForeColor = Look.Dim, Font = Look.F(9f, FontStyle.Regular), AutoSize = false, Location = new Point(x, 548), Size = new Size(400, 40),
+            state = new Label { ForeColor = Look.Dim, Font = Look.F(9f, FontStyle.Regular), AutoSize = false, Location = new Point(x, 588), Size = new Size(600, 40),
                                 TextAlign = ContentAlignment.MiddleLeft };
             Controls.Add(state);
-            var save = new FlatButton(T.Get("cs.save"), Look.Blue, Color.FromArgb(90, 160, 240)) { Location = new Point(440, 552), Size = new Size(120, 34) };
+            var save = new FlatButton(T.Get("cs.save"), Look.Blue, Color.FromArgb(90, 160, 240)) { Location = new Point(640, 592), Size = new Size(120, 34) };
             save.Click += delegate { Save(); };
-            var close = new FlatButton(T.Get("uw.close"), Look.Panel, Look.NavHot) { Location = new Point(580, 552), Size = new Size(120, 34) };
+            var close = new FlatButton(T.Get("uw.close"), Look.Panel, Look.NavHot) { Location = new Point(780, 592), Size = new Size(120, 34) };
             close.Click += delegate { Close(); };
             Controls.Add(save); Controls.Add(close);
             LoadMod();
@@ -2085,10 +2096,15 @@ namespace Gt5Launcher
                 {
                     var f3 = kv.Value as Dictionary<string, object>;
                     if (f3 == null) continue;
-                    var v = new string[3];
-                    for (int i = 0; i < 3; i++)
+                    var v = new string[N];
+                    for (int i = 0; i < N; i++)
                         v[i] = f3.TryGetValue(Fields[i], out o) && o != null ? Convert.ToString(o, CultureInfo.InvariantCulture) : "";
                     cars[kv.Key] = v;
+                    var rest = new List<string>();
+                    foreach (var fv in f3)
+                        if (Array.IndexOf(Fields, fv.Key) < 0 && fv.Value != null)
+                            rest.Add(Quote(fv.Key) + ": " + (fv.Value is string ? Quote((string)fv.Value) : Convert.ToString(fv.Value, CultureInfo.InvariantCulture)));
+                    if (rest.Count > 0) others[kv.Key] = rest;
                 }
             }
             catch (Exception e) { state.Text = e.Message; }
@@ -2100,13 +2116,16 @@ namespace Gt5Launcher
             list.Items.Clear();
             foreach (var kv in cars)
             {
-                var it = new ListViewItem(new[] { kv.Key, Show(kv.Value[0]), Show(kv.Value[1]), Show(kv.Value[2]) }) { Tag = kv.Key };
-                list.Items.Add(it);
+                var cells = new string[N + 1];
+                cells[0] = kv.Key;
+                for (int i = 0; i < N; i++) cells[i + 1] = Show(kv.Value[i]);
+                list.Items.Add(new ListViewItem(cells) { Tag = kv.Key });
             }
             list.EndUpdate();
         }
 
         static string Show(string v) { return v == "" ? "-" : v; }
+        static string Quote(string v) { return "\"" + v.Replace("\\", "\\\\").Replace("\"", "\\\"") + "\""; }
 
         void ShowSelected()
         {
@@ -2115,7 +2134,7 @@ namespace Gt5Launcher
             string[] v;
             if (!cars.TryGetValue(k, out v)) return;
             car.Text = k;
-            for (int i = 0; i < 3; i++) boxes[i].Text = v[i];
+            for (int i = 0; i < N; i++) boxes[i].Text = v[i];
         }
 
         void AddCar()
@@ -2123,14 +2142,16 @@ namespace Gt5Launcher
             string k = car.Text.Trim();
             if (k == "") { state.Text = T.Get("cs.pick"); return; }
             if (car.Items.Count > 0 && !car.Items.Contains(k)) { state.Text = string.Format(T.Get("cs.unknown"), k); return; }
-            var v = new string[3];
-            for (int i = 0; i < 3; i++)
+            var v = new string[N];
+            bool any = others.ContainsKey(k);
+            for (int i = 0; i < N; i++)
             {
                 v[i] = boxes[i].Text.Trim().Replace(',', '.');
                 if (v[i] != "" && !Value.IsMatch(v[i])) { state.Text = string.Format(T.Get("cs.bad"), boxes[i].Text); return; }
                 if (v[i].StartsWith("X") || v[i].StartsWith("*")) v[i] = "x" + v[i].Substring(1);
+                if (v[i] != "") any = true;
             }
-            if (v[0] == "" && v[1] == "" && v[2] == "") { state.Text = T.Get("cs.empty"); return; }
+            if (!any) { state.Text = T.Get("cs.empty"); return; }
             cars[k] = v;
             Fill();
             state.Text = string.Format(T.Get("cs.added"), k);
@@ -2140,6 +2161,7 @@ namespace Gt5Launcher
         {
             if (list.SelectedItems.Count == 0) { state.Text = T.Get("cs.pick"); return; }
             cars.Remove((string)list.SelectedItems[0].Tag);
+            others.Remove((string)list.SelectedItems[0].Tag);
             Fill();
         }
 
@@ -2165,9 +2187,11 @@ namespace Gt5Launcher
                 foreach (var kv in cars)
                 {
                     var parts = new List<string>();
-                    for (int i = 0; i < 3; i++) if (kv.Value[i] != "") parts.Add("\"" + Fields[i] + "\": " + Num(kv.Value[i]));
+                    for (int i = 0; i < N; i++) if (kv.Value[i] != "") parts.Add("\"" + Fields[i] + "\": " + Num(kv.Value[i]));
+                    List<string> rest;
+                    if (others.TryGetValue(kv.Key, out rest)) parts.AddRange(rest);
                     sb.Append(first ? "\n" : ",\n");
-                    sb.Append("    \"" + kv.Key.Replace("\\", "\\\\").Replace("\"", "\\\"") + "\": {" + string.Join(", ", parts) + "}");
+                    sb.Append("    " + Quote(kv.Key) + ": {" + string.Join(", ", parts) + "}");
                     first = false;
                 }
                 sb.Append(cars.Count > 0 ? "\n  }\n}\n" : "}\n}\n");

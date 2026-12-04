@@ -704,7 +704,6 @@ Save the game's textures	Guardar las texturas del juego
 Changes car stats. In LAN play and online parties your name ends in -mod, so other players can see it.	Cambia los datos de los coches. En el juego en LAN y en las partidas en línea tu nombre termina en -mod, para que los demás jugadores lo vean.
 Car stats...	Datos de coches...
 Car stats	Datos de coches
-Change a car's weight, power and torque. A number sets the value, x1.5 multiplies it, +20 or -20 adds to it, and an empty box keeps the game's value. Weight is in kg, power in PS (1 PS is 0.986 hp), torque in kgfm. The changes take effect the next time you start the game. While this is on, your name ends in -mod in LAN play and online parties.	Cambia el peso, la potencia y el par de un coche. Un número fija el valor, x1.5 lo multiplica, +20 o -20 le suma o resta, y una casilla vacía deja el valor del juego. El peso va en kg, la potencia en PS (1 PS son 0,986 hp) y el par en kgfm. Los cambios se aplican la próxima vez que inicies el juego. Mientras esté activado, tu nombre termina en -mod en el juego en LAN y en las partidas en línea.
 Car	Coche
 The list of cars shows here after you save and start the game once. Until then, type a car's label (for example _500_f_68).	La lista de coches aparece aquí después de guardar e iniciar el juego una vez. Hasta entonces, escribe la etiqueta de un coche (por ejemplo _500_f_68).
 Weight (kg)	Peso (kg)
@@ -716,7 +715,6 @@ Save	Guardar
 Pick a car first.	Elige primero un coche.
 "{0}" is not in this game's list of cars.	"{0}" no está en la lista de coches de este juego.
 "{0}" is not a number, x1.5 or +20.	"{0}" no es un número, x1.5 ni +20.
-Fill in at least one of weight, power and torque.	Rellena al menos uno: peso, potencia o par.
 {0} is in the list. Save to keep it.	{0} está en la lista. Guarda para conservarlo.
 Saved. The changes take effect the next time you start the game.	Guardado. Los cambios se aplican la próxima vez que inicies el juego.
 Saved with no cars. Start the game once and the list of cars shows here.	Guardado sin coches. Inicia el juego una vez y la lista de coches aparecerá aquí.
@@ -949,3 +947,9 @@ Shuffle the music	Música en orden aleatorio
 Open the music folder	Abrir la carpeta de música
 Photos folder	Carpeta de fotos
 Photo Mode's export saves a file here. Empty: the folder named photos beside the game.	La exportación del modo Foto guarda aquí un archivo. Vacío: la carpeta llamada photos junto al juego.
+Change a car's numbers. A number sets the value, x1.5 multiplies it, +20 or -20 adds to it, and an empty box keeps the game's value. Weight is in kg, power in PS (1 PS is 0.986 hp), torque in kgfm, the rev limit in rpm, drag as the Cd figure (for example 0.30), front weight as the share of the weight on the front wheels, and the price in credits. The changes take effect the next time you start the game. While this is on, your name ends in -mod in LAN play and online parties.	Cambia los valores de un coche. Un número fija el valor, x1.5 lo multiplica, +20 o -20 le suma o resta, y una casilla vacía deja el valor del juego. El peso va en kg, la potencia en PS (1 PS son 0,986 hp), el par en kgfm, el límite de revoluciones en rpm, la resistencia como la cifra de Cd (por ejemplo 0.30), el peso delantero como la parte del peso sobre las ruedas delanteras y el precio en créditos. Los cambios se aplican la próxima vez que inicies el juego. Mientras esté activado, tu nombre termina en -mod en el juego en LAN y en las partidas en línea.
+Rev limit (rpm)	Régimen máximo (rpm)
+Drag (Cd)	Resistencia (Cd)
+Front weight (%)	Peso delantero (%)
+Price (Cr.)	Precio (Cr.)
+Fill in at least one box.	Rellena al menos una casilla.

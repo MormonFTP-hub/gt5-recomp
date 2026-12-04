@@ -7,12 +7,18 @@
 // The keys are the game's car labels (its GENERIC_CAR table's; mods\car_labels.txt lists them once the database has
 // been read; a mod that is on with an empty "cars" part is enough for that). A value that is a number sets the field, "x1.5" multiplies it, "+20" / "-20" adds. Named fields:
 //   weight  kg       CHASSIS (68-byte rows): +6, and +12 (a second copy; 0 in some cars, then left so)
-//   power   PS       ENGINE (116-byte rows): +28 the figure; the torque curve scales with it: n points (byte +87,
-//                    at most 16; byte +86 is 0xFA) of u16 kgfm x 100 from +34, at rpm / 100 in the bytes from +88
-//                    (power = torque x rpm / 716.2, which is what +28 holds)
-//   torque  kgfm     ENGINE: +30 (x 100) the figure; scales the same curve
+//   power   PS       ENGINE (116-byte rows): +28 the figure the game shows; the torque curve scales with it, and
+//                    the curve is what drives: 24 points of u16 kgfm x 100 from +34 (byte +87 says how many are
+//                    used), at rpm / 100 in the bytes from +88 (power = torque x rpm / 716.2, which is what +28
+//                    holds). Some race cars have 0 at +28: their figure is taken from the curve and +28 stays 0.
+//   torque  kgfm     ENGINE: +30 (x 100) the figure; scales the same curve (0 in some race cars, as above)
+//   rev_limit  rpm   ENGINE: +84 (/ 100), kept at or under +85 (the curve's last rpm); +112 (a second rpm, most
+//                    likely the shift point, the same as +84 in most cars) follows it down, and up where it was equal
+//   drag    Cd       CHASSIS: +44 (x 100), "0.30"; kept in 0.01..2.55
+//   front_weight  %  CHASSIS: +34, the share of the weight on the front wheels; kept in 20..80
+//   price   credits  GENERIC_CAR (47-byte rows): +8 u32, the dealer's price
 // (worked out from the game's own rows, GT5_CARSTATS_LOG, against its spec sheets: Fiat 500 F '68 = 520 kg, 18 PS,
-// 3.10 kgfm). Any other column can be named raw: "<table>+<byte offset>:<u8|s8|u16|s16|u32|s32|f32>", the table by
+// 3.10 kgfm; the newer four from the game's code that reads the rows). Any other column can be named raw: "<table>+<byte offset>:<u8|s8|u16|s16|u32|s32|f32>", the table by
 // its name (CHASSIS) or its labels' prefix (ch), the offset in the row as the game decodes it.
 // A mod is on as gt5_modjson.h says (GT5_MOD_<NAME>, else its "default"); the launcher marks a player with one on
 // in online parties, and in LAN play the name ends in "-mod" (tag_name).
@@ -75,12 +81,16 @@ const char* type_name(Type t)
 }
 int type_size(Type t) { return t <= S8 ? 1 : t <= S16 ? 2 : 4; }
 
-enum Kind : uint8_t { Raw, Weight, Power, Torque };
+enum Kind : uint8_t { Raw, Weight, Power, Torque, RevLimit, Drag, FrontWeight, Price };
 struct Named { const char* name; Kind kind; const char* table; uint32_t len; };   // len: the row layout it knows
 const Named kNamed[] = {
     {"weight", Weight, "CHASSIS", 68},
     {"power", Power, "ENGINE", 116},
     {"torque", Torque, "ENGINE", 116},
+    {"rev_limit", RevLimit, "ENGINE", 116},
+    {"drag", Drag, "CHASSIS", 68},
+    {"front_weight", FrontWeight, "CHASSIS", 68},
+    {"price", Price, "GENERIC_CAR", 47},
 };
 
 struct Change {
@@ -388,19 +398,39 @@ double apply_op(const Change& c, double was) { return c.op == '*' ? was * c.v : 
 std::mutex g_wm;
 std::map<std::tuple<const Change*, uint32_t, uint32_t>, std::pair<double, double>> g_wrote;   // -> (was, now)
 
-// One column: the change applied once to this copy. Returns the value now there.
-double one(const Change& c, uint32_t out, uint32_t off, Type t, double* was_out)
+// One column: now_of(what is there) written once to this copy. Returns the value now there.
+template <class F>
+double one_as(const Change& c, uint32_t out, uint32_t off, Type t, F now_of, double* was_out)
 {
     const uint32_t a = out + off;
     const double cur = get(a, t);
     std::lock_guard<std::mutex> lk(g_wm);
     auto& w = g_wrote[{&c, out, off}];
     if (w.first != w.second && cur == w.second) { *was_out = w.first; return cur; }   // already written
-    const double now = apply_op(c, cur);
-    put(a, t, now);
+    put(a, t, now_of(cur));
     w = {cur, get(a, t)};
     *was_out = cur;
     return w.second;
+}
+
+// One column: the change applied once to this copy.
+double one(const Change& c, uint32_t out, uint32_t off, Type t, double* was_out)
+{
+    return one_as(c, out, off, t, [&](double cur) { return apply_op(c, cur); }, was_out);
+}
+
+// The engine's figure from its torque curve: the most torque (kgfm), or the most torque x rpm / 716.2 (PS).
+double curve_figure(uint32_t out, bool power)
+{
+    uint32_t n = vm_base[out + 87];
+    if (n < 1 || n > 24) n = 24;
+    double best = 0;
+    for (uint32_t i = 0; i < n; i++) {
+        const double t = get(out + 34 + 2 * i, U16) / 100.0;
+        const double v = power ? t * vm_base[out + 88 + i] * 100.0 / 716.2 : t;
+        if (v > best) best = v;
+    }
+    return best;
 }
 
 void apply(const Change& c, uint32_t out, uint32_t len)
@@ -419,10 +449,12 @@ void apply(const Change& c, uint32_t out, uint32_t len)
     }
     case Power:
     case Torque: {
-        if (vm_base[out + 86] != 0xFA || vm_base[out + 87] > 16) return;   // not the layout this knows
+        // The game drives by the curve alone (it copies all 24 points and their rpm bytes); +28 and +30 are what it
+        // shows. A figure that is 0 (some race cars) is taken from the curve instead, and stays 0.
         const uint32_t anchor = c.kind == Power ? 28 : 30;
         const double scale = c.kind == Power ? 1.0 : 100.0;
-        const double cur = get(out + anchor, U16) / scale;
+        const bool shown = get(out + anchor, U16) != 0;
+        const double cur = shown ? get(out + anchor, U16) / scale : curve_figure(out, c.kind == Power);
         if (cur <= 0) return;
         std::lock_guard<std::mutex> lk(g_wm);
         auto& w = g_wrote[{&c, out, anchor}];
@@ -430,20 +462,54 @@ void apply(const Change& c, uint32_t out, uint32_t len)
         double target = apply_op(c, cur);
         if (target < 0) target = 0;
         const double f = target / cur;
-        const uint32_t n = vm_base[out + 87];
-        for (uint32_t i = 0; i < n; i++) put(out + 34 + 2 * i, U16, get(out + 34 + 2 * i, U16) * f);
+        for (uint32_t i = 0; i < 24; i++) put(out + 34 + 2 * i, U16, get(out + 34 + 2 * i, U16) * f);
         if (c.kind == Power) {
             put(out + 30, U16, get(out + 30, U16) * f);
-            put(out + 28, U16, target);
+            if (shown) put(out + 28, U16, target);
         } else {
             put(out + 28, U16, get(out + 28, U16) * f);
-            put(out + 30, U16, target * 100.0);
+            if (shown) put(out + 30, U16, target * 100.0);
         }
         was = cur;
-        now = get(out + anchor, U16) / scale;
+        now = shown ? get(out + anchor, U16) / scale : curve_figure(out, c.kind == Power);
         w = {was, now};
         break;
     }
+    case RevLimit: {
+        // +84 the limiter, +85 the curve's last rpm (the game's top rpm is the larger of +85 and +84 + 200 rpm: past
+        // +85 there is no curve), +112 a second rpm that is never above +84 in the game's own cars but one.
+        const double top = get(out + 85, U8), lim0 = get(out + 84, U8);
+        now = one_as(c, out, 84, U8, [&](double cur) {
+            double v = floor(apply_op(c, cur * 100.0) / 100.0 + 0.5);
+            if (top > 0 && v > top) v = top;
+            return v < 10 ? 10 : v;
+        }, &was);
+        const double lim = now;
+        double w2;
+        one_as(c, out, 112, U8, [&](double cur) { return cur >= lim0 || cur > lim ? lim : cur; }, &w2);
+        was *= 100.0;
+        now *= 100.0;
+        break;
+    }
+    case Drag:
+        now = one_as(c, out, 44, U8, [&](double cur) {
+            const double v = floor(apply_op(c, cur / 100.0) * 100.0 + 0.5);
+            return v < 1 ? 1 : v;
+        }, &was) / 100.0;
+        was /= 100.0;
+        break;
+    case FrontWeight:
+        now = one_as(c, out, 34, U8, [&](double cur) {
+            const double v = apply_op(c, cur);
+            return v < 20 ? 20 : v > 80 ? 80 : v;
+        }, &was);
+        break;
+    case Price:
+        now = one_as(c, out, 8, U32, [&](double cur) {
+            const double v = apply_op(c, cur);
+            return v < 0 ? 0 : v > 999999999.0 ? 999999999.0 : v;
+        }, &was);
+        break;
     }
     static std::mutex tm;
     static std::unordered_map<const Change*, bool> told;   // once per change

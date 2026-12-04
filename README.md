@@ -86,8 +86,8 @@ window, then **Play**.
 - **Mods:** the mods in `GT5\mods` with their settings ([install one from a zip, or share yours](#sharing-mods)),
   [save backups](#save-backups), [RPCS3's community patches](#rpcs3-patches), the
   [Master Mod](#game-mods) and other mods for the game's files (with the Master Mod's Debug Cam add-on as a
-  tick), texture packs, **Car stats** (a car's weight, power and torque; [MODDING.md](MODDING.md) has the
-  details), and [Course Maker tracks](#course-maker-tracks) to export and import.
+  tick), texture packs, **Car stats** (a car's weight, power, torque, rev limit, drag, weight split and
+  price; [MODDING.md](MODDING.md) has the details), and [Course Maker tracks](#course-maker-tracks) to export and import.
 - **LAN play:** [racing other PCs on your network](#lan-play).
 - **Updates:** your version, the newest one and what changed. **Update now** installs it.
 - **Help:** **Save logs for a report** (one `.zip` on the desktop, with your Windows user name, PC name and

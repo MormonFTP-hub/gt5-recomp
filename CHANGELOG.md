@@ -9,6 +9,16 @@ release on the tested rig in [STATUS.md](STATUS.md) unless a day says otherwise.
 
 ## 4 Dec 2026
 
+🏷️ Released as **v0.1.174**
+
+🏎️ **Car stats: rev limit, drag, weight split and price, and power on every car**
+- The **Car stats** window (launcher > **Mods**) has four more boxes: **Rev limit (rpm)**, **Drag (Cd)**, **Front weight (%)** (the share of the weight on the front wheels) and **Price (Cr.)**. In a mod's `"cars"` part they are `rev_limit`, `drag`, `front_weight` and `price`. Like weight, power and torque they act on every copy of the car, yours and the computer's, and are gone when the mod is off.
+- Fixed: `power` and `torque` did nothing on 119 cars: the ones whose engine has a longer torque curve than the code allowed for (458 Italia, 430 Scuderia, 599, 787B, the later NSXs, 370Z and more) and seven old cars (2CV, Kübelwagen, Schwimmwagen, Samba Bus and others), and on the race cars that show no power or torque figure (the F2007, several LM and touring cars). Every car takes them now; where the game shows no figure, the number is worked out from the torque curve.
+- The rev limit can't go above where the car's torque curve ends, the front weight stays between 20 and 80, and the log says what each change became (`logs\play.err`, `[carstats] ...`).
+- The window now keeps what else a car has in the mod.json (columns written by hand) when it saves. Before, saving dropped them.
+- MODDING.md lists more columns found in the game's code (gear ratios, final drive, 4WD split, downforce, brakes, centre of gravity), with a warning for the ones the game copies into your save.
+- Checked here: the real code on its own, outside the game, against the 1.00 game's car database: 21 rows of 7 cars, every byte compared with the same arithmetic done separately, also when the game hands the same row out again; the window drawn and saved off screen. Not tried: a changed car in the game. Whether the limiter, the drag and the weight split drive as the numbers say, and whether the dealer shows the new price, is for players to say. The four new fields were read from the 1.00 game's code, and the 2.11 code reads the same places; a game whose database has another row layout is left as it is.
+
 🏷️ Released as **v0.1.173**
 
 🎵 **Your own music, and Photo Mode's export**

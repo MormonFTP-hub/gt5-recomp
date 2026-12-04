@@ -180,8 +180,9 @@ adds code of its own (most long ones), points a branch somewhere new, or changes
 convert is left out whole. The patches are their authors' work: keep the generated mods on your PC.
 
 **Car stats.** The launcher's **Mods** page has a **Car stats...** window: pick a car, give it a new
-weight, power or torque, and **Save** (it writes the mod `GT5\mods\car-stats`). By hand, a mod changes a
-car's numbers with a `"cars"` part, by the game's car labels:
+weight, power, torque, rev limit, drag, front weight or price, and **Save** (it writes the mod
+`GT5\mods\car-stats`). By hand, a mod changes a car's numbers with a `"cars"` part, by the game's car
+labels:
 
 ```json
 {
@@ -197,12 +198,42 @@ car's numbers with a `"cars"` part, by the game's car labels:
 - `weight` in kg, `power` in PS (the metric horsepower the game keeps; 1 PS is 0.986 hp) and `torque`
   in kgfm. A number sets the value, `"x1.5"` multiplies it, `"+20"` or `"-20"` adds to it. Power and
   torque scale the engine's whole torque curve, so the car really is faster, and its spec sheet shows
-  the new figures.
+  the new figures. Race cars that show no figure take them too: the number is then worked out from the
+  curve.
+- `rev_limit` in rpm (it can't go above where the car's torque curve ends), `drag` as the Cd figure
+  (`0.30`), `front_weight` as the share of the weight on the front wheels in percent (kept between 20
+  and 80), and `price` in credits (the dealer's price).
+- All of the above are read from the database each time the game sets a car up, so they act on every
+  copy of the car, yours and the computer's, and are gone when the mod is off.
 - The car labels: after a start with a car-stats mod on, `GT5\mods\car_labels.txt` lists every car
   label of your game (`_500_f_68` is the Fiat 500 F '68).
 - Any other column, by table and byte offset in the row: `"CHASSIS+22:u16": 1400` (the tables of the
   game's car database, such as CHASSIS and ENGINE; types u8, s8, u16, s16, u32, s32, f32). With
-  `set "GT5_CARSTATS_LOG=1"` the log lists every row the game reads, to work columns out.
+  `set "GT5_CARSTATS_LOG=1"` the log lists every row the game reads, to work columns out. The key can
+  also be a row's whole label instead of a car's, for the rows of upgrade parts (`ge_s2000_99_d` is
+  that car's fully customizable gearbox).
+- Columns found in the game's code that have no name of their own yet (values are whole numbers,
+  big-endian; from the 1.00 game, and the 2.11 code reads the same places):
+
+  | Column | What it is |
+  |---|---|
+  | `CHASSIS+36:u8` | Height of the centre of gravity. The unit isn't known: multiply it (`"x0.9"`). |
+  | `BRAKE+3:u8`, `BRAKE+4:u8` | Front and rear brake strength. The unit isn't known: multiply. |
+  | `GEAR+0:u16` to `GEAR+14:u16` | Gear ratios, 1st to 8th, times 1000 (`3827` is 3.827). Only cars where `GEAR+37:u8` is 0: the others (about 220 race cars) have no ratios, the game works them out from a top speed. Keep the number of gears and their falling order. |
+  | `GEAR+22:u16` | Reverse gear, times 1000. |
+  | `GEAR+28:u16` | Final drive, times 1000. Set `GEAR+24:u16` (the lowest the setup screen allows) and `GEAR+26:u16` (the highest) with it: the game pulls +28 back into that range, and in most cars all three are the same. |
+  | `DRIVETRAIN+20:u8` | 4WD cars: the share of the torque that goes to the front, in percent, kept by the game between `+18` and `+19`. Not the Skyline GT-Rs, where the number means something else. |
+  | `CHASSIS+47:u8`, `CHASSIS+50:u8` | Front and rear downforce (0 on most road cars), kept between `+45`/`+46` and `+48`/`+49`. |
+
+  The GEAR, DRIVETRAIN and downforce columns are a car's **settings**: the game copies them into the
+  car when the car is made (bought, or put on the track in Arcade) or the part is fitted, and the car
+  keeps them in your save. So a car already in your garage doesn't change, and a car bought with the
+  mod on keeps the numbers after the mod is off. Back the save up first (launcher > Mods). This comes
+  from reading the game's code; it has not been tried in the game.
+- Leave these alone: columns that hold the ID of another row (a wrong one gives the car garbage), the
+  drivetrain type, the number of gears, the length of the torque curve, the wheelbase and track widths
+  (the 3D model's wheels stay where they are), and the tables many cars share (tyre compounds,
+  steering), where one change hits every car.
 - The game's files don't change and nothing is built: the numbers change as the game reads them, from
   the next start, and with the mod off the car is as it always was (`logs\play.err`: `[carstats] ...`).
 - In LAN play and online parties, a player with a car-stats mod on has `-mod` at the end of their name.
@@ -262,7 +293,7 @@ port yet. Each line says where such a mod would start. If you start on one, say 
 | More colour looks (film grain, a vignette, a LUT file), and the same for Vulkan and with frame generation | `GT5\src\menu\gt5_look_dx12.cpp`: one pixel shader over the finished picture, with a stand-alone test idea in its `model()`. |
 | Replay to video file | The port side: write the frames it presents and the sound it plays while a replay runs. The game's own export asks the PS3's recorder (cellRec), which `libs/misc/cellRec_hle.c` in the runtime answers with a failure today. |
 | Photo Mode pictures above 1080p | The Photo Mode render target's size, with the render-resolution setting as the example. |
-| More car numbers in the Car stats window (tyres, gears, drivetrain, an engine from another car) | `"cars"` already takes any column by table and offset; the columns have to be worked out (`GT5_CARSTATS_LOG=1`). |
+| More car numbers in the Car stats window (gears and final drive with the save handled properly, tyre grip, an engine from another car) | `"cars"` already takes any column by table and offset, and the table above lists the ones found so far. Tyre grip is per tyre compound, not per car, so it needs a part of its own; the rest has to be worked out (`GT5_CARSTATS_LOG=1`). |
 | A garage and save editor (credits, cars, paint) | The save's files (`README.md`: Save backups lists where they are); `scripts\course_tracks.py` shows how they are read. |
 | Random prize cars and randomized careers | The same databases as the career changes. |
 | New HD texture packs, and a pack maker that upscales a whole dump | Section 2. |
