@@ -56,3 +56,12 @@
 # Europe 2.11 (BCES00569 with update 2.11; pinned on the installer-test lift, not yet run here):
 00494BAC hook:specdb_row_id f239615ce589571e9656a7bac0d38d352c6e1ff4
 00494A4C hook:specdb_row_index d0964df012f28e33dc0b508310473c1579c24db1
+
+# Mod files (src/gt5_modfiles.cpp): the file layer's load (kind wrap:<name>: gt5_pre_<name> is asked first, and when
+# it answers non-zero it has done the work and the lifted function does not run) and its stat (a hook, as above).
+# Europe 1.00:
+00BB6A90 wrap:modfile_load 8b40a72ea1e0a53a0e691bb172576e83618ae073
+00BB6708 hook:modfile_stat 8355753eba6c4d593eca0641eeb7a79c60489492
+# Europe 2.11 (pinned on the installer-test lift, not yet run here):
+00A6D85C wrap:modfile_load 8fc617b1e78c66c2e9c548b04079c064b641e990
+00A6D52C hook:modfile_stat 645a5500afa02b17ffa416a3c628e86af47ce5d2

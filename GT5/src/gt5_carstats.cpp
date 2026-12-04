@@ -61,6 +61,7 @@ extern "C" void ps3_on_loaded(void (*fn)(void));
 #ifdef _WIN32
 extern "C" int gt5_volread_specdb(void (*got)(const char*, const unsigned char*, unsigned), unsigned wait_ms);
 #endif
+extern "C" int gt5_modfiles_count(void);   // gt5_modfiles.cpp: how many mod files replace the game's own
 
 namespace {
 
@@ -623,7 +624,8 @@ void tag_name()
 #else
     setenv("PS3_USER_NAME", name.c_str(), 1);
 #endif
-    fprintf(stderr, "[carstats] LAN play with changed car stats: your name shows as \"%s\"\n", name.c_str());
+    fprintf(stderr, "[mods] LAN play with mods that change the cars or the game's files: your name shows as \"%s\"\n",
+            name.c_str());
 }
 
 void carstats_loaded()
@@ -633,7 +635,7 @@ void carstats_loaded()
     const char* l = getenv("GT5_CARSTATS_LOG");
     g_log = l && atoi(l) != 0;
     read_mods();
-    if (g_any) tag_name();
+    if (g_any || gt5_modfiles_count() > 0) tag_name();   // gt5_modfiles.cpp: a mod's files replace the game's own
 }
 
 const int s_registered = (ps3_on_loaded(carstats_loaded), 0);

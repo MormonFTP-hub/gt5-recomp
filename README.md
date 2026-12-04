@@ -87,7 +87,8 @@ window, then **Play**.
   [save backups](#save-backups), [RPCS3's community patches](#rpcs3-patches), the
   [Master Mod](#game-mods) and other mods for the game's files (with the Master Mod's Debug Cam add-on as a
   tick), texture packs, **Car stats** (a car's weight, power, torque, rev limit, drag, weight split and
-  price; [MODDING.md](MODDING.md) has the details), and [Course Maker tracks](#course-maker-tracks) to export and import.
+  price; [MODDING.md](MODDING.md) has the details), mods that bring their own copy of a file of the game
+  (a `files` folder in the mod; [MODDING.md](MODDING.md#3-game-code-mods-gt5mods)), and [Course Maker tracks](#course-maker-tracks) to export and import.
 - **LAN play:** [racing other PCs on your network](#lan-play).
 - **Updates:** your version, the newest one and what changed. **Update now** installs it.
 - **Help:** **Save logs for a report** (one `.zip` on the desktop, with your Windows user name, PC name and
@@ -918,6 +919,8 @@ says how to make one) travels as a zip with its `mod.json` in it.
   is refused with the reason.
 - **Share...** beside a mod saves it as a zip for someone else to install. The mod the **Car stats** window
   writes gets the zip's name as its own. RPCS3 patches aren't shared this way: anyone can add the same patch.
+- A mod with a `files` folder (its own copies of files of the game) is not carried in a zip: its folder
+  is copied into `GT5\mods` by hand (**Open the mods folder**).
 - Under a mod's name the page says when it **can't work as it is**: made for another version of the game,
   not built into the game yet (press **Build the game again**), or changing the same place as another mod.
 
@@ -1059,6 +1062,8 @@ the launcher.
 | `PS3_TEX_DUMP=1` | Dump every texture to `GT5\textures\dump` for texture packs (DirectX 12). See [MODDING.md](MODDING.md#2-textures-and-hd-texture-packs). |
 | `PS3_TEX_REPLACE=0` | Ignore `GT5\textures\replace` (HD texture packs). |
 | `GT5_MOD_<NAME>=1` | Turn on a game-code mod from `GT5\mods` ([MODDING.md](MODDING.md)). |
+| `GT5_MODS_DUMP=1` | For mod makers: write every file the game loads whole to `GT5\mods_dump`, unpacked, to start a `files` mod from ([MODDING.md](MODDING.md#3-game-code-mods-gt5mods)). |
+| `GT5_MODS_LOG=1` | List each mod file in `play.err` as the game takes it. |
 | `PS3_THREAD_STATS=0` | No `[threads]` line in `play.err` (by default every 5 s: how busy each kind of thread is; a number sets the period). |
 | `GCM_DRAIN_STAT=1` | Timing lines every 5 s in `play.err`. |
 | `PS3_HANG_S=8` | Seconds without a new picture before a `[HANG]` report (`0` = none). |

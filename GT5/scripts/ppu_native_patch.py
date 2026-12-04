@@ -8,6 +8,12 @@
 GT5/src/native/ppu_natives.txt lists the functions, one a line:
 
     <ADDR8> leaf <sha1>
+    <ADDR8> hook:<name> <sha1>
+    <ADDR8> wrap:<name> <sha1>
+
+`hook:<name>`: the lifted function runs as it is, then gt5_hook_<name>(ctx, r3, r4, r5, r6) (src/gt5_*.cpp) sees
+its arguments as they were on entry and its result. `wrap:<name>`: the same, and gt5_pre_<name>(ctx) is asked
+first: when it answers non-zero it has done the function's work and the lifted function and the hook do not run.
 
 `leaf`: the native form is made from this lift's own text of the function by src/native/gen_ppu_leaf.py
 (its registers held in C locals; see there). <sha1> is the SHA-1 of the lifted function's text (its
@@ -46,9 +52,9 @@ def read_list(listing):
         f = line.split("#", 1)[0].split()
         if not f:
             continue
-        if len(f) != 3 or not (f[1] == "leaf" or re.fullmatch(r"hook:[a-z0-9_]+", f[1])) \
+        if len(f) != 3 or not (f[1] == "leaf" or re.fullmatch(r"(hook|wrap):[a-z0-9_]+", f[1])) \
                 or not re.fullmatch(r"[0-9A-Fa-f]{1,8}", f[0]) or not re.fullmatch(r"[0-9a-f]{40}", f[2]):
-            sys.exit(f"[ppu-native] {listing}:{n}: not `<ADDR8> leaf|hook:<name> <sha1>`: {line.strip()}")
+            sys.exit(f"[ppu-native] {listing}:{n}: not `<ADDR8> leaf|hook:<name>|wrap:<name> <sha1>`: {line.strip()}")
         out.append((f[0].upper().rjust(8, "0"), f[1], f[2]))
     return out
 
@@ -67,16 +73,24 @@ def patch(src, dst, listing):
         if gen.fn_sha1(ftext) != sha:
             kept.append(f"{addr} (its lifted text is not the one the native was proven on)")
             continue
-        if kind.startswith("hook:"):
+        if kind.startswith("hook:") or kind.startswith("wrap:"):
             # A hook: the lifted function runs as it is, then gt5_hook_<name> (src/gt5_*.cpp) sees its arguments
             # (r3-r6 as they were on entry) and its result (ctx->gpr[3]). Every caller still calls the old name.
+            # wrap: gt5_pre_<name> is asked first; when it answers non-zero it has done the function's work itself
+            # (the result is in place, the registers a function must keep are as they came) and the lifted function
+            # and the hook do not run.
             hook = "gt5_hook_" + kind[5:]
+            pre = "gt5_pre_" + kind[5:]
             text = text[:span[0]] + ftext.replace(f"void {name}(ppu_context* ctx) {{", f"void {name}_lifted(ppu_context* ctx) {{", 1) \
                 + text[span[1]:]
+            if kind.startswith("wrap:"):
+                tail += [f'extern "C" int {pre}(ppu_context* ctx);']
             tail += [f'extern "C" void {hook}(ppu_context* ctx, uint64_t r3, uint64_t r4, uint64_t r5, uint64_t r6);',
                      f"void {name}(ppu_context* ctx) {{",
-                     "    const uint64_t r3 = ctx->gpr[3], r4 = ctx->gpr[4], r5 = ctx->gpr[5], r6 = ctx->gpr[6];",
-                     f"    {name}_lifted(ctx);",
+                     "    const uint64_t r3 = ctx->gpr[3], r4 = ctx->gpr[4], r5 = ctx->gpr[5], r6 = ctx->gpr[6];"]
+            if kind.startswith("wrap:"):
+                tail += [f"    if ({pre}(ctx)) return;"]
+            tail += [f"    {name}_lifted(ctx);",
                      "    DRAIN_TRAMPOLINE(ctx);",
                      f"    {hook}(ctx, r3, r4, r5, r6);",
                      "}", ""]

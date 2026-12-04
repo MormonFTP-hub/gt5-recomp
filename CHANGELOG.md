@@ -9,6 +9,16 @@ release on the tested rig in [STATUS.md](STATUS.md) unless a day says otherwise.
 
 ## 4 Dec 2026
 
+🏷️ Released as **v0.1.176**
+
+📁 **Mods can bring their own copy of a file of the game**
+- A mod in `GT5\mods` can now have a `files` folder. A file in it, under the path the game knows it by (for example `files\specdb\GT5_JP3009\GENERIC_CAR.dbt`), is handed to the game whenever the game loads the file of that path. With the mod off the game reads its own file again; the game's files on disk never change and nothing is built. This is what career, car-database, text and font mods need.
+- It covers the files the game loads whole: the car database, the game's texts, XML and text lists, fonts, the menus' sound banks, scripts, event and course data. Not yet: car and track models, textures, car sounds, music and movies, which the game streams.
+- For mod makers: `set "GT5_MODS_DUMP=1"` in `GT5\settings.bat` writes every file the game loads this way, unpacked, to `GT5\mods_dump` as you play, so you have the originals to start from. `GT5_MODS_LOG=1` lists each mod file as the game takes it. [MODDING.md](MODDING.md#3-game-code-mods-gt5mods) (section 3, **Files**) has the rules.
+- The launcher's **Mods** page shows such a mod with its tick like any other. **Share...** and **Install a mod (.zip)...** leave a `files` folder out: its folder is copied into `GT5\mods` by hand. In LAN play and online parties a player with such a mod on has `-mod` at the end of their name, as with car stats.
+- Europe 1.00 and 2.11 for now; on another release the game reads its own files.
+- Checked here: hidden starts of the 1.00 game. The dump wrote 96 files, and the 55 car database tables among them are byte for byte the ones read another way. A test mod's car table, a text file two bytes longer and a changed font list were taken by the game, which started as before and loaded other fonts as the changed list said; a packed file, an empty one and one outside the game's volume were left out with a line in the log. Not tried: 2.11 (its two functions are matched by their code only), a changed file in a race or an event, a file the game loads into room it set aside beforehand, Linux.
+
 🏷️ Released as **v0.1.175**
 
 🏎️ **Car stats: one line for every car**

@@ -745,6 +745,8 @@ namespace Gt5Launcher
             { "mods.data", new[] { "Changes the game's data.", "修改游戏数据。" } },
             { "mods.cars", new[] { "Changes car stats. In LAN play and online parties your name ends in -mod, so other players can see it.",
                                    "修改车辆性能数据。在局域网对战和在线派对中，你的名字会以 -mod 结尾，其他玩家都能看到。" } },
+            { "mods.files", new[] { "Replaces files of the game. In LAN play and online parties your name ends in -mod, so other players can see it.",
+                                    "替换游戏的文件。在局域网对战和在线派对中，你的名字会以 -mod 结尾，其他玩家都能看到。" } },
             { "mods.remove", new[] { "Remove", "移除" } },
             // Mods as zip files (scripts\mod_tool.py): install one someone shared, share one of your own, and what a
             // mod's row says when it can't work as it is.
@@ -773,6 +775,8 @@ namespace Gt5Launcher
             { "mods.in.f.badname", new[] { "The mod has no usable name (lowercase letters, digits and dashes).", "该模组没有可用的名称（小写字母、数字和连字符）。" } },
             { "mods.in.f.reserved", new[] { "The mod uses a name the port keeps for itself. Its maker has to rename it.", "该模组使用了移植版自用的名称。需要由作者改名。" } },
             { "mods.in.f.empty", new[] { "The mod changes nothing.", "该模组没有任何修改。" } },
+            { "mods.in.f.files", new[] { "This mod comes with a files folder, which a zip doesn't carry. Copy the mod's folder into the mods folder by hand (Open the mods folder).",
+                                         "该模组带有 files 文件夹，zip 不包含它。请手动把模组文件夹复制到模组文件夹里（点“打开模组文件夹”）。" } },
             { "mods.in.f.mistake", new[] { "The mod has a mistake and wasn't installed: {0}", "该模组有错误，未安装：{0}" } },
             { "mods.in.f.other", new[] { "The mod wasn't installed: {0}", "模组未安装：{0}" } },
             { "mods.share.done", new[] { "Saved {0}. Anyone with this port can install it from their Mods page.", "已保存 {0}。任何使用本移植版的人都可以在模组页面安装它。" } },
@@ -1493,6 +1497,7 @@ namespace Gt5Launcher
         public string Folder = "", Version = "";   // its folder's name in GT5\mods (what mod_tool.py knows it by)
         public bool Code, Data;
         public bool Cars;   // "cars": changes car stats (src/gt5_carstats.cpp); shown to other players in LAN play
+        public bool Files;  // a files folder: replaces files of the game (src/gt5_modfiles.cpp); shown the same way
         public List<ModValue> Values = new List<ModValue>();
     }
 
@@ -6926,13 +6931,13 @@ namespace Gt5Launcher
 
         string PartyPlayer() { string n = S.Get("PS3_USER_NAME").Trim(); return CarTag(n == "" ? "Player" : n); }
 
-        // A mod that changes car stats is on: in LAN play and online parties the name ends in "-mod", the same name
-        // the game shows (src/gt5_carstats.cpp), at most 16 characters.
+        // A mod that changes car stats or replaces files of the game is on: in LAN play and online parties the name
+        // ends in "-mod", the same name the game shows (src/gt5_carstats.cpp), at most 16 characters.
         bool CarStatsOn()
         {
             foreach (var m in LoadMods())
             {
-                if (!m.Cars) continue;
+                if (!m.Cars && !m.Files) continue;
                 string cur = S.Get(m.Switch);
                 if (cur == "" ? m.Default : cur == "1") return true;
             }
@@ -7432,8 +7437,8 @@ namespace Gt5Launcher
             rm.Click += delegate { RemoveMod(mod); };
             p.Controls.Add(rm);
             // Share: the mod as a zip another player installs with Install a mod. Not an RPCS3 patch (its authors' work,
-            // and anyone can add the same patch here).
-            if (mod.Source != "rpcs3")
+            // and anyone can add the same patch here), and not a mod with a files folder (a zip doesn't carry it).
+            if (mod.Source != "rpcs3" && !mod.Files)
             {
                 var sh = new FlatButton(T.Get("mods.share"), Look.Bg, Look.NavHot) { Size = new Size(100, 28), Location = new Point(494, y - 2),
                                                                                     Font = Look.F(9f, FontStyle.Regular), ForeColor = Look.Dim };
@@ -7449,7 +7454,7 @@ namespace Gt5Launcher
                 if (mod.Author != "") what += string.Format(T.Get("mods.author"), mod.Author) + " ";
                 if (mod.Version != "") what += string.Format(T.Get("mods.version"), mod.Version) + " ";
             }
-            y = AddHelp(p, what + T.Get(mod.Cars ? "mods.cars" : mod.Code ? "mods.code" : "mods.data"), y - 6, 22);
+            y = AddHelp(p, what + T.Get(mod.Files ? "mods.files" : mod.Cars ? "mods.cars" : mod.Code ? "mods.code" : "mods.data"), y - 6, 22);
             // What mod_tool.py found about it on this copy of the game, when there is something to say.
             ModState st;
             if (modState.TryGetValue(mod.Folder, out st))
@@ -8033,6 +8038,8 @@ namespace Gt5Launcher
                         }
                         else if (m.Source != "rpcs3") { m.Author = ""; m.Version = ""; }
                         m.Code = ModTools.Has(d, "patches"); m.Data = ModTools.Has(d, "data"); m.Cars = d.ContainsKey("cars");
+                        try { m.Files = Directory.Exists(Path.Combine(dir, "files")) && Directory.GetFiles(Path.Combine(dir, "files"), "*", SearchOption.AllDirectories).Length > 0; }
+                        catch { m.Files = false; }
                         if (m.Source == "rpcs3" && m.Title != "") m.Name = m.Title;
                         m.Values = ModValue.ListFrom(d);
                         list.Add(m);

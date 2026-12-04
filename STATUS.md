@@ -135,7 +135,8 @@ performance matters more than the graphics card.
 
 The last few days; the full history since 1 November is in [CHANGELOG.md](CHANGELOG.md).
 
-- **4 Dec 2026 (latest):** Car stats: the car `*` is every car (for example every price halved with one line).
+- **4 Dec 2026 (latest):** Mods can bring their own copy of a file of the game (a `files` folder in the mod): the car database, events, text, scripts and the like, not yet models, textures or sounds.
+- **4 Dec 2026 (v0.1.175):** Car stats: the car `*` is every car (for example every price halved with one line).
 - **4 Dec 2026 (v0.1.174):** Car stats: rev limit, drag, front weight and price for a car (launcher > Mods > Car stats), and power and torque changes now work on every car (119 cars and the race cars without a shown figure ignored them).
 - **4 Dec 2026 (v0.1.173):** your own music in the game from a folder of files (launcher > Game > Sound), and Photo Mode's export saves a file.
 - **4 Dec 2026 (v0.1.172):** colour looks (Vivid, Warm, Cool, Soft, Black and white, and four numbers of your own), launcher > Display > Colours; DirectX 12.

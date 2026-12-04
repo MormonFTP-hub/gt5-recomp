@@ -224,8 +224,16 @@ def built_in(gt5, name, patches):
     return mine == {(a, n) for a, _, n in patches}
 
 
-def describe(name, m, eb, gt5):
-    """What one mod.json does on this copy of the game."""
+def has_files(folder):
+    """Does the mod's folder hold a files folder with a file in it (src/gt5_modfiles.cpp: they replace the game's)?"""
+    try:
+        return any(p.is_file() for p in (Path(folder) / "files").rglob("*"))
+    except OSError:
+        return False
+
+
+def describe(name, m, eb, gt5, files=False):
+    """What one mod.json does on this copy of the game (files: its folder has a files folder)."""
     s = lambda k: str(m.get(k) or "") if isinstance(m.get(k), (str, int, float)) else ""
     cs, cd, cp = check_code(name, m, eb)
     ds, dd, dr = check_data(m, eb)
@@ -233,17 +241,17 @@ def describe(name, m, eb, gt5):
     r = {"name": name, "title": s("title"), "author": s("author"), "version": s("version"), "url": s("url"),
          "description": s("description"), "source": s("source"), "default": m.get("default") is True,
          "switch": "GT5_MOD_" + name.replace("-", "_").upper(),
-         "code": cs != "none", "data": ds != "none", "cars": ks != "none",
+         "code": cs != "none", "data": ds != "none", "cars": ks != "none", "files": bool(files),
          "mistake": "", "why": "", "built": None, "clashes": [], "_code": cp, "_data": dr}
     for state, detail in ((cs, cd), (ds, dd), (ks, kd)):
         if state == "error":
             r["mistake"] = detail
             break
-    if not (r["code"] or r["data"] or r["cars"]):
-        r["fits"], r["why"] = False, "it changes nothing: it has no \"patches\", \"data\" or \"cars\" part"
+    if not (r["code"] or r["data"] or r["cars"] or r["files"]):
+        r["fits"], r["why"] = False, "it changes nothing: it has no \"patches\", \"data\" or \"cars\" part and no files folder"
     elif r["mistake"]:
         r["fits"] = False
-    elif "ok" in (cs, ds, ks):
+    elif "ok" in (cs, ds, ks) or r["files"]:
         r["fits"] = True
     elif "unknown" in (cs, ds):
         r["fits"] = None
@@ -282,10 +290,10 @@ def status(gt5):
         except (OSError, ValueError) as e:
             mods.append({"name": folder, "folder": folder, "title": "", "author": "", "version": "", "url": "",
                          "description": "", "source": "", "default": False, "switch": "", "code": False, "data": False,
-                         "cars": False, "fits": False, "why": "", "built": None, "clashes": [], "_code": [], "_data": [],
+                         "cars": False, "files": False, "fits": False, "why": "", "built": None, "clashes": [], "_code": [], "_data": [],
                          "mistake": f"mod.json can't be read ({e})"})
             continue
-        r = describe(str(m.get("name") or folder), m, eb, gt5)
+        r = describe(str(m.get("name") or folder), m, eb, gt5, has_files(mj.parent))
         r["folder"] = folder
         mods.append(r)
     find_clashes([m for m in mods if m["fits"]])
@@ -376,6 +384,10 @@ def check_package(src, gt5, rename=None):
         raise Refused("badname", "Its mod.json needs a \"name\" of lowercase letters, digits and dashes (48 at most)")
     if name in RESERVED:
         raise Refused("reserved", f"The name {name} is one the port uses itself: the mod needs another \"name\"")
+    # A files folder (changed copies of the game's files) is not carried in a zip or installed from here.
+    if any(x == "files" or "/files/" in "/" + x.replace("\\", "/") for x in left):
+        raise Refused("files", "This mod comes with a files folder, which a zip doesn't carry: "
+                               "copy the mod's folder into GT5\\mods by hand")
     r = describe(name, m, load_eboot(gt5), gt5)
     if not (r["code"] or r["data"] or r["cars"]):
         raise Refused("empty", "This mod changes nothing: its mod.json has no \"patches\", \"data\" or \"cars\" part")
@@ -444,7 +456,8 @@ def export(folder, out, gt5, rename=None):
 
 
 def words(r):
-    kinds = [k for k, on in (("the game's code", r["code"]), ("the game's data", r["data"]), ("car stats", r["cars"])) if on]
+    kinds = [k for k, on in (("the game's code", r["code"]), ("the game's data", r["data"]), ("car stats", r["cars"]),
+                             ("files of the game", r.get("files"))) if on]
     line = f"{r['name']}: changes " + (" and ".join(kinds) if kinds else "nothing")
     if r["mistake"]:
         line += f"\n    MISTAKE: {r['mistake']} (the game can't be built while this mod is here)"
