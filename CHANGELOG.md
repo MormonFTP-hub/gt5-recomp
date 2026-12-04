@@ -9,6 +9,11 @@ release on the tested rig in [STATUS.md](STATUS.md) unless a day says otherwise.
 
 ## 4 Dec 2026
 
+🏷️ Released as **v0.1.164**
+
+🌐 **Online parties: a new party key after a kick**
+- When the host kicks a player, the party gets a new key, so the removed player's game can't keep sending to the others. It only happens when everyone left in the party has this version; a party with an older version keeps its key as before. Nobody notices the change: the switch takes well under a second.
+
 🏷️ Released as **v0.1.163**
 
 🏁 **Real circuits: what a full lap showed**

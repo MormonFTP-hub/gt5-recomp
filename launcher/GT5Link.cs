@@ -8,6 +8,14 @@
 // TCP connections travel as reliable streams over the same socket. Frames are signed and encrypted with the
 // party's key, which the lobby gives to members only.
 //
+// A new key after a kick: this link says in its check-ins that it takes a new party key ("rekey": 1). When the host
+// takes a member out and every remaining member's link said so, the lobby makes a new key and lists the old one as
+// key_prev for about 30 s. Meanwhile frames under either key are taken (pass-through ones too); pings go under both
+// to a member not yet heard under the new key, and everything else under the old one until it is. A frame from a
+// member that matches neither key makes this link check in at once (that member may have the new key already).
+// Released links (v0.1.160-0.1.162) read the key only when they join or resume: a party with one of them in it keeps
+// its key, and they never see a frame under another key.
+//
 // Disconnects: every peer is pinged 4 times a second. When a path goes quiet the link punches again on both known
 // addresses, asks STUN for its own public address again (posted to the lobby at once when it changes) and meanwhile
 // sends through another member that still reaches both. When no member can (two players whose routers can't be
@@ -37,7 +45,8 @@
 // The host kicks a member by writing its slot number to the kick file (default: the session file's name with
 // .kick); the answer shows in the status as "kick" {n, slot, name, ok, error}. The lobby relay's "reason" when it
 // is refused: flood (paused 10 minutes for this player), party / address (that share is used up for the UTC day),
-// day (everyone's limit), busy (no reason given), member, windows.
+// day (everyone's limit), busy (no reason given), member, windows. The status's "key" {changes, old_ms}: how often
+// the party key changed since this link started, and how long the old one is still taken (0: not at all).
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -209,6 +218,8 @@ namespace GT5Link
         public bool Lobby, OnRelay;   // we send through the lobby relay / the lobby says this peer is on it
         public long LastLobbyRecv = -100000, LastLobbyPing, DownSince = Util.Ms, LastUp = Util.Ms;
         public string Route = "none", Error = "";
+        // After a key change: this member may still have only the old key (not heard under the new one yet).
+        public bool OldKey;
         public bool Direct(long now) { return Active != null && now - LastRecv < 1500; }
         public bool Accept(ulong seq)
         {
@@ -253,6 +264,8 @@ namespace GT5Link
         readonly ManualResetEvent done = new ManualResetEvent(false);
         Socket tun;
         Crypt crypt;
+        // The party key (hex, to see a change) and, for a while after a change, the old one (accepted until prevUntil).
+        string keyHex; Crypt cryptPrev; string keyPrevHex; long prevUntil; int keyChanges; long lastBadKey = -100000, lastBadKeyLog = -100000;
         int slot; string code, token, partyName = "";
         IPAddress self;
         IPEndPoint publicEp, localEp;
@@ -384,14 +397,15 @@ namespace GT5Link
                 {
                     var b = new Dictionary<string, object> { { "name", o.Host }, { "host", o.Name }, { "game", o.Game }, { "region", o.Region },
                                                              { "slots", o.Slots }, { "password", o.Password }, { "note", o.Note },
-                                                             { "visibility", o.Private ? "private" : "public" }, { "show_name", !o.HideName } };
+                                                             { "visibility", o.Private ? "private" : "public" }, { "show_name", !o.HideName },
+                                                             { "rekey", 1 } };
                     AddEndpoints(b);
                     r = Http.Post(o.Lobby + "/api/host", b, out status);
                 }
                 else
                 {
                     var b = new Dictionary<string, object> { { "code", o.Join }, { "name", o.Name }, { "game", o.Game }, { "password", o.Password },
-                                                             { "show_name", !o.HideName } };
+                                                             { "show_name", !o.HideName }, { "rekey", 1 } };
                     AddEndpoints(b);
                     r = Http.Post(o.Lobby + "/api/join", b, out status);
                 }
@@ -417,10 +431,9 @@ namespace GT5Link
                 if (r.ContainsKey("token")) token = (string)r["token"];
                 slot = Convert.ToInt32(r["slot"]);
                 self = VAddr(slot);
-                byte[] key = Util.Hex(r.ContainsKey("key") ? r["key"] as string : null);
-                if (key == null || key.Length != 32) { Util.Log("the lobby gave no party key"); Ended("refused", "The party list answered without a party key."); exitCode = 2; return false; }
-                crypt = new Crypt(key);
-                Apply(r);
+                byte[] key = KeyOf(r, "key");
+                if (key == null) { Util.Log("the lobby gave no party key"); Ended("refused", "The party list answered without a party key."); exitCode = 2; return false; }
+                Apply(r);   // takes the key (and the old one, if the key changed a moment ago)
             }
             var js2 = new JavaScriptSerializer();
             File.WriteAllText(o.Session, js2.Serialize(new Dictionary<string, object> { { "lobby", o.Lobby }, { "code", code }, { "token", token }, { "slot", slot },
@@ -439,7 +452,7 @@ namespace GT5Link
         }
         Dictionary<string, object> BeatBody()
         {
-            var b = new Dictionary<string, object> { { "code", code }, { "token", token }, { "show_name", !o.HideName } };
+            var b = new Dictionary<string, object> { { "code", code }, { "token", token }, { "show_name", !o.HideName }, { "rekey", 1 } };
             AddEndpoints(b);
             lock (L)
             {
@@ -451,9 +464,63 @@ namespace GT5Link
             return b;
         }
 
+        // A 32-byte key in hex from a lobby answer, or null.
+        static byte[] KeyOf(Dictionary<string, object> r, string name)
+        {
+            try
+            {
+                byte[] k = Util.Hex(r != null && r.ContainsKey(name) ? r[name] as string : null);
+                return k != null && k.Length == 32 ? k : null;
+            }
+            catch (FormatException) { return null; }
+        }
+        bool PrevKeyOn(long now) { return cryptPrev != null && now < prevUntil; }
+
+        // Under L: the party key from a lobby answer (join, resume, every check-in, the host's kick). A new one means a
+        // member was taken out: the members known now may still have only the old one, which the lobby lists as
+        // key_prev for a while (key_prev_ms); it is taken that long and used for them until they are heard under the
+        // new one.
+        void SetKeys(Dictionary<string, object> r)
+        {
+            byte[] k = KeyOf(r, "key");
+            if (k == null) return;
+            string hex = ((string)r["key"]).ToLowerInvariant();
+            long now = Util.Ms;
+            if (hex != keyHex)
+            {
+                bool change = crypt != null;
+                crypt = new Crypt(k);
+                keyHex = hex;
+                if (change)
+                {
+                    keyChanges++;
+                    foreach (var p in peers.Values) p.OldKey = true;
+                    Util.Log("the party key changed (a member was taken out of the party)");
+                }
+            }
+            byte[] kp = KeyOf(r, "key_prev");
+            long left = 0;
+            try { if (r.ContainsKey("key_prev_ms")) left = Convert.ToInt64(r["key_prev_ms"]); } catch { }
+            if (kp != null && left > 0)
+            {
+                string phex = ((string)r["key_prev"]).ToLowerInvariant();
+                if (phex != keyHex)
+                {
+                    prevUntil = now + Math.Min(left, 120000);
+                    if (phex != keyPrevHex || cryptPrev == null)
+                    {
+                        if (phex != keyPrevHex) Util.Log("the old party key is still taken for {0:0} s", left / 1000.0);
+                        cryptPrev = new Crypt(kp); keyPrevHex = phex;
+                    }
+                }
+            }
+            else if (cryptPrev != null) prevUntil = Math.Min(prevUntil, now);   // the lobby no longer lists it: dropped at the next tick
+        }
+
         // Under L: the party and its members from a lobby answer.
         void Apply(Dictionary<string, object> r)
         {
+            SetKeys(r);
             var party = r.ContainsKey("party") ? r["party"] as Dictionary<string, object> : null;
             if (party != null && party.ContainsKey("name")) partyName = (string)party["name"];
             // Why the lobby relay is closed to this player now (lobby since 4 Dec): the plain reason while it is refused.
@@ -493,7 +560,7 @@ namespace GT5Link
                 seen.Add(s);
                 departed.Remove(s);
                 Peer p;
-                if (!peers.TryGetValue(s, out p)) { p = new Peer { Slot = s }; peers[s] = p; Util.Log("slot {0} joined", s); }
+                if (!peers.TryGetValue(s, out p)) { p = new Peer { Slot = s, OldKey = PrevKeyOn(now) }; peers[s] = p; Util.Log("slot {0} joined", s); }
                 p.Name = m.ContainsKey("name") ? (string)m["name"] : "";
                 p.OnRelay = m.ContainsKey("relay") && m["relay"] is bool && (bool)m["relay"];
                 var pub = Util.ParseEp(m.ContainsKey("endpoint") ? m["endpoint"] : null);
@@ -774,11 +841,18 @@ namespace GT5Link
         // Under L. lobbySrc: the slot the lobby relay says it came from (0 for the tunnel socket).
         void Frame(byte[] buf, int n, IPEndPoint from, int lobbySrc = 0)
         {
-            if (crypt == null || !Crypt.Looks(buf, n) || !crypt.Verify(buf, n)) return;
+            if (crypt == null || !Crypt.Looks(buf, n)) return;
+            long now = Util.Ms;
+            // The party key, or for a while after a key change the old one (k: the one it was made with).
+            Crypt k = crypt;
+            if (!crypt.Verify(buf, n))
+            {
+                if (PrevKeyOn(now) && cryptPrev.Verify(buf, n)) k = cryptPrev;
+                else { BadKey(buf[5], now); return; }
+            }
             byte type = buf[4]; int src = buf[5], dst = buf[6]; bool relayed = buf[7] != 0 || lobbySrc != 0;
             if (src == slot || src < 1 || src > MAX_SLOT) return;
             if (lobbySrc != 0 && (src != lobbySrc || dst != slot)) return;
-            long now = Util.Ms;
             Peer p;
             if (!peers.TryGetValue(src, out p))
             {
@@ -788,8 +862,9 @@ namespace GT5Link
                     if (now - departedBeat >= 2000) { departedBeat = now; beatNow.Set(); }
                     return;
                 }
-                p = new Peer { Slot = src }; peers[src] = p; beatNow.Set();   // a check-in now fills in the name
+                p = new Peer { Slot = src, OldKey = k != crypt }; peers[src] = p; beatNow.Set();   // a check-in now fills in the name
             }
+            if (k == crypt) p.OldKey = false;   // it has the new key: everything to it goes under that one now
             if (dst != slot)
             {   // pass it on: a member that can't reach dst directly sends through us. Its number is not checked
                 // here (dst does that), so it only counts as heard from the address we know; it never moves it.
@@ -809,7 +884,7 @@ namespace GT5Link
             if (!relayed) { if (p.Active == null || !p.Active.Equals(from)) p.Active = from; p.LastRecv = now; }
             if (lobbySrc != 0) { p.LastLobbyRecv = now; if (!o.NoRelay) p.Lobby = true; }   // answer the same way
             else if (relayed) p.LastRelayRecv = now;
-            byte[] pl = crypt.Open(buf, n);
+            byte[] pl = k.Open(buf, n);
             switch (type)
             {
                 case T_PING:
@@ -818,7 +893,7 @@ namespace GT5Link
                         var b = new List<byte>(12);
                         Util.U64(b, Util.R64(pl, 0));
                         Util.U32(b, MyBitmap(now));
-                        byte[] f = crypt.Make(T_PONG, slot, src, ++seq, b.ToArray());
+                        byte[] f = k.Make(T_PONG, slot, src, ++seq, b.ToArray());   // under the key the ping came with
                         if (relayed) Send(p, f, now); else RawSend(f, from);
                     }
                     break;
@@ -842,6 +917,18 @@ namespace GT5Link
                     break;
             }
         }
+
+        // Under L: a frame that looks like ours but matches neither key. From a member we know, it most likely means
+        // the key changed and that member heard it first: check in now (at most every 3 s) to get the new one.
+        void BadKey(int src, long now)
+        {
+            if (!peers.ContainsKey(src) || now - lastBadKey < 3000) return;
+            lastBadKey = now;
+            beatNow.Set();
+            if (now - lastBadKeyLog >= 60000) { lastBadKeyLog = now; Util.Log("a frame from slot {0} doesn't match the party key: checking in with the lobby", src); }
+        }
+        // Under L: the key for what goes to peer p: the old one while p may have only that (for a while after a change).
+        Crypt CryptFor(Peer p, long now) { return p.OldKey && PrevKeyOn(now) ? cryptPrev : crypt; }
 
         uint MyBitmap(long now)
         {
@@ -956,7 +1043,8 @@ namespace GT5Link
         {
             Peer p;
             if (crypt == null || !peers.TryGetValue(dst, out p)) return;
-            Send(p, crypt.Make(type, slot, dst, ++seq, payload), Util.Ms);
+            long now = Util.Ms;
+            Send(p, CryptFor(p, now).Make(type, slot, dst, ++seq, payload), now);
         }
 
         // ---- Health: punching, pings, state ------------------------------------------------------------------------
@@ -1031,6 +1119,12 @@ namespace GT5Link
                 string status = null;
                 lock (L)
                 {
+                    if (cryptPrev != null && now >= prevUntil)
+                    {
+                        cryptPrev = null;
+                        foreach (var p in peers.Values) p.OldKey = false;
+                        Util.Log("the old party key is no longer taken");
+                    }
                     uint mine = MyBitmap(now);
                     bool wantRelay = false;
                     foreach (var p in peers.Values)
@@ -1047,12 +1141,12 @@ namespace GT5Link
                                 p.LastPunch = now;
                                 var tried = new List<IPEndPoint>();
                                 foreach (var ep in new[] { p.Pub, p.Loc, p.Active })
-                                    if (ep != null && !tried.Contains(ep)) { tried.Add(ep); RawSend(Ping(p, mine), ep); }
+                                    if (ep != null && !tried.Contains(ep)) { tried.Add(ep); foreach (var f in Pings(p, mine, now)) RawSend(f, ep); }
                             }
                             var r = RelayFor(p, now);
-                            if (r != null && now - p.LastRelayPing >= 250) { p.LastRelayPing = now; RawSend(Ping(p, mine), r.Active); }
+                            if (r != null && now - p.LastRelayPing >= 250) { p.LastRelayPing = now; foreach (var f in Pings(p, mine, now)) RawSend(f, r.Active); }
                         }
-                        else if (now - p.LastPing >= 250) { p.LastPing = now; RawSend(Ping(p, mine), p.Active); }
+                        else if (now - p.LastPing >= 250) { p.LastPing = now; foreach (var f in Pings(p, mine, now)) RawSend(f, p.Active); }
                         // The lobby relay: for a peer that no direct path or member has reached for a while (sooner when
                         // that peer is already on the relay, at once when it already reaches us that way).
                         p.Lobby = !o.NoRelay && !direct && !member &&
@@ -1060,7 +1154,7 @@ namespace GT5Link
                         if (p.Lobby)
                         {
                             wantRelay = true;
-                            if (relayState == "on" && now - p.LastLobbyPing >= 1000) { p.LastLobbyPing = now; RelayQueue(p.Slot, Ping(p, mine)); }
+                            if (relayState == "on" && now - p.LastLobbyPing >= 1000) { p.LastLobbyPing = now; foreach (var f in Pings(p, mine, now)) RelayQueue(p.Slot, f); }
                         }
                         bool lobby = !direct && !member && now - p.LastLobbyRecv < 3000;
                         string route = direct ? "direct" : member ? "member" : lobby ? "lobby" : "none";
@@ -1101,12 +1195,17 @@ namespace GT5Link
             }
         }
 
-        byte[] Ping(Peer p, uint mine)
+        // Under L: a ping for peer p; for a while after a key change, to a peer not yet heard under the new key, one under
+        // each key (the one it answers tells which key it has).
+        List<byte[]> Pings(Peer p, uint mine, long now)
         {
             var b = new List<byte>(12);
             Util.U64(b, (ulong)Util.Ms);
             Util.U32(b, mine);
-            return crypt.Make(T_PING, slot, p.Slot, ++seq, b.ToArray());
+            byte[] pl = b.ToArray();
+            var fs = new List<byte[]>(2) { crypt.Make(T_PING, slot, p.Slot, ++seq, pl) };
+            if (p.OldKey && PrevKeyOn(now)) fs.Add(cryptPrev.Make(T_PING, slot, p.Slot, ++seq, pl));
+            return fs;
         }
 
         // Under L: the status as text; written to the file after L is let go (a slow disk must not hold up pings).
@@ -1128,7 +1227,9 @@ namespace GT5Link
                                                                                                   { "sent_msgs", relaySentMsgs }, { "sent_frames", relaySentFrames },
                                                                                                   { "reason", relayState == "refused" ? relayReason : "" },
                                                                                                   { "until", relayState == "refused" && relayUntil != DateTime.MinValue ? relayUntil.ToString("o") : "" } } },
-                                                      { "can_kick", slot != 0 && slot == hostSlot }, { "kick", kickResult } };
+                                                      { "can_kick", slot != 0 && slot == hostSlot }, { "kick", kickResult },
+                                                      { "key", new Dictionary<string, object> { { "changes", keyChanges },
+                                                                                                { "old_ms", PrevKeyOn(Util.Ms) ? prevUntil - Util.Ms : 0 } } } };
             if (over == "gone") { st["reason"] = goneReason; st["error"] = GoneText(); }
             return new JavaScriptSerializer().Serialize(st);
         }
