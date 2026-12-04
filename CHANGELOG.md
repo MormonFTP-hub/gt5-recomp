@@ -9,6 +9,15 @@ release on the tested rig in [STATUS.md](STATUS.md) unless a day says otherwise.
 
 ## 4 Dec 2026
 
+🏷️ Released as **v0.1.179**
+
+📸 **A screenshot key: F8**
+- **F8** saves the picture as a PNG in the folder named `screenshots` beside the game, named by date and time; nothing is overwritten, and a few words in the corner say that it was saved. The file is the finished picture at the size of the window's picture (a 4K window gives a 4K file), with the colour look if one is on, and without the port's own menu and notices. With **F7** (HUD off) and the free camera (**F6**) it gives clean shots at the window's full size.
+- `set "GT5_SHOT_KEY=F9"` in `GT5\settings.bat` picks another key (`none`: no key), `GT5_SHOT_DIR` another folder. A key you drive with is never taken. [README](README.md#screenshots).
+- The frame only pays for one copy of the picture: reading it back and writing the file happen on a thread of their own.
+- DirectX 12 only for now, and not while frame generation is on (its presenter never hands the window's picture over): there a notice says that no screenshot was taken.
+- Checked here: the copy and the writer on their own (a graphics card and the software renderer): pictures from 64x64 to 3840x2160 in both colour orders came back pixel for pixel from the PNG, three shots in one second got three names, a folder that can't be made was reported, and Direct3D's debug layer had nothing to say. In two hidden starts of the game, pictures of the top menu were taken and looked at: by a test switch, by an F8 key message sent to the hidden window, and with the black-and-white look on. Not tried: a real keyboard with the game in front, a race, a window above 720p in the game, the notice in the corner.
+
 🏷️ Released as **v0.1.178**
 
 📦 **Mods' files: a switch for the files the game streams (experimental)**

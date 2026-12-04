@@ -4,6 +4,7 @@
 // (imgui_impl_dx12) is used as it is. UTF-8.
 #include "gt5_menu_internal.h"
 #include "gt5_look_dx12.h"
+#include "gt5_shot_dx12.h"
 
 #include <d3dcompiler.h>
 #include <stdio.h>
@@ -84,13 +85,14 @@ ID3D12GraphicsCommandList* list_begin()
     s.ring_k = k;
     return s.list;
 }
-void list_end()
+bool list_end()
 {
-    if (FAILED(s.list->Close())) return;
+    if (FAILED(s.list->Close())) return false;
     ID3D12CommandList* l[1] = { s.list };
     s.queue->ExecuteCommandLists(1, l);
     s.queue->Signal(s.fence, ++s.fence_v);
     s.alloc_fence[s.ring_k] = s.fence_v;
+    return true;
 }
 // Everything executed on the queue so far, the renderer's lists included, has run.
 void wait_gpu()
@@ -287,6 +289,7 @@ extern "C" void gt5_menu_shutdown(void)
     InterlockedExchange(&s.look_on, 0);
     core_shutdown_begin();
     wait_gpu();
+    gt5shot::shutdown();   // [shot] a picture being written is finished first: its last words go to the menu's core
     gt5look::shutdown();
     ImGui_ImplDX12_Shutdown();
     core_shutdown_end();
@@ -341,7 +344,11 @@ extern "C" int gt5_menu_frame(void)
 // [look] Also true while a colour look is on with nothing of the menu to show: the renderer then calls
 // gt5_menu_overlay_blit, which is where the look is drawn. (Frame generation's presenter calls
 // gt5_menu_overlay_composite, which draws the menu only: no look with frame generation.)
-extern "C" int gt5_menu_overlay_visible(void) { return s.overlay_visible != 0 || s.look_on != 0; }
+// [shot] And while a screenshot is wanted: gt5_menu_overlay_blit is where it is taken.
+extern "C" int gt5_menu_overlay_visible(void)
+{
+    return s.overlay_visible != 0 || s.look_on != 0 || (s.inited && !s.no_overlay && core_shot_wanted());
+}
 
 extern "C" void gt5_menu_overlay_composite(ID3D12GraphicsCommandList* list, D3D12_CPU_DESCRIPTOR_HANDLE rtv)
 {
@@ -355,15 +362,38 @@ extern "C" void gt5_menu_overlay_blit(ID3D12Resource* back_buffer, D3D12_CPU_DES
 {
     const bool menu = s.overlay_visible && s.overlay && s.pso;
     const bool look = s.look_on != 0;
-    if (!back_buffer || (!menu && !look)) return;
+    bool shot = s.inited && !s.no_overlay && core_shot_wanted();
+    if (shot && gt5shot::busy()) { core_shot_taken(); shot = false; }   // the last one is still being written
+    if (!back_buffer || (!menu && !look && !shot)) return;
     ID3D12GraphicsCommandList* l = list_begin();
     if (!l) return;
     // [look] The picture with the look first (it leaves the back buffer as a render target), the menu over it.
-    if (!look || !gt5look::record(l, back_buffer, rtv, s.fmt, s.look_p))
-        barrier(l, back_buffer, D3D12_RESOURCE_STATE_PRESENT, D3D12_RESOURCE_STATE_RENDER_TARGET);
-    if (menu) composite_record(l, rtv);
-    barrier(l, back_buffer, D3D12_RESOURCE_STATE_RENDER_TARGET, D3D12_RESOURCE_STATE_PRESENT);
-    list_end();
+    D3D12_RESOURCE_STATES state = D3D12_RESOURCE_STATE_PRESENT;
+    if (look && gt5look::record(l, back_buffer, rtv, s.fmt, s.look_p)) state = D3D12_RESOURCE_STATE_RENDER_TARGET;
+    // [shot] The picture as it is now: with the look, without the menu and the notices.
+    bool copied = false;
+    if (shot) {
+        core_shot_taken();
+        copied = gt5shot::record(s.dev, l, back_buffer, state);
+        if (!copied) core_shot_done(nullptr);
+    }
+    if (menu) {
+        if (state != D3D12_RESOURCE_STATE_RENDER_TARGET) barrier(l, back_buffer, state, D3D12_RESOURCE_STATE_RENDER_TARGET);
+        state = D3D12_RESOURCE_STATE_RENDER_TARGET;
+        composite_record(l, rtv);
+    }
+    if (state != D3D12_RESOURCE_STATE_PRESENT) barrier(l, back_buffer, state, D3D12_RESOURCE_STATE_PRESENT);
+    const bool sent = list_end();
+    if (copied) {
+        if (sent) {
+            wchar_t folder[520];
+            core_shot_folder(folder, 520);
+            gt5shot::submitted(s.fence, s.fence_v, folder, core_shot_done);
+        } else {
+            gt5shot::cancel();
+            core_shot_done(nullptr);
+        }
+    }
 }
 
 extern "C" int gt5_menu_frame_direct(ID3D12GraphicsCommandList* list, D3D12_CPU_DESCRIPTOR_HANDLE rtv)

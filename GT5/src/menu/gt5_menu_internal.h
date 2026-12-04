@@ -122,6 +122,12 @@ void         core_shutdown_end();
 void         core_look_available(bool yes);
 bool         core_look_ok();
 bool         core_look(gt5look::Params* out);
+// [shot] The screenshot key (gt5_shot_dx12.cpp, Direct3D 12): the renderer asks each frame whether a picture is
+// wanted, says that it has taken the wish up, and afterwards how it went (the file's name, or NULL; any thread).
+bool         core_shot_wanted();
+void         core_shot_taken();
+void         core_shot_folder(wchar_t* out, size_t n);   // GT5_SHOT_DIR, or "screenshots"
+void         core_shot_done(const char* name);
 
 // gt5_menu_ui.cpp
 void         ui_opened();

@@ -6,6 +6,7 @@ the launcher's Updates page shows the newest one's notes.
 
 | Version | Date | What changed |
 |---|---|---|
+| [v0.1.179](https://github.com/MormonFTP-hub/gt5-recomp/releases/tag/v0.1.179) | 4 Dec 2026 | A screenshot key: F8 saves the finished picture as a PNG at the window picture's full size (GT5_SHOT_KEY, GT5_SHOT_DIR) |
 | [v0.1.178](https://github.com/MormonFTP-hub/gt5-recomp/releases/tag/v0.1.178) | 4 Dec 2026 | Mods: an experimental switch for the files the game streams (GT5_MODS_STREAM), and GT5_MODS_FETCH to get their originals |
 | [v0.1.177](https://github.com/MormonFTP-hub/gt5-recomp/releases/tag/v0.1.177) | 4 Dec 2026 | Event changes: prize money, experience and laps for every event (launcher Mods > Events), and an events part for mods |
 | [v0.1.176](https://github.com/MormonFTP-hub/gt5-recomp/releases/tag/v0.1.176) | 4 Dec 2026 | Mods can bring their own copy of a file of the game (a files folder in the mod); GT5_MODS_DUMP writes the originals to start from |

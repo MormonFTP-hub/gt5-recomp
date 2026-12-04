@@ -963,3 +963,6 @@ Prize money	Premi
 Experience	Esperienza
 Laps	Giri
 Saved with no changes: every event is the game's own.	Salvato senza modifiche: ogni evento è quello del gioco.
+Screenshot saved	Screenshot salvato
+Screenshot not saved: its folder can't be written	Screenshot non salvato: impossibile scrivere nella sua cartella
+No screenshot: only with DirectX 12 and frame generation off	Nessuno screenshot: solo con DirectX 12 e la generazione dei fotogrammi disattivata

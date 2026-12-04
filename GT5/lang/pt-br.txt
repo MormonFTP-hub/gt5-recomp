@@ -963,3 +963,6 @@ Prize money	Prêmios
 Experience	Experiência
 Laps	Voltas
 Saved with no changes: every event is the game's own.	Salvo sem mudanças: cada evento é o do jogo.
+Screenshot saved	Captura salva
+Screenshot not saved: its folder can't be written	Captura não salva: não é possível gravar na pasta dela
+No screenshot: only with DirectX 12 and frame generation off	Sem captura: só com DirectX 12 e a geração de quadros desligada

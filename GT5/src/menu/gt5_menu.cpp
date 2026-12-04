@@ -119,6 +119,10 @@ struct State {
     // [hudoff]
     int hud_vk = VK_F7;                   // GT5_HUD_KEY, 0 = none
     char hud_key[32] = "F7";              // its name, for the notice
+    int shot_vk = VK_F8;                  // [shot] GT5_SHOT_KEY, 0 = none
+    volatile LONG shot_want = 0;          //        asked for: the renderer takes it with its next picture
+    ULONGLONG shot_tick = 0;              //        when it was asked for
+    ULONGLONG shot_test_at = 0;           //        GT5_SHOT_TEST_MS (a test switch): one picture by itself, that long after the first frame
     unsigned fc_keys = 0;                 // the flying keys held (gt5_freecam_keys)
     bool fc_mouse_fresh = true;           // the next mouse movement only centres the cursor
     int fc_last_x = 0, fc_last_y = 0;     // the last position, when the window isn't in front (no centring)
@@ -198,6 +202,16 @@ void refresh_settings()
         snprintf(s.hud_key, sizeof s.hud_key, "%s", hk ? b : "F7");
         if (s.hud_vk == s.menu_vk || s.hud_vk == s.freecam_vk || s.hud_vk == VK_F11 || s.hud_vk == VK_ESCAPE ||
             key_in_game_map(s.hud_key)) { s.hud_vk = 0; s.hud_key[0] = 0; }
+    }
+    // [shot] GT5_SHOT_KEY: F8 unless set; "none" = no key. Never one of the keys above, and never a key the
+    // player drives with (PS3_KEYS).
+    gt5_setting_str("GT5_SHOT_KEY", b, sizeof b);
+    if (!_stricmp(b, "none")) s.shot_vk = 0;
+    else {
+        const int sk = b[0] ? gt5_kb_vk(b) : 0;
+        s.shot_vk = sk ? sk : VK_F8;
+        if (s.shot_vk == s.menu_vk || s.shot_vk == s.freecam_vk || s.shot_vk == s.hud_vk || s.shot_vk == VK_F11 ||
+            s.shot_vk == VK_ESCAPE || key_in_game_map(sk ? b : "F8")) s.shot_vk = 0;
     }
     gt5_setting_str("GT5_MENU_PAD", b, sizeof b);
     s.guide_mode = !_stricmp(b, "guide");
@@ -373,6 +387,9 @@ const int kNoticeFreecam = GT5_NOTICE_COUNT - 1;
     { "Trophy earned", "获得奖杯" },
     { "HUD hidden: its key brings it back", "已隐藏 HUD：再按一次该键即可恢复" },
     { "HUD hidden: the menu's Game page brings it back", "已隐藏 HUD：可在菜单的“游戏”页恢复" },
+    { "Screenshot saved", "截图已保存" },
+    { "Screenshot not saved: its folder can't be written", "截图未保存：无法写入文件夹" },
+    { "No screenshot: only with DirectX 12 and frame generation off", "无法截图：仅支持 DirectX 12，且需关闭帧生成" },
     { "Wheel not found", "未找到方向盘" },
     { "Wheel not responding", "方向盘无响应" },
     { "Turn the wheel a little", "请稍微转动方向盘" },
@@ -439,6 +456,16 @@ void fc_mouse_move(LPARAM lp)
         s.fc_mouse_fresh = false;
         s.fc_last_x = x; s.fc_last_y = y;
     }
+}
+
+// ---- [shot] the screenshot key ---------------------------------------------------------------------------
+// The key only asks: the renderer's file takes the picture with the next one it sends to the window
+// (gt5_menu_dx12.cpp: core_shot_wanted, core_shot_taken) and says how it went (core_shot_done). A renderer
+// that takes none leaves the wish standing, and core_build_frame says so after a moment.
+void shot_ask()
+{
+    s.shot_tick = GetTickCount64();
+    InterlockedExchange(&s.shot_want, 1);
 }
 
 // The player's key: on or off, and a few words in the corner either way.
@@ -1022,11 +1049,50 @@ bool core_look(gt5look::Params* out)
     if (out) *out = s.look;
     return true;
 }
+// [shot]
+bool core_shot_wanted() { return s.shot_want != 0; }
+void core_shot_taken() { InterlockedExchange(&s.shot_want, 0); }
+void core_shot_folder(wchar_t* out, size_t n)
+{
+    char b[520];
+    gt5_setting_str("GT5_SHOT_DIR", b, sizeof b);
+    if (!b[0]) snprintf(b, sizeof b, "screenshots");
+    if (!MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, b, -1, out, (int)n) &&
+        !MultiByteToWideChar(CP_ACP, 0, b, -1, out, (int)n))
+        swprintf(out, n, L"screenshots");
+}
+void core_shot_done(const char* name)   // any thread
+{
+    if (name) {
+        char en[192], zh[192];
+        snprintf(en, sizeof en, "Screenshot saved\n%.150s", name);
+        snprintf(zh, sizeof zh, "截图已保存\n%.150s", name);
+        gt5_menu_notice(GT5_NOTICE_HUD, en, zh, 3000);
+    } else {
+        gt5_menu_notice(GT5_NOTICE_HUD, "Screenshot not saved: its folder can't be written", "截图未保存：无法写入文件夹", 4000);
+    }
+}
+
 bool core_build_frame()
 {
     // [win] The picture is still coming (gt5_menu_ask_quit). Each renderer calls this only when it has
     // something to draw the menu into (D3D12: its overlay texture; Vulkan: its overlay image).
     s.last_frame_tick = GetTickCount64();
+    // [shot] The test switch's one picture, and a wish no renderer took: this one has no screenshot (Vulkan, or
+    // frame generation's presenter, which never hands the window's picture over).
+    if (!s.shot_test_at) {
+        const char* t = getenv("GT5_SHOT_TEST_MS");
+        s.shot_test_at = t && atoi(t) > 0 ? s.last_frame_tick + (ULONGLONG)atoi(t) : ~0ULL;
+    } else if (s.shot_test_at != ~0ULL && s.last_frame_tick >= s.shot_test_at) {
+        s.shot_test_at = ~0ULL;
+        shot_ask();
+    }
+    if (s.shot_want && s.last_frame_tick - s.shot_tick > 1500) {
+        InterlockedExchange(&s.shot_want, 0);
+        gt5_menu_notice(GT5_NOTICE_HUD, "No screenshot: only with DirectX 12 and frame generation off",
+                        "无法截图：仅支持 DirectX 12，且需关闭帧生成", 4000);
+        fprintf(stderr, "[shot] no screenshot: this renderer takes none (Vulkan, or frame generation)\n");
+    }
     return build_frame();
 }
 
@@ -1119,6 +1185,12 @@ extern "C" int gt5_menu_wndproc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp, LRESU
             // [hudoff] its key
             if (msg == WM_KEYDOWN && s.hud_vk && (int)wp == s.hud_vk) {
                 if (!repeat) hud_switch(!g_gt5_hud_hidden);
+                s.swallow_up_vk = (int)wp;
+                return 1;
+            }
+            // [shot] its key
+            if (msg == WM_KEYDOWN && s.shot_vk && (int)wp == s.shot_vk) {
+                if (!repeat) shot_ask();
                 s.swallow_up_vk = (int)wp;
                 return 1;
             }

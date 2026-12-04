@@ -356,6 +356,7 @@ Every report helps, good or bad, especially from laptops, integrated graphics an
 | Cockpit field of view, seat position, level horizon? | Yes: launcher, Game, Camera ([more](#cockpit-view)). |
 | Free camera? | Yes: **F6** in a race or replay ([more](#free-camera)). |
 | Hide the HUD? | Yes: **F7** ([more](#hide-hud)). |
+| Screenshots? | Yes: **F8** saves the picture as a PNG ([more](#screenshots)). |
 | SimHub dashboards, rev lights, bass shakers? | Yes, as an option: car data over UDP ([more](#car-data)). |
 | Pedal display, lap time difference? | Yes, as options ([more](#race-displays)). |
 | Colour presets (vivid, warm, black and white)? | Yes, as an option with DirectX 12 ([more](#colour-look)). |
@@ -489,6 +490,19 @@ own menus over a race or replay, so bring it back before you pause. Screens with
 touched. It is never saved: the HUD is there again at the next start. `set "GT5_HUD_KEY=F9"` in
 `settings.bat` picks another key, `none` no key. If F7 is one of your driving keys, it stays yours.
 Together with the [free camera](#free-camera) it gives clean replay shots.
+
+<a id="screenshots"></a>
+**Q: How do I take a screenshot?**
+
+**F8** saves the picture as a PNG file in the folder named `screenshots` beside the game, named by date
+and time (`GT5_2026-12-04_18-30-05.png`); nothing is ever overwritten, and a few words in the corner say
+that it was saved. The file is the finished picture at the size of the window's picture (a 4K window gives
+a 4K file), with the colour look if you use one and without the port's own menu and notices. For a clean
+shot hide the HUD first ([F7](#hide-hud)); in a race or a replay the [free camera](#free-camera) puts the
+camera where you want it. `set "GT5_SHOT_KEY=F9"` in `settings.bat` picks another key, `none` no key, and
+`GT5_SHOT_DIR` names another folder. If F8 is one of your driving keys, it stays yours. DirectX 12 only for
+now, and not while frame generation is on: a notice says so. Photo Mode's own pictures are another thing
+([where those go](#photo-export)).
 
 <a id="car-data"></a>
 **Q: Can dashboards, rev lights or bass shakers read the car (SimHub and the like)?**
@@ -1063,6 +1077,8 @@ the launcher.
 | `PS3_TEX_DUMP=1` | Dump every texture to `GT5\textures\dump` for texture packs (DirectX 12). See [MODDING.md](MODDING.md#2-textures-and-hd-texture-packs). |
 | `PS3_TEX_REPLACE=0` | Ignore `GT5\textures\replace` (HD texture packs). |
 | `GT5_MOD_<NAME>=1` | Turn on a game-code mod from `GT5\mods` ([MODDING.md](MODDING.md)). |
+| `GT5_SHOT_KEY=<key>` | The screenshot key instead of F8 (`none`: no key). [More](#screenshots). |
+| `GT5_SHOT_DIR=<folder>` | Where screenshots go instead of the `screenshots` folder beside the game. |
 | `GT5_MODS_DUMP=1` | For mod makers: write every file the game loads whole to `GT5\mods_dump`, unpacked, to start a `files` mod from ([MODDING.md](MODDING.md#3-game-code-mods-gt5mods)). |
 | `GT5_MODS_LOG=1` | List each mod file in `play.err` as the game takes it. `2` also lists every path the game looks up. |
 | `GT5_MODS_STREAM=1` | Experimental: a mod's `files` folder also reaches the files the game streams (models, textures, sounds, scripts). Tried with scripts and a menu pack only ([MODDING.md](MODDING.md#3-game-code-mods-gt5mods)). |

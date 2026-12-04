@@ -963,3 +963,6 @@ Prize money	Preisgeld
 Experience	Erfahrung
 Laps	Runden
 Saved with no changes: every event is the game's own.	Ohne Änderungen gespeichert: jede Veranstaltung ist die des Spiels.
+Screenshot saved	Screenshot gespeichert
+Screenshot not saved: its folder can't be written	Screenshot nicht gespeichert: sein Ordner ist nicht beschreibbar
+No screenshot: only with DirectX 12 and frame generation off	Kein Screenshot: nur mit DirectX 12 und ausgeschalteter Frame-Generierung

@@ -963,3 +963,6 @@ Prize money	Gains
 Experience	Expérience
 Laps	Tours
 Saved with no changes: every event is the game's own.	Enregistré sans changement : chaque épreuve est celle du jeu.
+Screenshot saved	Capture enregistrée
+Screenshot not saved: its folder can't be written	Capture non enregistrée : impossible d'écrire dans son dossier
+No screenshot: only with DirectX 12 and frame generation off	Pas de capture : uniquement avec DirectX 12 et la génération d'images désactivée
