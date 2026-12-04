@@ -111,6 +111,8 @@ extern "C" int gt5_headtrack_on(void);
 extern "C" int gt5_headtrack_pose(float* out);
 // The car's data for other programs and the menu's displays (gt5_telemetry.cpp): started here too.
 extern "C" void gt5_telemetry_start(void);
+// The game on the player's Discord profile (gt5_discord.cpp): started here as well, after the car's data.
+extern "C" void gt5_discord_start(void);
 
 float player_steer()
 {
@@ -778,6 +780,7 @@ void gt5_cockpit_apply()
     gt5_settings_on_change("PS3_OUTSIDE_FOV", outside_setting_changed, nullptr);
 
     gt5_telemetry_start();
+    gt5_discord_start();
 }
 
 const int s_registered = (ps3_on_loaded(gt5_cockpit_apply), 0);

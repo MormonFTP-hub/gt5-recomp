@@ -135,7 +135,8 @@ performance matters more than the graphics card.
 
 The last few days; the full history since 1 November is in [CHANGELOG.md](CHANGELOG.md).
 
-- **4 Dec 2026 (latest):** Credits and levels: launcher > Mods > Save backups > **Credits and levels...** changes the credits and the A-Spec and B-Spec levels in the save, with a backup first (tried in the menus on Europe 1.00 only).
+- **4 Dec 2026 (latest):** The game on your Discord profile (Rich Presence), as an option with an application ID of your own: launcher > Game > **Discord application ID**. Not yet tried with the real Discord.
+- **4 Dec 2026 (v0.1.180):** Credits and levels: launcher > Mods > Save backups > **Credits and levels...** changes the credits and the A-Spec and B-Spec levels in the save, with a backup first (tried in the menus on Europe 1.00 only).
 - **4 Dec 2026 (v0.1.179):** A screenshot key: **F8** saves the finished picture as a PNG in `screenshots`, at the window picture's full size (DirectX 12, not with frame generation).
 - **4 Dec 2026 (v0.1.178):** Mods' `files` folders can reach the files the game streams too (scripts, menu packs, models, textures, sounds) with the experimental `GT5_MODS_STREAM=1`; tried with scripts and a menu pack only.
 - **4 Dec 2026 (v0.1.177):** Event changes: prize money, experience and laps for every event of the career (launcher > Mods > Events), or any number of a single event in a mod's `"events"` part.

@@ -6,6 +6,7 @@ the launcher's Updates page shows the newest one's notes.
 
 | Version | Date | What changed |
 |---|---|---|
+| [v0.1.181](https://github.com/MormonFTP-hub/gt5-recomp/releases/tag/v0.1.181) | 4 Dec 2026 | The game on your Discord profile (Rich Presence): an option with an application ID of your own (GT5_DISCORD_APP, launcher > Game) |
 | [v0.1.180](https://github.com/MormonFTP-hub/gt5-recomp/releases/tag/v0.1.180) | 4 Dec 2026 | Credits and levels: a small save editor in the launcher (Mods > Save backups) and GT5\scripts\save_edit.py, with a backup first |
 | [v0.1.179](https://github.com/MormonFTP-hub/gt5-recomp/releases/tag/v0.1.179) | 4 Dec 2026 | A screenshot key: F8 saves the finished picture as a PNG at the window picture's full size (GT5_SHOT_KEY, GT5_SHOT_DIR) |
 | [v0.1.178](https://github.com/MormonFTP-hub/gt5-recomp/releases/tag/v0.1.178) | 4 Dec 2026 | Mods: an experimental switch for the files the game streams (GT5_MODS_STREAM), and GT5_MODS_FETCH to get their originals |

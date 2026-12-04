@@ -652,6 +652,9 @@ namespace Gt5Launcher
             { "tele.off", new[] { "Off", "关" } },
             { "tele.dirt", new[] { "DiRT Rally format (SimHub, port 20777)", "DiRT Rally 格式（SimHub，端口 20777）" } },
             { "tele.og", new[] { "OutGauge format (rev lights, port 4444)", "OutGauge 格式（转速灯，端口 4444）" } },
+            { "discord", new[] { "Discord application ID", "Discord 应用 ID" } },
+            { "discord.help", new[] { "Shows the game on your Discord profile while you play: the time played, and on track the lap and your position. Make an application at discord.com/developers/applications (its name is what Discord shows) and paste its Application ID here. Empty: off. Used from the next start of the game. README: Discord.",
+                                      "游玩时把游戏显示在你的 Discord 个人资料上：已玩时间，在赛道上还有圈数和名次。在 discord.com/developers/applications 创建一个应用（它的名称就是 Discord 显示的名称），然后把它的 Application ID 粘贴到这里。留空：关闭。下次启动游戏时生效。详见 README：Discord。" } },
             { "teleaddr", new[] { "Send it to", "发送到" } },
             { "teleaddr.help", new[] { "Empty: this PC. Another PC or a phone on your network: its address, such as 192.168.1.20. A port can follow: 192.168.1.20:20777.", "留空：本机。网络中的另一台电脑或手机：填其地址，例如 192.168.1.20。可以加端口：192.168.1.20:20777。" } },
             // Controls
@@ -1323,7 +1326,7 @@ namespace Gt5Launcher
             new[] { "GT5_LOOK", "" }, new[] { "GT5_LOOK_COLOUR", "" }, new[] { "GT5_LOOK_CONTRAST", "" }, new[] { "GT5_LOOK_BRIGHT", "" }, new[] { "GT5_LOOK_WARM", "" },
             new[] { "GT5_MUSIC", "" }, new[] { "GT5_MUSIC_DIR", "" }, new[] { "GT5_MUSIC_SHUFFLE", "" }, new[] { "GT5_PHOTO_DIR", "" },
             new[] { "GT5_HUD_INPUTS", "" }, new[] { "GT5_HUD_DELTA", "" }, new[] { "GT5_TELEMETRY", "" }, new[] { "GT5_TELEMETRY_ADDR", "" },
-            new[] { "PS3_OUTSIDE_FOV", "" }, new[] { "PS3_USER_NAME", "" },
+            new[] { "PS3_OUTSIDE_FOV", "" }, new[] { "PS3_USER_NAME", "" }, new[] { "GT5_DISCORD_APP", "" },
             // LAN play (BuildLanPage; play.bat turns them into the game's network settings).
             new[] { "GT5_LAN", "" }, new[] { "GT5_LAN_IP", "" }, new[] { "GT5_LAN_PEERS", "" }, new[] { "GT5_LAN_ID", "" }, new[] { "GT5_LAN_PASSWORD", "" },
         };
@@ -6555,6 +6558,8 @@ namespace Gt5Launcher
             y = AddCheck(p, "intro", "intro.help", "PS3_SKIP_INTRO", "1", y + 4);
             // The player's name (PS3_USER_NAME, ps3recomp libs\system\cellUserInfo.c): "" = the game's "User".
             y = AddText(p, "uname", "uname.help", "PS3_USER_NAME", 16, y + 4);
+            // The game on the player's Discord profile (GT5\src\gt5_discord.cpp): the id of an application of their own.
+            y = AddText(p, "discord", "discord.help", "GT5_DISCORD_APP", 22, y, null, true);
             // In a race (GT5\src\gt5_telemetry.cpp): the two displays the in-game menu draws from the car's data, and that
             // data for other programs over UDP ("" = off; the address "" = this PC and the format's usual port).
             y = AddHeading(p, T.Get("inrace"), y + 10);

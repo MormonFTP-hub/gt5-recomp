@@ -82,6 +82,8 @@ extern "C" const uint64_t function_table_count;
 // The settings registry (ps3recomp runtime/settings/gt5_settings.h).
 extern "C" size_t gt5_setting_str(const char* key, char* buf, size_t cap);
 extern "C" int gt5_setting_bool(const char* key, int if_unset);
+// gt5_discord.cpp: 1 when the game is shown on the player's Discord profile, which wants the lap and the position.
+extern "C" int gt5_discord_wanted(void);
 extern "C" void gt5_settings_on_change(const char* key,
                                        void (*fn)(const char* key, const char* old_value, const char* new_value, void* user),
                                        void* user);
@@ -1004,7 +1006,7 @@ void refresh()
     }
     gt5_setting_str("GT5_TELEMETRY_ADDR", b, sizeof b);
     const bool hud = gt5_setting_bool("GT5_HUD_INPUTS", 0) != 0 || gt5_setting_bool("GT5_HUD_DELTA", 0) != 0;
-    const bool want = fmt != FMT_OFF || hud;
+    const bool want = fmt != FMT_OFF || hud || gt5_discord_wanted() != 0;
     if (want && !gt5_telemetry_found()) {
         static bool said;
         if (!said) {

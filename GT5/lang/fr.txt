@@ -979,3 +979,5 @@ Saved. The save as it was is in {0}.	Enregistré. La sauvegarde d'avant est dans
 Nothing to change: the save already has those numbers.	Rien à changer : la sauvegarde a déjà ces valeurs.
 This save is laid out in a way the launcher does not know. Nothing was changed.	Cette sauvegarde a un format que le lanceur ne connaît pas. Rien n'a été modifié.
 The save could not be changed: {0}	La sauvegarde n'a pas pu être modifiée : {0}
+Discord application ID	ID d'application Discord
+Shows the game on your Discord profile while you play: the time played, and on track the lap and your position. Make an application at discord.com/developers/applications (its name is what Discord shows) and paste its Application ID here. Empty: off. Used from the next start of the game. README: Discord.	Affiche le jeu sur votre profil Discord pendant que vous jouez : le temps joué et, en piste, le tour et votre position. Créez une application sur discord.com/developers/applications (son nom est ce que Discord affiche) et collez ici son Application ID. Vide : désactivé. Pris en compte au prochain lancement du jeu. README : Discord.

@@ -979,3 +979,5 @@ Saved. The save as it was is in {0}.	Gespeichert. Der Spielstand von vorher lieg
 Nothing to change: the save already has those numbers.	Nichts zu ändern: Der Spielstand hat diese Werte schon.
 This save is laid out in a way the launcher does not know. Nothing was changed.	Dieser Spielstand hat einen Aufbau, den der Launcher nicht kennt. Es wurde nichts geändert.
 The save could not be changed: {0}	Der Spielstand konnte nicht geändert werden: {0}
+Discord application ID	Discord-Anwendungs-ID
+Shows the game on your Discord profile while you play: the time played, and on track the lap and your position. Make an application at discord.com/developers/applications (its name is what Discord shows) and paste its Application ID here. Empty: off. Used from the next start of the game. README: Discord.	Zeigt das Spiel in deinem Discord-Profil, während du spielst: die Spielzeit und auf der Strecke die Runde und deine Position. Lege unter discord.com/developers/applications eine Anwendung an (ihr Name ist das, was Discord anzeigt) und füge hier ihre Application ID ein. Leer: aus. Gilt ab dem nächsten Start des Spiels. README: Discord.

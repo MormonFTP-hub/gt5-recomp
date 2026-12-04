@@ -358,6 +358,7 @@ Every report helps, good or bad, especially from laptops, integrated graphics an
 | Hide the HUD? | Yes: **F7** ([more](#hide-hud)). |
 | Screenshots? | Yes: **F8** saves the picture as a PNG ([more](#screenshots)). |
 | Change my credits or level? | Yes: launcher, Mods, Credits and levels ([more](#save-edit)). |
+| Show the game on my Discord profile? | Yes, as an option, with an application ID of your own ([more](#discord)). |
 | SimHub dashboards, rev lights, bass shakers? | Yes, as an option: car data over UDP ([more](#car-data)). |
 | Pedal display, lap time difference? | Yes, as options ([more](#race-displays)). |
 | Colour presets (vivid, warm, black and white)? | Yes, as an option with DirectX 12 ([more](#colour-look)). |
@@ -504,6 +505,26 @@ camera where you want it. `set "GT5_SHOT_KEY=F9"` in `settings.bat` picks anothe
 `GT5_SHOT_DIR` names another folder. If F8 is one of your driving keys, it stays yours. DirectX 12 only for
 now, and not while frame generation is on: a notice says so. Photo Mode's own pictures are another thing
 ([where those go](#photo-export)).
+
+<a id="discord"></a>
+**Q: Can the game show on my Discord profile ("Playing Gran Turismo 5")?**
+
+Yes, as an option. Discord wants every game that does this to have an application ID, and the port has
+none of its own yet, so you make one (free, a minute):
+
+1. On [discord.com/developers/applications](https://discord.com/developers/applications) press
+   **New Application** and name it. The name is what Discord shows after "Playing", so `Gran Turismo 5`
+   is the obvious one.
+2. Copy its **Application ID** (on the General Information page).
+3. Paste it into launcher > **Game** > **Discord application ID**
+   (or `set "GT5_DISCORD_APP=<the id>"` in `settings.bat`).
+
+From the next start of the game, with Discord running on the same PC, your profile shows the game and the
+time played, and while you drive "On track" with the lap and your position (where the
+[car's data](#car-data) can be read). A picture named `gt5` among the application's Rich Presence art
+assets is shown with it. The port only talks to the Discord program on your PC, and Discord's own
+Activity Privacy setting still decides who sees it. Windows only for now. Empty box: off, and nothing of
+this runs. Not yet tried with the real Discord: say how it does.
 
 <a id="car-data"></a>
 **Q: Can dashboards, rev lights or bass shakers read the car (SimHub and the like)?**
@@ -1098,6 +1119,7 @@ the launcher.
 | `GT5_MOD_<NAME>=1` | Turn on a game-code mod from `GT5\mods` ([MODDING.md](MODDING.md)). |
 | `GT5_SHOT_KEY=<key>` | The screenshot key instead of F8 (`none`: no key). [More](#screenshots). |
 | `GT5_SHOT_DIR=<folder>` | Where screenshots go instead of the `screenshots` folder beside the game. |
+| `GT5_DISCORD_APP=<id>` | Shows the game on your Discord profile, with the Application ID of a Discord application of your own. [More](#discord). |
 | `GT5_MODS_DUMP=1` | For mod makers: write every file the game loads whole to `GT5\mods_dump`, unpacked, to start a `files` mod from ([MODDING.md](MODDING.md#3-game-code-mods-gt5mods)). |
 | `GT5_MODS_LOG=1` | List each mod file in `play.err` as the game takes it. `2` also lists every path the game looks up. |
 | `GT5_MODS_STREAM=1` | Experimental: a mod's `files` folder also reaches the files the game streams (models, textures, sounds, scripts). Tried with scripts and a menu pack only ([MODDING.md](MODDING.md#3-game-code-mods-gt5mods)). |

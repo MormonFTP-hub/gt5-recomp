@@ -104,6 +104,7 @@ add_executable(gt5
     src/gt5_cockpit.cpp
     src/gt5_headtrack.cpp
     src/gt5_telemetry.cpp
+    src/gt5_discord.cpp
     src/gt5_ticks.cpp
     src/gt5_carlod.cpp
     src/gt5_freecam.cpp

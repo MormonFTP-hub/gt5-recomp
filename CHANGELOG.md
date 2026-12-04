@@ -9,6 +9,14 @@ release on the tested rig in [STATUS.md](STATUS.md) unless a day says otherwise.
 
 ## 4 Dec 2026
 
+🏷️ Released as **v0.1.181**
+
+🎮 **The game on your Discord profile (Rich Presence)**
+- With the Application ID of a Discord application of your own in launcher > **Game** > **Discord application ID** (`GT5_DISCORD_APP` in `GT5\settings.bat`), your Discord profile shows the game and the time played, and while you drive "On track" with the lap and your position. Making the application takes a minute and costs nothing: [README](README.md#discord). The port has no application of its own yet, which is why the box starts empty.
+- Off unless the box is filled: nothing of it runs then. On, the port talks only to the Discord program on the same PC, over Discord's own local pipe, and Discord's Activity Privacy setting still decides who sees it. Windows only for now.
+- It switches the reading of the car's data on, as the pedal display does. The activity is sent when it changes, at most every 15 seconds; with Discord closed the port looks for it again every 15 seconds.
+- Checked here: the whole exchange against a stand-in for Discord on a pipe of its own (greeting, activity, ping, quick changes held back to one message, Discord restarting, an ID Discord turns down), and one hidden start of the 1.00 game against that stand-in: it greeted, sent the activity and closed the pipe when the game ended. Not tried: the real Discord, a race.
+
 🏷️ Released as **v0.1.180**
 
 💰 **Credits and levels: a small save editor**
