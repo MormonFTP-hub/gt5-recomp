@@ -100,7 +100,7 @@ namespace Gt5CourseMaker
             if (ValueChanged != null) ValueChanged(this, EventArgs.Empty);
             UserChange = false;
         }
-        float Pad { get { return 9f; } }
+        float Pad { get { return Dpi.S(9f); } }
         float XOf(double v) { return Pad + (float)((v - min) / Math.Max(1e-12, max - min)) * (Width - 2 * Pad); }
         double VOf(float x) { return min + (x - Pad) / Math.Max(1f, Width - 2 * Pad) * (max - min); }
 
@@ -110,13 +110,14 @@ namespace Gt5CourseMaker
             g.Clear(Parent != null ? Parent.BackColor : Look.Panel);
             g.SmoothingMode = SmoothingMode.AntiAlias;
             float cy = Height / 2f, x = XOf(val);
-            Look.FillRound(g, Look.Line, new RectangleF(Pad, cy - 2, Width - 2 * Pad, 4), 2);
+            float t2 = Dpi.S(2f), t4 = Dpi.S(4f), f3 = Dpi.S(3f), w1 = Dpi.S(1f);
+            Look.FillRound(g, Look.Line, new RectangleF(Pad, cy - t2, Width - 2 * Pad, t4), t2);
             Color fill = Enabled ? Accent : Look.Faint;
-            Look.FillRound(g, fill, new RectangleF(Pad, cy - 2, Math.Max(0, x - Pad), 4), 2);
-            float r = (drag || hot || Focused) ? 7.5f : 6.5f;
-            if (Focused) using (var b = new SolidBrush(Color.FromArgb(60, fill))) g.FillEllipse(b, x - r - 3, cy - r - 3, (r + 3) * 2, (r + 3) * 2);
+            Look.FillRound(g, fill, new RectangleF(Pad, cy - t2, Math.Max(0, x - Pad), t4), t2);
+            float r = Dpi.S((drag || hot || Focused) ? 7.5f : 6.5f);
+            if (Focused) using (var b = new SolidBrush(Color.FromArgb(60, fill))) g.FillEllipse(b, x - r - f3, cy - r - f3, (r + f3) * 2, (r + f3) * 2);
             using (var b = new SolidBrush(Enabled ? Color.FromArgb(240, 242, 248) : Look.Dim)) g.FillEllipse(b, x - r, cy - r, r * 2, r * 2);
-            using (var pen = new Pen(fill, 2f)) g.DrawEllipse(pen, x - r + 1, cy - r + 1, r * 2 - 2, r * 2 - 2);
+            using (var pen = new Pen(fill, Dpi.S(2f))) g.DrawEllipse(pen, x - r + w1, cy - r + w1, r * 2 - 2 * w1, r * 2 - 2 * w1);
         }
         protected override void OnMouseDown(MouseEventArgs e)
         {
@@ -236,10 +237,11 @@ namespace Gt5CourseMaker
         void Layout2()
         {
             int uw = unit == "" ? 0 : TextRenderer.MeasureText(unit, Look.F(8.5f)).Width + 2;
-            box.Location = new Point(6, (Height - box.PreferredHeight) / 2 + 1);
-            box.Width = Math.Max(10, Width - 12 - uw);
+            box.Location = new Point(Dpi.S(6), (Height - box.PreferredHeight) / 2 + 1);
+            box.Width = Math.Max(10, Width - Dpi.S(12) - uw);
         }
         protected override void OnResize(EventArgs e) { base.OnResize(e); Layout2(); }
+        protected override bool ScaleChildren { get { return false; } }   // Dpi.Grow: the box is placed by Layout2, not scaled twice
         protected override void OnEnabledChanged(EventArgs e) { base.OnEnabledChanged(e); box.Enabled = Enabled; Invalidate(); }
         protected override void OnPaint(PaintEventArgs e)
         {
@@ -272,10 +274,11 @@ namespace Gt5CourseMaker
             Box.GotFocus += delegate { focus = true; Invalidate(); };
             Box.LostFocus += delegate { focus = false; Invalidate(); };
         }
+        protected override bool ScaleChildren { get { return false; } }   // Dpi.Grow: the box is placed in OnResize, not scaled twice
         protected override void OnResize(EventArgs e)
         {
             base.OnResize(e);
-            Box.Location = new Point(8, (Height - Box.PreferredHeight) / 2 + 1); Box.Width = Width - 16;
+            Box.Location = new Point(Dpi.S(8), (Height - Box.PreferredHeight) / 2 + 1); Box.Width = Width - Dpi.S(16);
         }
         protected override void OnPaint(PaintEventArgs e)
         {
@@ -323,8 +326,8 @@ namespace Gt5CourseMaker
             for (int i = 0; i < Options.Length; i++)
             {
                 var r = Cell(i);
-                if (i == sel) Look.FillRound(g, Look.Blue, RectangleF.Inflate(r, -3, -3), 4);
-                else if (i == hot) Look.FillRound(g, Look.Hot, RectangleF.Inflate(r, -3, -3), 4);
+                if (i == sel) Look.FillRound(g, Look.Blue, RectangleF.Inflate(r, -Dpi.S(3f), -Dpi.S(3f)), Dpi.S(4f));
+                else if (i == hot) Look.FillRound(g, Look.Hot, RectangleF.Inflate(r, -Dpi.S(3f), -Dpi.S(3f)), Dpi.S(4f));
                 Look.Draw(g, Options[i], Look.F(9f, i == sel ? FontStyle.Bold : FontStyle.Regular), Rectangle.Round(r),
                           i == sel ? Color.White : Look.Text, TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis);
             }
@@ -381,11 +384,11 @@ namespace Gt5CourseMaker
         }
         public void Open()
         {
-            var m = new ContextMenuStrip { Renderer = new DarkRenderer(), ShowImageMargin = Swatches != null, ShowCheckMargin = Swatches == null, Font = Look.F(9.5f) };
+            var m = new ContextMenuStrip { Renderer = new DarkRenderer(), ShowImageMargin = Swatches != null, ShowCheckMargin = Swatches == null, Font = Look.F(9.5f), ImageScalingSize = Dpi.S(new Size(16, 16)) };
             for (int i = 0; i < Items.Count; i++)
             {
                 int k = i;
-                var it = new ToolStripMenuItem(Items[i]) { Checked = i == sel, AutoSize = false, Height = 26, Width = Math.Max(Width, 120) };
+                var it = new ToolStripMenuItem(Items[i]) { Checked = i == sel, AutoSize = false, Height = Dpi.S(26), Width = Math.Max(Width, Dpi.S(120)) };
                 if (Swatches != null && i < Swatches.Count) it.Image = Dot(Swatches[i], i == sel);
                 it.Click += delegate { Pick(k, true); };
                 m.Items.Add(it);
@@ -394,12 +397,13 @@ namespace Gt5CourseMaker
         }
         static Bitmap Dot(Color c, bool sel)
         {
-            var b = new Bitmap(16, 16);
+            int z = Dpi.S(16);
+            var b = new Bitmap(z, z);
             using (var g = Graphics.FromImage(b))
             {
                 g.SmoothingMode = SmoothingMode.AntiAlias; g.Clear(Color.Transparent);
-                using (var br = new SolidBrush(c)) g.FillEllipse(br, 3, 3, 10, 10);
-                if (sel) using (var pen = new Pen(Color.White, 1.5f)) g.DrawEllipse(pen, 2, 2, 12, 12);
+                using (var br = new SolidBrush(c)) g.FillEllipse(br, Dpi.S(3f), Dpi.S(3f), Dpi.S(10f), Dpi.S(10f));
+                if (sel) using (var pen = new Pen(Color.White, Dpi.S(1.5f))) g.DrawEllipse(pen, Dpi.S(2f), Dpi.S(2f), Dpi.S(12f), Dpi.S(12f));
             }
             return b;
         }
@@ -411,17 +415,17 @@ namespace Gt5CourseMaker
             var r = new RectangleF(0.5f, 0.5f, Width - 1, Height - 1);
             Look.FillRound(g, hot ? Look.PanelHi : Look.Field, r, 4);
             Look.DrawRound(g, Focused ? Look.Blue : Look.Line, r, 4, 1f);
-            int x = 9;
+            int x = Dpi.S(9);
             if (Swatches != null && sel < Swatches.Count)
             {
-                using (var b = new SolidBrush(Swatches[sel])) g.FillEllipse(b, 9, Height / 2 - 5, 10, 10);
-                x = 26;
+                using (var b = new SolidBrush(Swatches[sel])) g.FillEllipse(b, Dpi.S(9f), Height / 2f - Dpi.S(5f), Dpi.S(10f), Dpi.S(10f));
+                x = Dpi.S(26);
             }
             string t = sel < Items.Count ? Items[sel] : "";
-            Look.Draw(g, t, Look.F(9.5f), new Rectangle(x, 0, Width - x - 24, Height), Enabled ? Look.Text : Look.Faint, TextFormatFlags.VerticalCenter | TextFormatFlags.Left | TextFormatFlags.EndEllipsis);
-            float cx = Width - 14, cy = Height / 2f;
-            using (var pen = new Pen(Look.Dim, 1.6f))
-                g.DrawLines(pen, new[] { new PointF(cx - 4, cy - 2), new PointF(cx, cy + 2), new PointF(cx + 4, cy - 2) });
+            Look.Draw(g, t, Look.F(9.5f), new Rectangle(x, 0, Width - x - Dpi.S(24), Height), Enabled ? Look.Text : Look.Faint, TextFormatFlags.VerticalCenter | TextFormatFlags.Left | TextFormatFlags.EndEllipsis);
+            float cx = Width - Dpi.S(14f), cy = Height / 2f, a4 = Dpi.S(4f), a2 = Dpi.S(2f);
+            using (var pen = new Pen(Look.Dim, Dpi.S(1.6f)))
+                g.DrawLines(pen, new[] { new PointF(cx - a4, cy - a2), new PointF(cx, cy + a2), new PointF(cx + a4, cy - a2) });
         }
         protected override void OnMouseEnter(EventArgs e) { base.OnMouseEnter(e); hot = true; Invalidate(); }
         protected override void OnMouseLeave(EventArgs e) { base.OnMouseLeave(e); hot = false; Invalidate(); }
@@ -458,12 +462,12 @@ namespace Gt5CourseMaker
             var g = e.Graphics;
             g.Clear(Parent != null ? Parent.BackColor : Look.Panel);
             g.SmoothingMode = SmoothingMode.AntiAlias;
-            float h = 16, w = 30, y = (Height - h) / 2f;
+            float h = Dpi.S(16f), w = Dpi.S(30f), y = (Height - h) / 2f, k3 = Dpi.S(3f), k2 = Dpi.S(2f);
             Look.FillRound(g, on ? Look.Blue : (hot ? Look.Hot : Look.Line), new RectangleF(1, y, w, h), h / 2);
             if (Focused) Look.DrawRound(g, Look.BlueHot, new RectangleF(0, y - 1, w + 2, h + 2), h / 2 + 1, 1f);
-            float kx = on ? w - h + 3 : 3;
-            using (var b = new SolidBrush(Color.FromArgb(240, 242, 248))) g.FillEllipse(b, kx, y + 2, h - 4, h - 4);
-            Look.Draw(g, Text, Look.F(9f), new Rectangle((int)w + 10, 0, Width - (int)w - 10, Height), Look.Text, TextFormatFlags.VerticalCenter | TextFormatFlags.Left | TextFormatFlags.EndEllipsis);
+            float kx = on ? w - h + k3 : k3;
+            using (var b = new SolidBrush(Color.FromArgb(240, 242, 248))) g.FillEllipse(b, kx, y + k2, h - 2 * k2, h - 2 * k2);
+            Look.Draw(g, Text, Look.F(9f), new Rectangle((int)w + Dpi.S(10), 0, Width - (int)w - Dpi.S(10), Height), Look.Text, TextFormatFlags.VerticalCenter | TextFormatFlags.Left | TextFormatFlags.EndEllipsis);
         }
         protected override void OnMouseEnter(EventArgs e) { base.OnMouseEnter(e); hot = true; Invalidate(); }
         protected override void OnMouseLeave(EventArgs e) { base.OnMouseLeave(e); hot = false; Invalidate(); }
@@ -484,16 +488,16 @@ namespace Gt5CourseMaker
             StartPosition = FormStartPosition.CenterParent;
             BackColor = Look.Panel; ForeColor = Look.Text; Font = Look.F(9.5f);
             int w = 460;
-            var sz = TextRenderer.MeasureText(text, Look.F(9.5f), new Size(w - 92, 1000), TextFormatFlags.WordBreak);
-            int th = Math.Max(44, sz.Height + 6);
+            var sz = TextRenderer.MeasureText(text, Look.F(9.5f), new Size(Dpi.S(w - 92), 4000), TextFormatFlags.WordBreak);
+            int th = Math.Max(44, Dpi.U(sz.Height) + 6);   // 100 % pixels, like the rest of the layout (grown in OnLoad)
             ClientSize = new Size(w, th + 104);
             var icon = new Control { Location = new Point(22, 22), Size = new Size(36, 36) };
             icon.Paint += delegate(object s, PaintEventArgs e)
             {
                 var g = e.Graphics; g.SmoothingMode = SmoothingMode.AntiAlias;
                 g.Clear(Look.Panel);
-                using (var b = new SolidBrush(warn ? Color.FromArgb(60, Look.Amber) : Color.FromArgb(60, Look.Blue))) g.FillEllipse(b, 0, 0, 35, 35);
-                Look.Draw(g, warn ? "!" : "i", Look.F(14f, FontStyle.Bold), new Rectangle(0, 0, 36, 36), warn ? Look.Amber : Look.BlueHot, TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
+                using (var b = new SolidBrush(warn ? Color.FromArgb(60, Look.Amber) : Color.FromArgb(60, Look.Blue))) g.FillEllipse(b, 0, 0, icon.Width - 1, icon.Height - 1);
+                Look.Draw(g, warn ? "!" : "i", Look.F(14f, FontStyle.Bold), new Rectangle(0, 0, icon.Width, icon.Height), warn ? Look.Amber : Look.BlueHot, TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
             };
             Controls.Add(icon);
             Controls.Add(new Label { Text = text, Location = new Point(72, 24), Size = new Size(w - 92, th), ForeColor = Look.Text, Font = Look.F(9.5f) });
@@ -503,7 +507,7 @@ namespace Gt5CourseMaker
             for (int i = buttons.Length - 1; i >= 0; i--)
             {
                 int k = i;
-                int bw = Math.Max(96, TextRenderer.MeasureText(buttons[i], Look.F(9.5f)).Width + 28);
+                int bw = Math.Max(96, Dpi.U(TextRenderer.MeasureText(buttons[i], Look.F(9.5f)).Width) + 28);
                 x -= bw;
                 var b = new FlatButton(buttons[i], i == def ? Look.Blue : Look.PanelHi, i == def ? Look.BlueHot : Look.Hot) { Location = new Point(x, 13), Size = new Size(bw, 32) };
                 b.Click += delegate { Answer = k; Close(); };
@@ -516,6 +520,8 @@ namespace Gt5CourseMaker
             Shown += delegate { Look.DarkTitle(this); };
             HandleCreated += delegate { Look.DarkTitle(this); };
         }
+
+        protected override void OnLoad(EventArgs e) { Dpi.Grow(this); base.OnLoad(e); }
 
         public static CalmBox Make(string title, string text, string[] buttons, int def, bool warn) { return new CalmBox(title, text, buttons, def, warn); }
         public static int Ask(IWin32Window owner, string title, string text, string[] buttons, int def, bool warn)

@@ -17,7 +17,7 @@ namespace Gt5CourseMaker
         public double Reach = 250;
         public StoredRoad Road;                           // the road being edited: its start/finish stretch is shown and left alone
         public event Action<int, double, bool> RoadLift;  // row, metres up, finished
-        const int L = 54, R = 16, T = 26, B = 24;
+        readonly int L = Dpi.S(54), R = Dpi.S(16), T = Dpi.S(26), B = Dpi.S(24);   // margins, grown with the screen's scaling
         bool lifting; int liftRow; float liftY; double liftScale;
 
         public ProfileStrip()
@@ -43,7 +43,7 @@ namespace Gt5CourseMaker
             var g = e.Graphics;
             g.Clear(Look.Panel);
             g.SmoothingMode = SmoothingMode.AntiAlias;
-            Look.Draw(g, S.Get("pf.title"), Look.F(8f, FontStyle.Bold), new Rectangle(14, 4, 300, 18), Look.Dim, TextFormatFlags.Left | TextFormatFlags.VerticalCenter);
+            Look.Draw(g, S.Get("pf.title"), Look.F(8f, FontStyle.Bold), new Rectangle(Dpi.S(14), Dpi.S(4), Dpi.S(300), Dpi.S(18)), Look.Dim, TextFormatFlags.Left | TextFormatFlags.VerticalCenter);
             if (Geo == null || Geo.N < 2) return;
             Range();
             int ph = Height - T - B;
@@ -54,7 +54,7 @@ namespace Gt5CourseMaker
                 float a = Xs(Geo.SectionStart[k]), b = Xs(Geo.SectionEnd[k]);
                 if (b - a < 0.5f) continue;
                 if (k == Selected) using (var br = new SolidBrush(Color.FromArgb(34, Look.Section(k)))) g.FillRectangle(br, a, T, b - a, ph);
-                using (var br = new SolidBrush(k == Selected ? Look.Section(k) : Color.FromArgb(150, Look.Section(k)))) g.FillRectangle(br, a, Height - B + 4, b - a - 1, k == Selected ? 5 : 3);
+                using (var br = new SolidBrush(k == Selected ? Look.Section(k) : Color.FromArgb(150, Look.Section(k)))) g.FillRectangle(br, a, Height - B + Dpi.S(4), b - a - 1, Dpi.S(k == Selected ? 5 : 3));
             }
             // The start/finish stretch, which the road tools leave as it is.
             double la, lb;
@@ -69,13 +69,13 @@ namespace Gt5CourseMaker
                 {
                     float y = Ys(z);
                     g.DrawLine(pen, L, y, Width - R, y);
-                    Look.Draw(g, Math.Round(z) + " m", Look.F(8f), new Rectangle(0, (int)y - 8, L - 6, 16), Look.Faint, TextFormatFlags.Right | TextFormatFlags.VerticalCenter);
+                    Look.Draw(g, Math.Round(z) + " m", Look.F(8f), new Rectangle(0, (int)y - Dpi.S(8), L - Dpi.S(6), Dpi.S(16)), Look.Faint, TextFormatFlags.Right | TextFormatFlags.VerticalCenter);
                 }
-            double kmStep = Nice(Geo.Length / 1000 / 8);
+            double kmStep = Nice(Geo.Length / 1000 / Math.Max(2, Math.Min(8, (Width - L - R) / Dpi.S(70))));   // fewer labels on a narrow window
             for (double km = 0; km <= Geo.Length / 1000 + 1e-9; km += kmStep)
             {
                 float x = Xs(km * 1000);
-                Look.Draw(g, km.ToString("0.#") + " km", Look.F(8f), new Rectangle((int)x - 30, Height - B + 8, 60, 14), Look.Faint, TextFormatFlags.HorizontalCenter | TextFormatFlags.Top);
+                Look.Draw(g, km.ToString("0.#") + " km", Look.F(8f), new Rectangle((int)x - Dpi.S(30), Height - B + Dpi.S(8), Dpi.S(60), Dpi.S(14)), Look.Faint, TextFormatFlags.HorizontalCenter | TextFormatFlags.Top);
             }
             // The profile.
             int cols = Math.Max(2, Width - L - R);
@@ -94,12 +94,12 @@ namespace Gt5CourseMaker
                 using (var br = new LinearGradientBrush(new RectangleF(0, T - 1, 10, ph + 2), Color.FromArgb(110, Look.Blue), Color.FromArgb(10, Look.Blue), 90f))
                     g.FillPath(br, path);
             }
-            using (var pen = new Pen(Look.BlueHot, 2f) { LineJoin = LineJoin.Round }) g.DrawLines(pen, top);
+            using (var pen = new Pen(Look.BlueHot, Dpi.S(2f)) { LineJoin = LineJoin.Round }) g.DrawLines(pen, top);
             // Corner ticks along the top.
             foreach (var c in Geo.Corners)
             {
                 float x = Xs(c.S);
-                using (var pen = new Pen(Color.FromArgb(70, 232, 234, 240))) g.DrawLine(pen, x, T, x, T + 4);
+                using (var pen = new Pen(Color.FromArgb(70, 232, 234, 240))) g.DrawLine(pen, x, T, x, T + Dpi.S(4));
             }
             if (RoadEditable && HoverS >= 0)
             {
@@ -114,22 +114,22 @@ namespace Gt5CourseMaker
                 int i = Geo.IndexAt(HoverS);
                 float x = Xs(Geo.S[i]), y = Ys(Geo.Z[i]);
                 using (var pen = new Pen(Color.FromArgb(160, 255, 255, 255))) g.DrawLine(pen, x, T, x, T + ph);
-                using (var b = new SolidBrush(Color.White)) g.FillEllipse(b, x - 4, y - 4, 8, 8);
+                using (var b = new SolidBrush(Color.White)) g.FillEllipse(b, x - Dpi.S(4f), y - Dpi.S(4f), Dpi.S(8f), Dpi.S(8f));
                 int j = Math.Min(Geo.N - 1, Geo.IndexAt(Geo.S[i] + 20)), k0 = Math.Max(0, Geo.IndexAt(Geo.S[i] - 20));
                 double ds = Geo.S[j] - Geo.S[k0];
                 double grade = ds > 1 ? (Geo.Z[j] - Geo.Z[k0]) / ds * 100 : 0;
                 string t = string.Format(S.Get("pf.hover"), Units.Km(Geo.S[i]), Math.Round(Geo.Z[i]), (grade >= 0 ? "+" : "") + grade.ToString("0.0"));
                 var f = Look.F(8.5f);
                 var sz = TextRenderer.MeasureText(t, f);
-                float bx = x + 10; if (bx + sz.Width + 14 > Width - R) bx = x - sz.Width - 24;
-                var r = new RectangleF(bx, 3, sz.Width + 14, 20);
-                Look.FillRound(g, Color.FromArgb(240, 34, 38, 50), r, 4);
+                float bx = x + Dpi.S(10); if (bx + sz.Width + Dpi.S(14) > Width - R) bx = x - sz.Width - Dpi.S(24);
+                var r = new RectangleF(bx, Dpi.S(3), sz.Width + Dpi.S(14), Dpi.S(20));
+                Look.FillRound(g, Color.FromArgb(240, 34, 38, 50), r, Dpi.S(4f));
                 Look.Draw(g, t, f, Rectangle.Round(r), Look.Text, TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
             }
             else
             {
                 string t = string.Format(S.Get("pf.summary"), Math.Round(Geo.Stats.HeightDiff), Math.Round(Geo.Stats.MaxGrade * 100));
-                Look.Draw(g, t, Look.F(8.5f), new Rectangle(0, 4, Width - R, 18), Look.Faint, TextFormatFlags.Right | TextFormatFlags.VerticalCenter);
+                Look.Draw(g, t, Look.F(8.5f), new Rectangle(0, Dpi.S(4), Width - R, Dpi.S(18)), Look.Faint, TextFormatFlags.Right | TextFormatFlags.VerticalCenter);
             }
             using (var pen = new Pen(Look.Line)) g.DrawLine(pen, 0, 0, Width, 0);
         }
@@ -217,30 +217,31 @@ namespace Gt5CourseMaker
                 warn > 0 ? warn.ToString() : note > 0 ? note.ToString() : S.Get("st.ok")
             };
             string[] units = { "km", "", "m", "m", warn > 0 ? S.Get(warn == 1 ? "st.warn1" : "st.warnN") : note > 0 ? S.Get(note == 1 ? "st.note1" : "st.noteN") : "" };
-            int n = heads.Length, pad = 12;
+            int n = heads.Length, pad = Dpi.S(12);
             float w = (Width - pad * (n + 1)) / (float)n;
             for (int k = 0; k < n; k++)
             {
-                var r = new RectangleF(pad + k * (w + pad), 9, w, Height - 18);
+                var r = new RectangleF(pad + k * (w + pad), Dpi.S(9), w, Height - Dpi.S(18));
                 bool isChecks = k == n - 1;
                 if (isChecks) checksBox = Rectangle.Round(r);
-                Look.FillRound(g, isChecks && hotChecks ? Look.Hot : Look.PanelHi, r, 6);
+                Look.FillRound(g, isChecks && hotChecks ? Look.Hot : Look.PanelHi, r, Dpi.S(6f));
                 Color vc = isChecks ? (warn > 0 ? Look.Amber : note > 0 ? Look.BlueHot : Look.Green) : Look.Text;
-                Look.Draw(g, heads[k].ToUpperInvariant(), Look.F(7.5f, FontStyle.Bold), new Rectangle((int)r.X + 12, (int)r.Y + 5, (int)r.Width - 16, 14), Look.Dim, TextFormatFlags.Left | TextFormatFlags.Top);
-                var vf = Look.F(15f, FontStyle.Bold);
+                Look.Draw(g, heads[k].ToUpperInvariant(), Look.F(7.5f, FontStyle.Bold), new Rectangle((int)r.X + Dpi.S(12), (int)r.Y + Dpi.S(5), (int)r.Width - Dpi.S(16), Dpi.S(14)), Look.Dim, TextFormatFlags.Left | TextFormatFlags.Top | TextFormatFlags.EndEllipsis);
+                var vf = Look.F(w < Dpi.S(120) ? 12f : 15f, FontStyle.Bold);     // smaller numbers when the window is narrow
                 var vs = TextRenderer.MeasureText(g, vals[k], vf, Size.Empty, TextFormatFlags.NoPadding);
-                Look.Draw(g, vals[k], vf, new Rectangle((int)r.X + 11, (int)r.Y + 19, (int)r.Width - 14, 26), vc, TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis);
-                if (units[k] != "")
-                    Look.Draw(g, units[k], Look.F(9f), new Rectangle((int)r.X + 14 + vs.Width, (int)r.Y + 25, (int)r.Width - vs.Width - 18, 18), Look.Dim, TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis);
+                Look.Draw(g, vals[k], vf, new Rectangle((int)r.X + Dpi.S(11), (int)r.Y + Dpi.S(19), (int)r.Width - Dpi.S(14), Dpi.S(26)), vc, TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis);
+                if (units[k] != "" && TextRenderer.MeasureText(units[k], Look.F(9f)).Width <= (int)r.Width - vs.Width - Dpi.S(16))   // only where it fits whole
+                    Look.Draw(g, units[k], Look.F(9f), new Rectangle((int)r.X + Dpi.S(14) + vs.Width, (int)r.Y + Dpi.S(25), (int)r.Width - vs.Width - Dpi.S(18), Dpi.S(18)), Look.Dim, TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis);
             }
         }
         protected override void OnMouseMove(MouseEventArgs e)
         {
             base.OnMouseMove(e);
             bool h = checksBox.Contains(e.Location) && Geo != null && Geo.Issues.Count > 0;
-            if (h != hotChecks) { hotChecks = h; Cursor = h ? Cursors.Hand : Cursors.Default; Invalidate(); }
+            if (h != hotChecks) { hotChecks = h; Cursor = h ? Cursors.Hand : Cursors.Default; Invalidate(); if (ChecksHover != null) ChecksHover(h); }
         }
-        protected override void OnMouseLeave(EventArgs e) { base.OnMouseLeave(e); if (hotChecks) { hotChecks = false; Invalidate(); } }
+        public event Action<bool> ChecksHover;     // the pointer went onto the Checks box (when there is something to show) or off it
+        protected override void OnMouseLeave(EventArgs e) { base.OnMouseLeave(e); if (hotChecks) { hotChecks = false; Invalidate(); if (ChecksHover != null) ChecksHover(false); } }
         protected override void OnMouseDown(MouseEventArgs e)
         {
             base.OnMouseDown(e);

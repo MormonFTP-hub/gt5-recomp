@@ -53,15 +53,20 @@ namespace Gt5CourseMaker
             {
                 if (Geo == null || Geo.N == 0) return 0.1;
                 double w = Math.Max(50, Geo.MaxX - Geo.MinX), h = Math.Max(50, Geo.MaxY - Geo.MinY);
-                return Math.Min((Width - 140) / w, (Height - 150) / h);
+                // Room left for the labels, scale bar and legend round the track; less of it in a small window, so the
+                // track doesn't shrink to a dot there.
+                int mx = Math.Min(140, Width / 4), my = Math.Min(150, Height / 3);
+                return Math.Min((Width - mx) / w, Math.Max(40, Height - my - TopRoom) / h);
             }
         }
         public double ZoomPercent { get { return scale / Math.Max(1e-9, FitScale) * 100; } }
+        // The note at the top of the map (BadgeText) takes this much room, so a fitted track and its labels stay below it.
+        int TopRoom { get { return BadgeText != "" ? 20 + BadgeTextSize(Width, 4).Height : 0; } }
 
         public void Fit(bool animate)
         {
             if (Geo == null || Geo.N == 0 || Width < 10 || Height < 10) return;
-            tScale = FitScale; tcx = (Geo.MinX + Geo.MaxX) / 2; tcy = (Geo.MinY + Geo.MaxY) / 2 - 8 / Math.Max(1e-6, tScale);
+            tScale = FitScale; tcx = (Geo.MinX + Geo.MaxX) / 2; tcy = (Geo.MinY + Geo.MaxY) / 2 - (8 - TopRoom / 2.0) / Math.Max(1e-6, tScale);
             if (!animate || !fitted) { scale = tScale; cx = tcx; cy = tcy; animFit = animZoom = false; anim.Stop(); fitted = true; Invalidate(); Changed(); return; }
             animFit = true; animZoom = false; anim.Start();
         }
@@ -183,7 +188,9 @@ namespace Gt5CourseMaker
             if (RoadEditable && overlays) DrawBrush(g, pts);
             if (HoverS >= 0 && overlays) DrawHover(g, W, H);
             if (overlays) { DrawBadge(g, W); DrawScale(g, H); DrawLegend(g, W, H); }
+            if (overlays && Dimmed) using (var b = new SolidBrush(Color.FromArgb(125, Look.Bg))) g.FillRectangle(b, 0, 0, W, H);
         }
+        public bool Dimmed;                  // the start card is over the map: the map goes darker behind it
 
         PointF[] Screen(double[] x, double[] y)
         {
@@ -330,7 +337,7 @@ namespace Gt5CourseMaker
                 // The section's number in its colour, beside the road halfway along it.
                 int mid = Geo.IndexAt((Geo.SectionStart[k] + Geo.SectionEnd[k]) / 2);
                 float mx, my; Across(pts, mid, out mx, out my);
-                float off = (float)(Geo.W[mid] * scale / 2 + 3) + 16;
+                float off = (float)(Geo.W[mid] * scale / 2 + 3) + Dpi.S(16f);
                 var at = new PointF(pts[mid].X - mx * off, pts[mid].Y - my * off);
                 Pill(g, "S" + (k + 1), at, Look.Section(k), k == Selected);
             }
@@ -340,9 +347,9 @@ namespace Gt5CourseMaker
         {
             var f = Look.F(8f, FontStyle.Bold);
             var sz = TextRenderer.MeasureText(t, f);
-            var r = new RectangleF(at.X - sz.Width / 2f - 5, at.Y - 9, sz.Width + 10, 18);
-            Look.FillRound(g, strong ? c : Color.FromArgb(220, 22, 25, 33), r, 9);
-            Look.DrawRound(g, c, r, 9, 1.2f);
+            var r = new RectangleF(at.X - sz.Width / 2f - Dpi.S(5f), at.Y - Dpi.S(9f), sz.Width + Dpi.S(10f), Dpi.S(18f));
+            Look.FillRound(g, strong ? c : Color.FromArgb(220, 22, 25, 33), r, Dpi.S(9f));
+            Look.DrawRound(g, c, r, Dpi.S(9f), Dpi.S(1.2f));
             Look.Draw(g, t, f, Rectangle.Round(r), strong ? Color.FromArgb(14, 16, 22) : c, TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
         }
 
@@ -383,10 +390,10 @@ namespace Gt5CourseMaker
             // The label just off the road on the outer side of the track, as close as its size allows.
             var mid = ToScreen((Geo.MinX + Geo.MaxX) / 2, (Geo.MinY + Geo.MaxY) / 2);
             if (nx * (c.X - mid.X) + ny * (c.Y - mid.Y) < 0) { nx = -nx; ny = -ny; }
-            float ext = Math.Abs(nx) * (sz.Width / 2f + 7) + Math.Abs(ny) * 10;
-            var at = new PointF(c.X + nx * (hw + 8 + ext), c.Y + ny * (hw + 8 + ext));
-            var rr = new RectangleF(at.X - sz.Width / 2f - 7, at.Y - 10, sz.Width + 14, 20);
-            Look.FillRound(g, Color.FromArgb(235, 240, 242, 248), rr, 4);
+            float ext = Math.Abs(nx) * (sz.Width / 2f + Dpi.S(7f)) + Math.Abs(ny) * Dpi.S(10f);
+            var at = new PointF(c.X + nx * (hw + Dpi.S(8f) + ext), c.Y + ny * (hw + Dpi.S(8f) + ext));
+            var rr = new RectangleF(at.X - sz.Width / 2f - Dpi.S(7f), at.Y - Dpi.S(10f), sz.Width + Dpi.S(14f), Dpi.S(20f));
+            Look.FillRound(g, Color.FromArgb(235, 240, 242, 248), rr, Dpi.S(4f));
             Look.Draw(g, label, f, Rectangle.Round(rr), Color.FromArgb(20, 22, 28), TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
         }
 
@@ -398,13 +405,14 @@ namespace Gt5CourseMaker
             foreach (var c in Geo.Corners)
             {
                 int i = Geo.IndexAt(c.S);
-                float off = (float)(Geo.W[i] * scale / 2 + (Geo.FromRoad ? 3 * scale : 0) + 15);
+                float off = (float)(Geo.W[i] * scale / 2 + (Geo.FromRoad ? 3 * scale : 0) + Dpi.S(15f));
                 var p = ToScreen(c.X, c.Y);
                 var at = new PointF(p.X + (float)c.OutX * off, p.Y - (float)c.OutY * off);
                 var col = Severity(c.Severity);
-                using (var b = new SolidBrush(Color.FromArgb(235, 20, 23, 30))) g.FillEllipse(b, at.X - 10, at.Y - 10, 20, 20);
-                using (var pen = new Pen(col, 1.6f)) g.DrawEllipse(pen, at.X - 10, at.Y - 10, 20, 20);
-                Look.Draw(g, c.Number.ToString(), f, new Rectangle((int)at.X - 12, (int)at.Y - 10, 24, 20), col, TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
+                float cr = Dpi.S(10f);
+                using (var b = new SolidBrush(Color.FromArgb(235, 20, 23, 30))) g.FillEllipse(b, at.X - cr, at.Y - cr, 2 * cr, 2 * cr);
+                using (var pen = new Pen(col, Dpi.S(1.6f))) g.DrawEllipse(pen, at.X - cr, at.Y - cr, 2 * cr, 2 * cr);
+                Look.Draw(g, c.Number.ToString(), f, new Rectangle((int)at.X - Dpi.S(12), (int)at.Y - Dpi.S(10), Dpi.S(24), Dpi.S(20)), col, TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
             }
         }
 
@@ -414,14 +422,15 @@ namespace Gt5CourseMaker
             {
                 var p = ToScreen(iss.X, iss.Y);
                 var col = iss.Warning ? Look.Amber : Look.BlueHot;
-                using (var b = new SolidBrush(Color.FromArgb(40, col))) g.FillEllipse(b, p.X - 16, p.Y - 16, 32, 32);
-                using (var pen = new Pen(col, 2f) { DashPattern = new float[] { 3, 2 } }) g.DrawEllipse(pen, p.X - 16, p.Y - 16, 32, 32);
+                float ir = Dpi.S(16f);
+                using (var b = new SolidBrush(Color.FromArgb(40, col))) g.FillEllipse(b, p.X - ir, p.Y - ir, 2 * ir, 2 * ir);
+                using (var pen = new Pen(col, Dpi.S(2f)) { DashPattern = new float[] { 3, 2 } }) g.DrawEllipse(pen, p.X - ir, p.Y - ir, 2 * ir, 2 * ir);
                 var f = Look.F(8.5f);
                 var sz = TextRenderer.MeasureText(iss.Text, f);
-                var r = new RectangleF(p.X + 20, p.Y - 11, sz.Width + 14, 22);
-                if (r.Right > Width - 8) r.X = p.X - 20 - r.Width;
-                Look.FillRound(g, Color.FromArgb(235, 26, 29, 38), r, 5);
-                Look.DrawRound(g, Color.FromArgb(160, col), r, 5, 1f);
+                var r = new RectangleF(p.X + Dpi.S(20f), p.Y - Dpi.S(11f), sz.Width + Dpi.S(14f), Dpi.S(22f));
+                if (r.Right > Width - Dpi.S(8)) r.X = p.X - Dpi.S(20f) - r.Width;
+                Look.FillRound(g, Color.FromArgb(235, 26, 29, 38), r, Dpi.S(5f));
+                Look.DrawRound(g, Color.FromArgb(160, col), r, Dpi.S(5f), 1f);
                 Look.Draw(g, iss.Text, f, Rectangle.Round(r), Look.Text, TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
             }
         }
@@ -448,11 +457,11 @@ namespace Gt5CourseMaker
             string t = S.Get("cv.locked");
             var f = Look.F(8f, FontStyle.Bold);
             var sz = TextRenderer.MeasureText(t, f);
-            float ext = Math.Abs(nx) * (sz.Width / 2f + 7) + Math.Abs(ny) * 10;
-            var at = new PointF(pts[mid].X + nx * (w / 2 + 8 + ext), pts[mid].Y + ny * (w / 2 + 8 + ext));
-            var rr = new RectangleF(at.X - sz.Width / 2f - 7, at.Y - 10, sz.Width + 14, 20);
-            Look.FillRound(g, Color.FromArgb(235, 40, 34, 22), rr, 4);
-            Look.DrawRound(g, LockColor, rr, 4, 1.2f);
+            float ext = Math.Abs(nx) * (sz.Width / 2f + Dpi.S(7f)) + Math.Abs(ny) * Dpi.S(10f);
+            var at = new PointF(pts[mid].X + nx * (w / 2 + Dpi.S(8f) + ext), pts[mid].Y + ny * (w / 2 + Dpi.S(8f) + ext));
+            var rr = new RectangleF(at.X - sz.Width / 2f - Dpi.S(7f), at.Y - Dpi.S(10f), sz.Width + Dpi.S(14f), Dpi.S(20f));
+            Look.FillRound(g, Color.FromArgb(235, 40, 34, 22), rr, Dpi.S(4f));
+            Look.DrawRound(g, LockColor, rr, Dpi.S(4f), Dpi.S(1.2f));
             Look.Draw(g, t, f, Rectangle.Round(rr), LockColor, TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
         }
 
@@ -475,8 +484,9 @@ namespace Gt5CourseMaker
             }
             var p = pts[at];
             Color c = reach <= 0 ? LockColor : Tool == RoadTool.Pull ? Look.BlueHot : Look.Green;
-            using (var b = new SolidBrush(Color.FromArgb(60, c))) g.FillEllipse(b, p.X - 14, p.Y - 14, 28, 28);
-            using (var pen = new Pen(c, 2f)) g.DrawEllipse(pen, p.X - 14, p.Y - 14, 28, 28);
+            float br = Dpi.S(14f);
+            using (var b = new SolidBrush(Color.FromArgb(60, c))) g.FillEllipse(b, p.X - br, p.Y - br, 2 * br, 2 * br);
+            using (var pen = new Pen(c, Dpi.S(2f))) g.DrawEllipse(pen, p.X - br, p.Y - br, 2 * br, 2 * br);
         }
 
         void DrawHover(Graphics g, int W, int H)
@@ -487,56 +497,66 @@ namespace Gt5CourseMaker
             var col = Look.Section(sec);
             if (!RoadEditable)
             {
-                using (var b = new SolidBrush(Color.FromArgb(70, col))) g.FillEllipse(b, p.X - 11, p.Y - 11, 22, 22);
-                using (var b = new SolidBrush(Color.White)) g.FillEllipse(b, p.X - 5, p.Y - 5, 10, 10);
-                using (var pen = new Pen(col, 2.5f)) g.DrawEllipse(pen, p.X - 5, p.Y - 5, 10, 10);
+                float r1 = Dpi.S(11f), r2 = Dpi.S(5f);
+                using (var b = new SolidBrush(Color.FromArgb(70, col))) g.FillEllipse(b, p.X - r1, p.Y - r1, 2 * r1, 2 * r1);
+                using (var b = new SolidBrush(Color.White)) g.FillEllipse(b, p.X - r2, p.Y - r2, 2 * r2, 2 * r2);
+                using (var pen = new Pen(col, Dpi.S(2.5f))) g.DrawEllipse(pen, p.X - r2, p.Y - r2, 2 * r2, 2 * r2);
             }
             string t = string.Format(S.Get("cv.hover"), sec + 1, Units.Km(Geo.S[i]), Math.Round(Geo.Z[i]));
             if (Math.Abs(Geo.K[i]) > 1.0 / 2000) t += "   " + string.Format(S.Get("cv.radius"), Math.Round(1 / Math.Abs(Geo.K[i])));
             var f = Look.F(8.5f);
             var sz = TextRenderer.MeasureText(t, f);
-            float x = p.X + 18, y = p.Y + 16;
-            if (x + sz.Width + 16 > W) x = p.X - sz.Width - 32;
-            if (y + 26 > H) y = p.Y - 42;
-            var r = new RectangleF(x, y, sz.Width + 16, 24);
-            Look.FillRound(g, Color.FromArgb(240, 24, 27, 36), r, 5);
-            Look.DrawRound(g, col, r, 5, 1f);
+            float x = p.X + Dpi.S(18f), y = p.Y + Dpi.S(16f);
+            if (x + sz.Width + Dpi.S(16f) > W) x = p.X - sz.Width - Dpi.S(32f);
+            if (y + Dpi.S(26f) > H) y = p.Y - Dpi.S(42f);
+            var r = new RectangleF(x, y, sz.Width + Dpi.S(16f), Dpi.S(24f));
+            Look.FillRound(g, Color.FromArgb(240, 24, 27, 36), r, Dpi.S(5f));
+            Look.DrawRound(g, col, r, Dpi.S(5f), 1f);
             Look.Draw(g, t, f, Rectangle.Round(r), Look.Text, TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
+        }
+
+        // The note's text: as many lines as it takes at this width (a narrow window or a longer language), up to four.
+        Size BadgeTextSize(int W, float left)
+        {
+            int tw = Math.Max(Dpi.S(60), Math.Min(W - (int)left - Dpi.S(30), Dpi.S(620)));
+            var sz = TextRenderer.MeasureText(BadgeText, Look.F(8.5f), new Size(tw, Dpi.S(400)), TextFormatFlags.WordBreak | TextFormatFlags.NoPadding);
+            return new Size(sz.Width, Math.Min(sz.Height, Dpi.S(62)));
         }
 
         void DrawBadge(Graphics g, int W)
         {
             if (Badge == "" && BadgeText == "") return;
-            var rb = new RectangleF(4, 14, 0, 22);
+            var rb = new RectangleF(Dpi.S(4f), Dpi.S(14f), 0, Dpi.S(22f));
             if (Badge != "")
             {
                 var fb = Look.F(8f, FontStyle.Bold);
                 var szb = TextRenderer.MeasureText(Badge, fb);
-                rb = new RectangleF(14, 14, szb.Width + 16, 22);
-                Look.FillRound(g, BadgeColor, rb, 4);
+                rb = new RectangleF(Dpi.S(14f), Dpi.S(14f), szb.Width + Dpi.S(16f), Dpi.S(22f));
+                Look.FillRound(g, BadgeColor, rb, Dpi.S(4f));
                 Look.Draw(g, Badge, fb, Rectangle.Round(rb), Color.White, TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
             }
             if (BadgeText == "") return;
             var tf = Look.F(8.5f);
-            int tw = Math.Min(W - (int)rb.Right - 30, 620);
-            var tsz = TextRenderer.MeasureText(g, BadgeText, tf, new Size(tw, 200), TextFormatFlags.WordBreak | TextFormatFlags.NoPadding);
-            var tr = new Rectangle((int)rb.Right + 10, 16, tw, Math.Min(tsz.Height, 36));
-            using (var b = new SolidBrush(Color.FromArgb(170, 14, 16, 22))) g.FillRectangle(b, tr.X - 6, tr.Y - 3, tsz.Width + 12, tr.Height + 6);
+            int tw = Math.Min(W - (int)rb.Right - Dpi.S(30), Dpi.S(620));
+            var tsz = BadgeTextSize(W, rb.Right);
+            var tr = new Rectangle((int)rb.Right + Dpi.S(10), Dpi.S(16), tw, tsz.Height);
+            int p6 = Dpi.S(6), p3 = Dpi.S(3);
+            using (var b = new SolidBrush(Color.FromArgb(170, 14, 16, 22))) g.FillRectangle(b, tr.X - p6, tr.Y - p3, tsz.Width + 2 * p6, tr.Height + 2 * p3);
             Look.Draw(g, BadgeText, tf, tr, Look.Dim, TextFormatFlags.Top | TextFormatFlags.Left | TextFormatFlags.WordBreak | TextFormatFlags.EndEllipsis);
         }
 
         void DrawScale(Graphics g, int H)
         {
-            double m = Nice(130 / scale);
-            float px = (float)(m * scale), x = 18, y = H - 22;
-            using (var pen = new Pen(Color.FromArgb(220, 232, 234, 240), 2f))
+            double m = Nice(Dpi.S(130f) / scale);
+            float px = (float)(m * scale), x = Dpi.S(18f), y = H - Dpi.S(22f), t5 = Dpi.S(5f), t1 = Dpi.S(1f);
+            using (var pen = new Pen(Color.FromArgb(220, 232, 234, 240), Dpi.S(2f)))
             {
                 g.DrawLine(pen, x, y, x + px, y);
-                g.DrawLine(pen, x, y - 5, x, y + 1); g.DrawLine(pen, x + px, y - 5, x + px, y + 1);
-                g.DrawLine(pen, x + px / 2, y - 3, x + px / 2, y);
+                g.DrawLine(pen, x, y - t5, x, y + t1); g.DrawLine(pen, x + px, y - t5, x + px, y + t1);
+                g.DrawLine(pen, x + px / 2, y - Dpi.S(3f), x + px / 2, y);
             }
             string t = m >= 1000 ? (m / 1000).ToString("0.#") + " km" : m.ToString("0") + " m";
-            Look.Draw(g, t, Look.F(8.5f), new Rectangle((int)x, (int)y - 22, 120, 16), Look.Text, TextFormatFlags.Left | TextFormatFlags.Bottom);
+            Look.Draw(g, t, Look.F(8.5f), new Rectangle((int)x, (int)y - Dpi.S(22), Dpi.S(120), Dpi.S(16)), Look.Text, TextFormatFlags.Left | TextFormatFlags.Bottom);
         }
 
         void DrawLegend(Graphics g, int W, int H)
@@ -544,15 +564,15 @@ namespace Gt5CourseMaker
             if (!ShowCorners) return;
             string[] k = { S.Get("cv.fast"), S.Get("cv.medium"), S.Get("cv.tight") };
             var f = Look.F(8.5f);
-            int x = W - 16;
+            int x = W - Dpi.S(16);
             for (int i = 2; i >= 0; i--)
             {
                 int tw = TextRenderer.MeasureText(k[i], f).Width;
                 x -= tw;
-                Look.Draw(g, k[i], f, new Rectangle(x, H - 30, tw + 2, 16), Look.Dim, TextFormatFlags.Left | TextFormatFlags.VerticalCenter);
-                x -= 14;
-                using (var pen = new Pen(Severity(i), 1.6f)) g.DrawEllipse(pen, x, H - 27, 10, 10);
-                x -= 12;
+                Look.Draw(g, k[i], f, new Rectangle(x, H - Dpi.S(30), tw + 2, Dpi.S(16)), Look.Dim, TextFormatFlags.Left | TextFormatFlags.VerticalCenter);
+                x -= Dpi.S(14);
+                using (var pen = new Pen(Severity(i), Dpi.S(1.6f))) g.DrawEllipse(pen, x, H - Dpi.S(27), Dpi.S(10), Dpi.S(10));
+                x -= Dpi.S(12);
             }
         }
 

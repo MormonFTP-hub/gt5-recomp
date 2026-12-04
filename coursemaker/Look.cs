@@ -45,7 +45,7 @@ namespace Gt5CourseMaker
         {
             string k = size.ToString("0.0") + "/" + (int)st;
             Font f;
-            if (!fonts.TryGetValue(k, out f)) { f = new Font("Segoe UI", size, st, GraphicsUnit.Point); fonts[k] = f; }
+            if (!fonts.TryGetValue(k, out f)) { f = new Font("Segoe UI", size * Dpi.FontK, st, GraphicsUnit.Point); fonts[k] = f; }
             return f;
         }
 
@@ -71,7 +71,7 @@ namespace Gt5CourseMaker
             if (iconFont == null) return null;
             string k = "icon/" + size.ToString("0.0");
             Font g;
-            if (!fonts.TryGetValue(k, out g)) { g = new Font(iconFont.FontFamily, size, FontStyle.Regular, GraphicsUnit.Point); fonts[k] = g; }
+            if (!fonts.TryGetValue(k, out g)) { g = new Font(iconFont.FontFamily, size * Dpi.FontK, FontStyle.Regular, GraphicsUnit.Point); fonts[k] = g; }
             return g;
         }
 
@@ -107,6 +107,16 @@ namespace Gt5CourseMaker
         public static void Draw(Graphics g, string s, Font f, Rectangle r, Color c, TextFormatFlags flags)
         {
             TextRenderer.DrawText(g, s, f, r, c, flags | TextFormatFlags.NoPrefix | TextFormatFlags.NoPadding);
+        }
+
+        // A thin mark at the right edge of a list taller than its box: how far down it is scrolled, and that there is more.
+        public static void ScrollMark(Graphics g, int w, int h, int content, int scroll)
+        {
+            if (content <= h || h <= 8) return;
+            float bh = Math.Max(24f, h * (float)h / content), y = scroll / (float)(content - h) * (h - bh);
+            var old = g.SmoothingMode; g.SmoothingMode = SmoothingMode.AntiAlias;
+            FillRound(g, Color.FromArgb(90, 98, 118), new RectangleF(w - 6, y + 2, 4, bh - 4), 2);
+            g.SmoothingMode = old;
         }
 
         // A small die (the "new seed" button): drawn, so it needs no font.
@@ -148,6 +158,13 @@ namespace Gt5CourseMaker
             catch { return null; }
         }
 
+        // Dark scroll bars on a panel that scrolls (Windows 10 1809 and later; older ones keep the light ones).
+        [DllImport("uxtheme.dll", CharSet = CharSet.Unicode)] static extern int SetWindowTheme(IntPtr h, string app, string idList);
+        public static void DarkScroll(Control c)
+        {
+            c.HandleCreated += delegate { try { SetWindowTheme(c.Handle, "DarkMode_Explorer", null); } catch { } };
+        }
+
         [DllImport("dwmapi.dll")] static extern int DwmSetWindowAttribute(IntPtr h, int attr, ref int v, int size);
         // A dark title bar (Windows 10 2004 and later; older ones keep theirs).
         public static void DarkTitle(Form f)
@@ -155,6 +172,47 @@ namespace Gt5CourseMaker
             try { int on = 1; if (DwmSetWindowAttribute(f.Handle, 20, ref on, 4) != 0) DwmSetWindowAttribute(f.Handle, 19, ref on, 4); } catch { }
         }
     }
+
+    // Screen scaling (125 %, 150 % ...). The program is DPI-aware (Program.Main), so Windows draws it sharp instead of
+    // stretching a 100 % picture; the windows are laid out in 100 % pixels and grown by K once they are built (Grow),
+    // and drawn controls scale their own sizes with S(). Fonts are in points, so Windows grows them by itself.
+    static class Dpi
+    {
+        public static float K = 1f;       // screen pixels per 100 % pixel
+        public static float FontK = 1f;   // only for --dpi (a scaling tried at 100 %): the fonts grow by hand too
+        public static int S(int v) { return K == 1f ? v : (int)Math.Round(v * K); }
+        public static float S(float v) { return v * K; }
+        public static Size S(Size s) { return new Size(S(s.Width), S(s.Height)); }
+        // A measured size (already in screen pixels) back in 100 % pixels, for layouts that Grow scales afterwards.
+        public static int U(int v) { return K == 1f ? v : (int)Math.Ceiling(v / K); }
+
+        public static void Init(int simulatePercent)
+        {
+            try { using (var g = Graphics.FromHwnd(IntPtr.Zero)) K = g.DpiX / 96f; } catch { K = 1f; }
+            if (simulatePercent > 0 && Math.Abs(K - 1f) < 0.01f) { K = simulatePercent / 100f; FontK = K; }
+            if (K < 1f) K = 1f;
+        }
+
+        // Grows a window or control laid out in 100 % pixels to the screen's scaling: once, after it is built.
+        public static void Grow(Control c)
+        {
+            if (K == 1f || c == null) return;
+            c.Scale(new SizeF(K, K));
+            After(c);
+        }
+        static void After(Control c)
+        {
+            var sc = c as ScrollableControl;
+            if (sc != null && sc.AutoScroll && sc.AutoScrollMinSize != Size.Empty) sc.AutoScrollMinSize = S(sc.AutoScrollMinSize);
+            foreach (Control k in c.Controls) After(k);
+            // Scale moves a control's children after its own resize has placed them: place them again.
+            var r = c as IRelayout;
+            if (r != null) r.Relayout();
+        }
+    }
+
+    // A control that places its children itself when it is resized (with sizes already in screen pixels).
+    interface IRelayout { void Relayout(); }
 
     // Menus, the toolbar and the status bar in the dark colours.
     class DarkColors : ProfessionalColorTable
@@ -206,6 +264,7 @@ namespace Gt5CourseMaker
         protected override void OnRenderItemText(ToolStripItemTextRenderEventArgs e)
         {
             e.TextColor = e.Item.Enabled ? (e.Item.Selected || e.Item.Pressed ? Color.White : Look.Text) : Look.Faint;
+            if (e.Item is ToolStripStatusLabel) e.TextFormat |= TextFormatFlags.EndEllipsis;
             base.OnRenderItemText(e);
         }
 
@@ -259,15 +318,17 @@ namespace Gt5CourseMaker
                             ZoomIn = "", ZoomOut = "", Fit = "", Add = "", Remove = "",
                             Up = "", Down = "", Copy = "", Game = "", Info = "",
                             Download = "", Upload = "", Picture = "", Warning = "", Check = "";
+        public const string Globe = "", Edit = "", Close = "";
 
         public static Bitmap Make(string glyph, Color c, int size)
         {
             var bmp = new Bitmap(size, size);
+            bmp.SetResolution(96, 96);   // size is in screen pixels (Dpi.S): the glyph fills the same share of it at any scaling
             using (var g = Graphics.FromImage(bmp))
             {
                 g.Clear(Color.Transparent);
                 g.TextRenderingHint = System.Drawing.Text.TextRenderingHint.AntiAliasGridFit;
-                var f = Look.Icons(size * 0.62f);
+                var f = Look.Icons(size * 0.62f / Dpi.FontK);
                 if (f != null)
                     using (var b = new SolidBrush(c))
                     using (var sf = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center })

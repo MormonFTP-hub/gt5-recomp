@@ -86,7 +86,7 @@ st.redone	Refeito: {0}.
 st.zoom	{0} %
 st.cursor	x {0} m, y {1} m
 st.mode	Prévia · {0} · {1}
-st.mode.road	Estrada · {0} · {1} linhas
+st.mode.road	Estrada · {0} · {1}
 st.maderoad	Agora a estrada pode ser remodelada: arraste-a no mapa, ou para cima e para baixo no perfil de elevação.
 st.droproad	De volta à prévia gerada a partir das configurações.
 st.reshaped	Estrada remodelada. Ctrl+Z desfaz.
@@ -106,11 +106,11 @@ set.p2p.exp	Ponto a ponto (experimental)
 set.p2p.note	Experimental no jogo.
 set.p2p.tip	Ponto a ponto é experimental: o jogo carrega e dá para correr, mas a tela conta voltas. A largada fica a 299 m do início e a chegada 200 m antes do fim; uma largada bem no início trava o jogo.
 set.layout.tip	Um circuito é um percurso fechado que termina onde começa; ponto a ponto vai de uma largada até uma chegada, como uma etapa de rali.
-set.lentype	Tamanho
-set.lentype.item	Tipo {0}
-set.lentype.tip	A configuração de comprimento do jogo (de 0 a 3). Junto com Comprimento, define o tamanho da pista que o jogo constrói.
+set.lentype	Faixa de comprimento
+set.lentype.item	Faixa {0}
+set.lentype.tip	Em qual das quatro faixas de comprimento do jogo a pista é construída. As pistas feitas no jogo usam a faixa 1. Comprimento escolhe depois um ponto dentro da faixa.
 set.length	Comprimento
-set.length.tip	Em que ponto da faixa desse tamanho a pista fica, de 0 a 100 %.
+set.length.tip	Em que ponto da faixa de comprimento a pista fica, de 0 a 100 %.
 set.length.road	A estrada tem {0}.
 set.length.preview	A prévia tem cerca de {0} km.
 set.generation	Geração
@@ -122,8 +122,7 @@ set.random.tip	O jogo escolhe uma nova semente toda vez que constrói a pista, e
 set.conditions	Condições
 set.weather	Clima
 set.time	Hora do dia
-wx.item	Configuração {0}
-set.weather.tip	A configuração de clima do jogo para a pista, por número. As pistas feitas no jogo usam 1.
+set.weather.tip	O clima que o jogo dá às corridas nesta pista (os nomes do editor de pistas do jogo). As pistas feitas no jogo usam Ensolarado.
 set.width	Largura da via
 set.width.note	Muda todas as seções de uma vez.
 set.mixed	misto
@@ -346,3 +345,22 @@ rule.zones	as zonas da estrada não vão do início ao fim.
 rule.bounds	os limites dos setores estão fora de ordem ou fora da estrada.
 rule.p2p	uma estrada ponto a ponto precisa da largada a pelo menos {0} m do início e da chegada a pelo menos {1} m antes do fim.
 rule.locked	o trecho da largada e dos boxes foi movido, mas o pórtico, os boxes e os guard-rails do jogo ficam onde estavam. Desfaça as edições ali.
+help.mouse	Mouse
+help.mouselist	Roda do mouse|Aproximar ou afastar onde está o ponteiro\nArrastar o fundo|Mover o mapa\nClique duplo no fundo|Ver a pista inteira\nArrastar a estrada|Puxá-la ou suavizá-la (quando a estrada é editável)\nArrastar o perfil de elevação|Subir ou descer a estrada\nClique direito numa seção|Adicionar, duplicar, remover ou mover\nSoltar um arquivo na janela|Abri-lo
+start.title	Para começar
+start.game	Abrir uma pista do jogo
+start.game.sub	Uma pista que você fez no próprio Course Maker do jogo. Remodele-a aqui e salve-a de volta.
+start.circuit	Novo a partir de um circuito real
+start.circuit.sub	Mount Panorama, Silverstone, Red Bull Ring e outros, construídos sobre uma das suas pistas.
+start.preview	Começar por esta prévia
+start.preview.sub	Mude as configurações à esquerda, depois torne a estrada editável e molde-a à mão.
+start.recent	Recentes
+sec.list.tip	S sinuosidade, C curvatura, L largura, I inclinação. Arraste uma seção para movê-la; clique direito para mais.
+st.checks.tip	Clique para ver cada aviso no mapa, um de cada vez.
+sec.kept	definido pela estrada
+pf.tip	Arraste para cima ou para baixo para subir ou descer a estrada aqui. Raio define até onde isso se espalha ao longo da estrada.
+set.lentype.first	Faixa {0} (a usual do jogo)
+wx.0	Não especificado
+wx.1	Ensolarado
+wx.2	Molhado
+wx.3	Neve

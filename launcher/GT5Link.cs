@@ -23,7 +23,7 @@
 //   GT5Link.exe --join CODE --name Jess [--game ...] [--password x]
 //   GT5Link.exe --resume
 //   common: [--lobby URL] [--session file] [--status file] [--subnet 127.77.0] [--bind 0.0.0.0] [--port 0]
-//           [--no-stun] [--local-ip a.b.c.d] [--drop-file file] [--quit-file file] [--log file]
+//           [--no-stun] [--local-ip a.b.c.d] [--drop-file file] [--quit-file file] [--kick-file file] [--log file]
 //           [--hide-name] [--no-relay]
 //   GT5Link.exe --selftest
 // --private: the party is left out of public lists (joined by code). --hide-name: this player shows as "Hidden
@@ -32,6 +32,12 @@
 // Lines for the launcher start with "@" (@code, @slot, @address, @peers, @gone). "quit" on its input, or the quit
 // file appearing (default: the session file's name with .quit), leaves the party and stops it. The status file's
 // "state" is starting, running, stopped, gone, or refused / unreachable / error with a plain "error" sentence.
+// A "gone" status also has "reason": kicked (the host took this player out), removed (the lobby's owner did),
+// closed (the party closed), expired (this player's place was given up after 2 minutes away) or "" (not known).
+// The host kicks a member by writing its slot number to the kick file (default: the session file's name with
+// .kick); the answer shows in the status as "kick" {n, slot, name, ok, error}. The lobby relay's "reason" when it
+// is refused: flood (paused 10 minutes for this player), party / address (that share is used up for the UTC day),
+// day (everyone's limit), busy (no reason given), member, windows.
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -274,6 +280,16 @@ namespace GT5Link
         int relayOutBytes; long relayFirstAt, relaySentMsgs, relaySentFrames, relayLastFlush = -100000;
         const int RELAY_COALESCE_MS = 2;
         readonly AutoResetEvent relayKick = new AutoResetEvent(false);
+        // Why the relay is refused (relayState "refused") and until when (UTC; MinValue: not known).
+        string relayReason = ""; DateTime relayUntil = DateTime.MinValue;
+        // Why this player is out of the party (the lobby's 404 "reason", or the 4004 close of the relay connection).
+        string goneReason = "", goneHint = "";
+        // Slots the lobby no longer lists (a member that left or was kicked): their frames are ignored until the lobby
+        // lists that slot again, so a link that lingers can't come back as a "new" member.
+        readonly Dictionary<int, long> departed = new Dictionary<int, long>();
+        long departedBeat = -100000;
+        // The host's kick: the last answer, for the launcher.
+        Dictionary<string, object> kickResult; int kickN;
 
         public Link(Options opts) { o = opts; }
         IPAddress VAddr(int s) { return IPAddress.Parse(o.Subnet + "." + s); }
@@ -282,6 +298,7 @@ namespace GT5Link
         public int Run()
         {
             try { if (File.Exists(o.QuitFile)) File.Delete(o.QuitFile); } catch { }   // a stale one from an earlier run
+            try { if (File.Exists(o.KickFile)) File.Delete(o.KickFile); } catch { }
             WriteStatus(new JavaScriptSerializer().Serialize(new Dictionary<string, object> {
                 { "time", DateTime.UtcNow.ToString("o") }, { "state", "starting" }, { "code", o.Join ?? "" } }));
             tun = new Socket(AddressFamily.InterNetwork, SocketType.Dgram, ProtocolType.Udp);
@@ -352,10 +369,12 @@ namespace GT5Link
                     r = Http.Post(o.Lobby + "/api/beat", BeatBody(), out status);
                     if (status == 404)
                     {
+                        goneReason = OutReason(r);
                         Util.Out("@gone");
-                        Util.Log("that party is gone (closed, or the slot was given up)");
+                        Util.Log("that party is gone for this player: {0}", GoneText());
                         try { File.Delete(o.Session); } catch { }
-                        Ended("gone", "The party has closed.");
+                        WriteStatus(new JavaScriptSerializer().Serialize(new Dictionary<string, object> {
+                            { "time", DateTime.UtcNow.ToString("o") }, { "state", "gone" }, { "reason", goneReason }, { "error", GoneText() }, { "code", code ?? "" } }));
                         exitCode = 3;
                         return false;
                     }
@@ -437,6 +456,20 @@ namespace GT5Link
         {
             var party = r.ContainsKey("party") ? r["party"] as Dictionary<string, object> : null;
             if (party != null && party.ContainsKey("name")) partyName = (string)party["name"];
+            // Why the lobby relay is closed to this player now (lobby since 4 Dec): the plain reason while it is refused.
+            var rb = r.ContainsKey("relay_block") ? r["relay_block"] as Dictionary<string, object> : null;
+            if (rb != null && relayState == "refused")
+            {
+                string why = rb.ContainsKey("reason") ? Convert.ToString(rb["reason"]) : "";
+                if (why == "day" || why == "flood" || why == "party" || why == "address")
+                {
+                    long ms = 0;
+                    try { ms = Convert.ToInt64(rb["until"]); } catch { }
+                    if (why != relayReason) Util.Log("lobby relay: the lobby says {0}", RelayText(why));
+                    relayReason = why; relayError = RelayText(why);
+                    if (ms > 0) relayUntil = new DateTime(1970, 1, 1, 0, 0, 0, DateTimeKind.Utc).AddMilliseconds(ms);
+                }
+            }
             if (r.ContainsKey("visibility") && r["visibility"] is string) visibility = (string)r["visibility"];
             var seen = new HashSet<int>();
             var list = r.ContainsKey("members") ? r["members"] as object[] : null;
@@ -458,6 +491,7 @@ namespace GT5Link
                 }
                 if (s == slot) { if (m.ContainsKey("name")) myName = (string)m["name"]; continue; }
                 seen.Add(s);
+                departed.Remove(s);
                 Peer p;
                 if (!peers.TryGetValue(s, out p)) { p = new Peer { Slot = s }; peers[s] = p; Util.Log("slot {0} joined", s); }
                 p.Name = m.ContainsKey("name") ? (string)m["name"] : "";
@@ -473,6 +507,7 @@ namespace GT5Link
             {
                 Util.Log("slot {0} ({1}) left the party", s, peers[s].Name);
                 peers.Remove(s);
+                departed[s] = now;
                 views.Remove(s);
                 var drop = new List<Stream>();
                 foreach (var st in streams.Values) if (st.Peer == s) drop.Add(st);
@@ -492,10 +527,10 @@ namespace GT5Link
                 catch (Exception e) { lock (L) lobbyState = "retrying (" + e.Message + ")"; wait = 2000; continue; }
                 if (status == 404)
                 {
-                    lock (L) lobbyState = "gone";
+                    lock (L) { lobbyState = "gone"; goneReason = OutReason(r); }
                     gone = true;
                     Util.Out("@gone");
-                    Util.Log("the party is gone (the host closed it, or this slot was given up)");
+                    Util.Log("the party is gone for this player: {0}", GoneText());
                     try { File.Delete(o.Session); } catch { }
                     Stop(3);
                     return;
@@ -539,6 +574,84 @@ namespace GT5Link
         {
             WriteStatus(new JavaScriptSerializer().Serialize(new Dictionary<string, object> {
                 { "time", DateTime.UtcNow.ToString("o") }, { "state", state }, { "error", error }, { "code", code ?? o.Join ?? "" } }));
+        }
+
+        // Why the lobby says this player is out (its 404's "reason"; an older lobby gives none: then what the relay's
+        // 4004 close said, if it came first).
+        string OutReason(Dictionary<string, object> r)
+        {
+            string why = r != null && r.ContainsKey("reason") ? Convert.ToString(r["reason"]) : "";
+            if (why == "") why = goneHint;
+            return why == "kicked" || why == "removed" || why == "closed" || why == "expired" ? why : "";
+        }
+        string GoneText()
+        {
+            switch (goneReason)
+            {
+                case "kicked": return "The host removed you from the party.";
+                case "removed": return "You were removed from the party.";
+                case "closed": return "This party was closed.";
+                case "expired": return "Your place in the party was given up after 2 minutes without contact.";
+                default: return "The party is gone: it was closed, or this player's place in it was given up.";
+            }
+        }
+        // The lobby relay's refusals, in plain words: what happens and when it works again.
+        static string RelayText(string why)
+        {
+            switch (why)
+            {
+                case "flood": return "Too much was sent through the lobby relay at once, so it is paused for this player for 10 minutes. Direct connections still work.";
+                case "party": return "This party has used its share of the lobby relay for today. It works again at 00:00 UTC. Direct connections still work.";
+                case "address": return "This internet connection has used its share of the lobby relay for today. It works again at 00:00 UTC. Direct connections still work.";
+                case "day": return "The lobby relay has reached today's limit. It works again at 00:00 UTC. Direct connections still work.";
+                case "member": return "The lobby relay doesn't know this party member.";
+                case "windows": return "The lobby relay needs Windows 8 or newer.";
+                default: return "The lobby relay isn't available right now. The link tries again by itself.";
+            }
+        }
+        static string RelayShort(string why)
+        {
+            switch (why)
+            {
+                case "flood": return "the lobby relay is paused for this player for 10 minutes";
+                case "party": return "this party has used its lobby relay share for today";
+                case "address": return "this internet connection has used its lobby relay share for today";
+                case "day": return "the lobby relay has reached today's limit";
+                case "windows": return "the lobby relay needs Windows 8 or newer";
+                default: return "the lobby relay isn't available right now";
+            }
+        }
+        static DateTime NextUtcMidnight() { return DateTime.UtcNow.Date.AddDays(1); }
+
+        // The host's kick (the launcher writes the member's slot to the kick file): on its own thread, like a check-in.
+        void Kick(int target)
+        {
+            string name; bool host; int n;
+            lock (L) { name = NameOf(target); host = hostSlot == slot && slot != 0; n = ++kickN; }
+            var res = new Dictionary<string, object> { { "n", n }, { "slot", target }, { "name", name }, { "ok", false }, { "error", "" } };
+            if (!host) res["error"] = "Only the host can kick a player.";
+            else if (target == slot) res["error"] = "The host can't kick itself: leave the party instead.";
+            else
+            {
+                try
+                {
+                    int status;
+                    var r = Http.Post(o.Lobby + "/api/kick", new Dictionary<string, object> { { "code", code }, { "token", token }, { "slot", target } }, out status);
+                    if (status == 200 && r != null)
+                    {
+                        res["ok"] = true;
+                        lock (L) Apply(r);
+                        Util.Log("kicked slot {0} ({1}) from the party", target, name);
+                    }
+                    else
+                    {
+                        res["error"] = r != null && r.ContainsKey("error") ? Convert.ToString(r["error"]) : "HTTP " + status;
+                        Util.Log("couldn't kick slot {0} ({1}): {2}", target, name, res["error"]);
+                    }
+                }
+                catch (Exception e) { res["error"] = "The party list can't be reached right now."; Util.Log("couldn't kick slot {0}: {1}", target, e.Message); }
+            }
+            lock (L) kickResult = res;
         }
 
         // ---- STUN ---------------------------------------------------------------------------------------------------
@@ -667,7 +780,16 @@ namespace GT5Link
             if (lobbySrc != 0 && (src != lobbySrc || dst != slot)) return;
             long now = Util.Ms;
             Peer p;
-            if (!peers.TryGetValue(src, out p)) { p = new Peer { Slot = src }; peers[src] = p; beatNow.Set(); }   // a check-in now fills in the name
+            if (!peers.TryGetValue(src, out p))
+            {
+                if (departed.ContainsKey(src))
+                {   // the lobby took that slot out: ignored until the lobby lists it again (a new member who got the slot
+                    // shows up at the next check-in, asked for here at most every 2 s)
+                    if (now - departedBeat >= 2000) { departedBeat = now; beatNow.Set(); }
+                    return;
+                }
+                p = new Peer { Slot = src }; peers[src] = p; beatNow.Set();   // a check-in now fills in the name
+            }
             if (dst != slot)
             {   // pass it on: a member that can't reach dst directly sends through us. Its number is not checked
                 // here (dst does that), so it only counts as heard from the address we know; it never moves it.
@@ -873,6 +995,18 @@ namespace GT5Link
                         new Thread(() => Stop(0)) { IsBackground = true }.Start();
                         break;
                     }
+                    try
+                    {
+                        if (File.Exists(o.KickFile))
+                        {   // the launcher's Kick: the member's slot number
+                            string t = File.ReadAllText(o.KickFile).Trim();
+                            File.Delete(o.KickFile);
+                            int target;
+                            if (int.TryParse(t, out target) && target >= 1 && target <= MAX_SLOT)
+                                new Thread(() => Kick(target)) { IsBackground = true, Name = "kick" }.Start();
+                        }
+                    }
+                    catch { }
                     if (o.DropFile != null) try
                     {
                         if (File.Exists(o.DropFile))
@@ -991,7 +1125,11 @@ namespace GT5Link
                                                       { "lobby", lobbyState }, { "streams", streams.Count }, { "members", members }, { "advice", advice },
                                                       { "api", 2 }, { "visibility", visibility }, { "show_name", !o.HideName },
                                                       { "relay", new Dictionary<string, object> { { "state", relayState }, { "error", relayError },
-                                                                                                  { "sent_msgs", relaySentMsgs }, { "sent_frames", relaySentFrames } } } };
+                                                                                                  { "sent_msgs", relaySentMsgs }, { "sent_frames", relaySentFrames },
+                                                                                                  { "reason", relayState == "refused" ? relayReason : "" },
+                                                                                                  { "until", relayState == "refused" && relayUntil != DateTime.MinValue ? relayUntil.ToString("o") : "" } } },
+                                                      { "can_kick", slot != 0 && slot == hostSlot }, { "kick", kickResult } };
+            if (over == "gone") { st["reason"] = goneReason; st["error"] = GoneText(); }
             return new JavaScriptSerializer().Serialize(st);
         }
         string RouteText(Peer p)
@@ -1006,7 +1144,7 @@ namespace GT5Link
         {
             string n = p.Name != "" ? p.Name : "slot " + p.Slot;
             string why = o.NoRelay ? "the lobby relay is turned off on this PC"
-                       : relayState == "refused" ? "the lobby relay isn't available (" + relayError.TrimEnd('.') + ")"
+                       : relayState == "refused" ? RelayShort(relayReason)
                        : relayState == "on" && !p.OnRelay ? n + " isn't on the lobby relay"
                        : relayState == "on" ? "nothing has come through the lobby relay"
                        : "the lobby relay can't be reached right now";
@@ -1108,7 +1246,8 @@ namespace GT5Link
         bool RelayConnect()
         {
             string url = o.Lobby.Replace("https://", "wss://").Replace("http://", "ws://") + "/api/relay";
-            lock (L) relayState = "connecting";
+            string before;
+            lock (L) { before = relayState == "refused" ? relayReason : ""; relayState = "connecting"; }
             ClientWebSocket c = null;
             try
             {
@@ -1125,21 +1264,25 @@ namespace GT5Link
                 var sm = System.Text.RegularExpressions.Regex.Match(m, "[('](\\d{3})[)']");
                 int status = sm.Success ? int.Parse(sm.Groups[1].Value) : 0;
                 bool old = e is PlatformNotSupportedException || e.InnerException is PlatformNotSupportedException;
-                string why = status == 503 ? "The lobby relay has reached today's limit. It opens again at 00:00 UTC."
-                           : status == 404 ? "The lobby relay doesn't know this party member."
-                           : old ? "The lobby relay needs Windows 8 or newer."
-                           : "The lobby relay can't be reached right now.";
+                // A 503 doesn't say which limit (a WebSocket refusal has no readable body): the reason the lobby gave
+                // before (a 4003/4005 close) stays, else the next check-in's relay_block fills it in (asked for at once).
+                string why;
                 lock (L)
                 {
+                    string reason = status == 503 ? (before == "flood" || before == "party" || before == "address" || before == "day" ? before : "busy")
+                                  : status == 404 ? "member" : old ? "windows" : "";
+                    why = reason == "" ? "The lobby relay can't be reached right now." : RelayText(reason);
                     relayState = status == 503 || status == 404 || old ? "refused" : "off";
+                    relayReason = relayState == "refused" ? reason : "";
                     relayError = why;
                     if (status == 503) relayRetryAt = Util.Ms + 600000;
                     if (old) relayRetryAt = long.MaxValue;
                 }
+                if (status == 503 || status == 404) beatNow.Set();   // 404: maybe kicked; the check-in says
                 Util.Log("lobby relay: {0} ({1})", why, m);
                 return false;
             }
-            lock (L) { relayWs = c; relayState = "on"; relayError = ""; relayOut.Clear(); relayOutBytes = 0; }
+            lock (L) { relayWs = c; relayState = "on"; relayError = ""; relayReason = ""; relayUntil = DateTime.MinValue; relayOut.Clear(); relayOutBytes = 0; }
             Util.Log("lobby relay: connected");
             new Thread(() => RelayReceive(c)) { IsBackground = true, Name = "relay in" }.Start();
             return true;
@@ -1149,7 +1292,7 @@ namespace GT5Link
         {
             var buf = new byte[65536];
             var msg = new MemoryStream();
-            string why = "the lobby relay closed the connection";
+            string why = "the lobby relay closed the connection", desc = "";
             int closeCode = 0;
             try
             {
@@ -1159,7 +1302,8 @@ namespace GT5Link
                     if (r.MessageType == WebSocketMessageType.Close)
                     {
                         closeCode = r.CloseStatus.HasValue ? (int)r.CloseStatus.Value : 0;
-                        if (!string.IsNullOrEmpty(r.CloseStatusDescription)) why = "the lobby relay closed the connection: " + r.CloseStatusDescription;
+                        desc = r.CloseStatusDescription ?? "";
+                        if (desc != "") why = "the lobby relay closed the connection: " + desc;
                         break;
                     }
                     if (msg.Length + r.Count <= 65536) msg.Write(buf, 0, r.Count);
@@ -1183,10 +1327,12 @@ namespace GT5Link
                 }
             }
             catch (Exception e) { why = "the connection to the lobby relay was lost (" + Msg(e) + ")"; }
-            RelayLost(c, why, closeCode);
+            RelayLost(c, why, closeCode, desc);
         }
 
-        void RelayLost(ClientWebSocket c, string why, int closeCode)
+        // 4003: a daily share is used up (the text says whose); 4005: this player sent far too much, no relay for 10
+        // minutes; 4004: this player is out of the party (the lobby's check-in answer says why, asked for at once).
+        void RelayLost(ClientWebSocket c, string why, int closeCode, string desc = "")
         {
             bool mine;
             lock (L)
@@ -1195,11 +1341,25 @@ namespace GT5Link
                 if (mine)
                 {
                     relayWs = null; relayOut.Clear(); relayOutBytes = 0;
-                    if (closeCode == 4003) { relayState = "refused"; relayError = "The lobby relay has reached today's limit. It opens again at 00:00 UTC."; relayRetryAt = Util.Ms + 600000; }
-                    else { relayState = "off"; relayError = ""; relayRetryAt = Util.Ms + 1000; }
+                    if (closeCode == 4003 || closeCode == 4005)
+                    {
+                        relayState = "refused";
+                        relayReason = closeCode == 4005 ? "flood" : desc.StartsWith("This party") ? "party" : desc.StartsWith("This address") ? "address" : "day";
+                        relayError = RelayText(relayReason);
+                        relayUntil = closeCode == 4005 ? DateTime.UtcNow.AddMinutes(10) : NextUtcMidnight();
+                        relayRetryAt = Util.Ms + (closeCode == 4005 ? 605000 : 600000);
+                    }
+                    else { relayState = "off"; relayError = ""; relayReason = ""; relayRetryAt = Util.Ms + 1000; }
+                    if (closeCode == 4004)
+                    {
+                        var hm = System.Text.RegularExpressions.Regex.Match(desc, "\\((kicked|removed|closed|expired)\\)");
+                        if (hm.Success) goneHint = hm.Groups[1].Value;
+                        relayRetryAt = Util.Ms + 5000;
+                    }
                 }
             }
             try { c.Abort(); c.Dispose(); } catch { }
+            if (mine && (closeCode == 4004 || closeCode == 4005 || closeCode == 4003)) beatNow.Set();
             if (mine && !stopping) Util.Log("lobby relay: {0}", why);
         }
 
@@ -1713,7 +1873,7 @@ namespace GT5Link
         public int Slots = 8, Port;
         public bool Resume, NoStun, SelfTest, Private, HideName, NoRelay;
         public bool NoDirect = Environment.GetEnvironmentVariable("GT5_LINK_NO_DIRECT") == "1";   // tests: the lobby relay only
-        public string Session, Status, Subnet = "127.77.0", Bind = "0.0.0.0", LocalIp, DropFile, QuitFile, Log;
+        public string Session, Status, Subnet = "127.77.0", Bind = "0.0.0.0", LocalIp, DropFile, QuitFile, KickFile, Log;
         public Dictionary<int, int> TestDelay = new Dictionary<int, int>();   // tunnel port -> ms, tests only
 
         public static Options Parse(string[] a)
@@ -1744,6 +1904,7 @@ namespace GT5Link
                     case "--local-ip": o.LocalIp = v(); break;
                     case "--drop-file": o.DropFile = v(); break;
                     case "--quit-file": o.QuitFile = v(); break;
+                    case "--kick-file": o.KickFile = v(); break;
                     case "--log": o.Log = v(); break;
                     case "--private": o.Private = true; break;
                     case "--hide-name": o.HideName = true; break;
@@ -1763,6 +1924,7 @@ namespace GT5Link
             if (o.Session == null) o.Session = Path.Combine(dir, "link_session.json");
             if (o.Status == null) o.Status = Path.Combine(dir, "link_status.json");
             if (o.QuitFile == null) o.QuitFile = Path.ChangeExtension(o.Session, ".quit");
+            if (o.KickFile == null) o.KickFile = Path.ChangeExtension(o.Session, ".kick");
             if (!o.SelfTest && !o.Resume && o.Host == null && o.Join == null) throw new ArgumentException("--host, --join or --resume is needed");
             if (!o.SelfTest && !o.Resume && o.Name == "") throw new ArgumentException("--name is needed");
             return o;

@@ -505,6 +505,46 @@ namespace Gt5Launcher
                                        "公开：所有人都能在列表中看到这个派对。私密：它不在任何列表中，玩家凭代码加入（“复制邀请”会复制代码）。" } },
             { "party.tip.showname", new[] { "Untick to show as \"Hidden driver\" in public lists. The members of your party still see your name.",
                                             "取消勾选后，你在公开列表中显示为“隐藏的车手”。派对里的成员仍然能看到你的名字。" } },
+            // The host's Kick (a button on each other player's row, or a right-click), and why a player is out of a party.
+            { "party.kick", new[] { "Kick", "踢出" } },
+            { "party.kick.menu", new[] { "Kick {0} from the party", "将 {0} 踢出派对" } },
+            { "party.kick.title", new[] { "Kick a player", "踢出玩家" } },
+            { "party.kick.ask", new[] { "Kick {0} from the party? They can't join this party again from the same internet connection for 30 minutes.",
+                                        "要将 {0} 踢出派对吗？30 分钟内，对方无法从同一网络连接再次加入这个派对。" } },
+            { "party.kick.done", new[] { "{0} was kicked from the party.", "{0} 已被踢出派对。" } },
+            { "party.kick.fail", new[] { "Couldn't kick {0}: {1}", "无法踢出 {0}：{1}" } },
+            { "party.tip.members.host", new[] { "Everyone in the party, with their connection and ping to you. As the host, you can kick a player with the Kick button on their row, or with a right-click.",
+                                                "派对中的每个人，以及他们的连接和到你的延迟。作为主机，你可以用该行的“踢出”按钮或右键单击踢出玩家。" } },
+            { "party.err.kicked", new[] { "The host removed you from the party. You can join other parties right away, and this one again after 30 minutes.",
+                                          "主机把你移出了派对。你可以马上加入其他派对，30 分钟后也可以再次加入这个派对。" } },
+            { "party.err.removed", new[] { "You were removed from the party.", "你已被移出派对。" } },
+            { "party.err.closed", new[] { "This party was closed.", "这个派对已关闭。" } },
+            { "party.err.expired", new[] { "Your place in the party was given up: this PC was out of touch for more than 2 minutes.", "你在派对中的位置已被释放：这台电脑超过 2 分钟没有联系。" } },
+            { "party.err.host", new[] { "Couldn't open the party: {0}", "无法开派对：{0}" } },
+            // The lobby relay when it says no: what happens and when it works again ({0}: this PC's time of 00:00 UTC).
+            { "party.relay.flood", new[] { "The lobby relay is paused for you for 10 minutes: too much was sent through it at once. Direct connections still work, and the relay comes back by itself.",
+                                           "大厅中继对你暂停 10 分钟：一次通过它发送的数据太多。直接连接仍然可用，中继之后会自动恢复。" } },
+            { "party.relay.party", new[] { "This party has used its share of the lobby relay for today. It works again at {0}. Direct connections still work.",
+                                           "这个派对今天的大厅中继额度已用完。{0} 后恢复。直接连接仍然可用。" } },
+            { "party.relay.address", new[] { "Your internet connection has used its share of the lobby relay for today. It works again at {0}. Direct connections still work.",
+                                             "你的网络连接今天的大厅中继额度已用完。{0} 后恢复。直接连接仍然可用。" } },
+            { "party.relay.day", new[] { "The lobby relay has reached today's limit for everyone. It works again at {0}. Direct connections still work.",
+                                         "大厅中继今天的总额度已用完。{0} 后恢复。直接连接仍然可用。" } },
+            { "party.relay.busy", new[] { "The lobby relay isn't available right now. The link tries again by itself.", "大厅中继现在不可用。连接程序会自己再试。" } },
+            // The party list's answers when hosting or joining is refused (its English sentences, in the player's language).
+            { "party.no.hostban", new[] { "Parties can't be opened from this internet connection.", "无法从这个网络连接开派对。" } },
+            { "party.no.joinban", new[] { "Parties can't be joined from this internet connection.", "无法从这个网络连接加入派对。" } },
+            { "party.no.open3", new[] { "This internet connection already has 3 open parties. Close one first.", "这个网络连接已经开了 3 个派对。请先关闭一个。" } },
+            { "party.no.hour", new[] { "Too many new parties from this internet connection in the last hour. Try again later.", "这个网络连接在过去一小时内开的派对太多了。请稍后再试。" } },
+            { "party.no.joins", new[] { "Too many tries to join from this internet connection. Wait a few minutes and try again.", "这个网络连接尝试加入的次数太多了。请等几分钟再试。" } },
+            { "party.no.kicked", new[] { "The host removed you from this party. You can join it again after 30 minutes.", "主机把你移出了这个派对。30 分钟后可以再次加入。" } },
+            { "party.no.pwparty", new[] { "Too many wrong passwords for this party. Wait a few minutes and try again.", "这个派对的密码错误次数太多了。请等几分钟再试。" } },
+            { "party.no.pwaddr", new[] { "Too many wrong passwords from this internet connection. Wait a few minutes and try again.", "这个网络连接输错密码的次数太多了。请等几分钟再试。" } },
+            { "party.no.seats", new[] { "Too many players from this internet connection are in parties already.", "这个网络连接已经有太多玩家在派对中了。" } },
+            { "party.no.pw", new[] { "Wrong password.", "密码错误。" } },
+            { "party.no.code", new[] { "There is no open party with that code.", "没有使用这个代码的开放派对。" } },
+            { "party.no.full", new[] { "The party is full.", "派对已满。" } },
+            { "party.no.lobbyfull", new[] { "The party list is full right now. Try again later.", "派对列表现在已满。请稍后再试。" } },
             { "uname", new[] { "Player name", "玩家名称" } },
             { "uname.help", new[] { "The name the game shows on GT Life and beside the other drivers in a race, up to 16 characters. Empty: User. Used from the next start of the game.",
                                     "游戏在 GT Life 和比赛中与其他车手并列显示的名字，最多 16 个字符。留空为 User。下次启动游戏时生效。" } },
@@ -5729,8 +5769,8 @@ namespace Gt5Launcher
         Process partyLink;
         string partyError = "", partyListText = "", partySel = "", partyShown = "", myGame = "", myRegion = "";
         DateTime partyListAt = DateTime.MinValue;
-        bool partyFetching, partyLeaving, partyQuiet;
-        int partyResumes;
+        bool partyFetching, partyLeaving, partyQuiet, partyHosting, partyCanKick;
+        int partyResumes, partyKickSeen = -1;
         CheckBox partyShowName;
         RadioButton partyPublic, partyPrivate;
         Label partyTotals;
@@ -5915,6 +5955,27 @@ namespace Gt5Launcher
             partyMembers.DrawItem += DrawMemberRow;
             b.Controls.Add(partyMembers);
             partyTips.SetToolTip(partyMembers, T.Get("party.tip.members"));
+            // The host's Kick: the button drawn on each other player's row, or a right-click on the row.
+            partyMembers.MouseClick += (s, ev) =>
+            {
+                int i = partyMembers.IndexFromPoint(ev.Location);
+                if (ev.Button != MouseButtons.Left || i < 0 || i >= partyMembers.Items.Count) return;
+                var m = partyMembers.Items[i] as Dictionary<string, object>;
+                if (MemberKickable(m) && MemberKickRect(partyMembers.GetItemRectangle(i)).Contains(ev.Location)) PartyKick(PNum(m, "slot", 0), true);
+            };
+            var menu = new ContextMenuStrip();
+            var kickItem = new ToolStripMenuItem();
+            kickItem.Click += delegate { if (kickItem.Tag is int) PartyKick((int)kickItem.Tag, true); };
+            menu.Items.Add(kickItem);
+            menu.Opening += (s, ev) =>
+            {
+                int i = partyMembers.IndexFromPoint(partyMembers.PointToClient(Cursor.Position));
+                var m = i >= 0 && i < partyMembers.Items.Count ? partyMembers.Items[i] as Dictionary<string, object> : null;
+                if (!MemberKickable(m)) { ev.Cancel = true; return; }
+                kickItem.Text = string.Format(T.Get("party.kick.menu"), PStr(m, "name"));
+                kickItem.Tag = PNum(m, "slot", 0);
+            };
+            partyMembers.ContextMenuStrip = menu;
             y += 216;
             partyAdvice = new Label { ForeColor = Look.Text, AutoSize = false, Size = new Size(700, 160), Location = new Point(0, y) };
             b.Controls.Add(partyAdvice);
@@ -6027,11 +6088,11 @@ namespace Gt5Launcher
             g.SmoothingMode = SmoothingMode.Default;
             const TextFormatFlags flags = TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix | TextFormatFlags.SingleLine | TextFormatFlags.VerticalCenter;
             string name = PStr(m, "name") + (state == "you" ? "  (" + T.Get("party.you") + ")" : "");
-            int x = r.X + 32;
+            int x = r.X + 32, nameW = MemberKickable(m) ? 210 : 300;
             using (var f = Look.F(10f, FontStyle.Bold))
             {
-                TextRenderer.DrawText(g, name, f, new Rectangle(x, r.Y, 300, r.Height), Look.Text, flags);
-                x += Math.Min(300, TextRenderer.MeasureText(g, name, f, new Size(300, r.Height), flags).Width) + 8;
+                TextRenderer.DrawText(g, name, f, new Rectangle(x, r.Y, nameW, r.Height), Look.Text, flags);
+                x += Math.Min(nameW, TextRenderer.MeasureText(g, name, f, new Size(nameW, r.Height), flags).Width) + 8;
             }
             if (PBool(m, "host"))
                 using (var f = Look.F(8f, FontStyle.Bold))
@@ -6044,10 +6105,99 @@ namespace Gt5Launcher
                 }
             if (state == "you") return;
             string what = MemberRoute(m);
+            // The host sees a Kick button at the row's end; the route and the ping move left for it.
+            bool kick = MemberKickable(m);
+            int shift = kick ? 92 : 0;
             using (var f = Look.F(9.5f, FontStyle.Regular))
             {
-                TextRenderer.DrawText(g, what, f, new Rectangle(r.X + 340, r.Y, 250, r.Height), Look.Dim, flags | TextFormatFlags.Right);
-                TextRenderer.DrawText(g, rtt >= 0 && up ? rtt + " ms" : "–", f, new Rectangle(r.Right - 100, r.Y, 88, r.Height), PingColor(up ? rtt : -1), flags | TextFormatFlags.Right);
+                TextRenderer.DrawText(g, what, f, new Rectangle(r.X + 340 - shift, r.Y, 250, r.Height), Look.Dim, flags | TextFormatFlags.Right);
+                TextRenderer.DrawText(g, rtt >= 0 && up ? rtt + " ms" : "–", f, new Rectangle(r.Right - 100 - shift, r.Y, 88, r.Height), PingColor(up ? rtt : -1), flags | TextFormatFlags.Right);
+            }
+            if (!kick) return;
+            var kr = MemberKickRect(r);
+            using (var br = new SolidBrush(Look.NavHot)) g.FillRectangle(br, kr);
+            using (var pen = new Pen(Look.Line)) g.DrawRectangle(pen, kr.X, kr.Y, kr.Width - 1, kr.Height - 1);
+            using (var f = Look.F(8.75f, FontStyle.Bold))
+                TextRenderer.DrawText(g, T.Get("party.kick"), f, kr, Look.Text, TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPrefix | TextFormatFlags.EndEllipsis);
+        }
+        static Rectangle MemberKickRect(Rectangle row) { return new Rectangle(row.Right - 88, row.Y + 6, 80, row.Height - 13); }
+        // Another player, and this PC's link is the party's host and can kick (GT5Link since 4 Dec says so in its status).
+        bool MemberKickable(Dictionary<string, object> m)
+        {
+            string st = PStr(m, "state");
+            return m != null && partyCanKick && st != "you" && st != "" && !PBool(m, "host") && PNum(m, "slot", 0) > 0;
+        }
+
+        // The host's Kick: asks first (unless a test says not to), then GT5Link takes the player out through the lobby
+        // (the kick file: GT5Link's own --kick-file default, the session file's name with .kick). Its answer comes
+        // back in the status ("kick") and shows in the status line.
+        void PartyKick(int slot, bool ask)
+        {
+            if (slot <= 0 || !partyCanKick || !PartyAlive()) return;
+            string name = MemberName(slot);
+            if (ask && MessageBox.Show(this, string.Format(T.Get("party.kick.ask"), name), T.Get("party.kick.title"),
+                                       MessageBoxButtons.YesNo, MessageBoxIcon.None, MessageBoxDefaultButton.Button2) != DialogResult.Yes) return;
+            try { File.WriteAllText(PartyFile("link_session.kick"), slot.ToString(CultureInfo.InvariantCulture)); }
+            catch (Exception e) { status.Text = string.Format(T.Get("party.kick.fail"), name, e.Message); }
+        }
+
+        // Why the party ended for this player, from GT5Link's last status: kicked, closed, ... or why it couldn't start.
+        string PartyEndText(Dictionary<string, object> st)
+        {
+            string state = PStr(st, "state");
+            if (state == "gone")
+            {
+                switch (PStr(st, "reason"))
+                {
+                    case "kicked": return T.Get("party.err.kicked");
+                    case "removed": return T.Get("party.err.removed");
+                    case "closed": return T.Get("party.err.closed");
+                    case "expired": return T.Get("party.err.expired");
+                    default: return T.Get("party.err.gone");
+                }
+            }
+            if (state == "unreachable") return T.Get("party.err.unreach");
+            if (state == "refused" || state == "error") return string.Format(T.Get(partyHosting ? "party.err.host" : "party.err.refused"), PartyLobbyText(PStr(st, "error")));
+            return "";
+        }
+        // The party list's English answers (lobby\src\worker.js) in the player's language; others as they are.
+        static string PartyLobbyText(string err)
+        {
+            string key = null;
+            switch (err)
+            {
+                case "This address can't open parties.": key = "party.no.hostban"; break;
+                case "This address can't join parties.": key = "party.no.joinban"; break;
+                case "too many parties from one address": key = "party.no.open3"; break;
+                case "Too many new parties from this address in the last hour. Try again later.": key = "party.no.hour"; break;
+                case "Too many tries to join from this address. Wait a few minutes and try again.": key = "party.no.joins"; break;
+                case "The host took you out of this party.": key = "party.no.kicked"; break;
+                case "Too many wrong passwords for this party. Wait a few minutes and try again.": key = "party.no.pwparty"; break;
+                case "Too many wrong passwords from this address. Wait a few minutes and try again.": key = "party.no.pwaddr"; break;
+                case "Too many players from this address are in parties already.": key = "party.no.seats"; break;
+                case "wrong party password": key = "party.no.pw"; break;
+                case "no open party with that code": key = "party.no.code"; break;
+                case "the party is full": key = "party.no.full"; break;
+                case "the lobby is full, try again later": key = "party.no.lobbyfull"; break;
+            }
+            return key == null ? err : T.Get(key);
+        }
+        // The lobby relay's refusal (GT5Link's relay "reason"), in plain words, or "" when it isn't refused.
+        static string PartyRelayText(Dictionary<string, object> relay)
+        {
+            if (PStr(relay, "state") != "refused") return "";
+            string why = PStr(relay, "reason");
+            // Daily shares open again at 00:00 UTC: shown in this PC's time too.
+            DateTime mid = DateTime.UtcNow.Date.AddDays(1);
+            string at = mid.ToLocalTime().ToString("t", CultureInfo.CurrentCulture) + " (00:00 UTC)";
+            switch (why)
+            {
+                case "flood": return T.Get("party.relay.flood");
+                case "party": return string.Format(T.Get("party.relay.party"), at);
+                case "address": return string.Format(T.Get("party.relay.address"), at);
+                case "day": return string.Format(T.Get("party.relay.day"), at);
+                case "busy": return T.Get("party.relay.busy");
+                default: return "";
             }
         }
 
@@ -6211,6 +6361,7 @@ namespace Gt5Launcher
                 var q = new List<string>();
                 foreach (string a in args) q.Add(Quote(a));
                 partyResumes = 0;
+                partyHosting = args.Contains("--host");
                 partyError = ""; partyErr.Text = "";
                 partyStatus = new Dictionary<string, object> { { "state", "starting" } };
                 partyLink = PartyLaunch(string.Join(" ", q.ToArray()));
@@ -6265,6 +6416,17 @@ namespace Gt5Launcher
             Dictionary<string, object> st = null;
             try { st = new JavaScriptSerializer().DeserializeObject(File.ReadAllText(PartyFile("link_status.json"))) as Dictionary<string, object>; } catch { }
             if (st != null) partyStatus = st;
+            partyCanKick = PBool(partyStatus, "can_kick") && PStr(partyStatus, "state") == "running";
+            // The answer to the host's Kick: a line in the status bar (the member list changes by itself).
+            var kick = partyStatus != null && partyStatus.ContainsKey("kick") ? partyStatus["kick"] as Dictionary<string, object> : null;
+            int kn = PNum(kick, "n", -1);
+            if (kick != null && kn != partyKickSeen)
+            {
+                if (partyKickSeen >= 0 || kn > 0)
+                    status.Text = PBool(kick, "ok") ? string.Format(T.Get("party.kick.done"), PStr(kick, "name"))
+                                                    : string.Format(T.Get("party.kick.fail"), PStr(kick, "name"), PartyLobbyText(PStr(kick, "error")));
+                partyKickSeen = kn;
+            }
             if (!PartyAlive())
             {
                 // It ended. Turned away or the party closed: why, in the list view. Stopped while in the party: back in.
@@ -6273,11 +6435,8 @@ namespace Gt5Launcher
                 if ((state == "running" || state == "starting") && !partyLeaving && File.Exists(PartyFile("link_session.json"))) PartyResume();
                 else
                 {
-                    partyError = state == "gone" ? T.Get("party.err.gone")
-                               : state == "unreachable" ? T.Get("party.err.unreach")
-                               : state == "refused" || state == "error" ? string.Format(T.Get("party.err.refused"), PStr(partyStatus, "error"))
-                               : "";
-                    partyStatus = null;
+                    partyError = PartyEndText(partyStatus);
+                    partyStatus = null; partyCanKick = false; partyKickSeen = -1;
                     try { File.Delete(PartyFile("link_status.json")); } catch { }
                     partyListAt = DateTime.MinValue;
                 }
@@ -6311,7 +6470,7 @@ namespace Gt5Launcher
             }
             foreach (int k in new List<int>(partyWaitSince.Keys)) if (!waiting.Contains(k)) partyWaitSince.Remove(k);
             var js = new JavaScriptSerializer();
-            string sig = PStr(st, "state") + PStr(st, "party") + PStr(st, "code") + PStr(st, "visibility") + PStr(st, "show_name") +
+            string sig = PStr(st, "state") + PStr(st, "party") + PStr(st, "code") + PStr(st, "visibility") + PStr(st, "show_name") + partyCanKick +
                          js.Serialize(members) + js.Serialize(adv) + js.Serialize(relay);
             if (sig == partyShown) return;   // the file is written every second; draw only what changed
             partyShown = sig;
@@ -6324,7 +6483,11 @@ namespace Gt5Launcher
             partyMembers.Items.Clear();
             if (members != null) foreach (object o in members) partyMembers.Items.Add(o);
             partyMembers.EndUpdate();
+            partyTips.SetToolTip(partyMembers, T.Get(partyCanKick ? "party.tip.members.host" : "party.tip.members"));
             var sb = new StringBuilder();
+            // The lobby relay said no: why, and when it works again.
+            string relayText = PartyRelayText(relay);
+            if (relayText != "") { sb.AppendLine(relayText); sb.AppendLine(); }
             // Who can't be reached, and why, in one plain sentence each (GT5Link's own in English, else the launcher's).
             if (members != null) foreach (object o in members)
             {

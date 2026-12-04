@@ -62,8 +62,15 @@ namespace Gt5CourseMaker
                 ed.Edit(S.Get("undo.theme"), null, delegate(TrackProject p) { p.Theme = code; });
             };
             tip.SetToolTip(theme, S.Get("set.theme.tip"));
-            themeInfo = new Label { ForeColor = Look.Faint, Font = Look.F(8.5f), AutoSize = false, Location = new Point(fx, y - 4), Size = new Size(fw, 34) };
-            Controls.Add(themeInfo); y += 32;
+            // as tall as the longest scenery note needs in this language (two lines in English, three in some others)
+            int infoH = 34;
+            var infoKeys = new List<string> { "set.locked" };
+            foreach (var sc in Scenery.All) infoKeys.Add(sc.InfoKey);
+            foreach (var k in infoKeys)
+                infoH = Math.Max(infoH, Dpi.U(TextRenderer.MeasureText(S.Get(k), Look.F(8.5f), new Size(Dpi.S(fw - 4), 400), TextFormatFlags.WordBreak).Height) + 2);
+            infoH = Math.Min(infoH, 52);
+            themeInfo = new Label { ForeColor = Look.Faint, Font = Look.F(8.5f), AutoSize = false, Location = new Point(fx, y - 4), Size = new Size(fw, infoH) };
+            Controls.Add(themeInfo); y += infoH - 2;
             layout = new Segmented { Options = new[] { S.Get("set.circuit"), S.Get("set.p2p") } };
             Row(S.Get("set.layout"), layout, ref y);
             layout.SelectedChanged += delegate
@@ -79,7 +86,8 @@ namespace Gt5CourseMaker
             tip.SetToolTip(layoutNote, S.Get("set.p2p.tip"));
 
             lengthType = new ChoiceBox();
-            for (int i = 0; i < Limits.LengthTypes; i++) lengthType.Items.Add(string.Format(S.Get("set.lentype.item"), i));
+            // shown counted from 1; the game's own value stays 0..3 (tracks made in the game use the first)
+            for (int i = 0; i < Limits.LengthTypes; i++) lengthType.Items.Add(string.Format(S.Get(i == 0 ? "set.lentype.first" : "set.lentype.item"), i + 1));
             Row(S.Get("set.lentype"), lengthType, ref y);
             lengthType.SelectedChanged += delegate
             {
@@ -129,7 +137,8 @@ namespace Gt5CourseMaker
             y += 8;
             Add(new Heading(S.Get("set.conditions")), X0, ref y, cw, 24, 6);
             weather = new ChoiceBox();
-            for (int i = 0; i < Limits.Weathers; i++) weather.Items.Add(string.Format(S.Get("wx.item"), i));
+            // the game's names (race_course_edit text: NONE, SUNNY, RAINY, SNOWY), in the order of its values 0..3
+            for (int i = 0; i < Limits.Weathers; i++) weather.Items.Add(S.Get("wx." + i));
             Row(S.Get("set.weather"), weather, ref y);
             weather.SelectedChanged += delegate
             {
@@ -156,7 +165,12 @@ namespace Gt5CourseMaker
             width.ValueChanged += delegate { if (!loading && width.UserChange) SetWidth(width.Value); };
             widthNum.ValueChanged += delegate { if (!loading && widthNum.UserChange) SetWidth(widthNum.Value); };
             tip.SetToolTip(width, S.Get("sec.width.tip"));
+            // On a short window (a laptop screen) the settings scroll. Two pixels wider than they were laid out for, so a
+            // scroll bar never brings a sideways one with it.
             AutoScrollMinSize = new Size(0, y + 12);
+            AutoScroll = true;
+            Width += 2;
+            Look.DarkScroll(this);
         }
 
         void Add(Control c, int x, ref int y, int w, int h, int after)
@@ -249,12 +263,13 @@ namespace Gt5CourseMaker
     }
 
     // Above the map: what the map shows, and the road tools when the track has a road of its own.
-    class OptionsBar : Control
+    class OptionsBar : Control, IRelayout
     {
         readonly IEditor ed;
         public readonly Segmented Tool;
         public readonly ValueSlider Reach;
         readonly Label reachText, chip;
+        readonly Caption reachCap;
         public readonly FlatButton Make, Drop;
         public event EventHandler MakeRoad, DropRoad, ToolChanged;
 
@@ -270,7 +285,7 @@ namespace Gt5CourseMaker
             tip.SetToolTip(Tool, S.Get("ob.tool.tip"));
             Tool.SelectedChanged += delegate { if (ToolChanged != null) ToolChanged(this, EventArgs.Empty); };
             Controls.Add(Tool);
-            var cap = new Caption(S.Get("ob.reach")) { Location = new Point(276, 8), Size = new Size(48, 30) };
+            var cap = reachCap = new Caption(S.Get("ob.reach")) { Location = new Point(276, 8), Size = new Size(48, 30) };
             Controls.Add(cap);
             Reach = new ValueSlider { Minimum = 40, Maximum = 1000, Step = 10, Value = 250, Location = new Point(318, 12), Size = new Size(130, 22) };
             tip.SetToolTip(Reach, S.Get("ob.reach.tip"));
@@ -293,9 +308,24 @@ namespace Gt5CourseMaker
         {
             base.OnResize(e);
             if (Make == null) return;
-            Make.Location = new Point(Width - Make.Width - 12, 8);
-            Drop.Location = new Point(Width - Drop.Width - 12, 8);
+            foreach (var b in new[] { Make, Drop }) b.Width = Math.Max(Dpi.S(b == Make ? 190 : 150), TextRenderer.MeasureText(b.Text, b.Font).Width + Dpi.S(28));
+            // A narrow map (the smallest window): two rows, the reach slider and the button on the second, so the
+            // button never covers the slider.
+            int p8 = Dpi.S(8), p12 = Dpi.S(12);
+            TwoRows = Width < Dpi.S(318 + 90) + reachText.Width + Dpi.S(10) + Drop.Width + p12;
+            int h = Dpi.S(TwoRows ? 84 : 46);
+            if (Height != h) Height = h;
+            int y0 = TwoRows ? Dpi.S(38) : 0, x0 = Dpi.S(TwoRows ? 12 : 276);
+            Make.Location = new Point(Width - Make.Width - p12, p8 + y0);
+            Drop.Location = new Point(Width - Drop.Width - p12, p8 + y0);
+            reachCap.Location = new Point(x0, p8 + y0);
+            Reach.Location = new Point(x0 + Dpi.S(42), p12 + y0);
+            int sw = Math.Max(Dpi.S(50), Math.Min(Dpi.S(130), Drop.Left - Dpi.S(10) - reachText.Width - Dpi.S(2) - Reach.Left));
+            Reach.Width = sw; reachText.Location = new Point(Reach.Right + Dpi.S(2), p8 + y0);
+            Invalidate();
         }
+        bool TwoRows;
+        public void Relayout() { OnResize(EventArgs.Empty); }
 
         public void Load(TrackProject p)
         {
@@ -313,7 +343,7 @@ namespace Gt5CourseMaker
             var g = e.Graphics;
             g.Clear(Look.Panel);
             if (!Make.Visible) { using (var pen = new Pen(Look.Line)) g.DrawLine(pen, 0, Height - 1, Width, Height - 1); return; }
-            Look.Draw(g, S.Get("ob.preview"), Look.F(9f), new Rectangle(94, 0, Math.Max(10, Make.Left - 104), Height), Look.Dim,
+            Look.Draw(g, S.Get("ob.preview"), Look.F(9f), TwoRows ? new Rectangle(Dpi.S(94), 0, Math.Max(10, Width - Dpi.S(106)), Dpi.S(46)) : new Rectangle(Dpi.S(94), 0, Math.Max(10, Make.Left - Dpi.S(104)), Height), Look.Dim,
                       TextFormatFlags.VerticalCenter | TextFormatFlags.Left | TextFormatFlags.EndEllipsis | TextFormatFlags.WordBreak);
             using (var pen = new Pen(Look.Line)) g.DrawLine(pen, 0, Height - 1, Width, Height - 1);
         }
@@ -328,7 +358,7 @@ namespace Gt5CourseMaker
         public event Action<int> Picked;
         public event Action<int, int> Moved;
         public ContextMenuStrip Menu;
-        const int RowH = 44;
+        readonly int RowH = Dpi.S(44);
         int scroll, hot = -1, dragFrom = -1, dropAt = -1;
         Point downAt; bool down;
 
@@ -365,8 +395,8 @@ namespace Gt5CourseMaker
                 var r = new Rectangle(0, y, Width, RowH);
                 if (i == Selected) { using (var b = new SolidBrush(Look.Hot)) g.FillRectangle(b, r); }
                 else if (i == hot) { using (var b = new SolidBrush(Color.FromArgb(26, 29, 39))) g.FillRectangle(b, r); }
-                using (var b = new SolidBrush(Look.Section(i))) g.FillRectangle(b, 0, y + 6, i == Selected ? 5 : 3, RowH - 12);
-                Look.Draw(g, string.Format(S.Get("sec.name"), i + 1), Look.F(9.5f, FontStyle.Bold), new Rectangle(16, y + 5, Width - 110, 18),
+                using (var b = new SolidBrush(Look.Section(i))) g.FillRectangle(b, 0, y + Dpi.S(6), Dpi.S(i == Selected ? 5 : 3), RowH - Dpi.S(12));
+                Look.Draw(g, string.Format(S.Get("sec.name"), i + 1), Look.F(9.5f, FontStyle.Bold), new Rectangle(Dpi.S(16), y + Dpi.S(5), Width - Dpi.S(110), Dpi.S(18)),
                           i == Selected ? Color.White : Look.Text, TextFormatFlags.Left | TextFormatFlags.VerticalCenter);
                 if (Geo != null && i < Geo.SectionStart.Length)
                 {
@@ -374,31 +404,31 @@ namespace Gt5CourseMaker
                     int corners = 0;
                     foreach (var c in Geo.Corners) if (c.Section == i) corners++;
                     string right = Units.Metres(len) + "  ·  " + string.Format(S.Get(corners == 1 ? "sec.corner1" : "sec.cornerN"), corners);
-                    Look.Draw(g, right, Look.F(8.5f), new Rectangle(Width - 170, y + 5, 160, 18), Look.Dim, TextFormatFlags.Right | TextFormatFlags.VerticalCenter);
+                    Look.Draw(g, right, Look.F(8.5f), new Rectangle(Width - Dpi.S(170), y + Dpi.S(5), Dpi.S(160), Dpi.S(18)), Look.Dim, TextFormatFlags.Right | TextFormatFlags.VerticalCenter);
                 }
                 // Four little bars: curviness, sharpness, width, banking.
                 double[] v = { s.Curvy, s.Sharpness, s.Width, s.Bank };
                 string[] k = { S.Get("sec.c"), S.Get("sec.s"), S.Get("sec.w"), S.Get("sec.b") };
-                float bx = 16, bw = (Width - 16 - 14 - 3 * 12) / 4f;
+                float bx = Dpi.S(16f), gap = Dpi.S(12f), lw = Dpi.S(13f), bw = (Width - Dpi.S(16f + 14 + 3 * 12)) / 4f;
                 for (int j = 0; j < 4; j++)
                 {
-                    float x = bx + j * (bw + 12);
-                    Look.Draw(g, k[j], Look.F(7.5f), new Rectangle((int)x, y + 25, 14, 14), Look.Faint, TextFormatFlags.Left | TextFormatFlags.VerticalCenter);
-                    var track = new RectangleF(x + 13, y + 30, bw - 13, 4);
-                    Look.FillRound(g, Look.Line, track, 2);
-                    Look.FillRound(g, Look.Mix(Look.Section(i), Look.Line, i == Selected ? 0 : 0.35), new RectangleF(track.X, track.Y, (float)(track.Width * Math.Max(0.04, v[j])), 4), 2);
+                    float x = bx + j * (bw + gap);
+                    Look.Draw(g, k[j], Look.F(7.5f), new Rectangle((int)x, y + Dpi.S(25), Dpi.S(14), Dpi.S(14)), Look.Faint, TextFormatFlags.Left | TextFormatFlags.VerticalCenter);
+                    var track = new RectangleF(x + lw, y + Dpi.S(30f), bw - lw, Dpi.S(4f));
+                    Look.FillRound(g, Look.Line, track, Dpi.S(2f));
+                    Look.FillRound(g, Look.Mix(Look.Section(i), Look.Line, i == Selected ? 0 : 0.35), new RectangleF(track.X, track.Y, (float)(track.Width * Math.Max(0.04, v[j])), track.Height), Dpi.S(2f));
                 }
                 using (var pen = new Pen(Look.Bg)) g.DrawLine(pen, 0, y + RowH - 1, Width, y + RowH - 1);
             }
             if (dropAt >= 0 && dragFrom >= 0)
             {
                 int y = dropAt * RowH - scroll;
-                using (var pen = new Pen(Look.BlueHot, 3f)) g.DrawLine(pen, 4, y, Width - 4, y);
+                using (var pen = new Pen(Look.BlueHot, Dpi.S(3f))) g.DrawLine(pen, Dpi.S(4), y, Width - Dpi.S(4), y);
             }
             if (MaxScroll > 0)
             {
                 float h = Height * Height / (float)(Count * RowH), y = scroll / (float)MaxScroll * (Height - h);
-                Look.FillRound(g, Look.Line, new RectangleF(Width - 5, y + 2, 3, h - 4), 1.5f);
+                Look.FillRound(g, Look.Line, new RectangleF(Width - Dpi.S(5f), y + Dpi.S(2f), Dpi.S(3f), h - Dpi.S(4f)), Dpi.S(1.5f));
             }
             if (Focused) using (var pen = new Pen(Color.FromArgb(90, Look.Blue))) g.DrawRectangle(pen, 0, 0, Width - 1, Height - 1);
         }
@@ -421,7 +451,7 @@ namespace Gt5CourseMaker
         protected override void OnMouseMove(MouseEventArgs e)
         {
             base.OnMouseMove(e);
-            if (down && dragFrom < 0 && Math.Abs(e.Y - downAt.Y) > 5) { dragFrom = RowAt(downAt.Y); Cursor = Cursors.SizeNS; }
+            if (down && dragFrom < 0 && Math.Abs(e.Y - downAt.Y) > Dpi.S(5)) { dragFrom = RowAt(downAt.Y); Cursor = Cursors.SizeNS; }
             if (dragFrom >= 0)
             {
                 int at = Math.Max(0, Math.Min(Count, (e.Y + scroll + RowH / 2) / RowH));
@@ -454,7 +484,7 @@ namespace Gt5CourseMaker
         }
     }
 
-    class SectionsPanel : Panel
+    class SectionsPanel : Panel, IRelayout
     {
         readonly IEditor ed;
         readonly Heading head, editHead;
@@ -503,8 +533,10 @@ namespace Gt5CourseMaker
             Slider(S.Get("sec.width"), S.Get("sec.width.lo"), S.Get("sec.width.hi"), width, widthN, ref y, tip, S.Get("sec.width.tip"));
             bank = new ValueSlider { Minimum = 0, Maximum = 100, Step = 1 }; bankN = new NumBox { Minimum = 0, Maximum = 100, Unit = "%" };
             Slider(S.Get("sec.bank"), S.Get("sec.bank.lo"), S.Get("sec.bank.hi"), bank, bankN, ref y, tip, S.Get("sec.bank.tip"));
-            info = new Label { ForeColor = Look.Dim, Font = Look.F(8.5f), AutoSize = false, Location = new Point(X0, y), Size = new Size(Width - 2 * X0, 18) };
+            info = new Label { ForeColor = Look.Dim, Font = Look.F(8.5f), AutoSize = false, Location = new Point(X0, y + 2), Size = new Size(Width - 2 * X0, 32), UseMnemonic = false };
             editor.Controls.Add(info);
+            editor.Height = info.Bottom + 6;     // the section's length and corners under the sliders (two lines in the longer languages)
+            tip.SetToolTip(List, S.Get("sec.list.tip"));
 
             Hook(curvy, curvyN, "curvy", S.Get("undo.curvy"), delegate(SectionParam s, double v) { s.Curvy = v / 100; });
             Hook(sharp, sharpN, "sharp", S.Get("undo.sharp"), delegate(SectionParam s, double v) { s.Sharpness = v / 100; });
@@ -517,14 +549,17 @@ namespace Gt5CourseMaker
             base.OnResize(e);
             if (editor == null) return;
             int eh = editor.Height;
-            int listH = Math.Max(120, Height - 42 - 44 - eh - 8);
-            List.Size = new Size(Width - 2 * X0, listH);
-            int by = 42 + listH + 8, bx = X0;
-            foreach (var b in new[] { AddB, DupB, RemoveB }) { b.Location = new Point(bx, by); bx += b.Width + 6; }
-            bx = Width - X0 - DownB.Width;
-            DownB.Location = new Point(bx, by); UpB.Location = new Point(bx - UpB.Width - 6, by);
-            editor.Location = new Point(0, by + 44);
+            int x0 = Dpi.S(X0), top = Dpi.S(42), p6 = Dpi.S(6);
+            int listH = Math.Max(Dpi.S(120), Height - top - Dpi.S(44) - eh - Dpi.S(8));
+            List.Size = new Size(Width - 2 * x0, listH);
+            int by = top + listH + Dpi.S(8), bx = x0;
+            foreach (var b in new[] { AddB, DupB, RemoveB }) { b.Location = new Point(bx, by); bx += b.Width + p6; }
+            bx = Width - x0 - DownB.Width;
+            DownB.Location = new Point(bx, by); UpB.Location = new Point(bx - UpB.Width - p6, by);
+            editor.Location = new Point(0, by + Dpi.S(44));
         }
+
+        public void Relayout() { OnResize(EventArgs.Empty); }
 
         void Slider(string label, string lo, string hi, ValueSlider s, NumBox n, ref int y, ToolTip tip, string tipText)
         {
@@ -599,7 +634,9 @@ namespace Gt5CourseMaker
                 editor.Visible = sel >= 0;
                 if (sel < 0) return;
                 var s = p.Sections[sel];
-                editHead.Text = string.Format(S.Get("sec.name"), sel + 1); editHead.Invalidate();
+                editHead.Text = string.Format(S.Get("sec.name"), sel + 1);
+                editHead.Extra = free ? "" : S.Get("sec.kept");     // why the sliders are greyed out on a track with its own road
+                editHead.Invalidate();
                 curvy.Value = Math.Round(s.Curvy * 100); curvyN.Value = Math.Round(s.Curvy * 100);
                 sharp.Value = Math.Round(s.Sharpness * 100); sharpN.Value = Math.Round(s.Sharpness * 100);
                 width.Value = Math.Round(s.Width * 100); widthN.Value = Math.Round(s.Width * 100);
@@ -615,5 +652,120 @@ namespace Gt5CourseMaker
             }
             finally { loading = false; }
         }
+    }
+
+    // Over the map when the program opens: the ways to begin, and the tracks opened lately. Opening a track, any
+    // change to this one, Escape, the close button or "Start from this preview" puts it away.
+    class StartCard : Control
+    {
+        public event EventHandler OpenGame, NewCircuit, StartPreview, Dismissed;
+        public event Action<string> OpenRecent;
+        const int CardW = 480, Pad = 20;
+
+        // preview: the track open is a preview, so "Start from this preview" is offered
+        public StartCard(ToolTip tip, IList<string> recent, bool preview)
+        {
+            SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.UserPaint | ControlStyles.ResizeRedraw, true);
+            BackColor = Look.Panel; Width = CardW;
+            int y = 60;
+            y = Row(Glyphs.Game, S.Get("start.game"), S.Get("start.game.sub"), y, delegate { if (OpenGame != null) OpenGame(this, EventArgs.Empty); });
+            y = Row(Glyphs.Globe, S.Get("start.circuit"), S.Get("start.circuit.sub"), y, delegate { if (NewCircuit != null) NewCircuit(this, EventArgs.Empty); });
+            if (preview)
+                y = Row(Glyphs.Edit, S.Get("start.preview"), S.Get("start.preview.sub"), y, delegate { if (StartPreview != null) StartPreview(this, EventArgs.Empty); });
+            if (recent != null && recent.Count > 0)
+            {
+                y += 8;
+                Controls.Add(new Heading(S.Get("start.recent")) { Location = new Point(Pad, y), Size = new Size(CardW - 2 * Pad, 24) });
+                y += 28;
+                for (int i = 0; i < Math.Min(4, recent.Count); i++)
+                {
+                    string path = recent[i];
+                    var r = new StartRow(Glyphs.Open, System.IO.Path.GetFileName(path), null, CardW - 2 * Pad + 12) { Location = new Point(Pad - 6, y) };
+                    tip.SetToolTip(r, path);
+                    r.Click += delegate { if (OpenRecent != null) OpenRecent(path); };
+                    Controls.Add(r); y += r.Height + 2;
+                }
+            }
+            Height = y + 14;
+            var icons = Look.Icons(9f);
+            var close = new FlatButton(icons != null ? Glyphs.Close : "x", Look.Panel, Look.Hot) { Size = new Size(32, 28), Location = new Point(CardW - 44, 14) };
+            if (icons != null) close.Font = icons;
+            tip.SetToolTip(close, S.Get("btn.close"));
+            close.Click += delegate { if (Dismissed != null) Dismissed(this, EventArgs.Empty); };
+            Controls.Add(close);
+        }
+
+        int Row(string glyph, string title, string sub, int y, EventHandler click)
+        {
+            var r = new StartRow(glyph, title, sub, CardW - 2 * Pad + 12) { Location = new Point(Pad - 6, y) };
+            r.Click += click;
+            Controls.Add(r);
+            return y + r.Height + 4;
+        }
+
+        protected override void OnPaint(PaintEventArgs e)
+        {
+            var g = e.Graphics;
+            g.Clear(Look.Panel);
+            using (var pen = new Pen(Look.Line)) g.DrawRectangle(pen, 0, 0, Width - 1, Height - 1);
+            using (var b = new SolidBrush(Look.Blue)) g.FillRectangle(b, 0, 0, Width, Dpi.S(3));
+            int pad = Dpi.S(Pad);   // drawn after Dpi.Grow: screen pixels
+            Look.Draw(g, S.Get("start.title"), Look.F(13f, FontStyle.Bold), new Rectangle(pad, Dpi.S(16), Width - 2 * pad - Dpi.S(40), Dpi.S(30)), Look.Text, TextFormatFlags.Left | TextFormatFlags.VerticalCenter);
+        }
+    }
+
+    // One choice on the start card: a picture, a title and a line or two about it (or just a file name, for a recent track).
+    class StartRow : Button
+    {
+        readonly string glyph, title, sub;
+        readonly int subH;
+        bool hot;
+        const int TextX = 62;
+
+        public StartRow(string glyph, string title, string sub, int width)
+        {
+            this.glyph = glyph; this.title = title; this.sub = sub;
+            SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.UserPaint | ControlStyles.ResizeRedraw, true);
+            FlatStyle = FlatStyle.Flat; FlatAppearance.BorderSize = 0; Cursor = Cursors.Hand; UseMnemonic = false;
+            Text = title; BackColor = Look.Panel; Width = width;
+            if (sub == null) Height = 30;
+            else
+            {
+                // subH in screen pixels (for drawing); the height in 100 % pixels, like the card's layout (Dpi.Grow scales it)
+                subH = TextRenderer.MeasureText(sub, Look.F(8.5f), new Size(Dpi.S(width - TextX - 14), 400), TextFormatFlags.WordBreak | TextFormatFlags.NoPadding).Height;
+                Height = Math.Max(58, 12 + 20 + Dpi.U(subH) + 12);
+            }
+        }
+
+        protected override void OnPaint(PaintEventArgs e)
+        {
+            var g = e.Graphics;
+            g.Clear(Parent != null ? Parent.BackColor : Look.Panel);
+            g.SmoothingMode = SmoothingMode.AntiAlias;
+            var r = new RectangleF(0.5f, 0.5f, Width - 1, Height - 1);
+            if (hot) Look.FillRound(g, Look.Hot, r, Dpi.S(6f));
+            if (Focused && ShowFocusCues) Look.DrawRound(g, Look.Blue, r, Dpi.S(6f), Dpi.S(1.5f));
+            int textX = Dpi.S(TextX), p14 = Dpi.S(14);
+            var icons = Look.Icons(sub == null ? 10f : 15f);
+            if (sub == null)
+            {
+                if (icons != null) Look.Draw(g, glyph, icons, new Rectangle(Dpi.S(8), 0, Dpi.S(24), Height), Look.Dim, TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
+                Look.Draw(g, title, Look.F(9.5f), new Rectangle(Dpi.S(icons != null ? 38 : 10), 0, Width - Dpi.S(48), Height), hot ? Color.White : Look.Text,
+                          TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis);
+                return;
+            }
+            float ts = Dpi.S(42f);
+            var tile = new RectangleF(Dpi.S(10f), (Height - ts) / 2f, ts, ts);
+            Look.FillRound(g, hot ? Look.Blue : Look.PanelHi, tile, Dpi.S(8f));
+            if (icons != null) Look.Draw(g, glyph, icons, Rectangle.Round(tile), hot ? Color.White : Look.BlueHot, TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
+            int top = (Height - Dpi.S(20) - subH) / 2;
+            Look.Draw(g, title, Look.F(10.5f, FontStyle.Bold), new Rectangle(textX, top - Dpi.S(2), Width - textX - p14, Dpi.S(22)), hot ? Color.White : Look.Text,
+                      TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis);
+            Look.Draw(g, sub, Look.F(8.5f), new Rectangle(textX, top + Dpi.S(20), Width - textX - p14, subH + 2), Look.Dim, TextFormatFlags.Left | TextFormatFlags.Top | TextFormatFlags.WordBreak);
+        }
+        protected override void OnMouseEnter(EventArgs e) { base.OnMouseEnter(e); hot = true; Invalidate(); }
+        protected override void OnMouseLeave(EventArgs e) { base.OnMouseLeave(e); hot = false; Invalidate(); }
+        protected override void OnGotFocus(EventArgs e) { base.OnGotFocus(e); Invalidate(); }
+        protected override void OnLostFocus(EventArgs e) { base.OnLostFocus(e); Invalidate(); }
     }
 }

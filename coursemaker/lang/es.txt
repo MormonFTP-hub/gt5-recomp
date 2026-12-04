@@ -86,7 +86,7 @@ st.redone	Rehecho: {0}.
 st.zoom	{0} %
 st.cursor	x {0} m, y {1} m
 st.mode	Vista previa · {0} · {1}
-st.mode.road	Carretera · {0} · {1} filas
+st.mode.road	Carretera · {0} · {1}
 st.maderoad	Ya puedes cambiar la forma de la carretera: arrástrala en el mapa, o hacia arriba y abajo en el perfil de elevación.
 st.droproad	De vuelta a la vista previa generada a partir de los ajustes.
 st.reshaped	Se cambió la forma de la carretera. Ctrl+Z lo deshace.
@@ -106,11 +106,11 @@ set.p2p.exp	Punto a punto (experimental)
 set.p2p.note	Experimental en el juego.
 set.p2p.tip	Punto a punto es experimental: el juego lo carga y se puede correr, pero la pantalla cuenta vueltas. La salida está a 299 m del principio y la meta 200 m antes del final; una salida justo al principio bloquea el juego.
 set.layout.tip	Un circuito es un recorrido cerrado que termina donde empieza; punto a punto va de una salida a una meta, como un tramo de rally.
-set.lentype	Tamaño
-set.lentype.item	Tipo {0}
-set.lentype.tip	El ajuste de longitud del juego (de 0 a 3). Junto con Longitud, determina lo largo que el juego construye el circuito.
+set.lentype	Rango de longitud
+set.lentype.item	Rango {0}
+set.lentype.tip	En cuál de los cuatro rangos de longitud del juego se construye el circuito. Los circuitos hechos en el juego usan el rango 1. Longitud elige luego un punto dentro del rango.
 set.length	Longitud
-set.length.tip	En qué punto del rango de ese tamaño queda el circuito, de 0 a 100 %.
+set.length.tip	En qué punto del rango de longitud queda el circuito, de 0 a 100 %.
 set.length.road	La carretera mide {0}.
 set.length.preview	La vista previa mide unos {0} km.
 set.generation	Generación
@@ -122,8 +122,7 @@ set.random.tip	El juego elige una semilla nueva cada vez que construye el circui
 set.conditions	Condiciones
 set.weather	Clima
 set.time	Hora del día
-wx.item	Ajuste {0}
-set.weather.tip	El ajuste de clima del juego para el circuito, por número. Los circuitos hechos en el juego usan el 1.
+set.weather.tip	El tiempo que el juego da a las carreras en este circuito (los nombres del editor de circuitos del juego). Los circuitos hechos en el juego usan Soleado.
 set.width	Ancho de vía
 set.width.note	Cambia todas las secciones a la vez.
 set.mixed	mixto
@@ -346,3 +345,22 @@ rule.zones	las zonas de la carretera no van del principio al final.
 rule.bounds	los límites de las secciones están desordenados o fuera de la carretera.
 rule.p2p	una carretera punto a punto necesita la salida al menos a {0} m del principio y la meta al menos {1} m antes del final.
 rule.locked	el tramo de la salida y los boxes se ha movido, pero el pórtico, los boxes y los guardarraíles del juego se quedan donde estaban. Deshaz los cambios en esa zona.
+help.mouse	Ratón
+help.mouselist	Rueda del ratón|Acercar o alejar donde está el puntero\nArrastrar el fondo|Mover el mapa\nDoble clic en el fondo|Ver todo el circuito\nArrastrar la carretera|Arrastrarla o suavizarla (cuando la carretera es editable)\nArrastrar el perfil de elevación|Subir o bajar la carretera\nClic derecho en una sección|Añadirla, duplicarla, quitarla o moverla\nSoltar un archivo en la ventana|Abrirlo
+start.title	Para empezar
+start.game	Abrir un circuito del juego
+start.game.sub	Un circuito que hiciste en el Course Maker del propio juego. Cambia su forma aquí y guárdalo de vuelta.
+start.circuit	Nuevo desde un circuito real
+start.circuit.sub	Mount Panorama, Silverstone, Red Bull Ring y más, construidos sobre uno de tus circuitos.
+start.preview	Empezar con esta vista previa
+start.preview.sub	Cambia los ajustes de la izquierda, luego haz editable la carretera y dale forma a mano.
+start.recent	Recientes
+sec.list.tip	S sinuosidad, C curvatura, A ancho, P peralte. Arrastra una sección para moverla; clic derecho para más.
+st.checks.tip	Haz clic para ver cada aviso en el mapa, uno tras otro.
+sec.kept	fijado por la carretera
+pf.tip	Arrastra hacia arriba o abajo para subir o bajar la carretera aquí. Radio indica hasta dónde se extiende a lo largo de la carretera.
+set.lentype.first	Rango {0} (el habitual del juego)
+wx.0	Sin especificar
+wx.1	Soleado
+wx.2	Mojado
+wx.3	Nieve

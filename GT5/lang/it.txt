@@ -797,3 +797,33 @@ Close the game first: it keeps its list of replays while it runs.	Chiudi prima i
 This needs the ghosts tool that comes with the install (GT5\\scripts\\ghosts.py). Update the install, then try again.	Serve lo strumento dei fantasmi incluso nell'installazione (GT5\\scripts\\ghosts.py). Aggiorna l'installazione, poi riprova.
 Save as a file...	Salva come file...
 Add from a file...	Aggiungi da file...
+Kick	Espelli
+Kick {0} from the party	Espelli {0} dal gruppo
+Kick a player	Espelli un giocatore
+Kick {0} from the party? They can't join this party again from the same internet connection for 30 minutes.	Espellere {0} dal gruppo? Non potrà unirsi di nuovo a questo gruppo dalla stessa connessione internet per 30 minuti.
+{0} was kicked from the party.	{0} è stato espulso dal gruppo.
+Couldn't kick {0}: {1}	Impossibile espellere {0}: {1}
+Everyone in the party, with their connection and ping to you. As the host, you can kick a player with the Kick button on their row, or with a right-click.	Tutti i membri del gruppo, con la loro connessione e il loro ping verso di te. Come host, puoi espellere un giocatore con il pulsante Espelli sulla sua riga o con il clic destro.
+The host removed you from the party. You can join other parties right away, and this one again after 30 minutes.	L'host ti ha tolto dal gruppo. Puoi unirti subito ad altri gruppi, e di nuovo a questo tra 30 minuti.
+You were removed from the party.	Sei stato tolto dal gruppo.
+This party was closed.	Questo gruppo è stato chiuso.
+Your place in the party was given up: this PC was out of touch for more than 2 minutes.	Il tuo posto nel gruppo è stato liberato: questo PC è rimasto senza contatto per più di 2 minuti.
+Couldn't open the party: {0}	Impossibile aprire il gruppo: {0}
+The lobby relay is paused for you for 10 minutes: too much was sent through it at once. Direct connections still work, and the relay comes back by itself.	Il relay della lobby è in pausa per te per 10 minuti: è passato troppo traffico tutto insieme. Le connessioni dirette funzionano ancora, e il relay torna da solo.
+This party has used its share of the lobby relay for today. It works again at {0}. Direct connections still work.	Questo gruppo ha usato la sua parte del relay della lobby per oggi. Funziona di nuovo alle {0}. Le connessioni dirette funzionano ancora.
+Your internet connection has used its share of the lobby relay for today. It works again at {0}. Direct connections still work.	La tua connessione internet ha usato la sua parte del relay della lobby per oggi. Funziona di nuovo alle {0}. Le connessioni dirette funzionano ancora.
+The lobby relay has reached today's limit for everyone. It works again at {0}. Direct connections still work.	Il relay della lobby ha raggiunto il limite di oggi per tutti. Funziona di nuovo alle {0}. Le connessioni dirette funzionano ancora.
+The lobby relay isn't available right now. The link tries again by itself.	Il relay della lobby ora non è disponibile. Il collegamento riprova da solo.
+Parties can't be opened from this internet connection.	Da questa connessione internet non si possono aprire gruppi.
+Parties can't be joined from this internet connection.	Da questa connessione internet non ci si può unire ai gruppi.
+This internet connection already has 3 open parties. Close one first.	Questa connessione internet ha già 3 gruppi aperti. Chiudine uno prima.
+Too many new parties from this internet connection in the last hour. Try again later.	Troppi nuovi gruppi da questa connessione internet nell'ultima ora. Riprova più tardi.
+Too many tries to join from this internet connection. Wait a few minutes and try again.	Troppi tentativi di unirsi da questa connessione internet. Aspetta qualche minuto e riprova.
+The host removed you from this party. You can join it again after 30 minutes.	L'host ti ha tolto da questo gruppo. Puoi unirti di nuovo tra 30 minuti.
+Too many wrong passwords for this party. Wait a few minutes and try again.	Troppe password sbagliate per questo gruppo. Aspetta qualche minuto e riprova.
+Too many wrong passwords from this internet connection. Wait a few minutes and try again.	Troppe password sbagliate da questa connessione internet. Aspetta qualche minuto e riprova.
+Too many players from this internet connection are in parties already.	Troppi giocatori di questa connessione internet sono già in un gruppo.
+Wrong password.	Password sbagliata.
+There is no open party with that code.	Non c'è nessun gruppo aperto con quel codice.
+The party is full.	Il gruppo è pieno.
+The party list is full right now. Try again later.	La lista dei gruppi ora è piena. Riprova più tardi.

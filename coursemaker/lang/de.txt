@@ -86,7 +86,7 @@ st.redone	Wiederholt: {0}.
 st.zoom	{0} %
 st.cursor	x {0} m, y {1} m
 st.mode	Vorschau · {0} · {1}
-st.mode.road	Straße · {0} · {1} Zeilen
+st.mode.road	Straße · {0} · {1}
 st.maderoad	Die Straße lässt sich jetzt umformen: Zieh sie auf der Karte oder im Höhenprofil nach oben und unten.
 st.droproad	Zurück zur Vorschau aus den Einstellungen.
 st.reshaped	Straße umgeformt. Ctrl+Z macht es rückgängig.
@@ -106,11 +106,11 @@ set.p2p.exp	Punkt zu Punkt (experimentell)
 set.p2p.note	Im Spiel noch experimentell.
 set.p2p.tip	Punkt zu Punkt ist experimentell: Das Spiel lädt die Strecke und man kann sie fahren, aber der Bildschirm zählt Runden. Der Start liegt 299 m nach dem Anfang, das Ziel 200 m vor dem Ende; ein Start ganz am Anfang lässt das Spiel hängen.
 set.layout.tip	Ein Rundkurs ist eine Schleife, die endet, wo sie beginnt; Punkt zu Punkt führt von einem Start zu einem Ziel, wie eine Rallye-Etappe.
-set.lentype	Längentyp
-set.lentype.item	Typ {0}
-set.lentype.tip	Die Längeneinstellung des Spiels (0 bis 3). Zusammen mit Länge bestimmt sie, wie lang das Spiel die Strecke baut.
+set.lentype	Längenbereich
+set.lentype.item	Bereich {0}
+set.lentype.tip	In welchem der vier Längenbereiche des Spiels die Strecke gebaut wird. Im Spiel gebaute Strecken nutzen Bereich 1. Länge wählt dann einen Punkt in diesem Bereich.
 set.length	Länge
-set.length.tip	Wo im Bereich des Längentyps die Strecke liegt, von 0 bis 100 %.
+set.length.tip	Wo im Längenbereich die Strecke liegt, von 0 bis 100 %.
 set.length.road	Die Straße ist {0} lang.
 set.length.preview	Die Vorschau ist etwa {0} km lang.
 set.generation	Erzeugung
@@ -122,8 +122,7 @@ set.random.tip	Das Spiel wählt bei jedem Bau der Strecke einen neuen Seed, sie 
 set.conditions	Bedingungen
 set.weather	Wetter
 set.time	Tageszeit
-wx.item	Einstellung {0}
-set.weather.tip	Die Wettereinstellung des Spiels für die Strecke, als Nummer. Im Spiel gebaute Strecken nutzen 1.
+set.weather.tip	Das Wetter, das das Spiel Rennen auf dieser Strecke gibt (die Namen aus dem Streckeneditor des Spiels). Im Spiel gebaute Strecken nutzen Sonnig.
 set.width	Breite
 set.width.note	Gilt für alle Abschnitte zugleich.
 set.mixed	gemischt
@@ -346,3 +345,22 @@ rule.zones	die Zonen der Straße reichen nicht vom Anfang bis zum Ende.
 rule.bounds	die Abschnittsgrenzen sind nicht in Reihenfolge oder liegen neben der Straße.
 rule.p2p	eine Punkt-zu-Punkt-Straße braucht den Start mindestens {0} m nach dem Anfang und das Ziel mindestens {1} m vor dem Ende.
 rule.locked	der Start- und Boxenbereich wurde verschoben, aber Startbrücke, Boxen und Leitplanken des Spiels bleiben, wo sie waren. Mach die Änderungen dort rückgängig.
+help.mouse	Maus
+help.mouselist	Mausrad|Am Mauszeiger vergrößern oder verkleinern\nHintergrund ziehen|Karte verschieben\nDoppelklick auf den Hintergrund|Strecke einpassen\nStraße ziehen|Ziehen oder glätten (sobald die Straße bearbeitbar ist)\nHöhenprofil ziehen|Straße anheben oder absenken\nRechtsklick auf einen Abschnitt|Hinzufügen, duplizieren, entfernen oder verschieben\nDatei auf das Fenster ziehen|Öffnet sie
+start.title	Los geht's
+start.game	Eine Strecke aus dem Spiel öffnen
+start.game.sub	Eine Strecke, die du im Course Maker des Spiels gebaut hast. Forme sie hier um und speichere sie zurück.
+start.circuit	Neu aus einer echten Rennstrecke
+start.circuit.sub	Mount Panorama, Silverstone, Red Bull Ring und mehr, gebaut auf einer deiner Strecken.
+start.preview	Mit dieser Vorschau beginnen
+start.preview.sub	Ändere links die Einstellungen, dann mach die Straße bearbeitbar und forme sie von Hand.
+start.recent	Zuletzt geöffnet
+sec.list.tip	K Kurvigkeit, S Schärfe, B Breite, N Neigung. Zieh einen Abschnitt, um ihn zu verschieben; Rechtsklick für mehr.
+st.checks.tip	Klicken, um die Prüfungen nacheinander auf der Karte zu zeigen.
+sec.kept	mit der Straße festgelegt
+pf.tip	Nach oben oder unten ziehen, um die Straße hier anzuheben oder abzusenken. Weite bestimmt, wie weit sich das entlang der Straße ausbreitet.
+set.lentype.first	Bereich {0} (üblich im Spiel)
+wx.0	Nicht festgelegt
+wx.1	Sonnig
+wx.2	Nass
+wx.3	Schnee

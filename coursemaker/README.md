@@ -9,6 +9,9 @@ folder, next to `GT5Launcher.exe`.
 
 ## What it does
 
+- When it opens, a start card over the map offers the ways to begin: open a track from the game, build a real
+  circuit, or start from the preview it shows; tracks opened lately are listed under them. **Help > Get started**
+  shows it again.
 - **Open from game** lists the tracks in the game's save with their pictures, titles and lengths.
 - The map shows the stored road: its sections, corners, start and finish, and the elevation profile under it.
   The numbers under the map (length, corners, longest straight, height difference) are worked out from the road.
@@ -25,7 +28,8 @@ folder, next to `GT5Launcher.exe`.
   `coursemaker_backups`) or adds a new one to the game's track list. Close the game first.
 - Projects are saved as `.gt5track` files. **File > Export** also makes a track zip to share (the same zip the
   install's `GT5\scripts\course_tracks.py export` makes, so it can be imported with that script), a picture of the
-  map, and the two track pictures the game uses.
+  map, and the two track pictures the game uses. A track file dropped on the window opens too.
+- **Help > How it works** (F1) lists the keys and what the mouse does.
 
 One thing to know: if a track is edited again in the game's own Course Maker, the game builds the road anew from
 the settings, and a shape drawn here is gone.
@@ -115,7 +119,7 @@ pictures of the window in a few states.
 | --- | --- |
 | `Program.cs` | Start, command line, self-test |
 | `MainForm.cs` | The main window: menus, toolbar, undo, files, save to game |
-| `Panels.cs` | Settings panel, road tools bar, sections list and editor |
+| `Panels.cs` | Settings panel, road tools bar, sections list and editor, the start card |
 | `Canvas.cs` | The map |
 | `Profile.cs` | Elevation profile and the numbers under the map |
 | `Road.cs` | The stored road: its geometry, and the pull, smooth and lift tools |

@@ -66,7 +66,7 @@ namespace Gt5CourseMaker
             bottom.Controls.Add(profile); bottom.Controls.Add(stats);
             Controls.Add(bottom);
             Controls.Add(new Panel { Dock = DockStyle.Left, Width = 1, BackColor = Look.Line });
-            settings = new SettingsPanel(this, tip) { Dock = DockStyle.Left, AutoScroll = false };
+            settings = new SettingsPanel(this, tip) { Dock = DockStyle.Left };
             Controls.Add(settings);
             Controls.Add(new Panel { Dock = DockStyle.Right, Width = 1, BackColor = Look.Line });
             var secMenu = SectionMenu();
@@ -79,6 +79,9 @@ namespace Gt5CourseMaker
             stCursor = new ToolStripStatusLabel("") { ForeColor = Look.Dim, Padding = new Padding(10, 0, 10, 0) };
             stZoom = new ToolStripStatusLabel("") { ForeColor = Look.Dim, Padding = new Padding(10, 0, 4, 0) };
             status.Items.AddRange(new ToolStripItem[] { stMsg, stMode, stCursor, stZoom });
+            // A message too long for the bar ends in "..." (DarkRenderer) and shows whole when the pointer rests on it.
+            status.ShowItemToolTips = true;
+            stMsg.TextChanged += delegate { stMsg.ToolTipText = stMsg.Text; };
             Controls.Add(status);
             tools = BuildToolbar();
             Controls.Add(tools);
@@ -103,6 +106,7 @@ namespace Gt5CourseMaker
                 options.Reach.Value = Math.Max(options.Reach.Minimum, Math.Min(options.Reach.Maximum, reach));
             ApplyTool();
 
+            Dpi.Grow(this);   // laid out at 100 %: to the screen's scaling, before the saved window size is put back
             prefs.Apply(this);
             ApplyViewPrefs();
             Shown += delegate { Look.DarkTitle(this); };
@@ -111,6 +115,66 @@ namespace Gt5CourseMaker
 
             NewTrack(Program.Screenshot ? 2010u : RandomSeed(), false);
             if (!string.IsNullOrEmpty(open)) Shown += delegate { OpenFile(open); };
+            else if (!Program.Screenshot) ShowStart();
+            canvas.Resize += delegate { PlaceStart(); };
+            stats.ChecksHover += delegate(bool on) { tip.SetToolTip(stats, on ? S.Get("st.checks.tip") : null); };
+            HookDrop(this);
+        }
+
+        // ---- the start card, and tracks dropped on the window ---------------------------------------------------
+        StartCard start;
+        void ShowStart()
+        {
+            if (start != null) { canvas.Controls.Remove(start); start.Dispose(); }   // again from the Help menu: a fresh one, with today's recent list
+            start = new StartCard(tip, prefs.Recent(), project == null || project.Road == null);
+            Dpi.Grow(start);
+            start.OpenGame += delegate { OpenFromGame(); };
+            start.NewCircuit += delegate { NewFromCircuit(); };
+            start.StartPreview += delegate { HideStart(); };
+            start.Dismissed += delegate { HideStart(); };
+            start.OpenRecent += delegate(string p) { if (AskSave()) OpenFile(p); };
+            canvas.Controls.Add(start);
+            HookDrop(start);
+            PlaceStart();
+            canvas.Dimmed = true; canvas.Invalidate();
+        }
+        // Hidden, not disposed: it may be in the middle of its own click.
+        void HideStart()
+        {
+            if (start == null || !start.Visible) return;
+            start.Visible = false;
+            canvas.Dimmed = false; canvas.Invalidate();
+        }
+        void PlaceStart()
+        {
+            if (start != null) start.Location = new Point(Math.Max(0, (canvas.Width - start.Width) / 2), Math.Max(8, (canvas.Height - start.Height) / 2 - 10));
+        }
+
+        void HookDrop(Control c)
+        {
+            c.AllowDrop = true;
+            c.DragEnter += delegate(object s, DragEventArgs e) { e.Effect = Dropped(e.Data) != null ? DragDropEffects.Copy : DragDropEffects.None; };
+            c.DragDrop += delegate(object s, DragEventArgs e)
+            {
+                string f = Dropped(e.Data);
+                if (f == null) return;
+                Activate();
+                BeginInvoke(new Action(delegate { if (AskSave()) OpenFile(f); }));   // after the drop, so Explorer isn't kept waiting
+            };
+            foreach (Control k in c.Controls) HookDrop(k);
+        }
+        // A track file dropped on the window: a .gt5track project, a game track (.pwy) or a shared track (.zip).
+        static string Dropped(IDataObject d)
+        {
+            try
+            {
+                if (d == null || !d.GetDataPresent(DataFormats.FileDrop)) return null;
+                var files = d.GetData(DataFormats.FileDrop) as string[];
+                if (files == null || files.Length == 0) return null;
+                string ext = Path.GetExtension(files[0]).ToLowerInvariant();
+                return ext == ".gt5track" || ext == ".pwy" || ext == ".zip" ? files[0] : null;
+            }
+            catch { return null; }
         }
 
         // ---- IEditor ----------------------------------------------------------------------------------------
@@ -137,6 +201,7 @@ namespace Gt5CourseMaker
             string k0 = project.Key(); var r0 = project.Road;
             change(project);
             if (project.Key() == k0 && ReferenceEquals(project.Road, r0)) return;
+            HideStart();
             // Typing and dragging a slider make one undo step, and so does a whole drag on the road.
             bool merge = key != null && key == lastKey && (key.StartsWith("drag:") || (DateTime.Now - lastEdit).TotalMilliseconds < 1500);
             if (!merge) { undo.Push(new Snap { P = before, Label = label, Sel = selected }); redo.Clear(); }
@@ -160,11 +225,13 @@ namespace Gt5CourseMaker
             issueAt = -1;
         }
 
+        bool profileTip;
         void RefreshAll(bool refit)
         {
             if (selected >= project.Sections.Count) selected = project.Sections.Count - 1;
             bool road = project.Road != null;
             canvas.Project = project; canvas.Geo = geo; canvas.Selected = selected;
+            if (road != profileTip) { profileTip = road; tip.SetToolTip(profile, road ? S.Get("pf.tip") : null); }
             canvas.RoadEditable = road; profile.RoadEditable = road;
             if (!road) pitNote = false;
             canvas.Badge = ""; canvas.BadgeText = road ? S.Get(pitNote ? "cv.pitnote" : "cv.badgetext.road") : "";
@@ -175,7 +242,7 @@ namespace Gt5CourseMaker
             options.Load(project);
             sections.Load(project, geo, selected);
             UpdateTitle(); UpdateCommands(); ShowView();
-            stMode.Text = road ? string.Format(S.Get("st.mode.road"), S.Get(project.Circuit ? "set.circuit" : "set.p2p.exp"), project.Road.N)
+            stMode.Text = road ? string.Format(S.Get("st.mode.road"), S.Get(project.Circuit ? "set.circuit" : "set.p2p.exp"), geo != null ? Units.Km(geo.Stats.Length) : "")
                                : string.Format(S.Get("st.mode"), Scenery.Find(project.Theme).Name, S.Get(project.Circuit ? "set.circuit" : "set.p2p.exp"));
         }
 
@@ -259,6 +326,7 @@ namespace Gt5CourseMaker
             if (project.Road != null || geo == null) return;
             var g = geo;
             Edit(S.Get("undo.makeroad"), null, delegate(TrackProject p) { p.Road = RoadEdit.FromPreview(g, p); });
+            canvas.Fit(!Program.Screenshot);     // the note about the road takes the top of the map: fit the road below it
             stMsg.Text = S.Get("st.maderoad");
         }
 
@@ -272,6 +340,7 @@ namespace Gt5CourseMaker
                 if (a != 0) return;
             }
             Edit(S.Get("undo.droproad"), null, delegate(TrackProject p) { p.Road = null; });
+            canvas.Fit(!Program.Screenshot);
             stMsg.Text = S.Get("st.droproad");
         }
 
@@ -335,6 +404,7 @@ namespace Gt5CourseMaker
             miProfile = Check(view, S.Get("m.profile"), "profile");
 
             var help = TopMenu(S.Get("m.help"));
+            Item(help, S.Get("start.title"), Keys.None, delegate { ShowStart(); });
             Item(help, S.Get("m.helpitem"), Keys.F1, delegate { using (var h = new HelpBox()) h.ShowDialog(this); });
             help.DropDownItems.Add(new ToolStripSeparator());
             Item(help, S.Get("m.about"), Keys.None, delegate { using (var a = new AboutBox()) a.ShowDialog(this); });
@@ -363,7 +433,7 @@ namespace Gt5CourseMaker
             canvas.ShowGrid = prefs.Flag("view.grid", true); canvas.ShowCorners = prefs.Flag("view.corners", true);
             canvas.ShowSections = prefs.Flag("view.sections", true); canvas.ShowArrows = prefs.Flag("view.arrows", true);
             canvas.ShowChecks = prefs.Flag("view.checks", true);
-            bottom.Height = prefs.Flag("view.profile", true) ? 66 + 140 : 66;
+            bottom.Height = Dpi.S(prefs.Flag("view.profile", true) ? 66 + 140 : 66);   // runs after Dpi.Grow: screen pixels
             profile.Visible = prefs.Flag("view.profile", true);
             canvas.Invalidate();
         }
@@ -390,12 +460,12 @@ namespace Gt5CourseMaker
         ToolStrip BuildToolbar()
         {
             var t = new ToolStrip { Renderer = new DarkRenderer(), BackColor = Look.Nav, GripStyle = ToolStripGripStyle.Hidden, Padding = new Padding(8, 3, 8, 3),
-                                    ImageScalingSize = new Size(20, 20), Font = Look.F(9f), AutoSize = false, Height = 40 };
+                                    ImageScalingSize = Dpi.S(new Size(20, 20)), Font = Look.F(9f), AutoSize = false, Height = 40 };
             bool font = Look.Icons(10f) != null;
             Func<string, string, string, EventHandler, ToolStripButton> b = delegate(string glyph, string text, string tipText, EventHandler click)
             {
                 var it = new ToolStripButton(font ? "" : text) { ToolTipText = tipText, ForeColor = Look.Text, Padding = new Padding(4, 2, 4, 2), AutoSize = true };
-                if (font) { it.Image = Glyphs.Make(glyph, Look.Text, 20); it.DisplayStyle = ToolStripItemDisplayStyle.Image; }
+                if (font) { it.Image = Glyphs.Make(glyph, Look.Text, Dpi.S(20)); it.DisplayStyle = ToolStripItemDisplayStyle.Image; }
                 it.Click += click;
                 t.Items.Add(it);
                 return it;
@@ -408,7 +478,7 @@ namespace Gt5CourseMaker
             tbRedo = b(Glyphs.Redo, S.Get("tb.redo"), S.Get("tb.redo.tip"), delegate { Redo(); });
             t.Items.Add(new ToolStripSeparator());
             tbAddSec = b(Glyphs.Add, S.Get("tb.add"), S.Get("tb.add.tip"), delegate { sections.AddSection(false); });
-            var dice = tbSeed = new ToolStripButton(S.Get("tb.seed")) { ToolTipText = S.Get("tb.seed.tip"), ForeColor = Look.Text, Image = Glyphs.MakeDie(Look.Text, 20),
+            var dice = tbSeed = new ToolStripButton(S.Get("tb.seed")) { ToolTipText = S.Get("tb.seed.tip"), ForeColor = Look.Text, Image = Glyphs.MakeDie(Look.Text, Dpi.S(20)),
                                                               DisplayStyle = ToolStripItemDisplayStyle.ImageAndText, Padding = new Padding(4, 2, 6, 2) };
             dice.Click += delegate { settings.NewSeed(); };
             t.Items.Add(dice);
@@ -418,11 +488,11 @@ namespace Gt5CourseMaker
             b(Glyphs.Fit, S.Get("tb.fit"), S.Get("tb.fit.tip"), delegate { canvas.Fit(true); });
             var sg = new ToolStripButton(S.Get("tb.savegame")) { ToolTipText = S.Get("tb.savegame.tip"), ForeColor = Look.Text, Alignment = ToolStripItemAlignment.Right,
                                                                  Padding = new Padding(4, 2, 6, 2) };
-            if (font) { sg.Image = Glyphs.Make(Glyphs.Upload, Look.Text, 20); sg.DisplayStyle = ToolStripItemDisplayStyle.ImageAndText; }
+            if (font) { sg.Image = Glyphs.Make(Glyphs.Upload, Look.Text, Dpi.S(20)); sg.DisplayStyle = ToolStripItemDisplayStyle.ImageAndText; }
             sg.Click += delegate { SaveToGame(); };
             var og = new ToolStripButton(S.Get("tb.opengame")) { ToolTipText = S.Get("tb.opengame.tip"), ForeColor = Look.Text, Alignment = ToolStripItemAlignment.Right,
                                                                  Padding = new Padding(4, 2, 6, 2) };
-            if (font) { og.Image = Glyphs.Make(Glyphs.Game, Look.Text, 20); og.DisplayStyle = ToolStripItemDisplayStyle.ImageAndText; }
+            if (font) { og.Image = Glyphs.Make(Glyphs.Game, Look.Text, Dpi.S(20)); og.DisplayStyle = ToolStripItemDisplayStyle.ImageAndText; }
             og.Click += delegate { OpenFromGame(); };
             t.Items.Add(sg); t.Items.Add(og);
             return t;
@@ -452,6 +522,7 @@ namespace Gt5CourseMaker
         {
             // Keys that also mean something while typing: only when no text field has the focus.
             bool typing = FindFocused() is TextBox;
+            if (keyData == Keys.Escape && start != null && start.Visible) { HideStart(); return true; }
             if (!typing)
             {
                 if (keyData == Keys.Delete) { sections.RemoveSection(); return true; }
@@ -513,6 +584,7 @@ namespace Gt5CourseMaker
         public void LoadProject(TrackProject p, string path)
         {
             project = p; filePath = path;
+            HideStart();
             undo.Clear(); redo.Clear(); lastKey = null; pullBase = liftBase = null; smoothing = dragging = false; pitNote = false;
             MarkSaved();
             selected = 0; geo = null;
@@ -693,6 +765,9 @@ namespace Gt5CourseMaker
                         name = "course" + got.ToString("0000");
                     }
                     project.Origin = f.TitleId + "/" + name;
+                    // A track that lives only in the game is saved now: closing doesn't ask to save it again. One with
+                    // its own .gt5track file still asks, since that file doesn't have these changes.
+                    if (filePath == null) MarkSaved();
                     UpdateTitle();
                     stMsg.Text = string.Format(S.Get("st.savedgame"), name);
                     bool shaped = project.Road == null || project.Road.Edited || project.Road.FromPreview;
@@ -812,6 +887,14 @@ namespace Gt5CourseMaker
         public void SaveScreenshots(string dir)
         {
             Directory.CreateDirectory(dir);
+            // 0: the start card over the first preview, as the program opens (with two made-up recent tracks).
+            string demoDir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "GT5 tracks");
+            prefs.AddRecent(Path.Combine(demoDir, "Colline Run.gt5track"));
+            prefs.AddRecent(Path.Combine(demoDir, "Eifel Sprint.gt5track"));
+            ShowStart();
+            Shot(dir, "coursemaker_0_start");
+            HideStart();
+
             // 1: a new circuit, first section picked: the preview, before it has a road.
             var p = TrackProject.NewDefault(2010); p.Title = "Eifel Sprint"; p.Author = "Course Maker";
             LoadProject(p, null); SelectedSection = 0; canvas.Fit(false);
@@ -875,6 +958,9 @@ namespace Gt5CourseMaker
             ShotOf(CalmBox.Make(S.Get("app.name"), string.Format(S.Get("ask.save"), "Knots"), new[] { S.Get("btn.save"), S.Get("btn.dontsave"), S.Get("btn.cancel") }, 0, false),
                    dir, "coursemaker_10_unsaved");
             CircuitShots(dir);
+            // 14: the smallest window (a laptop screen): the settings on the left scroll.
+            Size = MinimumSize; canvas.Fit(false);
+            Shot(dir, "coursemaker_14_small_window");
         }
     }
 
@@ -944,7 +1030,11 @@ namespace Gt5CourseMaker
         public void Apply(Form f)
         {
             f.StartPosition = FormStartPosition.CenterScreen;
-            f.Size = new Size(1360, 860);
+            // On a small screen (a 1366 x 768 laptop) the window starts maximized instead of running off the bottom.
+            var wa = Screen.PrimaryScreen.WorkingArea;
+            f.MinimumSize = new Size(Math.Min(f.MinimumSize.Width, wa.Width), Math.Min(f.MinimumSize.Height, wa.Height));
+            f.Size = new Size(Math.Min(1360, wa.Width), Math.Min(860, wa.Height));
+            if ((wa.Width < 1360 || wa.Height < 860) && !Program.Screenshot && Get("win.x", "") == "") f.WindowState = FormWindowState.Maximized;
             int x, y, w, h;
             if (int.TryParse(Get("win.x", ""), out x) && int.TryParse(Get("win.y", ""), out y) &&
                 int.TryParse(Get("win.w", ""), out w) && int.TryParse(Get("win.h", ""), out h) && w >= 600 && h >= 400)

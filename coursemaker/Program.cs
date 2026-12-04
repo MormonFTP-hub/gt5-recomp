@@ -29,17 +29,23 @@ namespace Gt5CourseMaker
         public const string Version = "1.0";
         public static bool Screenshot;
         [DllImport("user32.dll")] static extern bool SetProcessDpiAwarenessContext(IntPtr value);
+        [DllImport("user32.dll")] static extern bool SetProcessDPIAware();
 
         [STAThread]
         static void Main(string[] args)
         {
-            // As the launcher: DPI-unaware with GDI scaling, so the whole window follows the screen's scaling with sharp text.
-            try { SetProcessDpiAwarenessContext(new IntPtr(-5)); } catch { }
+            // DPI-aware (system scaling), so at 125 % or 150 % Windows doesn't stretch a 100 % picture of the window (that
+            // blurred the map): the window grows its own layout instead (Dpi). Windows 10 1703 and later take the
+            // first call; older ones the second.
+            bool aware = false;
+            try { aware = SetProcessDpiAwarenessContext(new IntPtr(-2)); } catch { }   // DPI_AWARENESS_CONTEXT_SYSTEM_AWARE
+            if (!aware) try { SetProcessDPIAware(); } catch { }
             Application.EnableVisualStyles();
             Application.SetCompatibleTextRenderingDefault(false);
             Thread.CurrentThread.CurrentCulture = System.Globalization.CultureInfo.CurrentCulture;
 
             string open = null, game = null, shots = null, selftest = null;
+            int simDpi = 0;
             for (int i = 0; i < args.Length; i++)
             {
                 string a = args[i];
@@ -47,8 +53,10 @@ namespace Gt5CourseMaker
                 else if (a == "--screenshot" && i + 1 < args.Length) shots = args[++i];
                 else if (a == "--selftest" && i + 1 < args.Length) selftest = args[++i];
                 else if (a == "--write-test") SelfTest.WriteToo = true;
+                else if (a == "--dpi" && i + 1 < args.Length) int.TryParse(args[++i], out simDpi);   // with --screenshot: try 125 or 150 % on a 100 % screen
                 else if (!a.StartsWith("--")) open = a;
             }
+            Dpi.Init(simDpi);
             GameStore.Find(game);
             S.LoadLanguage(GameStore.Gt5Dir);
 
@@ -64,7 +72,7 @@ namespace Gt5CourseMaker
                 Screenshot = true;
                 var f = new MainForm(null);
                 f.StartPosition = FormStartPosition.Manual; f.Location = new System.Drawing.Point(-6000, -6000);
-                f.Size = new System.Drawing.Size(1360, 860);
+                f.Size = Dpi.S(new System.Drawing.Size(1360, 860));
                 f.Show(); Application.DoEvents();
                 f.SaveScreenshots(shots);
                 f.Close();

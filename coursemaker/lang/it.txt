@@ -86,7 +86,7 @@ st.redone	Ripetuto: {0}.
 st.zoom	{0} %
 st.cursor	x {0} m, y {1} m
 st.mode	Anteprima · {0} · {1}
-st.mode.road	Strada · {0} · {1} righe
+st.mode.road	Strada · {0} · {1}
 st.maderoad	Ora la strada si può rimodellare: trascinala sulla mappa, oppure in su e in giù nel profilo altimetrico.
 st.droproad	Ritorno all'anteprima tracciata dalle impostazioni.
 st.reshaped	Strada rimodellata. Ctrl+Z annulla la modifica.
@@ -106,11 +106,11 @@ set.p2p.exp	Punto a punto (sperimentale)
 set.p2p.note	Sperimentale nel gioco.
 set.p2p.tip	Il punto a punto è sperimentale: il gioco lo carica e ci si può correre, ma lo schermo conta i giri. La partenza è a 299 m dall'inizio e l'arrivo 200 m prima della fine; una partenza proprio all'inizio blocca il gioco.
 set.layout.tip	Un circuito è un anello che finisce dove comincia; un punto a punto va da una partenza a un arrivo, come una prova speciale di rally.
-set.lentype	Categoria
-set.lentype.item	Categoria {0}
-set.lentype.tip	L'impostazione di lunghezza del gioco (da 0 a 3). Insieme a Lunghezza stabilisce quanto è lungo il circuito che il gioco costruisce.
+set.lentype	Fascia di lunghezza
+set.lentype.item	Fascia {0}
+set.lentype.tip	In quale delle quattro fasce di lunghezza del gioco viene costruito il circuito. I circuiti creati nel gioco usano la fascia 1. Lunghezza sceglie poi un punto nella fascia.
 set.length	Lunghezza
-set.length.tip	In che punto della gamma della categoria si trova il circuito, da 0 a 100 %.
+set.length.tip	In che punto della fascia di lunghezza si trova il circuito, da 0 a 100 %.
 set.length.road	La strada è lunga {0}.
 set.length.preview	L'anteprima è lunga circa {0} km.
 set.generation	Generazione
@@ -122,8 +122,7 @@ set.random.tip	Il gioco sceglie un nuovo seme ogni volta che costruisce il circu
 set.conditions	Condizioni
 set.weather	Meteo
 set.time	Orario
-wx.item	Impostazione {0}
-set.weather.tip	L'impostazione meteo del gioco per il circuito, come numero. I circuiti creati nel gioco usano 1.
+set.weather.tip	Il meteo che il gioco dà alle gare su questo circuito (i nomi dell'editor di circuiti del gioco). I circuiti creati nel gioco usano Soleggiato.
 set.width	Larghezza
 set.width.note	Imposta tutte le sezioni insieme.
 set.mixed	mista
@@ -346,3 +345,22 @@ rule.zones	le zone della strada non vanno dall'inizio alla fine.
 rule.bounds	i confini delle sezioni sono in disordine o fuori dalla strada.
 rule.p2p	una strada punto a punto deve avere la partenza ad almeno {0} m dall'inizio e l'arrivo ad almeno {1} m prima della fine.
 rule.locked	il tratto di partenza e box è stato spostato, ma il portale, i box e i guardrail del gioco restano dov'erano. Annulla le modifiche in quel punto.
+help.mouse	Mouse
+help.mouselist	Rotellina|Zoom avanti o indietro dove si trova il puntatore\nTrascina lo sfondo|Sposta la mappa\nDoppio clic sullo sfondo|Mostra tutto il circuito\nTrascina la strada|Tirala o smussala (quando la strada è modificabile)\nTrascina il profilo altimetrico|Alza o abbassa la strada\nClic destro su una sezione|Aggiungila, duplicala, rimuovila o spostala\nTrascina un file sulla finestra|Lo apre
+start.title	Per cominciare
+start.game	Apri un circuito dal gioco
+start.game.sub	Un circuito che hai creato nel Course Maker del gioco. Rimodellalo qui e salvalo di nuovo nel gioco.
+start.circuit	Nuovo da un circuito reale
+start.circuit.sub	Mount Panorama, Silverstone, Red Bull Ring e altri, costruiti su uno dei tuoi circuiti.
+start.preview	Parti da questa anteprima
+start.preview.sub	Cambia le impostazioni a sinistra, poi rendi la strada modificabile e modellala a mano.
+start.recent	Recenti
+sec.list.tip	T tortuosità, C chiusura, L larghezza, I inclinazione. Trascina una sezione per spostarla; clic destro per altro.
+st.checks.tip	Fai clic per vedere ogni controllo sulla mappa, uno dopo l'altro.
+sec.kept	fissato dalla strada
+pf.tip	Trascina in su o in giù per alzare o abbassare la strada qui. Portata indica fin dove si estende lungo la strada.
+set.lentype.first	Fascia {0} (la solita del gioco)
+wx.0	Non specificato
+wx.1	Soleggiato
+wx.2	Bagnato
+wx.3	Neve

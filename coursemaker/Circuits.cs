@@ -736,7 +736,7 @@ namespace Gt5CourseMaker
         public int Selected = -1;
         public event EventHandler SelectedChanged, Activated;
         int scroll, hot = -1;
-        const int RowH = 50;
+        readonly int RowH = Dpi.S(50);
 
         public CircuitList()
         {
@@ -756,13 +756,15 @@ namespace Gt5CourseMaker
                 var c = Items[i];
                 if (i == Selected) using (var b = new SolidBrush(Look.Hot)) g.FillRectangle(b, r);
                 else if (i == hot) using (var b = new SolidBrush(Look.PanelHi)) g.FillRectangle(b, r);
-                if (i == Selected) using (var b = new SolidBrush(Look.Blue)) g.FillRectangle(b, r.X, r.Y, 3, r.Height);
-                Look.Draw(g, c.Title, Look.F(9.5f, FontStyle.Bold), new Rectangle(14, r.Y + 7, Width - 24, 18), Look.Text,
+                if (i == Selected) using (var b = new SolidBrush(Look.Blue)) g.FillRectangle(b, r.X, r.Y, Dpi.S(3), r.Height);
+                int x14 = Dpi.S(14), w24 = Dpi.S(24);
+                Look.Draw(g, c.Title, Look.F(9.5f, FontStyle.Bold), new Rectangle(x14, r.Y + Dpi.S(7), Width - w24, Dpi.S(18)), Look.Text,
                           TextFormatFlags.Left | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix);
                 Look.Draw(g, c.Country + "  ·  " + Units.Km(c.Length) + "  ·  " + string.Format(S.Get(c.Corners == 1 ? "sec.corner1" : "sec.cornerN"), c.Corners),
-                          Look.F(8.5f), new Rectangle(14, r.Y + 27, Width - 24, 16), Look.Dim, TextFormatFlags.Left | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix);
+                          Look.F(8.5f), new Rectangle(x14, r.Y + Dpi.S(27), Width - w24, Dpi.S(16)), Look.Dim, TextFormatFlags.Left | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix);
                 using (var pen = new Pen(Look.Line)) g.DrawLine(pen, 0, r.Bottom - 1, Width, r.Bottom - 1);
             }
+            Look.ScrollMark(g, Width, Height, Items.Count * RowH, scroll);
         }
         void Pick(int i)
         {
@@ -806,7 +808,8 @@ namespace Gt5CourseMaker
         public CircuitDialog(string origin) : base(S.Get("rc.title"), 900, 640)
         {
             Controls.Add(new Label { Text = S.Get("rc.heading"), Font = Look.F(13f, FontStyle.Bold), AutoSize = true, Location = new Point(22, 18) });
-            Controls.Add(new Label { Text = S.Get("rc.intro"), ForeColor = Look.Dim, AutoSize = false, Location = new Point(22, 50), Size = new Size(ClientSize.Width - 44, 40) });
+            var intro = new Label { Text = S.Get("rc.intro"), ForeColor = Look.Dim, AutoSize = false, Location = new Point(22, 50), Size = new Size(ClientSize.Width - 44, 40) };
+            Controls.Add(intro);
             list = new CircuitList { Location = new Point(22, 98), Size = new Size(300, 384) };
             list.Items = RealCircuits.All();
             Controls.Add(list);
@@ -857,6 +860,9 @@ namespace Gt5CourseMaker
             baseBox.Enabled = bases.Count > 0;
             if (list.Items.Count > 0) { list.Selected = 0; }
             Show2();
+            // the introduction takes three lines in some languages: everything under it moves down to make room
+            int ih = TextHeight(intro.Text, intro.Font, intro.Width);
+            if (ih > intro.Height) { Grow(intro.Bottom, ih - intro.Height); intro.Height = ih; }
         }
 
         void Show2()

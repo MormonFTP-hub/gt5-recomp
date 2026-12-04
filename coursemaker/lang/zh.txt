@@ -86,7 +86,7 @@ st.redone	已重做：{0}。
 st.zoom	{0} %
 st.cursor	x {0} m，y {1} m
 st.mode	预览 · {0} · {1}
-st.mode.road	道路 · {0} · {1} 行
+st.mode.road	道路 · {0} · {1}
 st.maderoad	现在可以改变道路形状：在地图上拖动它，或在高度剖面中上下拖动。
 st.droproad	已返回根据设置绘制的预览。
 st.reshaped	道路已改形。按 Ctrl+Z 可以撤回。
@@ -106,11 +106,11 @@ set.p2p.exp	点对点（实验性）
 set.p2p.note	在游戏中仍是实验性的。
 set.p2p.tip	点对点是实验性的：游戏可以载入并比赛，但画面会计算圈数。起点在开头之后 299 米，终点在结尾之前 200 米；起点放在最开头会让游戏卡住。
 set.layout.tip	环形赛道是首尾相接的闭环；点对点从起点跑到终点，就像拉力赛的一个赛段。
-set.lentype	长度类型
-set.lentype.item	类型 {0}
-set.lentype.tip	游戏的长度设置（0 到 3）。它与“长度”一起决定游戏把赛道建得多长。
+set.lentype	长度范围
+set.lentype.item	范围 {0}
+set.lentype.tip	赛道建在游戏四个长度范围中的哪一个。游戏里制作的赛道使用范围 1。“长度”再在该范围内选一个位置。
 set.length	长度
-set.length.tip	赛道在该长度类型范围中的位置，从 0 到 100 %。
+set.length.tip	赛道在长度范围中的位置，从 0 到 100 %。
 set.length.road	道路长 {0}。
 set.length.preview	预览约长 {0} km。
 set.generation	生成
@@ -122,8 +122,7 @@ set.random.tip	游戏每次生成这条赛道时都会选一个新种子，所�
 set.conditions	环境
 set.weather	天气
 set.time	时段
-wx.item	设置 {0}
-set.weather.tip	游戏对这条赛道的天气设置，以编号表示。在游戏中制作的赛道使用 1。
+set.weather.tip	游戏在这条赛道上比赛时的天气（名称取自游戏自带的赛道编辑器）。游戏里制作的赛道使用晴天。
 set.width	路宽
 set.width.note	一次设置所有路段。
 set.mixed	不一
@@ -346,3 +345,22 @@ rule.zones	道路的区域没有从起点连续到终点。
 rule.bounds	分段边界顺序不对或不在道路上。
 rule.p2p	点对点道路的起点至少要在开头之后 {0} 米，终点至少要在结尾之前 {1} 米。
 rule.locked	起点和维修区路段被移动了，但游戏的龙门架、维修区和护栏仍留在原处。请撤销那里的编辑。
+help.mouse	鼠标
+help.mouselist	鼠标滚轮|以指针位置为中心放大或缩小\n拖动背景|移动地图\n双击背景|显示整条赛道\n拖动道路|拉动或平滑道路（道路可编辑时）\n拖动高度剖面|抬高或降低道路\n右键点击路段|添加、复制、删除或移动路段\n把文件拖到窗口上|打开该文件
+start.title	开始
+start.game	从游戏打开一条赛道
+start.game.sub	你在游戏自带的赛道编辑器中做的赛道。在这里改变它的形状，再保存回游戏。
+start.circuit	从真实赛道新建
+start.circuit.sub	Mount Panorama、Silverstone、Red Bull Ring 等，建在你的一条赛道上。
+start.preview	从这个预览开始
+start.preview.sub	先修改左侧的设置，再使道路可编辑，用手调整形状。
+start.recent	最近打开
+sec.list.tip	弯：弯曲度，急：急弯度，宽：宽度，倾：倾斜度。拖动路段可移动它；右键点击查看更多。
+st.checks.tip	点击可在地图上逐个查看每项检查。
+sec.kept	由道路决定
+pf.tip	上下拖动可在这里抬高或降低道路。范围决定沿道路影响多远。
+set.lentype.first	范围 {0}（游戏常用）
+wx.0	未指定
+wx.1	晴天
+wx.2	雨天
+wx.3	雪天

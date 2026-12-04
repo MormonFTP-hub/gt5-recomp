@@ -86,7 +86,7 @@ st.redone	Rétabli : {0}.
 st.zoom	{0} %
 st.cursor	x {0} m, y {1} m
 st.mode	Aperçu · {0} · {1}
-st.mode.road	Route · {0} · {1} lignes
+st.mode.road	Route · {0} · {1}
 st.maderoad	La route peut maintenant être remodelée : faites-la glisser sur la carte, ou vers le haut et le bas dans le profil d'altitude.
 st.droproad	Retour à l'aperçu tracé d'après les paramètres.
 st.reshaped	Route remodelée. Ctrl+Z annule la modification.
@@ -106,11 +106,11 @@ set.p2p.exp	Point à point (expérimental)
 set.p2p.note	Expérimental dans le jeu.
 set.p2p.tip	Le point à point est expérimental : le jeu le charge et on peut y courir, mais l'écran compte des tours. Le départ est à 299 m du début et l'arrivée 200 m avant la fin ; un départ tout au début bloque le jeu.
 set.layout.tip	Un circuit est une boucle qui se termine là où elle commence ; un point à point va d'un départ à une arrivée, comme une spéciale de rallye.
-set.lentype	Catégorie
-set.lentype.item	Catégorie {0}
-set.lentype.tip	Le réglage de longueur du jeu (0 à 3). Avec Longueur, il fixe la longueur du circuit que construit le jeu.
+set.lentype	Plage de longueur
+set.lentype.item	Plage {0}
+set.lentype.tip	Dans laquelle des quatre plages de longueur du jeu le circuit est construit. Les circuits créés dans le jeu utilisent la plage 1. Longueur choisit ensuite un point dans la plage.
 set.length	Longueur
-set.length.tip	La position du circuit dans la plage de sa catégorie, de 0 à 100 %.
+set.length.tip	La position du circuit dans la plage de longueur, de 0 à 100 %.
 set.length.road	La route fait {0} de long.
 set.length.preview	L'aperçu fait environ {0} km de long.
 set.generation	Génération
@@ -122,8 +122,7 @@ set.random.tip	Le jeu choisit une nouvelle graine chaque fois qu'il construit le
 set.conditions	Conditions
 set.weather	Météo
 set.time	Heure
-wx.item	Réglage {0}
-set.weather.tip	Le réglage météo du jeu pour ce circuit, par numéro. Les circuits créés dans le jeu utilisent 1.
+set.weather.tip	La météo que le jeu donne aux courses sur ce circuit (les noms de l'éditeur de circuits du jeu). Les circuits créés dans le jeu utilisent Ensoleillé.
 set.width	Largeur
 set.width.note	Règle toutes les sections à la fois.
 set.mixed	mixte
@@ -346,3 +345,22 @@ rule.zones	les zones de la route ne vont pas du début à la fin.
 rule.bounds	les limites des sections sont dans le désordre ou hors de la route.
 rule.p2p	une route point à point doit avoir son départ à au moins {0} m du début et son arrivée à au moins {1} m avant la fin.
 rule.locked	la portion du départ et des stands a bougé, mais le portique, les stands et les rails du jeu restent où ils étaient. Annulez les modifications à cet endroit.
+help.mouse	Souris
+help.mouselist	Molette|Zoom avant ou arrière sous le pointeur\nFaire glisser le fond|Déplacer la carte\nDouble-clic sur le fond|Voir tout le circuit\nFaire glisser la route|La tirer ou la lisser (une fois la route modifiable)\nFaire glisser le profil d'altitude|Monter ou descendre la route\nClic droit sur une section|L'ajouter, la dupliquer, la supprimer ou la déplacer\nDéposer un fichier sur la fenêtre|L'ouvrir
+start.title	Pour commencer
+start.game	Ouvrir un circuit du jeu
+start.game.sub	Un circuit que vous avez créé dans le Course Maker du jeu. Remodelez-le ici et enregistrez-le dans le jeu.
+start.circuit	Nouveau depuis un circuit réel
+start.circuit.sub	Mount Panorama, Silverstone, Red Bull Ring et d'autres, construits sur l'un de vos circuits.
+start.preview	Partir de cet aperçu
+start.preview.sub	Changez les paramètres à gauche, puis rendez la route modifiable et façonnez-la à la main.
+start.recent	Récents
+sec.list.tip	V virages, S serrage, L largeur, D dévers. Faites glisser une section pour la déplacer ; clic droit pour plus.
+st.checks.tip	Cliquez pour voir chaque vérification sur la carte, l'une après l'autre.
+sec.kept	fixé par la route
+pf.tip	Faites glisser vers le haut ou le bas pour monter ou descendre la route ici. Portée règle jusqu'où cela s'étend le long de la route.
+set.lentype.first	Plage {0} (l'habituelle du jeu)
+wx.0	Non spécifiée
+wx.1	Ensoleillé
+wx.2	Mouillé
+wx.3	Neige

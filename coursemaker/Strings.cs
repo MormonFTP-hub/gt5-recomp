@@ -61,7 +61,7 @@ namespace Gt5CourseMaker
             { "st.openedgame", "Opened {0} from the game." }, { "st.savedgame", "Saved into the game as {0}." },
             { "st.undone", "Undone: {0}." }, { "st.redone", "Redone: {0}." },
             { "st.zoom", "{0} %" }, { "st.cursor", "x {0} m, y {1} m" }, { "st.mode", "Preview · {0} · {1}" },
-            { "st.mode.road", "Road · {0} · {1} rows" },
+            { "st.mode.road", "Road · {0} · {1}" },
             { "st.maderoad", "The road can now be reshaped: drag it on the map, or up and down in the elevation profile." },
             { "st.droproad", "Back to the preview drawn from the settings." },
             { "st.reshaped", "Road reshaped. Ctrl+Z takes it back." },
@@ -95,10 +95,10 @@ namespace Gt5CourseMaker
             { "set.p2p.note", "Experimental in the game." },
             { "set.p2p.tip", "Point to point is experimental: the game loads and races it, but its screen counts laps. The start is 299 m in and the finish 200 m before the end; a start at the very beginning hangs the game." },
             { "set.layout.tip", "A circuit is a loop that ends where it starts; point to point runs from a start to a finish, like a rally stage." },
-            { "set.lentype", "Length type" }, { "set.lentype.item", "Type {0}" },
-            { "set.lentype.tip", "The game's length setting (0 to 3). Together with Length it sets how long the game builds the track." },
+            { "set.lentype", "Length range" }, { "set.lentype.item", "Range {0}" }, { "set.lentype.first", "Range {0} (the game's usual)" },
+            { "set.lentype.tip", "Which of the game's four length ranges the track is built in. Tracks made in the game use range 1. Length then picks a point inside the range." },
             { "set.length", "Length" },
-            { "set.length.tip", "Where in the length type's range the track falls, from 0 to 100 %." },
+            { "set.length.tip", "Where in the length range the track falls, from 0 to 100 %." },
             { "set.length.road", "The road is {0} long." }, { "set.length.preview", "The preview is about {0} km long." },
             { "set.generation", "Generation" }, { "set.seed", "Seed" },
             { "set.seed.tip", "The number the track is built from: the same seed and settings always give the same track." },
@@ -106,8 +106,8 @@ namespace Gt5CourseMaker
             { "set.random", "New seed each time" },
             { "set.random.tip", "The game picks a new seed every time it builds the track, so it changes on each visit." },
             { "set.conditions", "Conditions" }, { "set.weather", "Weather" }, { "set.time", "Time of day" },
-            { "wx.item", "Setting {0}" },
-            { "set.weather.tip", "The game's weather setting for the track, by number. Tracks made in the game use 1." },
+            { "wx.0", "Unspecified" }, { "wx.1", "Sunny" }, { "wx.2", "Wet" }, { "wx.3", "Snow" },
+            { "set.weather.tip", "The weather the game gives races on this track (the game's own Course Maker names). Tracks made in the game use Sunny." },
             { "set.width", "Road width" }, { "set.width.note", "Sets every section at once." }, { "set.mixed", "mixed" },
 
             { "theme.eifel", "Eifel" }, { "theme.eifel.info", "Forest hills in Germany: climbs, dips and blind crests." },
@@ -262,6 +262,24 @@ namespace Gt5CourseMaker
             { "help.text", "A Course Maker track keeps two things: the road itself (every few metres, its centre, edges and verges) and the settings the game made it from: scenery, circuit or point to point, length, seed, and the sections with their curviness, sharpness, width and banking.\n\nOpen a track from the game and the map shows its road as stored. Drag the road to pull it into a new shape (Reach sets how far the pull spreads), rub along it with Smooth, or drag the elevation profile up and down. A new track starts as a preview drawn from the settings; Make the road editable to shape it by hand.\n\nSave to game replaces one of the game's tracks (a copy is kept) or adds a new one. If a track is edited again in the game's own Course Maker, the game builds the road anew from the settings." },
             { "help.keys", "Keys" },
             { "help.keylist", "Ctrl+N / O / S|New, open, save\nCtrl+Z / Ctrl+Y|Undo, redo (as far back as you like)\nCtrl+R|New seed\nCtrl+E|Make the road editable\nCtrl+1 / Ctrl+2|Road tool: pull, smooth\nInsert / Ctrl+D / Del|Add, duplicate, remove a section\nAlt+Up / Alt+Down|Move the section\nPage Up / Page Down|Pick the section before or after\nCtrl++ / Ctrl+- / Ctrl+0|Zoom in, zoom out, fit the track\nArrow keys (on the map)|Move the map\nCtrl+Shift+O / G|Open from the game, save to the game" },
+            { "help.mouse", "Mouse" },
+            { "help.mouselist", "Mouse wheel|Zoom in or out where the pointer is\nDrag the background|Move the map\nDouble-click the background|Fit the track\nDrag the road|Pull or smooth it (once the road is editable)\nDrag the elevation profile|Raise or lower the road\nRight-click a section|Add, duplicate, remove or move it\nDrop a file on the window|Open it" },
+
+            // The start card on the map, when the program opens
+            { "start.title", "Get started" },
+            { "start.game", "Open a track from the game" },
+            { "start.game.sub", "A track you made in GT5's own Course Maker. Reshape it here and save it back." },
+            { "start.circuit", "New from a real circuit" },
+            { "start.circuit.sub", "Mount Panorama, Silverstone, Red Bull Ring and more, built on one of your tracks." },
+            { "start.preview", "Start from this preview" },
+            { "start.preview.sub", "Change the settings on the left, then make the road editable and shape it by hand." },
+            { "start.recent", "Recent" },
+
+            // More tooltips
+            { "sec.list.tip", "C curviness, S sharpness, W width, B banking. Drag a section to move it; right-click for more." },
+            { "st.checks.tip", "Click to show each check on the map in turn." },
+            { "sec.kept", "kept with the road" },
+            { "pf.tip", "Drag up or down to raise or lower the road here. Reach sets how far along the road it spreads." },
         };
 
         static Dictionary<string, string> local;

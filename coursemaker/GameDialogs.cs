@@ -26,9 +26,24 @@ namespace Gt5CourseMaker
             HandleCreated += delegate { Look.DarkTitle(this); };
             var ic = Look.AppIcon(); if (ic != null) Icon = ic;
         }
+        // Laid out at 100 %: grown to the screen's scaling just before it shows (and is centred).
+        protected override void OnLoad(EventArgs e) { Dpi.Grow(this); base.OnLoad(e); }
+        // The height a word-wrapped label needs for its text at that width (both in 100 % pixels, like the layout).
+        protected static int TextHeight(string text, Font f, int width)
+        {
+            return Dpi.U(TextRenderer.MeasureText(text, f, new Size(Dpi.S(Math.Max(10, width - 4)), 4000), TextFormatFlags.WordBreak).Height) + 4;
+        }
+        // Moves everything at or below y down by dy and makes the window that much taller (a text that needs more lines
+        // in another language).
+        protected void Grow(int y, int dy)
+        {
+            if (dy <= 0) return;
+            foreach (Control c in Controls) if (c != Bar && c.Top >= y) c.Top += dy;
+            ClientSize = new Size(ClientSize.Width, ClientSize.Height + dy);
+        }
         protected FlatButton BarButton(string text, bool primary, int right)
         {
-            int bw = Math.Max(104, TextRenderer.MeasureText(text, Look.F(9.5f)).Width + 30);
+            int bw = Math.Max(104, Dpi.U(TextRenderer.MeasureText(text, Look.F(9.5f)).Width) + 30);
             var b = new FlatButton(text, primary ? Look.Blue : Look.PanelHi, primary ? Look.BlueHot : Look.Hot)
             { Size = new Size(bw, 34), Location = new Point(ClientSize.Width - right - bw, 13) };
             Bar.Controls.Add(b);
@@ -45,7 +60,7 @@ namespace Gt5CourseMaker
         public string Empty = "";
         public event EventHandler Activated, SelectedChanged;
         int scroll, hot = -1;
-        const int TW = 222, TH = 176, Gap = 14;
+        readonly int TW = Dpi.S(222), TH = Dpi.S(176), Gap = Dpi.S(14);
 
         public TrackGrid()
         {
@@ -93,19 +108,52 @@ namespace Gt5CourseMaker
                 var t = Tracks[i];
                 Look.FillRound(g, i == Selected ? Look.Hot : i == hot ? Look.PanelHi : Look.Panel, r, 8);
                 if (i == Selected) Look.DrawRound(g, Look.Blue, new RectangleF(r.X + 0.5f, r.Y + 0.5f, r.Width - 1, r.Height - 1), 8, 2f);
-                var pr = new Rectangle(r.X + 10, r.Y + 10, r.Width - 20, (r.Width - 20) * 9 / 16);
+                int p10 = Dpi.S(10), p12 = Dpi.S(12);
+                var pr = new Rectangle(r.X + p10, r.Y + p10, r.Width - 2 * p10, (r.Width - 2 * p10) * 9 / 16);
                 using (var b = new LinearGradientBrush(pr, Color.FromArgb(70, 84, 110), Color.FromArgb(44, 52, 70), 90f)) g.FillRectangle(b, pr);
                 var im = Pic(t);
                 if (im != null) g.DrawImage(im, pr);
                 else Look.Draw(g, S.Get("og.nopic"), Look.F(8.5f), pr, Look.Dim, TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
-                Look.Draw(g, t.Title, Look.F(9.5f, FontStyle.Bold), new Rectangle(r.X + 12, pr.Bottom + 8, r.Width - 24, 18), Look.Text,
+                Look.Draw(g, t.Title, Look.F(9.5f, FontStyle.Bold), new Rectangle(r.X + p12, pr.Bottom + Dpi.S(8), r.Width - 2 * p12, Dpi.S(18)), Look.Text,
                           TextFormatFlags.Left | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix);
                 string sub = t.Problem ?? (t.Name + "  ·  " + Units.Km(t.Length) + "  ·  " + t.When.ToString("d MMM yyyy"));
-                Look.Draw(g, sub, Look.F(8.5f), new Rectangle(r.X + 12, pr.Bottom + 28, r.Width - 24, 16), t.Problem != null ? Look.Amber : Look.Dim,
+                Look.Draw(g, sub, Look.F(8.5f), new Rectangle(r.X + p12, pr.Bottom + Dpi.S(28), r.Width - 2 * p12, Dpi.S(16)), t.Problem != null ? Look.Amber : Look.Dim,
                           TextFormatFlags.Left | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix);
             }
+            Look.ScrollMark(g, Width, Height, Rows * (TH + Gap) + Gap, scroll);
         }
         protected override void OnMouseWheel(MouseEventArgs e) { base.OnMouseWheel(e); scroll = Math.Max(0, Math.Min(MaxScroll, scroll - e.Delta / 2)); Invalidate(); }
+        // Arrows move between the tiles, Home and End go to the first and last; Enter opens (the window's Open button).
+        protected override bool IsInputKey(Keys k)
+        {
+            switch (k & Keys.KeyCode) { case Keys.Left: case Keys.Right: case Keys.Up: case Keys.Down: return true; }
+            return base.IsInputKey(k);
+        }
+        protected override void OnKeyDown(KeyEventArgs e)
+        {
+            base.OnKeyDown(e);
+            if (Tracks.Count == 0 || e.Modifiers != Keys.None) return;
+            int i = Math.Max(0, Selected);
+            switch (e.KeyCode)
+            {
+                case Keys.Left: i--; break;
+                case Keys.Right: i++; break;
+                case Keys.Up: if (i - Cols >= 0) i -= Cols; break;
+                case Keys.Down: if (i + Cols < Tracks.Count) i += Cols; break;
+                case Keys.Home: i = 0; break;
+                case Keys.End: i = Tracks.Count - 1; break;
+                default: return;
+            }
+            e.Handled = true;
+            i = Math.Max(0, Math.Min(Tracks.Count - 1, i));
+            var r = Tile(i);
+            if (r.Y < Gap) scroll += r.Y - Gap; else if (r.Bottom > Height - Gap) scroll += r.Bottom - (Height - Gap);
+            scroll = Math.Max(0, Math.Min(MaxScroll, scroll));
+            if (i != Selected) { Selected = i; if (SelectedChanged != null) SelectedChanged(this, EventArgs.Empty); }
+            Invalidate();
+        }
+        protected override void OnGotFocus(EventArgs e) { base.OnGotFocus(e); Invalidate(); }
+        protected override void OnLostFocus(EventArgs e) { base.OnLostFocus(e); Invalidate(); }
         int At(Point p) { for (int i = 0; i < Tracks.Count; i++) if (Tile(i).Contains(p)) return i; return -1; }
         protected override void OnMouseMove(MouseEventArgs e) { base.OnMouseMove(e); int h = At(e.Location); if (h != hot) { hot = h; Invalidate(); } }
         protected override void OnMouseLeave(EventArgs e) { base.OnMouseLeave(e); hot = -1; Invalidate(); }
@@ -150,6 +198,8 @@ namespace Gt5CourseMaker
             open.Click += delegate { Choose(); };
             grid.Activated += delegate { Choose(); };
             grid.SelectedChanged += delegate { open.Enabled = grid.Selected >= 0; };
+            AcceptButton = open;
+            Shown += delegate { grid.Focus(); };
             var note = new Label { Text = S.Get("og.note"), ForeColor = Look.Dim, Font = Look.F(8.5f), AutoSize = false,
                                    Location = new Point(22, 8), Size = new Size(ClientSize.Width - open.Width - cancel.Width - 70, 44), TextAlign = ContentAlignment.MiddleLeft };
             Bar.Controls.Add(note);
@@ -332,7 +382,9 @@ namespace Gt5CourseMaker
             Controls.Add(logo);
             Controls.Add(new Label { Text = S.Get("app.name"), Font = Look.F(15f, FontStyle.Bold), AutoSize = true, Location = new Point(106, 28) });
             Controls.Add(new Label { Text = string.Format(S.Get("about.version"), Program.Version), ForeColor = Look.Dim, AutoSize = true, Location = new Point(108, 62) });
-            Controls.Add(new Label { Text = S.Get("about.text"), AutoSize = false, Location = new Point(28, 108), Size = new Size(ClientSize.Width - 56, 150), ForeColor = Look.Text });
+            int th = TextHeight(S.Get("about.text"), Font, ClientSize.Width - 56);
+            Controls.Add(new Label { Text = S.Get("about.text"), AutoSize = false, Location = new Point(28, 108), Size = new Size(ClientSize.Width - 56, Math.Max(150, th)), ForeColor = Look.Text });
+            Grow(270, Math.Max(0, th - 150));
             var close = BarButton(S.Get("btn.close"), true, 22);
             close.Click += delegate { Close(); };
             AcceptButton = close;
@@ -341,24 +393,51 @@ namespace Gt5CourseMaker
 
     class HelpBox : DarkDialog
     {
-        public HelpBox() : base(S.Get("help.title"), 620, 560)
+        // Laid out to fit its texts in every language; on a screen too small for all of it, it scrolls.
+        public HelpBox() : base(S.Get("help.title"), 660, 560)
         {
-            Controls.Add(new Label { Text = S.Get("help.heading"), Font = Look.F(13f, FontStyle.Bold), AutoSize = true, Location = new Point(22, 18) });
-            Controls.Add(new Label { Text = S.Get("help.text"), AutoSize = false, Location = new Point(24, 56), Size = new Size(ClientSize.Width - 48, 190), ForeColor = Look.Text });
-            Controls.Add(new Heading(S.Get("help.keys")) { Location = new Point(24, 252), Size = new Size(ClientSize.Width - 48, 24) });
-            string[] keys = S.Get("help.keylist").Split('\n');
-            int y = 284;
-            foreach (var k in keys)
+            var body = new Panel { Dock = DockStyle.Fill, AutoScroll = true, BackColor = Look.Panel };
+            Look.DarkScroll(body);
+            Controls.Add(body); body.BringToFront();
+            int w = ClientSize.Width - 48;
+            body.Controls.Add(new Label { Text = S.Get("help.heading"), Font = Look.F(13f, FontStyle.Bold), AutoSize = true, Location = new Point(22, 18) });
+            int th = TextHeight(S.Get("help.text"), Font, w);
+            body.Controls.Add(new Label { Text = S.Get("help.text"), AutoSize = false, Location = new Point(24, 56), Size = new Size(w, th), ForeColor = Look.Text });
+            int y = 56 + th + 10;
+            var keys = new List<string[]>[] { Pairs("help.keylist"), Pairs("help.mouselist") };
+            int kw = 170;
+            foreach (var list in keys) foreach (var p in list) kw = Math.Max(kw, TextRenderer.MeasureText(p[0], Look.F(9f, FontStyle.Bold)).Width + 12);
+            kw = Math.Min(kw, 260);
+            string[] heads = { S.Get("help.keys"), S.Get("help.mouse") };
+            for (int h = 0; h < 2; h++)
             {
-                var parts = k.Split('|');
-                if (parts.Length < 2) continue;
-                Controls.Add(new Label { Text = parts[0], Font = Look.F(9f, FontStyle.Bold), ForeColor = Look.BlueHot, AutoSize = false, Location = new Point(24, y), Size = new Size(170, 19) });
-                Controls.Add(new Label { Text = parts[1], ForeColor = Look.Dim, AutoSize = false, Location = new Point(200, y), Size = new Size(ClientSize.Width - 224, 19) });
-                y += 19;
+                body.Controls.Add(new Heading(heads[h]) { Location = new Point(24, y), Size = new Size(w, 24) });
+                y += 30;
+                foreach (var p in keys[h])
+                {
+                    int rh = Math.Max(19, TextHeight(p[1], Font, w - kw - 6) - 2);
+                    body.Controls.Add(new Label { Text = p[0], Font = Look.F(9f, FontStyle.Bold), ForeColor = Look.BlueHot, AutoSize = false, Location = new Point(24, y), Size = new Size(kw, 19), UseMnemonic = false });
+                    body.Controls.Add(new Label { Text = p[1], ForeColor = Look.Dim, AutoSize = false, Location = new Point(24 + kw + 6, y), Size = new Size(w - kw - 6, rh), UseMnemonic = false });
+                    y += rh;
+                }
+                y += 10;
             }
+            int room = Screen.PrimaryScreen.WorkingArea.Height - 90;
+            ClientSize = new Size(ClientSize.Width, Math.Max(300, Math.Min(room, y + 6 + Bar.Height)));
             var close = BarButton(S.Get("btn.close"), true, 22);
             close.Click += delegate { Close(); };
             AcceptButton = close;
+        }
+
+        static List<string[]> Pairs(string key)
+        {
+            var l = new List<string[]>();
+            foreach (var line in S.Get(key).Split('\n'))
+            {
+                var parts = line.Split('|');
+                if (parts.Length >= 2) l.Add(parts);
+            }
+            return l;
         }
     }
 }

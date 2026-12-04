@@ -9,6 +9,21 @@ release on the tested rig in [STATUS.md](STATUS.md) unless a day says otherwise.
 
 ## 4 Dec 2026
 
+🏷️ Released as **v0.1.162**
+
+🌐 **Online parties: Kick, and plain reasons**
+- The host can remove a player with the **Kick** button on their row (or a right-click), after a plain question. A removed player can't rejoin that party for 30 minutes.
+- A removed player reads "The host removed you from the party", and when a party ends the others read "This party was closed" instead of a bare "gone".
+- When the lobby relay says no, the page says why and when it works again. Refusals when opening or joining a party are shown in plain words in every launcher language.
+- The lobby now has limits against misuse (how many parties and seats one address can take, password tries, relay traffic, with a daily share per party), and the ghost-code service checks every upload. Those are on the servers and needed no update.
+
+🗺️ **GT5 Course Maker: easier to use**
+- A start card shows the ways to begin (open a track from the game, a real circuit, or the preview) and your recent tracks; **Help > Get started** shows it again. Track files dropped on the window open.
+- **Help** (F1) lists the keys and mouse actions. Open from game works with the arrow keys and Enter.
+- Plain words: weather is Unspecified, Sunny, Wet or Snow, the length setting is "Length range", and the status bar shows the road's length.
+- Sharp on screens with 125 % or 150 % Windows scaling, and long German and Portuguese texts are no longer cut off. Small windows fit better.
+- A track saved into the game no longer asks to be saved again when you close.
+
 🏷️ Released as **v0.1.161**
 
 🏁 **Real circuits in GT5 Course Maker**
