@@ -9,6 +9,15 @@ release on the tested rig in [STATUS.md](STATUS.md) unless a day says otherwise.
 
 ## 4 Dec 2026
 
+🏷️ Released as **v0.1.180**
+
+💰 **Credits and levels: a small save editor**
+- Launcher > **Mods** > **Save backups** > **Credits and levels...** shows the credits and the A-Spec and B-Spec levels in your save and changes them, with the game closed: credits up to 20,000,000, levels 0 to 40. In all six languages. [README](README.md#save-edit).
+- The whole save is backed up first, so **Restore a backup...** undoes it. With a higher level the game tells you, level by level, what it opens the next time you go into GT Mode, with its own messages.
+- Without the launcher: `GT5\scripts\save_edit.py` (`show`, `set --credits N --aspec-level N --bspec-level N`, also `--aspec-exp` and `--bspec-exp`). Its first lines say how the save file is laid out, for anyone who wants to take it further: cars, paint and event results can't be changed yet.
+- Only the numbers themselves are written, in place, so the file keeps its size; a save the tool can't follow to its last byte is left alone.
+- Checked here: the script and the window on copies of a Europe 1.00 save and of a 2.11 save (which has a second copy; both are written). On 1.00 the new credits and levels showed in GT Mode and the game ran its own level messages (menus only). Not tried: a race or earning experience after a level change, a 2.11 save in the game after an edit, a real install's window.
+
 🏷️ Released as **v0.1.179**
 
 📸 **A screenshot key: F8**

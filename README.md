@@ -357,6 +357,7 @@ Every report helps, good or bad, especially from laptops, integrated graphics an
 | Free camera? | Yes: **F6** in a race or replay ([more](#free-camera)). |
 | Hide the HUD? | Yes: **F7** ([more](#hide-hud)). |
 | Screenshots? | Yes: **F8** saves the picture as a PNG ([more](#screenshots)). |
+| Change my credits or level? | Yes: launcher, Mods, Credits and levels ([more](#save-edit)). |
 | SimHub dashboards, rev lights, bass shakers? | Yes, as an option: car data over UDP ([more](#car-data)). |
 | Pedal display, lap time difference? | Yes, as options ([more](#race-displays)). |
 | Colour presets (vivid, warm, black and white)? | Yes, as an option with DirectX 12 ([more](#colour-look)). |
@@ -952,6 +953,24 @@ backed up first, so a restore can be undone. A backup is also made by itself bef
 files (the Master Mod) is installed or removed; the newest 10 of those are kept, and the ones you make
 yourself are never deleted. Updating the port doesn't touch the folder. Without the launcher:
 `venv\Scripts\python.exe GT5\scripts\save_backup.py backup` (also `list` and `restore <zip>`).
+
+<a id="save-edit"></a>
+### Credits and levels
+
+Launcher > **Mods** > **Save backups** > **Credits and levels...** shows the credits and the A-Spec and
+B-Spec levels in your save and lets you change them, with the game closed: credits up to 20,000,000 (the
+most the game lets you hold), levels from 0 to 40. The whole save is backed up first and the window names
+the zip, so **Restore a backup...** undoes it. With a higher level in the save, the game tells you level by
+level what it opens the next time you go into GT Mode, with its own messages. The experience points are
+left as they are. Cars, paint and event results can't be changed yet.
+
+Without the launcher: `venv\Scripts\python.exe GT5\scripts\save_edit.py show`, and
+`... save_edit.py set --credits 500000 --aspec-level 20` (also `--bspec-level`, `--aspec-exp` and
+`--bspec-exp`). Its first lines say how the save file is laid out.
+
+Tried so far in the game's menus on the European 1.00 release only; a race after a level change, and a
+2.xx save in the game after an edit, have not been tried. If the game does something odd after a change,
+put the backup back and please report it.
 
 <a id="rpcs3-patches"></a>
 ### RPCS3 patches

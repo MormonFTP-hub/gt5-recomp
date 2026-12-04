@@ -966,3 +966,16 @@ Saved with no changes: every event is the game's own.	Salvato senza modifiche: o
 Screenshot saved	Screenshot salvato
 Screenshot not saved: its folder can't be written	Screenshot non salvato: impossibile scrivere nella sua cartella
 No screenshot: only with DirectX 12 and frame generation off	Nessuno screenshot: solo con DirectX 12 e la generazione dei fotogrammi disattivata
+Credits and levels...	Crediti e livelli...
+Credits and levels	Crediti e livelli
+Change the credits and the A-Spec and B-Spec levels in your save. The whole save is backed up first, so Restore a backup... on the Mods page undoes it. With a higher level the game tells you, level by level, what it opens the next time you go into GT Mode. Close the game first.	Cambia i crediti e i livelli A-Spec e B-Spec del tuo salvataggio. Prima viene fatto un backup di tutto il salvataggio, quindi Ripristina un backup... nella pagina Mod annulla tutto. Con un livello più alto, il gioco ti dice, livello per livello, che cosa sblocca la prossima volta che entri nella modalità GT. Chiudi prima il gioco.
+Credits (Cr.)	Crediti (Cr.)
+A-Spec level	Livello A-Spec
+B-Spec level	Livello B-Spec
+Reading the save...	Lettura del salvataggio...
+Backing up and saving...	Backup e salvataggio in corso...
+"{0}" has to be a whole number from 0 to {1}.	"{0}" deve essere un numero intero da 0 a {1}.
+Saved. The save as it was is in {0}.	Salvato. Il salvataggio com'era è in {0}.
+Nothing to change: the save already has those numbers.	Niente da cambiare: il salvataggio ha già questi numeri.
+This save is laid out in a way the launcher does not know. Nothing was changed.	Questo salvataggio ha un formato che il launcher non conosce. Non è stato cambiato nulla.
+The save could not be changed: {0}	Impossibile modificare il salvataggio: {0}

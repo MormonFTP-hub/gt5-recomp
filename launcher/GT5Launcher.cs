@@ -790,6 +790,20 @@ namespace Gt5Launcher
             { "mods.saves.now", new[] { "Back up the save now", "立即备份存档" } },
             { "mods.saves.restore", new[] { "Restore a backup...", "恢复备份..." } },
             { "mods.saves.folder", new[] { "Open the backups folder", "打开备份文件夹" } },
+            { "mods.saves.edit", new[] { "Credits and levels...", "积分与等级..." } },
+            { "se.title", new[] { "Credits and levels", "积分与等级" } },
+            { "se.intro", new[] { "Change the credits and the A-Spec and B-Spec levels in your save. The whole save is backed up first, so Restore a backup... on the Mods page undoes it. With a higher level the game tells you, level by level, what it opens the next time you go into GT Mode. Close the game first.",
+                                  "修改存档中的积分以及 A-Spec、B-Spec 等级。修改前会先备份整个存档，可用模组页面的“恢复备份...”撤销。等级提高后，下次进入 GT 模式时游戏会逐级提示解锁的内容。请先关闭游戏。" } },
+            { "se.credits", new[] { "Credits (Cr.)", "积分 (Cr.)" } },
+            { "se.aspec", new[] { "A-Spec level", "A-Spec 等级" } },
+            { "se.bspec", new[] { "B-Spec level", "B-Spec 等级" } },
+            { "se.wait", new[] { "Reading the save...", "正在读取存档..." } },
+            { "se.saving", new[] { "Backing up and saving...", "正在备份并保存..." } },
+            { "se.bad", new[] { "\"{0}\" has to be a whole number from 0 to {1}.", "“{0}”必须是 0 到 {1} 之间的整数。" } },
+            { "se.saved", new[] { "Saved. The save as it was is in {0}.", "已保存。原存档保存在 {0}。" } },
+            { "se.same", new[] { "Nothing to change: the save already has those numbers.", "无需更改：存档中已是这些数值。" } },
+            { "se.layout", new[] { "This save is laid out in a way the launcher does not know. Nothing was changed.", "此存档的格式启动器无法识别。未作任何更改。" } },
+            { "se.fail", new[] { "The save could not be changed: {0}", "无法修改存档：{0}" } },
             { "save.wait", new[] { "Backing up the save...", "正在备份存档..." } },
             { "save.done", new[] { "The save is backed up: {0}.", "存档已备份：{0}。" } },
             { "save.fail", new[] { "The save couldn't be backed up: {0}", "无法备份存档：{0}" } },
@@ -1596,6 +1610,7 @@ namespace Gt5Launcher
         // mod_tool.py: mods as zips and what each mod does on this copy of the game; save_backup.py: the save as a zip.
         public static string Tool(Paths P) { return Path.Combine(P.Gt5, "scripts", "mod_tool.py"); }
         public static string SaveTool(Paths P) { return Path.Combine(P.Gt5, "scripts", "save_backup.py"); }
+        public static string SaveEditTool(Paths P) { return Path.Combine(P.Gt5, "scripts", "save_edit.py"); }
         public static bool Ready(Paths P, string script) { return File.Exists(script) && File.Exists(Py(P)); }
 
         // The JSON object a tool printed with --json (its last line that is one), or null.
@@ -2348,6 +2363,116 @@ namespace Gt5Launcher
                 state.Text = T.Get(shown ? "cs.saved" : "ev.saved.none");
             }
             catch (Exception e) { state.Text = e.Message; }
+        }
+    }
+
+    // ---- Credits and levels (Mods page, under Save backups): GT5\scripts\save_edit.py -------------------------
+    // "show --json" fills the three boxes; "set --credits N --aspec-level N --bspec-level N --json" backs the whole
+    // save up (save_backup.py) and writes the numbers that differ. Only with the game closed.
+    class SaveEditForm : Form
+    {
+        [DllImport("dwmapi.dll")] static extern int DwmSetWindowAttribute(IntPtr h, int attr, ref int v, int size);
+        static readonly string[] Keys = { "credits", "aspec_level", "bspec_level" };
+        static readonly string[] Args = { "--credits", "--aspec-level", "--bspec-level" };
+        static readonly string[] Names = { "se.credits", "se.aspec", "se.bspec" };
+        static readonly int[] Limit = { 20000000, 40, 40 };
+        const int N = 3;
+        readonly Paths P;
+        readonly Func<bool> gameRunning;
+        readonly TextBox[] boxes = new TextBox[N];
+        readonly Label state;
+        readonly FlatButton save;
+        bool busy;
+
+        public SaveEditForm(Paths p, Func<bool> running)
+        {
+            P = p; gameRunning = running;
+            Text = T.Get("se.title");
+            ClientSize = new Size(660, 340);
+            StartPosition = FormStartPosition.CenterParent;
+            FormBorderStyle = FormBorderStyle.FixedSingle; MaximizeBox = false; MinimizeBox = false; ShowInTaskbar = false;
+            BackColor = Look.Bg; ForeColor = Look.Text; Font = Look.F(10f, FontStyle.Regular);
+            try { Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath); } catch { }
+            int x = 20, y = 16;
+            Controls.Add(new Label { Text = T.Get("se.title"), Font = Look.F(14f, FontStyle.Bold), AutoSize = true, Location = new Point(x, y) });
+            y += 40;
+            var intro = new Label { Text = T.Get("se.intro"), ForeColor = Look.Dim, Font = Look.F(9f, FontStyle.Regular), Location = new Point(x, y),
+                                    MaximumSize = new Size(620, 0), AutoSize = true };
+            Controls.Add(intro);
+            y += intro.PreferredHeight + 14;
+            for (int i = 0; i < N; i++)
+            {
+                Controls.Add(new Label { Text = T.Get(Names[i]), AutoSize = true, Location = new Point(x, y + 4) });
+                boxes[i] = new TextBox { Location = new Point(x + 170, y), Width = 120, BackColor = Look.Panel, ForeColor = Look.Text, BorderStyle = BorderStyle.FixedSingle,
+                                         TabIndex = 10 + i, Enabled = false };
+                Controls.Add(boxes[i]);
+                y += 32;
+            }
+            state = new Label { ForeColor = Look.Dim, Font = Look.F(9f, FontStyle.Regular), AutoSize = false, Location = new Point(x, ClientSize.Height - 52), Size = new Size(350, 40),
+                                TextAlign = ContentAlignment.MiddleLeft };
+            Controls.Add(state);
+            save = new FlatButton(T.Get("cs.save"), Look.Blue, Color.FromArgb(90, 160, 240)) { Location = new Point(380, ClientSize.Height - 48), Size = new Size(120, 34), Enabled = false };
+            save.Click += delegate { Save(); };
+            var close = new FlatButton(T.Get("uw.close"), Look.Panel, Look.NavHot) { Location = new Point(520, ClientSize.Height - 48), Size = new Size(120, 34) };
+            close.Click += delegate { Close(); };
+            Controls.Add(save); Controls.Add(close);
+            Shown += delegate { try { int on = 1; DwmSetWindowAttribute(Handle, 20, ref on, 4); } catch { } ReadSave(); };
+        }
+
+        string Why(Dictionary<string, object> r, string o, string e)
+        {
+            string why = ModTools.Str(r, "why");
+            if (why == "nosave") return T.Get("save.nosave");
+            if (why == "game") return T.Get("fail.game");
+            if (why == "layout" || why == "many") return T.Get("se.layout");
+            return string.Format(T.Get("se.fail"), r != null ? ModTools.Str(r, "text") : ModTools.LastLine(o, e));
+        }
+
+        void Fill(Dictionary<string, object> r)
+        {
+            for (int i = 0; i < N; i++) { boxes[i].Text = ModTools.Str(r, Keys[i]); boxes[i].Enabled = true; }
+            save.Enabled = true;
+        }
+
+        void ReadSave()
+        {
+            state.Text = T.Get("se.wait");
+            ModTools.Run(this, P, new List<string> { ModTools.SaveEditTool(P), "show", "--json" }, delegate (int code, string o, string e)
+            {
+                var r = ModTools.Json(o);
+                if (code != 0 || r == null || !ModTools.True(r, "ok")) { state.Text = Why(r, o, e); return; }
+                Fill(r);
+                state.Text = "";
+            });
+        }
+
+        void Save()
+        {
+            if (busy) return;
+            if (gameRunning != null && gameRunning()) { state.Text = T.Get("fail.game"); return; }
+            var a = new List<string> { ModTools.SaveEditTool(P), "set", "--json" };
+            for (int i = 0; i < N; i++)
+            {
+                string v = boxes[i].Text.Trim().Replace(",", "").Replace(".", "").Replace(" ", "");
+                long n;
+                if (!long.TryParse(v, NumberStyles.None, CultureInfo.InvariantCulture, out n) || n > Limit[i])
+                {
+                    state.Text = string.Format(T.Get("se.bad"), boxes[i].Text, Limit[i].ToString("N0", CultureInfo.InvariantCulture));
+                    return;
+                }
+                a.Add(Args[i]); a.Add(n.ToString(CultureInfo.InvariantCulture));
+            }
+            busy = true;
+            state.Text = T.Get("se.saving");
+            ModTools.Run(this, P, a, delegate (int code, string o, string e)
+            {
+                busy = false;
+                var r = ModTools.Json(o);
+                if (code != 0 || r == null || !ModTools.True(r, "ok")) { state.Text = Why(r, o, e); return; }
+                Fill(r);
+                string zip = ModTools.Str(r, "backup");
+                state.Text = zip == "" ? T.Get("se.same") : string.Format(T.Get("se.saved"), zip);
+            });
         }
     }
 
@@ -7510,6 +7635,9 @@ namespace Gt5Launcher
             sb2.Click += delegate { RestoreSave(); };
             var sb3 = PageButton(p, T.Get("mods.saves.folder"), 500, y, 200);
             sb3.Click += delegate { OpenFolder(SaveBackupDir()); };
+            y += 40;
+            var sb4 = PageButton(p, T.Get("mods.saves.edit"), 0, y, 260);
+            sb4.Click += delegate { OpenSaveEdit(); };
             y += 46;
 
             // Ghost laps: off unless ticked (GT5_GHOSTS); ticked, the Ghosts window's button shows.
@@ -7936,6 +8064,17 @@ namespace Gt5Launcher
                     status.Text = string.Format(T.Get("save.r.done"), ModTools.Str(r, "kept"));
                 });
             }, null);
+        }
+
+        // Credits and levels (scripts\save_edit.py). The window backs the save up before it changes it, so the
+        // page is drawn again afterwards: its line names the newest backup.
+        void OpenSaveEdit()
+        {
+            if (strip.Busy) { status.Text = T.Get("busy"); return; }
+            if (GameRunning() || running) { strip.Note("mods.saves", "fail.game"); return; }
+            if (!ModTools.Ready(P, ModTools.SaveEditTool(P))) { strip.Note("mods.saves", "fail.update"); return; }
+            using (var f = new SaveEditForm(P, GameRunning)) f.ShowDialog(this);
+            RebuildModsPage();
         }
 
         void OpenTracks()
