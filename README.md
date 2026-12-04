@@ -428,6 +428,11 @@ changes, except `PS3_OUTSIDE_FOV`.
 
 `logs\play.err` has a `[cockpit]` line with the old and new values.
 
+**Camera preset** at the top of the launcher's Camera settings applies a set of them at once: a few
+starting points (a narrow steady view for a steering wheel, a wide view, a steady view, look into turns for a
+controller) and your own. Type a name next to **Save** to keep the settings as they are now; your presets
+are kept in `GT5\camera_presets.txt`, one per line, and can be passed on to others.
+
 <a id="head-tracking"></a>
 **Q: Does head tracking work (OpenTrack, TrackIR, a webcam, a phone)?**
 

@@ -903,3 +903,11 @@ Hide the HUD	Ocultar el HUD
 For videos and screenshots: nothing is drawn over the 3D picture, the game's own menus in a race included. The F7 key switches it too. Shown again at the next start.	Para vídeos y capturas: no se dibuja nada sobre la imagen 3D, tampoco los menús del juego durante una carrera. La tecla F7 también lo cambia. Vuelve a mostrarse en el próximo inicio.
 HUD hidden: its key brings it back	HUD oculto: su tecla lo devuelve
 HUD hidden: the menu's Game page brings it back	HUD oculto: la página Juego del menú lo devuelve
+Camera preset	Preajuste de cámara
+A preset is the camera settings below under one name: pick one to apply it, then change anything you like. Save keeps the settings as they are now as a preset of your own.	Un preajuste reúne los ajustes de cámara de abajo bajo un nombre: elige uno para aplicarlo y luego cambia lo que quieras. Guardar conserva los ajustes actuales como un preajuste tuyo.
+Your own settings	Tus propios ajustes
+Steering wheel: narrow and steady	Volante: vista estrecha y estable
+Wide view	Vista amplia
+Steady view	Vista estable
+Controller: look into turns	Mando: mirar hacia la curva
+Save as a preset	Guardar como preajuste

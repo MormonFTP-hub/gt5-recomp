@@ -6,6 +6,7 @@ the launcher's Updates page shows the newest one's notes.
 
 | Version | Date | What changed |
 |---|---|---|
+| [v0.1.170](https://github.com/MormonFTP-hub/gt5-recomp/releases/tag/v0.1.170) | 4 Dec 2026 | Camera presets in the launcher (Game > Camera) |
 | [v0.1.169](https://github.com/MormonFTP-hub/gt5-recomp/releases/tag/v0.1.169) | 4 Dec 2026 | F7 hides the HUD for videos and screenshots |
 | [v0.1.168](https://github.com/MormonFTP-hub/gt5-recomp/releases/tag/v0.1.168) | 4 Dec 2026 | Trophies: a list in the launcher and a Trophy earned notice in the game |
 | [v0.1.167](https://github.com/MormonFTP-hub/gt5-recomp/releases/tag/v0.1.167) | 4 Dec 2026 | Head tracking in the cockpit view (OpenTrack's UDP output; launcher > Game > Camera) |

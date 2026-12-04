@@ -9,6 +9,13 @@ release on the tested rig in [STATUS.md](STATUS.md) unless a day says otherwise.
 
 ## 4 Dec 2026
 
+🏷️ Released as **v0.1.170**
+
+🎥 **Camera presets**
+- Launcher, **Game**, **Camera**: a **Camera preset** list applies a set of the camera settings at once. Four starting points come with it (a narrow steady view for a steering wheel, a wide view, a steady view, look into turns for a controller), each only a combination of the settings below it, so change anything afterwards.
+- Type a name and press **Save** to keep your settings as a preset of your own; **Remove** deletes one of yours. They are kept in `GT5\camera_presets.txt`, which can be passed on.
+- Launcher only: the game is not rebuilt. Checked here: the page's layout off screen, and picking, saving and removing presets driven by a script in the real window (a preset file with a broken line and junk in a value included). The four starting points are judgement calls, not measured: say if another set would serve better.
+
 🏷️ Released as **v0.1.169**
 
 🎬 **Hide the HUD (F7)**

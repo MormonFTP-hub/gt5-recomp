@@ -580,6 +580,15 @@ namespace Gt5Launcher
             { "renderer.dx12only", new[] { "Greyed settings need DirectX 12.", "灰色的设置需要 DirectX 12。" } },
             { "camera", new[] { "Camera", "视角" } },
             { "cockpit.game", new[] { "As in the game", "游戏原样" } },
+            { "cpreset", new[] { "Camera preset", "视角预设" } },
+            { "cpreset.help", new[] { "A preset is the camera settings below under one name: pick one to apply it, then change anything you like. Save keeps the settings as they are now as a preset of your own.",
+                                      "预设是下面这些视角设置的一个组合：选择即可应用，之后仍可随意调整。“保存”会把当前设置存为你自己的预设。" } },
+            { "cpreset.custom", new[] { "Your own settings", "自定义设置" } },
+            { "cpreset.sim", new[] { "Steering wheel: narrow and steady", "方向盘：窄视野、稳定" } },
+            { "cpreset.wide", new[] { "Wide view", "宽视野" } },
+            { "cpreset.steady", new[] { "Steady view", "稳定视角" } },
+            { "cpreset.turns", new[] { "Controller: look into turns", "手柄：转弯时看向弯道" } },
+            { "cpreset.saveas", new[] { "Save as a preset", "保存为预设" } },
             { "cfov", new[] { "Cockpit field of view", "车内视野" } },
             { "cfov.help", new[] { "", "" } },
             { "ofov", new[] { "Outside views' field of view", "车外视野" } },
@@ -5879,6 +5888,152 @@ namespace Gt5Launcher
             return l.ToArray();
         }
 
+        // -- camera presets --
+        // A preset is a set of the Camera settings under one name: the launcher's own ones below, and the player's,
+        // kept one per line in GT5\camera_presets.txt as  name<TAB>KEY=value;KEY=value  (a key left out = as in the
+        // game). Picking one writes its values to the settings; nothing else knows about presets.
+        static readonly string[] CamKeys = { "PS3_COCKPIT_FOV", "PS3_OUTSIDE_FOV", "PS3_COCKPIT_SEAT", "PS3_COCKPIT_HEIGHT",
+                                             "PS3_COCKPIT_HEAD", "PS3_COCKPIT_LEVEL", "PS3_COCKPIT_LOOK" };
+        class CamPreset
+        {
+            public string Name = ""; public bool Own, Custom;
+            public readonly Dictionary<string, string> V = new Dictionary<string, string>();
+            public string Get(string k) { string v; return V.TryGetValue(k, out v) ? v : ""; }
+            public override string ToString() { return Name; }
+        }
+        string CamPresetFile() { return Path.Combine(P.Gt5, "camera_presets.txt"); }
+        static CamPreset CamBuiltIn(string nameKey, params string[] kv)
+        {
+            var c = new CamPreset { Name = T.Get(nameKey) };
+            for (int i = 0; i + 1 < kv.Length; i += 2) c.V[kv[i]] = kv[i + 1];
+            return c;
+        }
+        // A value as the Camera settings hold them: a number, at most a sign and a point with it.
+        static string CamClean(string v)
+        {
+            var sb = new StringBuilder();
+            foreach (char ch in v.Trim())
+                if (sb.Length < 8 && ((ch >= '0' && ch <= '9') || ch == '-' || ch == '.')) sb.Append(ch);
+            return sb.ToString();
+        }
+        List<CamPreset> CamPresets()
+        {
+            var list = new List<CamPreset>
+            {
+                CamBuiltIn("cockpit.game"),
+                CamBuiltIn("cpreset.sim", "PS3_COCKPIT_FOV", "-10", "PS3_COCKPIT_HEAD", "0", "PS3_COCKPIT_LEVEL", "1"),
+                CamBuiltIn("cpreset.wide", "PS3_COCKPIT_FOV", "20", "PS3_OUTSIDE_FOV", "10"),
+                CamBuiltIn("cpreset.steady", "PS3_COCKPIT_HEAD", "25", "PS3_COCKPIT_LEVEL", "1"),
+                CamBuiltIn("cpreset.turns", "PS3_COCKPIT_LOOK", "20"),
+            };
+            try
+            {
+                string f = CamPresetFile();
+                if (File.Exists(f))
+                    foreach (string line in File.ReadAllLines(f, Encoding.UTF8))
+                    {
+                        int tab = line.IndexOf('\t');
+                        if (tab <= 0) continue;
+                        var c = new CamPreset { Name = line.Substring(0, tab).Trim(), Own = true };
+                        foreach (string part in line.Substring(tab + 1).Split(';'))
+                        {
+                            int eq = part.IndexOf('=');
+                            if (eq <= 0) continue;
+                            string k = part.Substring(0, eq).Trim();
+                            if (Array.IndexOf(CamKeys, k) >= 0) c.V[k] = CamClean(part.Substring(eq + 1));
+                        }
+                        if (c.Name != "") list.Add(c);
+                    }
+            }
+            catch { }
+            return list;
+        }
+        void CamPresetsWrite(List<CamPreset> list)
+        {
+            var sb = new StringBuilder();
+            foreach (var c in list)
+            {
+                if (!c.Own) continue;
+                var parts = new List<string>();
+                foreach (string k in CamKeys) if (c.Get(k) != "") parts.Add(k + "=" + c.Get(k));
+                sb.Append(c.Name).Append('\t').Append(string.Join(";", parts.ToArray())).Append("\r\n");
+            }
+            try { File.WriteAllText(CamPresetFile(), sb.ToString(), new UTF8Encoding(false)); } catch { }
+        }
+        bool CamMatches(CamPreset c)
+        {
+            foreach (string k in CamKeys) if (S.Get(k) != c.Get(k)) return false;
+            return true;
+        }
+        // The preset row over the Camera settings: the list (the preset the settings match now, or "Your own
+        // settings"), Remove for one of the player's, and a name with Save for the settings as they are.
+        int AddCameraPresets(Panel p, int y)
+        {
+            p.Controls.Add(new Label { Text = T.Get("cpreset"), AutoSize = true, Location = new Point(0, y + 4), ForeColor = Look.Text });
+            var cb = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, FlatStyle = FlatStyle.Flat, BackColor = Look.Panel, ForeColor = Look.Text, Location = new Point(250, y), Width = 300,
+                                    DrawMode = DrawMode.OwnerDrawFixed, ItemHeight = 22 };
+            cb.DrawItem += DrawDarkItem;
+            WheelScrollsPage(cb);
+            var del = new FlatButton(T.Get("mods.remove"), Look.Panel, Look.NavHot) { Location = new Point(560, y - 1), Size = new Size(120, 28) };
+            p.Controls.Add(new Label { Text = T.Get("cpreset.saveas"), AutoSize = true, Location = new Point(0, y + 38), ForeColor = Look.Text });
+            var name = new TextBox { MaxLength = 32, BackColor = Look.Panel, ForeColor = Look.Text, BorderStyle = BorderStyle.FixedSingle, Location = new Point(250, y + 35), Width = 300 };
+            var save = new FlatButton(T.Get("cs.save"), Look.Panel, Look.NavHot) { Location = new Point(560, y + 33), Size = new Size(120, 28) };
+            var quiet = new[] { false };
+            MethodInvoker fill = delegate
+            {
+                quiet[0] = true;
+                try
+                {
+                    cb.Items.Clear();
+                    var list = CamPresets();
+                    int sel = -1;
+                    foreach (var c in list) cb.Items.Add(c);
+                    for (int i = 0; i < list.Count && sel < 0; i++) if (list[i].Own && CamMatches(list[i])) sel = i;   // the player's own first
+                    for (int i = 0; i < list.Count && sel < 0; i++) if (CamMatches(list[i])) sel = i;
+                    if (sel < 0) { cb.Items.Insert(0, new CamPreset { Name = T.Get("cpreset.custom"), Custom = true }); sel = 0; }
+                    cb.SelectedIndex = sel;
+                    var cur = cb.SelectedItem as CamPreset;
+                    del.Enabled = cur != null && cur.Own;
+                }
+                finally { quiet[0] = false; }
+            };
+            cb.SelectedIndexChanged += delegate
+            {
+                if (quiet[0] || comboQuiet) return;
+                var c = cb.SelectedItem as CamPreset;
+                if (c == null || c.Custom) return;
+                foreach (string k in CamKeys) S.Set(k, c.Get(k));
+                SaveQuiet();
+                BeginInvoke((MethodInvoker)RefreshControls);
+            };
+            save.Click += delegate
+            {
+                string n = name.Text.Replace('\t', ' ').Trim();
+                if (n == "") { name.Focus(); return; }
+                var list = CamPresets();
+                list.RemoveAll(delegate(CamPreset c) { return c.Own && string.Equals(c.Name, n, StringComparison.OrdinalIgnoreCase); });
+                var mine = new CamPreset { Name = n, Own = true };
+                foreach (string k in CamKeys) mine.V[k] = S.Get(k);
+                list.Add(mine);
+                CamPresetsWrite(list);
+                name.Text = "";
+                fill();
+            };
+            del.Click += delegate
+            {
+                var c = cb.SelectedItem as CamPreset;
+                if (c == null || !c.Own) return;
+                var list = CamPresets();
+                list.RemoveAll(delegate(CamPreset x) { return x.Own && x.Name == c.Name; });
+                CamPresetsWrite(list);
+                fill();
+            };
+            fill();
+            refreshers.Add(delegate { fill(); });   // a Camera row changed: the preset the settings match now
+            p.Controls.Add(cb); p.Controls.Add(del); p.Controls.Add(name); p.Controls.Add(save);
+            return AddHelp(p, T.Get("cpreset.help"), y + 68, 250);
+        }
+
         // "As in the game", then each step labelled with the text for its direction.
         Choice[] CockpitChoices(int[] steps, string plusKey, string minusKey)
         {
@@ -6037,6 +6192,7 @@ namespace Gt5Launcher
             // Camera: the cockpit view and the outside views (GT5\src\gt5_cockpit.cpp): "" = the game's own camera.
             p.Controls.Add(new Label { Text = T.Get("camera"), Font = Look.F(11f, FontStyle.Bold), ForeColor = Look.Text, AutoSize = true, Location = new Point(0, y + 2) });
             y += 34;
+            y = AddCameraPresets(p, y);
             y = AddCombo(p, "cfov", "cfov.help", "PS3_COCKPIT_FOV", CockpitChoices(new[] { -10, -5, 5, 10, 15, 20, 25, 30, 40 }, "cfov.wider", "cfov.narrower"), y);
             y = AddCombo(p, "ofov", "ofov.help", "PS3_OUTSIDE_FOV", CockpitChoices(new[] { -10, -5, 5, 10, 15, 20, 25, 30, 40 }, "cfov.wider", "cfov.narrower"), y);
             y = AddCombo(p, "cseat", "cseat.help", "PS3_COCKPIT_SEAT", CockpitChoices(new[] { -30, -20, -10, -5, 5, 10, 20, 30 }, "cseat.fwd", "cseat.back"), y);
