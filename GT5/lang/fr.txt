@@ -923,3 +923,21 @@ DiRT Rally format (SimHub, port 20777)	Format DiRT Rally (SimHub, port 20777)
 OutGauge format (rev lights, port 4444)	Format OutGauge (LED de régime, port 4444)
 Send it to	L'envoyer à
 Empty: this PC. Another PC or a phone on your network: its address, such as 192.168.1.20. A port can follow: 192.168.1.20:20777.	Vide : ce PC. Un autre PC ou un téléphone de votre réseau : son adresse, par exemple 192.168.1.20. Un port peut suivre : 192.168.1.20:20777.
+Colours	Couleurs
+Colour look	Style de couleur
+Changes the colours of the whole picture, the game's own menus included. The four numbers below work on top of it. DirectX 12 only, and not with frame generation. README: Colour look.	Change les couleurs de toute l'image, menus du jeu compris. Les quatre nombres ci-dessous s'appliquent par-dessus. DirectX 12 uniquement, et pas avec la génération d'images. README : Colour look.
+Changes the colours of the whole picture, the game's own menus included. The four rows below work on top of it. Not with frame generation.	Change les couleurs de toute l'image, menus du jeu compris. Les quatre lignes ci-dessous s'appliquent par-dessus. Pas avec la génération d'images.
+Vivid	Vif
+Warm	Chaud
+Cool	Froid
+Soft	Doux
+Black and white	Noir et blanc
+Colour strength	Intensité des couleurs
+Contrast	Contraste
+Brightness	Luminosité
+Warmth	Chaleur
+0 is the game's own.	0 est le réglage du jeu.
+0 is the game's own. Higher is warmer (more red), lower is cooler (more blue).	0 est le réglage du jeu. Plus haut, c'est plus chaud (plus rouge) ; plus bas, plus froid (plus bleu).
+Colour strength and Contrast: 100 is the game's own. Brightness and Warmth: 0 is the game's own; a higher Warmth is more red, a lower one more blue.	Intensité des couleurs et Contraste : 100 est le réglage du jeu. Luminosité et Chaleur : 0 est le réglage du jeu ; une Chaleur plus haute est plus rouge, plus basse, plus bleue.
+100 is the game's own. Lower is paler, 0 is black and white.	100 est le réglage du jeu. Plus bas, c'est plus pâle ; 0 est en noir et blanc.
+100 is the game's own.	100 est le réglage du jeu.

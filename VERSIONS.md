@@ -6,6 +6,7 @@ the launcher's Updates page shows the newest one's notes.
 
 | Version | Date | What changed |
 |---|---|---|
+| [v0.1.172](https://github.com/MormonFTP-hub/gt5-recomp/releases/tag/v0.1.172) | 4 Dec 2026 | Colour looks: Vivid, Warm, Cool, Soft, Black and white and four numbers (DirectX 12) |
 | [v0.1.171](https://github.com/MormonFTP-hub/gt5-recomp/releases/tag/v0.1.171) | 4 Dec 2026 | Car data over UDP (DiRT Rally / OutGauge), pedal display, lap time difference |
 | [v0.1.170](https://github.com/MormonFTP-hub/gt5-recomp/releases/tag/v0.1.170) | 4 Dec 2026 | Camera presets in the launcher (Game > Camera) |
 | [v0.1.169](https://github.com/MormonFTP-hub/gt5-recomp/releases/tag/v0.1.169) | 4 Dec 2026 | F7 hides the HUD for videos and screenshots |

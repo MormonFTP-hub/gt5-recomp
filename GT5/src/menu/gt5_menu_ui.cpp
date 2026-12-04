@@ -89,6 +89,44 @@ const gt5_setting_def k_carhud_rows[] = {
       NULL, NULL, 0, 0, 0, 0, NULL, k_ch_telemetry, (int)(sizeof k_ch_telemetry / sizeof k_ch_telemetry[0]) },
 };
 
+// [look] The colour look (gt5_look_dx12.cpp), at the end of the Display page. Not in the settings registry:
+// in settings.bat, read at once. Shown only when the renderer in use can draw it (Direct3D 12).
+const gt5_choice k_ch_look[] = {            /* (launcher) look */
+    { "",      "As in the game", "游戏原样", 0 },
+    { "vivid", "Vivid", "鲜艳", 0 },
+    { "warm",  "Warm", "暖色", 0 },
+    { "cool",  "Cool", "冷色", 0 },
+    { "soft",  "Soft", "柔和", 0 },
+    { "mono",  "Black and white", "黑白", 0 },
+};
+const gt5_setting_def k_look_rows[] = {
+    { "GT5_LOOK", GT5_SET_CHOICE, GT5_APPLY_LIVE, GT5_PAGE_DISPLAY, 0, "",
+      "Colour look", "色彩风格",
+      "Changes the colours of the whole picture, the game's own menus included. The four rows below work on top of it. Not with frame generation.",
+      "改变整个画面的色彩，包括游戏自带的菜单。下面四项在此基础上叠加。开启帧生成时无效。",
+      NULL, NULL, 0, 0, 0, 0, NULL, k_ch_look, (int)(sizeof k_ch_look / sizeof k_ch_look[0]) },
+    { "GT5_LOOK_COLOUR", GT5_SET_INT, GT5_APPLY_LIVE, GT5_PAGE_DISPLAY, 0, "",
+      "Colour strength", "色彩浓度",
+      "100 is the game's own. Lower is paler, 0 is black and white.",
+      "100 为游戏原样。数值越低越淡，0 为黑白。",
+      NULL, NULL, 0, 200, 5, 100, "%", NULL, 0 },
+    { "GT5_LOOK_CONTRAST", GT5_SET_INT, GT5_APPLY_LIVE, GT5_PAGE_DISPLAY, 0, "",
+      "Contrast", "对比度",
+      "100 is the game's own.",
+      "100 为游戏原样。",
+      NULL, NULL, 50, 150, 2, 100, "%", NULL, 0 },
+    { "GT5_LOOK_BRIGHT", GT5_SET_INT, GT5_APPLY_LIVE, GT5_PAGE_DISPLAY, 0, "",
+      "Brightness", "亮度",
+      "0 is the game's own.",
+      "0 为游戏原样。",
+      NULL, NULL, -20, 20, 1, 0, NULL, NULL, 0 },
+    { "GT5_LOOK_WARM", GT5_SET_INT, GT5_APPLY_LIVE, GT5_PAGE_DISPLAY, 0, "",
+      "Warmth", "色温",
+      "0 is the game's own. Higher is warmer (more red), lower is cooler (more blue).",
+      "0 为游戏原样。数值越高越暖（偏红），越低越冷（偏蓝）。",
+      NULL, NULL, -20, 20, 1, 0, NULL, NULL, 0 },
+};
+
 // [outfov] The outside views' field of view, under the cockpit view's on the Game page. Not in the
 // settings registry: PS3_OUTSIDE_FOV in settings.bat, read by gt5_cockpit.cpp at once. Shown only when the
 // executable has the race camera it needs.
@@ -920,6 +958,8 @@ void settings_page(int page, const PadEdges& pad)
     if (page == GT5_PAGE_GAME) setting_row(&k_hud_row, pad);  // [hudoff]
     if (page == GT5_PAGE_GAME && gt5_telemetry_found())       // [carhud]
         for (const gt5_setting_def& d : k_carhud_rows) setting_row(&d, pad);
+    if (page == GT5_PAGE_DISPLAY && core_look_ok())           // [look]
+        for (const gt5_setting_def& d : k_look_rows) setting_row(&d, pad);
     if (page == GT5_PAGE_PERFORMANCE && gt5_car_detail_found())   // [carlod]
         setting_row(&k_car_detail_row, pad);
     pending_note();

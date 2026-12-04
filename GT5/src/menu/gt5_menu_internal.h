@@ -15,6 +15,7 @@
 #include "gt5_binds.h"
 #include "gt5_menu.h"
 #include "gt5_settings.h"
+#include "gt5_look_dx12.h"
 
 struct gt5_lang_table;   // gt5_lang_data.h
 
@@ -116,6 +117,11 @@ bool         core_build_frame();
 void         core_set_size(unsigned w, unsigned h);   // the picture the menu is drawn into has a new size
 void         core_shutdown_begin();
 void         core_shutdown_end();
+// [look] The colour look (gt5_look_dx12.cpp, Direct3D 12): the renderer says whether it can draw one (the
+// Display page's rows show only then) and asks each frame for the numbers (false: no look chosen).
+void         core_look_available(bool yes);
+bool         core_look_ok();
+bool         core_look(gt5look::Params* out);
 
 // gt5_menu_ui.cpp
 void         ui_opened();

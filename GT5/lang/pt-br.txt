@@ -923,3 +923,21 @@ DiRT Rally format (SimHub, port 20777)	Formato DiRT Rally (SimHub, porta 20777)
 OutGauge format (rev lights, port 4444)	Formato OutGauge (luzes de rotação, porta 4444)
 Send it to	Enviar para
 Empty: this PC. Another PC or a phone on your network: its address, such as 192.168.1.20. A port can follow: 192.168.1.20:20777.	Vazio: este PC. Outro PC ou um celular da sua rede: o endereço dele, por exemplo 192.168.1.20. Uma porta pode vir depois: 192.168.1.20:20777.
+Colours	Cores
+Colour look	Estilo de cor
+Changes the colours of the whole picture, the game's own menus included. The four numbers below work on top of it. DirectX 12 only, and not with frame generation. README: Colour look.	Muda as cores da imagem inteira, incluindo os menus do próprio jogo. Os quatro números abaixo se aplicam por cima. Somente com DirectX 12, e não com geração de quadros. README: Colour look.
+Changes the colours of the whole picture, the game's own menus included. The four rows below work on top of it. Not with frame generation.	Muda as cores da imagem inteira, incluindo os menus do próprio jogo. As quatro linhas abaixo se aplicam por cima. Não com geração de quadros.
+Vivid	Vivo
+Warm	Quente
+Cool	Frio
+Soft	Suave
+Black and white	Preto e branco
+Colour strength	Intensidade da cor
+Contrast	Contraste
+Brightness	Brilho
+Warmth	Calor
+0 is the game's own.	0 é o do próprio jogo.
+0 is the game's own. Higher is warmer (more red), lower is cooler (more blue).	0 é o do próprio jogo. Mais alto é mais quente (mais vermelho), mais baixo é mais frio (mais azul).
+Colour strength and Contrast: 100 is the game's own. Brightness and Warmth: 0 is the game's own; a higher Warmth is more red, a lower one more blue.	Intensidade da cor e Contraste: 100 é o do próprio jogo. Brilho e Calor: 0 é o do próprio jogo; um Calor mais alto é mais vermelho, um mais baixo, mais azul.
+100 is the game's own. Lower is paler, 0 is black and white.	100 é o do próprio jogo. Mais baixo é mais pálido, 0 é preto e branco.
+100 is the game's own.	100 é o do próprio jogo.

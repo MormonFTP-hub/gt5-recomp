@@ -3,6 +3,7 @@
 // gt5_menu_ui.cpp); this file has only the drawing. Dear ImGui's Direct3D 12 renderer backend
 // (imgui_impl_dx12) is used as it is. UTF-8.
 #include "gt5_menu_internal.h"
+#include "gt5_look_dx12.h"
 
 #include <d3dcompiler.h>
 #include <stdio.h>
@@ -38,6 +39,9 @@ struct Dx12 {
     unsigned ring = 0, ring_k = 0;
     SRWLOCK overlay_lock = SRWLOCK_INIT;      // composite (shared) against a change of size (exclusive)
     volatile LONG overlay_visible = 0;
+    bool look_ok = false;                     // [look] the colour look's objects exist
+    volatile LONG look_on = 0;                //        a look is chosen: the back buffer is redrawn with it
+    gt5look::Params look_p = {};
 };
 Dx12 s;
 
@@ -269,6 +273,8 @@ extern "C" int gt5_menu_init(const gt5_menu_init_info* info)
         return 0;
     }
     s.inited = true;
+    s.look_ok = !s.no_overlay && gt5look::init(s.dev);   // [look] only where gt5_menu_overlay_blit is used
+    core_look_available(s.look_ok);
     core_finish(dx12_new_frame, "frame");
     return 1;
 }
@@ -278,8 +284,10 @@ extern "C" void gt5_menu_shutdown(void)
     if (!s.inited) return;
     s.inited = false;
     InterlockedExchange(&s.overlay_visible, 0);
+    InterlockedExchange(&s.look_on, 0);
     core_shutdown_begin();
     wait_gpu();
+    gt5look::shutdown();
     ImGui_ImplDX12_Shutdown();
     core_shutdown_end();
     if (s.pso) s.pso->Release();
@@ -312,7 +320,9 @@ extern "C" void gt5_menu_set_frame_size(unsigned w, unsigned h)
 extern "C" int gt5_menu_frame(void)
 {
     if (!s.inited || s.no_overlay || !s.overlay) return 0;
-    if (!core_build_frame()) { InterlockedExchange(&s.overlay_visible, 0); return 0; }
+    const bool built = core_build_frame();
+    InterlockedExchange(&s.look_on, s.look_ok && core_look(&s.look_p) ? 1 : 0);   // [look] after the settings were read
+    if (!built) { InterlockedExchange(&s.overlay_visible, 0); return 0; }
     ID3D12GraphicsCommandList* l = list_begin();
     if (!l) return 0;
     const D3D12_CPU_DESCRIPTOR_HANDLE rtv = s.rtv_heap->GetCPUDescriptorHandleForHeapStart();
@@ -328,7 +338,10 @@ extern "C" int gt5_menu_frame(void)
     return 1;
 }
 
-extern "C" int gt5_menu_overlay_visible(void) { return s.overlay_visible != 0; }
+// [look] Also true while a colour look is on with nothing of the menu to show: the renderer then calls
+// gt5_menu_overlay_blit, which is where the look is drawn. (Frame generation's presenter calls
+// gt5_menu_overlay_composite, which draws the menu only: no look with frame generation.)
+extern "C" int gt5_menu_overlay_visible(void) { return s.overlay_visible != 0 || s.look_on != 0; }
 
 extern "C" void gt5_menu_overlay_composite(ID3D12GraphicsCommandList* list, D3D12_CPU_DESCRIPTOR_HANDLE rtv)
 {
@@ -340,11 +353,15 @@ extern "C" void gt5_menu_overlay_composite(ID3D12GraphicsCommandList* list, D3D1
 
 extern "C" void gt5_menu_overlay_blit(ID3D12Resource* back_buffer, D3D12_CPU_DESCRIPTOR_HANDLE rtv)
 {
-    if (!back_buffer || !s.overlay_visible || !s.overlay || !s.pso) return;
+    const bool menu = s.overlay_visible && s.overlay && s.pso;
+    const bool look = s.look_on != 0;
+    if (!back_buffer || (!menu && !look)) return;
     ID3D12GraphicsCommandList* l = list_begin();
     if (!l) return;
-    barrier(l, back_buffer, D3D12_RESOURCE_STATE_PRESENT, D3D12_RESOURCE_STATE_RENDER_TARGET);
-    composite_record(l, rtv);
+    // [look] The picture with the look first (it leaves the back buffer as a render target), the menu over it.
+    if (!look || !gt5look::record(l, back_buffer, rtv, s.fmt, s.look_p))
+        barrier(l, back_buffer, D3D12_RESOURCE_STATE_PRESENT, D3D12_RESOURCE_STATE_RENDER_TARGET);
+    if (menu) composite_record(l, rtv);
     barrier(l, back_buffer, D3D12_RESOURCE_STATE_RENDER_TARGET, D3D12_RESOURCE_STATE_PRESENT);
     list_end();
 }

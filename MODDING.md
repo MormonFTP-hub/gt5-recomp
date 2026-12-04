@@ -260,6 +260,7 @@ port yet. Each line says where such a mod would start. If you start on one, say 
 | Engine sound packs | The game's car sound files (in its own data: section 1), one set per car. |
 | Career changes: new events, prize cars, bigger grids, harder computer drivers, credit and experience multipliers | The game's event and car databases, as a mod for the game's files or as a `"cars"`-style part for more tables. |
 | More HUD pieces (a radar, tyre data, sector times) | The port's own overlay: `ui_build_car` in `GT5\src\menu\gt5_menu_ui.cpp` draws the pedal display and the lap time difference from the car data. |
+| More colour looks (film grain, a vignette, a LUT file), and the same for Vulkan and with frame generation | `GT5\src\menu\gt5_look_dx12.cpp`: one pixel shader over the finished picture, with a stand-alone test idea in its `model()`. |
 | Replay to video file | The port side: write the frames it presents and the sound it plays while a replay runs. |
 | Photo Mode pictures above 1080p | The Photo Mode render target's size, with the render-resolution setting as the example. |
 | More car numbers in the Car stats window (tyres, gears, drivetrain, an engine from another car) | `"cars"` already takes any column by table and offset; the columns have to be worked out (`GT5_CARSTATS_LOG=1`). |

@@ -923,3 +923,21 @@ DiRT Rally format (SimHub, port 20777)	DiRT-Rally-Format (SimHub, Port 20777)
 OutGauge format (rev lights, port 4444)	OutGauge-Format (Schaltlichter, Port 4444)
 Send it to	Senden an
 Empty: this PC. Another PC or a phone on your network: its address, such as 192.168.1.20. A port can follow: 192.168.1.20:20777.	Leer: dieser PC. Ein anderer PC oder ein Handy in deinem Netzwerk: dessen Adresse, zum Beispiel 192.168.1.20. Ein Port kann folgen: 192.168.1.20:20777.
+Colours	Farben
+Colour look	Farbstil
+Changes the colours of the whole picture, the game's own menus included. The four numbers below work on top of it. DirectX 12 only, and not with frame generation. README: Colour look.	Ändert die Farben des ganzen Bildes, auch der Menüs des Spiels. Die vier Zahlen darunter wirken zusätzlich. Nur mit DirectX 12 und nicht mit Frame Generation. README: Colour look.
+Changes the colours of the whole picture, the game's own menus included. The four rows below work on top of it. Not with frame generation.	Ändert die Farben des ganzen Bildes, auch der Menüs des Spiels. Die vier Zeilen darunter wirken zusätzlich. Nicht mit Frame Generation.
+Vivid	Kräftig
+Warm	Warm
+Cool	Kühl
+Soft	Weich
+Black and white	Schwarzweiß
+Colour strength	Farbstärke
+Contrast	Kontrast
+Brightness	Helligkeit
+Warmth	Wärme
+0 is the game's own.	0 ist die Einstellung des Spiels.
+0 is the game's own. Higher is warmer (more red), lower is cooler (more blue).	0 ist die Einstellung des Spiels. Höher ist wärmer (mehr Rot), niedriger ist kühler (mehr Blau).
+Colour strength and Contrast: 100 is the game's own. Brightness and Warmth: 0 is the game's own; a higher Warmth is more red, a lower one more blue.	Farbstärke und Kontrast: 100 ist die Einstellung des Spiels. Helligkeit und Wärme: 0 ist die Einstellung des Spiels; mehr Wärme ist röter, weniger ist blauer.
+100 is the game's own. Lower is paler, 0 is black and white.	100 ist die Einstellung des Spiels. Niedriger ist blasser, 0 ist Schwarzweiß.
+100 is the game's own.	100 ist die Einstellung des Spiels.

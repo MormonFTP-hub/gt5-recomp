@@ -923,3 +923,21 @@ DiRT Rally format (SimHub, port 20777)	Formato DiRT Rally (SimHub, porta 20777)
 OutGauge format (rev lights, port 4444)	Formato OutGauge (luci dei giri, porta 4444)
 Send it to	Invialo a
 Empty: this PC. Another PC or a phone on your network: its address, such as 192.168.1.20. A port can follow: 192.168.1.20:20777.	Vuoto: questo PC. Un altro PC o un telefono della tua rete: il suo indirizzo, per esempio 192.168.1.20. Può seguire una porta: 192.168.1.20:20777.
+Colours	Colori
+Colour look	Stile dei colori
+Changes the colours of the whole picture, the game's own menus included. The four numbers below work on top of it. DirectX 12 only, and not with frame generation. README: Colour look.	Cambia i colori di tutta l'immagine, compresi i menu del gioco. I quattro numeri qui sotto si applicano sopra. Solo con DirectX 12, e non con la generazione di fotogrammi. README: Colour look.
+Changes the colours of the whole picture, the game's own menus included. The four rows below work on top of it. Not with frame generation.	Cambia i colori di tutta l'immagine, compresi i menu del gioco. Le quattro righe qui sotto si applicano sopra. Non con la generazione di fotogrammi.
+Vivid	Vivido
+Warm	Caldo
+Cool	Freddo
+Soft	Morbido
+Black and white	Bianco e nero
+Colour strength	Intensità del colore
+Contrast	Contrasto
+Brightness	Luminosità
+Warmth	Calore
+0 is the game's own.	0 è quello del gioco.
+0 is the game's own. Higher is warmer (more red), lower is cooler (more blue).	0 è quello del gioco. Più alto è più caldo (più rosso), più basso è più freddo (più blu).
+Colour strength and Contrast: 100 is the game's own. Brightness and Warmth: 0 is the game's own; a higher Warmth is more red, a lower one more blue.	Intensità del colore e Contrasto: 100 è quello del gioco. Luminosità e Calore: 0 è quello del gioco; un Calore più alto è più rosso, uno più basso più blu.
+100 is the game's own. Lower is paler, 0 is black and white.	100 è quello del gioco. Più basso è più pallido, 0 è bianco e nero.
+100 is the game's own.	100 è quello del gioco.

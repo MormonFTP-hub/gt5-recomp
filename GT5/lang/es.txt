@@ -923,3 +923,21 @@ DiRT Rally format (SimHub, port 20777)	Formato DiRT Rally (SimHub, puerto 20777)
 OutGauge format (rev lights, port 4444)	Formato OutGauge (luces de revoluciones, puerto 4444)
 Send it to	Enviarlo a
 Empty: this PC. Another PC or a phone on your network: its address, such as 192.168.1.20. A port can follow: 192.168.1.20:20777.	Vacío: este PC. Otro PC o un móvil de tu red: su dirección, por ejemplo 192.168.1.20. Puede seguir un puerto: 192.168.1.20:20777.
+Colours	Colores
+Colour look	Estilo de color
+Changes the colours of the whole picture, the game's own menus included. The four numbers below work on top of it. DirectX 12 only, and not with frame generation. README: Colour look.	Cambia los colores de toda la imagen, incluidos los menús del propio juego. Los cuatro números de abajo se aplican encima. Solo con DirectX 12, y no con generación de fotogramas. README: Colour look.
+Changes the colours of the whole picture, the game's own menus included. The four rows below work on top of it. Not with frame generation.	Cambia los colores de toda la imagen, incluidos los menús del propio juego. Las cuatro filas de abajo se aplican encima. No con generación de fotogramas.
+Vivid	Vivo
+Warm	Cálido
+Cool	Frío
+Soft	Suave
+Black and white	Blanco y negro
+Colour strength	Intensidad del color
+Contrast	Contraste
+Brightness	Brillo
+Warmth	Calidez
+0 is the game's own.	0 es lo del propio juego.
+0 is the game's own. Higher is warmer (more red), lower is cooler (more blue).	0 es lo del propio juego. Más alto es más cálido (más rojo), más bajo es más frío (más azul).
+Colour strength and Contrast: 100 is the game's own. Brightness and Warmth: 0 is the game's own; a higher Warmth is more red, a lower one more blue.	Intensidad del color y Contraste: 100 es lo del propio juego. Brillo y Calidez: 0 es lo del propio juego; una Calidez más alta es más roja, una más baja, más azul.
+100 is the game's own. Lower is paler, 0 is black and white.	100 es lo del propio juego. Más bajo es más pálido, 0 es blanco y negro.
+100 is the game's own.	100 es lo del propio juego.

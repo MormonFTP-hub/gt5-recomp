@@ -356,6 +356,7 @@ Every report helps, good or bad, especially from laptops, integrated graphics an
 | Hide the HUD? | Yes: **F7** ([more](#hide-hud)). |
 | SimHub dashboards, rev lights, bass shakers? | Yes, as an option: car data over UDP ([more](#car-data)). |
 | Pedal display, lap time difference? | Yes, as options ([more](#race-displays)). |
+| Colour presets (vivid, warm, black and white)? | Yes, as an option with DirectX 12 ([more](#colour-look)). |
 | Trophies? | Yes: kept on this PC and listed in the launcher ([more](#trophies)). |
 | US or Asian copy? | Yes. Japanese untried. |
 | Game updates (2.xx), DLC, Master Mod? | Yes: the launcher installs them ([more](#game-updates)). |
@@ -531,6 +532,22 @@ Yes, both off until switched on: launcher > **Game** > **In a race**, or the Gam
 Both are drawn by the port over the game's picture, like the F1 menu, and go away with the HUD
 ([F7](#hide-hud)), in replays and in the menus. Which way is left is taken from your controller the first
 time you steer; with a wheel it starts with a guess, so tell us if the steering bar is mirrored.
+
+<a id="colour-look"></a>
+**Q: Can I change the colours of the picture?**
+
+Yes: launcher > **Display** > **Colours**, or the end of the Display page of the F1 menu, where a change
+shows at once. Nothing is changed until you pick something.
+
+- **Colour look**: Vivid, Warm, Cool, Soft or Black and white.
+- **Colour strength**, **Contrast**, **Brightness** and **Warmth**: four numbers that work on top of the
+  look, or on their own. 100 (the first two) and 0 (the last two) are the game's own picture.
+
+It is one pass over the finished picture, so the game's HUD and menus change with it; the F1 menu does
+not. It works with DirectX 12 and not together with frame generation; with Vulkan the launcher greys the
+rows. Screenshots the game saves itself (Photo Mode) keep the game's own colours. In `settings.bat` the
+keys are `GT5_LOOK` (`vivid`, `warm`, `cool`, `soft`, `mono`), `GT5_LOOK_COLOUR`, `GT5_LOOK_CONTRAST`,
+`GT5_LOOK_BRIGHT` and `GT5_LOOK_WARM`.
 
 **Q: What resolution does it render at?**
 

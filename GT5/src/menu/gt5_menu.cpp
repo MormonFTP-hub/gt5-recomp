@@ -18,6 +18,7 @@
 // platform without Win32 messages would feed the same handlers from its own events.
 #include "gt5_menu_internal.h"
 #include "../gt5_telemetry.h"
+#include "gt5_look_dx12.h"
 
 #include <shellapi.h>
 #include <math.h>
@@ -84,6 +85,8 @@ struct State {
     bool guide_mode = false, guide_prev = false;   // [guide] GT5_MENU_PAD=guide: the Xbox / PS button
     bool osd = false;
     bool hud_inputs = false, hud_delta = false;   // [carhud] GT5_HUD_INPUTS, GT5_HUD_DELTA: the pedals, the lap time difference
+    bool look_can = false, look_on = false;       // [look] the renderer can draw a colour look; one is chosen
+    gt5look::Params look = {};                    //        GT5_LOOK and the four GT5_LOOK_* numbers as the shader's
     float user_scale = 1.0f;
     // window mode
     volatile LONG apply_mode = 0, apply_size = 0;
@@ -160,6 +163,13 @@ bool key_in_game_map(const char* name)
     return false;
 }
 
+void look_say()   // [look] one line in the log when the colour look goes on or off
+{
+    if (s.look_on) fprintf(stderr, "[look] colour look on: colour %.2f, contrast %.2f, brightness %+.2f, red %.2f, blue %.2f\n",
+                           s.look.sat, s.look.contrast, s.look.bright, s.look.gain[0], s.look.gain[2]);
+    else fprintf(stderr, "[look] colour look off\n");
+}
+
 void refresh_settings()
 {
     if (s.gen == gt5_settings_gen()) return;
@@ -196,6 +206,13 @@ void refresh_settings()
     s.osd = gt5_setting_bool("GT5_OSD", 0) != 0;
     s.hud_inputs = gt5_setting_bool("GT5_HUD_INPUTS", 0) != 0;
     s.hud_delta = gt5_setting_bool("GT5_HUD_DELTA", 0) != 0;
+    {   // [look] the colour look: a named one, and the four numbers on top of it
+        gt5_setting_str("GT5_LOOK", b, sizeof b);
+        const bool was = s.look_on;
+        s.look_on = gt5look::from_settings(b, gt5_setting_float("GT5_LOOK_COLOUR", 100), gt5_setting_float("GT5_LOOK_CONTRAST", 100),
+                                           gt5_setting_float("GT5_LOOK_BRIGHT", 0), gt5_setting_float("GT5_LOOK_WARM", 0), &s.look);
+        if (s.look_on != was && s.look_can) look_say();
+    }
     s.notices_allowed = gt5_setting_bool("GT5_NOTICES", 1) != 0;
     // Menu size: Normal is no value at all. The first menu had an "Automatic" (no value) next to a
     // "Normal" of 100: that 100 is Normal now, and is written as such.
@@ -995,6 +1012,16 @@ void core_finish(void (*renderer_new_frame)(), const char* what)
 }
 
 bool core_inited() { return s.inited; }
+
+// [look]
+void core_look_available(bool yes) { s.look_can = yes; if (yes && s.look_on) look_say(); }
+bool core_look_ok() { return s.look_can; }
+bool core_look(gt5look::Params* out)
+{
+    if (!s.look_can || !s.look_on) return false;
+    if (out) *out = s.look;
+    return true;
+}
 bool core_build_frame()
 {
     // [win] The picture is still coming (gt5_menu_ask_quit). Each renderer calls this only when it has

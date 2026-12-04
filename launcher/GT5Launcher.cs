@@ -629,6 +629,19 @@ namespace Gt5Launcher
             { "htrack.pc", new[] { "On: a tracker on this PC", "开：本机上的追踪软件" } },
             { "htrack.net", new[] { "On: from the network too (phone app)", "开：也接收网络（手机应用）" } },
             { "htport", new[] { "Head tracking port", "头部追踪端口" } },
+            { "colours", new[] { "Colours", "色彩" } },
+            { "collook", new[] { "Colour look", "色彩风格" } },
+            { "collook.help", new[] { "Changes the colours of the whole picture, the game's own menus included. The four numbers below work on top of it. DirectX 12 only, and not with frame generation. README: Colour look.", "改变整个画面的色彩，包括游戏自带的菜单。下面四个数值在此基础上叠加。仅限 DirectX 12，开启帧生成时无效。README：Colour look。" } },
+            { "collook.vivid", new[] { "Vivid", "鲜艳" } },
+            { "collook.warm", new[] { "Warm", "暖色" } },
+            { "collook.cool", new[] { "Cool", "冷色" } },
+            { "collook.soft", new[] { "Soft", "柔和" } },
+            { "collook.mono", new[] { "Black and white", "黑白" } },
+            { "lcolour", new[] { "Colour strength", "色彩浓度" } },
+            { "lcontrast", new[] { "Contrast", "对比度" } },
+            { "lbright", new[] { "Brightness", "亮度" } },
+            { "lwarm", new[] { "Warmth", "色温" } },
+            { "lnums.help", new[] { "Colour strength and Contrast: 100 is the game's own. Brightness and Warmth: 0 is the game's own; a higher Warmth is more red, a lower one more blue.", "色彩浓度和对比度：100 为游戏原样。亮度和色温：0 为游戏原样；色温越高越偏红，越低越偏蓝。" } },
             { "inrace", new[] { "In a race", "比赛中" } },
             { "hinputs", new[] { "Show pedals and steering", "显示踏板和转向" } },
             { "hinputs.help", new[] { "In a race, bottom right: the steering above, the brake to the left and the accelerator to the right.", "比赛中显示在右下角：上方为转向，左侧为刹车，右侧为油门。" } },
@@ -1267,6 +1280,7 @@ namespace Gt5Launcher
             new[] { "PS3_COCKPIT_FOV", "" }, new[] { "PS3_COCKPIT_SEAT", "" }, new[] { "PS3_COCKPIT_HEIGHT", "" },
             new[] { "PS3_COCKPIT_HEAD", "" }, new[] { "PS3_COCKPIT_LEVEL", "" }, new[] { "PS3_COCKPIT_LOOK", "" },
             new[] { "PS3_HEADTRACK", "" }, new[] { "PS3_HEADTRACK_PORT", "" },
+            new[] { "GT5_LOOK", "" }, new[] { "GT5_LOOK_COLOUR", "" }, new[] { "GT5_LOOK_CONTRAST", "" }, new[] { "GT5_LOOK_BRIGHT", "" }, new[] { "GT5_LOOK_WARM", "" },
             new[] { "GT5_HUD_INPUTS", "" }, new[] { "GT5_HUD_DELTA", "" }, new[] { "GT5_TELEMETRY", "" }, new[] { "GT5_TELEMETRY_ADDR", "" },
             new[] { "PS3_OUTSIDE_FOV", "" }, new[] { "PS3_USER_NAME", "" },
             // LAN play (BuildLanPage; play.bat turns them into the game's network settings).
@@ -4927,7 +4941,8 @@ namespace Gt5Launcher
         // Settings the Vulkan renderer does nothing with yet: their rows are greyed while Vulkan is chosen, with one
         // line under Renderer. The rows the game's own menu hides on Vulkan (rsx_vulkan_backend.c, vk_menu_start, after
         // the Vulkan menu's first stage); take a key out when Vulkan gains that feature.
-        static readonly string[] VulkanLacks = { "LD_FG_METHOD", "LD_FRAMEGEN_MULT", "PS3_TEX_DUMP", "LD_SHADERS" };
+        static readonly string[] VulkanLacks = { "LD_FG_METHOD", "LD_FRAMEGEN_MULT", "PS3_TEX_DUMP", "LD_SHADERS",
+                                                 "GT5_LOOK", "GT5_LOOK_COLOUR", "GT5_LOOK_CONTRAST", "GT5_LOOK_BRIGHT", "GT5_LOOK_WARM" };
         // New shaders (LD_SHADERS) when not chosen ("" = this): false = wait for them, true = build in the background.
         // The game has the same constant (gt5_settings.h, GT5_SHADERS_BG_DEFAULT): flip both together.
         static readonly bool ShadersBgDefault = true;
@@ -5886,6 +5901,16 @@ namespace Gt5Launcher
             // Frame rate: 30 fps is the game's own 30 frames a second, at real speed (its half rate: the game's menu,
             // Performance page; libs\video\rsx_frame_rate.c). Frame generation, above, doubles either.
             y = AddCombo(p, "speed", null, "GT5_SPEED", new[] { new Choice("", T.Get("speed.full")), new Choice("30", T.Get("speed.30")) }, y);
+            // The colour look (GT5\src\menu\gt5_look_dx12.cpp, DirectX 12): a named look ("" = none), and four numbers
+            // on top of it (nothing written = the game's own: 100, 100, 0, 0).
+            y = AddHeading(p, T.Get("colours"), y + 10);
+            y = AddCombo(p, "collook", "collook.help", "GT5_LOOK", new[] { new Choice("", T.Get("cockpit.game")), new Choice("vivid", T.Get("collook.vivid")),
+                new Choice("warm", T.Get("collook.warm")), new Choice("cool", T.Get("collook.cool")), new Choice("soft", T.Get("collook.soft")),
+                new Choice("mono", T.Get("collook.mono")) }, y);
+            y = AddNumber(p, "lcolour", null, "GT5_LOOK_COLOUR", 0m, 200m, 5m, 100m, 0, "%", y);
+            y = AddNumber(p, "lcontrast", null, "GT5_LOOK_CONTRAST", 50m, 150m, 2m, 100m, 0, "%", y);
+            y = AddNumber(p, "lbright", null, "GT5_LOOK_BRIGHT", -20m, 20m, 1m, 0m, 0, "", y);
+            y = AddNumber(p, "lwarm", "lnums.help", "GT5_LOOK_WARM", -20m, 20m, 1m, 0m, 0, "", y);
             return p;
         }
 

@@ -9,6 +9,13 @@ release on the tested rig in [STATUS.md](STATUS.md) unless a day says otherwise.
 
 ## 4 Dec 2026
 
+🏷️ Released as **v0.1.172**
+
+🎨 **Colour looks**
+- New on the launcher's **Display** page under **Colours**, and at the end of the Display page of the F1 menu: **Colour look** (Vivid, Warm, Cool, Soft, Black and white) and four numbers that work on top of it or on their own: **Colour strength**, **Contrast**, **Brightness** and **Warmth**. Off until you pick something; in the F1 menu a change shows at once.
+- It is one pass over the finished picture: the game's HUD and menus change with it, the F1 menu does not, and Photo Mode's saved pictures keep the game's own colours. DirectX 12 only (the launcher greys the rows with Vulkan), and not together with frame generation.
+- Checked here: the pass on its own, on this PC's graphics card and on Windows' software renderer, against the same arithmetic done by hand: with nothing chosen the picture comes back unchanged to the last bit, every look and the ends of the four numbers match within 1/255, also after the window changes size, with no complaint from Direct3D's checking layer. The game builds, and one short start with a look set ran with it on. Not tried: a race or any other look at the real picture with it on, so tell us if a look is too strong or too weak.
+
 🏷️ Released as **v0.1.171**
 
 📡 **Car data for other programs, a pedal display and a lap time difference**
