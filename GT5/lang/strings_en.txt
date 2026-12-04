@@ -849,1063 +849,1079 @@
 423	Car stats...
 # launcher mod.car-stats
 424	Car stats
+# launcher mod.event-changes
+425	Event changes
+# launcher mods.events
+426	Events...
+# launcher mods.evpart
+427	Changes the game's events (prize money, experience, laps).
+# launcher ev.intro
+428	Change every event of the game's career at once: A-Spec, B-Spec and the special events. A number sets the value, x2 multiplies it, +1 or -1 adds to it, and an empty box keeps the game's own. Prize money and experience are what each finishing place pays; laps are for races counted in laps. The changes take effect the next time you start the game, and with the tick off on the Mods page every event is as it always was. A single event, or other numbers of an event, can be changed by hand: MODDING.md says how.
+# launcher ev.prize
+429	Prize money
+# launcher ev.exp
+430	Experience
+# launcher ev.laps
+431	Laps
+# launcher ev.saved.none
+432	Saved with no changes: every event is the game's own.
 # launcher cs.intro
-425	Change a car's numbers. A number sets the value, x1.5 multiplies it, +20 or -20 adds to it, and an empty box keeps the game's value. Weight is in kg, power in PS (1 PS is 0.986 hp), torque in kgfm, the rev limit in rpm, drag as the Cd figure (for example 0.30), front weight as the share of the weight on the front wheels, and the price in credits. The car * is every car that has no line of its own. The changes take effect the next time you start the game. While this is on, your name ends in -mod in LAN play and online parties.
+433	Change a car's numbers. A number sets the value, x1.5 multiplies it, +20 or -20 adds to it, and an empty box keeps the game's value. Weight is in kg, power in PS (1 PS is 0.986 hp), torque in kgfm, the rev limit in rpm, drag as the Cd figure (for example 0.30), front weight as the share of the weight on the front wheels, and the price in credits. The car * is every car that has no line of its own. The changes take effect the next time you start the game. While this is on, your name ends in -mod in LAN play and online parties.
 # launcher cs.car
-426	Car
+434	Car
 # launcher cs.nolist
-427	The list of cars shows here after you save and start the game once. Until then, type a car's label (for example _500_f_68).
+435	The list of cars shows here after you save and start the game once. Until then, type a car's label (for example _500_f_68).
 # launcher cs.weight
-428	Weight (kg)
+436	Weight (kg)
 # launcher cs.power
-429	Power (PS)
+437	Power (PS)
 # launcher cs.torque
-430	Torque (kgfm)
+438	Torque (kgfm)
 # launcher cs.revlimit
-431	Rev limit (rpm)
+439	Rev limit (rpm)
 # launcher cs.drag
-432	Drag (Cd)
+440	Drag (Cd)
 # launcher cs.frontw
-433	Front weight (%)
+441	Front weight (%)
 # launcher cs.price
-434	Price (Cr.)
+442	Price (Cr.)
 # launcher cs.add
-435	Add or change
+443	Add or change
 # launcher cs.remove
-436	Remove car
+444	Remove car
 # launcher cs.save
-437	Save
+445	Save
 # launcher cs.pick
-438	Pick a car first.
+446	Pick a car first.
 # launcher cs.unknown
-439	"{0}" is not in this game's list of cars.
+447	"{0}" is not in this game's list of cars.
 # launcher cs.bad
-440	"{0}" is not a number, x1.5 or +20.
+448	"{0}" is not a number, x1.5 or +20.
 # launcher cs.empty
-441	Fill in at least one box.
+449	Fill in at least one box.
 # launcher cs.added
-442	{0} is in the list. Save to keep it.
+450	{0} is in the list. Save to keep it.
 # launcher cs.saved
-443	Saved. The changes take effect the next time you start the game.
+451	Saved. The changes take effect the next time you start the game.
 # launcher cs.saved.none
-444	Saved with no cars. Start the game once and the list of cars shows here.
+452	Saved with no cars. Start the game once and the list of cars shows here.
 # launcher mods.rpcs3
-445	Add patches from RPCS3...
+453	Add patches from RPCS3...
 # launcher mods.rebuild
-446	Build the game again
+454	Build the game again
 # launcher mods.rpcs3.help
-447	RPCS3's community patches for this copy of the game, the ones that can work in this port. The list comes from rpcs3.net when you ask for it.
+455	RPCS3's community patches for this copy of the game, the ones that can work in this port. The list comes from rpcs3.net when you ask for it.
 # launcher mods.mm.on
-448	Installed: {0}
+456	Installed: {0}
 # launcher mods.mm.off
-449	Not installed. It brings back unused tracks and adds LAN Battle, among other things, for the game at version 2.11.
+457	Not installed. It brings back unused tracks and adds LAN Battle, among other things, for the game at version 2.11.
 # launcher mods.mm.open
-450	GT5 Master Mod...
+458	GT5 Master Mod...
 # launcher mods.file.add
-451	Install a mod for the game's files (.zip)...
+459	Install a mod for the game's files (.zip)...
 # launcher mods.file.remove
-452	Remove the installed mod
+460	Remove the installed mod
 # launcher mods.file.help
-453	Mods for the game's files replace files in the game's update data, one mod at a time. The Master Mod is one of them.
+461	Mods for the game's files replace files in the game's update data, one mod at a time. The Master Mod is one of them.
 # launcher mods.dcam
-454	Debug Cam add-on
+462	Debug Cam add-on
 # launcher mods.dcam.help
-455	Part of the Master Mod, off unless ticked: in Photo Mode during a replay, a free debug camera takes the place of the walking camera. Takes effect the next time you start the game; untick to put the Master Mod's own files back.
+463	Part of the Master Mod, off unless ticked: in Photo Mode during a replay, a free debug camera takes the place of the walking camera. Takes effect the next time you start the game; untick to put the Master Mod's own files back.
 # launcher dcam.title
-456	Turning on the Debug Cam add-on
+464	Turning on the Debug Cam add-on
 # launcher dcam.rtitle
-457	Turning off the Debug Cam add-on
+465	Turning off the Debug Cam add-on
 # launcher dcam.on
-458	The Debug Cam add-on is on from the next start of the game.
+466	The Debug Cam add-on is on from the next start of the game.
 # launcher dcam.off
-459	The Debug Cam add-on is off: the Master Mod's own files are back.
+467	The Debug Cam add-on is off: the Master Mod's own files are back.
 # launcher dcam.fail
-460	The Debug Cam add-on wasn't changed. The log says why.
+468	The Debug Cam add-on wasn't changed. The log says why.
 # launcher mods.tracks
-461	Course Maker tracks
+469	Course Maker tracks
 # launcher mods.tracks.open
-462	Tracks...
+470	Tracks...
 # launcher mods.coursemaker
-463	Course Maker...
+471	Course Maker...
 # launcher mods.coursemaker.none
-464	GT5CourseMaker.exe isn't there yet: run Update.bat once.
+472	GT5CourseMaker.exe isn't there yet: run Update.bat once.
 # launcher mods.tracks.help
-465	Tracks made in the game's Course Maker: export one as a .zip to share it, or import one someone sent you.
+473	Tracks made in the game's Course Maker: export one as a .zip to share it, or import one someone sent you.
 # launcher trk.intro
-466	The tracks you made in the game's Course Maker. Export saves one as a .zip to share. Import adds a track from such a .zip as your next free track and puts it in the game's own track list (a copy of that list is kept first).
+474	The tracks you made in the game's Course Maker. Export saves one as a .zip to share. Import adds a track from such a .zip as your next free track and puts it in the game's own track list (a copy of that list is kept first).
 # launcher trk.test
-467	Import is a test feature. It has been tried in the game: an imported track showed in Arcade > My Tracks and raced (European game, 1.00). Your own tracks stay as they are.
+475	Import is a test feature. It has been tried in the game: an imported track showed in Arcade > My Tracks and raced (European game, 1.00). Your own tracks stay as they are.
 # launcher trk.busy
-468	Still working: the window can be closed once this is done.
+476	Still working: the window can be closed once this is done.
 # launcher trk.none
-469	No tracks yet. Tracks you make in the game's Course Maker show here.
+477	No tracks yet. Tracks you make in the game's Course Maker show here.
 # launcher trk.nodata
-470	The game's data folder isn't there yet. Start the game once, then try again.
+478	The game's data folder isn't there yet. Start the game once, then try again.
 # launcher trk.col.track
-471	Track
+479	Track
 # launcher trk.col.author
-472	Made by
+480	Made by
 # launcher trk.col.length
-473	Length
+481	Length
 # launcher trk.col.corners
-474	Corners
+482	Corners
 # launcher trk.col.inlist
-475	Shown in game
+483	Shown in game
 # launcher trk.listed
-476	yes
+484	yes
 # launcher trk.notlisted
-477	no
+485	no
 # launcher trk.export
-478	Export...
+486	Export...
 # launcher trk.import
-479	Import (test)...
+487	Import (test)...
 # launcher trk.folder
-480	Open the folder
+488	Open the folder
 # launcher trk.pick
-481	Pick a track first.
+489	Pick a track first.
 # launcher trk.working
-482	Working...
+490	Working...
 # launcher trk.exported
-483	Saved as {0}.
+491	Saved as {0}.
 # launcher trk.imported
-484	Added. Start the game to see it in your track list.
+492	Added. Start the game to see it in your track list.
 # launcher trk.noscript
-485	This needs the course tracks tool that comes with the install (GT5\\scripts\\course_tracks.py). Update the install, then try again.
+493	This needs the course tracks tool that comes with the install (GT5\\scripts\\course_tracks.py). Update the install, then try again.
 # launcher trk.game
-486	Close the game first: it keeps its list of tracks while it runs.
+494	Close the game first: it keeps its list of tracks while it runs.
 # launcher trk.fail
-487	That didn't work: {0}
+495	That didn't work: {0}
 # launcher mods.ghosts
-488	Ghost laps
+496	Ghost laps
 # launcher ghost.share
-489	Ghost sharing
+497	Ghost sharing
 # launcher ghost.share.help
-490	Share your Time Trial ghost laps with a short code you can post on Discord, and add other players' ghosts to race against.
+498	Share your Time Trial ghost laps with a short code you can post on Discord, and add other players' ghosts to race against.
 # launcher ghost.open
-491	Ghosts...
+499	Ghosts...
 # launcher gh.intro
-492	Your one-lap ghosts from Time Trial. Share one to get a 6-letter code for Discord; the code works for 90 days. Sharing sends the lap (course, car, time), the driver name the game shows, when the lap was saved, and the game's title ID and version. Nothing else. To race someone else's ghost, type their code below and add it, then pick Load Ghost Replay in Time Trial on that course.
+500	Your one-lap ghosts from Time Trial. Share one to get a 6-letter code for Discord; the code works for 90 days. Sharing sends the lap (course, car, time), the driver name the game shows, when the lap was saved, and the game's title ID and version. Nothing else. To race someone else's ghost, type their code below and add it, then pick Load Ghost Replay in Time Trial on that course.
 # launcher gh.col.time
-493	Lap time
+501	Lap time
 # launcher gh.col.date
-494	Saved
+502	Saved
 # launcher gh.none
-495	No ghosts yet. In Time Trial, drive a lap, then save it as a ghost from the pause menu. It shows here after that.
+503	No ghosts yet. In Time Trial, drive a lap, then save it as a ghost from the pause menu. It shows here after that.
 # launcher gh.share
-496	Share this ghost
+504	Share this ghost
 # launcher gh.sending
-497	Sending...
+505	Sending...
 # launcher gh.copy
-498	Copy for Discord
+506	Copy for Discord
 # launcher gh.line
-499	GT5 ghost lap: {0}. Add it in the GT5 PC launcher (Mods > Ghost laps > Ghosts...) with the code {1}
+507	GT5 ghost lap: {0}. Add it in the GT5 PC launcher (Mods > Ghost laps > Ghosts...) with the code {1}
 # launcher gh.shared
-500	Shared. The code works until {0}. Copy it and post it on Discord.
+508	Shared. The code works until {0}. Copy it and post it on Discord.
 # launcher gh.shared.nodate
-501	Shared. Copy the code and post it on Discord.
+509	Shared. Copy the code and post it on Discord.
 # launcher gh.copied
-502	Copied. Paste it in Discord.
+510	Copied. Paste it in Discord.
 # launcher gh.add.label
-503	Someone's code (6 letters):
+511	Someone's code (6 letters):
 # launcher gh.add
-504	Add the ghost
+512	Add the ghost
 # launcher gh.badcode
-505	A ghost code is 6 letters, such as KTRWXA.
+513	A ghost code is 6 letters, such as KTRWXA.
 # launcher gh.fetching
-506	Getting the ghost...
+514	Getting the ghost...
 # launcher gh.added
-507	Added. In Time Trial on that course, pick Load Ghost Replay.
+515	Added. In Time Trial on that course, pick Load Ghost Replay.
 # launcher gh.pick
-508	Pick a ghost first.
+516	Pick a ghost first.
 # launcher gh.game
-509	Close the game first: it keeps its list of replays while it runs.
+517	Close the game first: it keeps its list of replays while it runs.
 # launcher gh.noscript
-510	This needs the ghosts tool that comes with the install (GT5\\scripts\\ghosts.py). Update the install, then try again.
+518	This needs the ghosts tool that comes with the install (GT5\\scripts\\ghosts.py). Update the install, then try again.
 # launcher gh.export
-511	Save as a file...
+519	Save as a file...
 # launcher gh.import
-512	Add from a file...
+520	Add from a file...
 # launcher gh.remove
-513	Remove...
+521	Remove...
 # launcher gh.remove.ask
-514	Take the ghost "{0}" out of the game? A copy of its lap and of the replay list is kept.
+522	Take the ghost "{0}" out of the game? A copy of its lap and of the replay list is kept.
 # launcher gh.removed
-515	Removed. Time Trial no longer offers it.
+523	Removed. Time Trial no longer offers it.
 # launcher mods.tex
-516	Texture packs
+524	Texture packs
 # launcher mods.tex.none
-517	No texture packs yet. A pack is a folder of pictures in GT5\\textures\\replace.
+525	No texture packs yet. A pack is a folder of pictures in GT5\\textures\\replace.
 # launcher mods.tex.add
-518	Install a texture pack (.zip)...
+526	Install a texture pack (.zip)...
 # launcher mods.tex.folder
-519	Open the textures folder
+527	Open the textures folder
 # launcher mods.tex.help
-520	Ticked packs are used the next time you start the game, with the DirectX 12 renderer. To make your own, tick Save the game's textures: what the game draws is saved in GT5\\textures\\dump, named the way a pack needs.
+528	Ticked packs are used the next time you start the game, with the DirectX 12 renderer. To make your own, tick Save the game's textures: what the game draws is saved in GT5\\textures\\dump, named the way a pack needs.
 # launcher texdump
-521	Save the game's textures
+529	Save the game's textures
 # launcher mods.rb.title
-522	Build the game again?
+530	Build the game again?
 # launcher mods.rb.text
-523	Mods that change the game's code are built into it. This takes about 10 minutes; the launcher closes and opens again when it's done.
+531	Mods that change the game's code are built into it. This takes about 10 minutes; the launcher closes and opens again when it's done.
 # launcher mods.rb.yes
-524	Build now
+532	Build now
 # launcher mods.rb.later
-525	Later
+533	Later
 # launcher mods.rm.title
-526	Remove this mod?
+534	Remove this mod?
 # launcher mods.rm.text
-527	Its folder in GT5\\mods is deleted.
+535	Its folder in GT5\\mods is deleted.
 # launcher mods.rm.done
-528	The mod was removed.
+536	The mod was removed.
 # launcher mods.rm.fail
-529	The mod couldn't be removed: {0}
+537	The mod couldn't be removed: {0}
 # launcher mods.nolist
-530	Get RPCS3's list first: Add patches from RPCS3, then Get RPCS3's GT5 patches.
+538	Get RPCS3's list first: Add patches from RPCS3, then Get RPCS3's GT5 patches.
 # launcher mods.val.wait
-531	Changing the mod...
+539	Changing the mod...
 # launcher mods.val.done
-532	Done. It takes effect the next time you start the game.
+540	Done. It takes effect the next time you start the game.
 # launcher mods.val.fail
-533	The mod couldn't be changed: {0}
+541	The mod couldn't be changed: {0}
 # launcher tex.title
-534	Adding a texture pack
+542	Adding a texture pack
 # launcher tex.done
-535	The pack is used the next time you start the game.
+543	The pack is used the next time you start the game.
 # launcher tex.notdone
-536	The pack wasn't added.
+544	The pack wasn't added.
 # launcher tex.off
-537	The pack is kept but not used.
+545	The pack is kept but not used.
 # launcher tex.fail
-538	The pack couldn't be moved: {0}
+546	The pack couldn't be moved: {0}
 # launcher tex.f.none
-539	This zip has no texture files (.dds or .png) in it.
+547	This zip has no texture files (.dds or .png) in it.
 # launcher tex.f.there
-540	A pack with that name is already there. Remove it first.
+548	A pack with that name is already there. Remove it first.
 # launcher r3.title
-541	Patches from RPCS3
+549	Patches from RPCS3
 # launcher r3.intro
-542	RPCS3's community patches for this copy of the game, made by the people named with each. Tick the ones you want and press Apply. Greyed ones can't work in this port (it says why). A patch that changes the game's code needs the game built again.
+550	RPCS3's community patches for this copy of the game, made by the people named with each. Tick the ones you want and press Apply. Greyed ones can't work in this port (it says why). A patch that changes the game's code needs the game built again.
 # launcher r3.get
-543	Get RPCS3's GT5 patches
+551	Get RPCS3's GT5 patches
 # launcher r3.apply
-544	Apply
+552	Apply
 # launcher r3.none
-545	Press Get RPCS3's GT5 patches: it downloads the patch list RPCS3 itself uses (from rpcs3.net) and shows which patches fit your game. Nothing is downloaded until you press it.
+553	Press Get RPCS3's GT5 patches: it downloads the patch list RPCS3 itself uses (from rpcs3.net) and shows which patches fit your game. Nothing is downloaded until you press it.
 # launcher r3.getting
-546	Getting the list from rpcs3.net...
+554	Getting the list from rpcs3.net...
 # launcher r3.reading
-547	Reading the list...
+555	Reading the list...
 # launcher r3.applying
-548	Applying...
+556	Applying...
 # launcher r3.listed
-549	{0} patches for this copy, {1} can be used. List from {2}.
+557	{0} patches for this copy, {1} can be used. List from {2}.
 # launcher r3.empty
-550	RPCS3's list has no patches for this copy of the game.
+558	RPCS3's list has no patches for this copy of the game.
 # launcher r3.no
-551	Can't be used: {0}.
+559	Can't be used: {0}.
 # launcher r3.kcode
-552	Changes code (build again)
+560	Changes code (build again)
 # launcher r3.kdata
-553	Changes data
+561	Changes data
 # launcher uw.mtitle
-554	Building the game with your mods
+562	Building the game with your mods
 # launcher uw.mdone
-555	Built with your mods
+563	Built with your mods
 # launcher sound
-556	Sound
+564	Sound
 # launcher volume
-557	Volume
+565	Volume
 # launcher bgmute
-558	Mute when in the background
+566	Mute when in the background
 # launcher mymusic
-559	Play my own music in the game
+567	Play my own music in the game
 # launcher mymusic.help
-560	Where the game offers music from the PS3's music library (its options call it your own or personal music), it gets the files in the music folder, in name order: MP3, M4A, FLAC, OGG, Opus, WAV, WMA and others. README: Your own music.
+568	Where the game offers music from the PS3's music library (its options call it your own or personal music), it gets the files in the music folder, in name order: MP3, M4A, FLAC, OGG, Opus, WAV, WMA and others. README: Your own music.
 # launcher musicdir
-561	Music folder
+569	Music folder
 # launcher musicdir.help
-562	Empty: the folder named music beside the game. Folders inside it are played too.
+570	Empty: the folder named music beside the game. Folders inside it are played too.
 # launcher mshuffle
-563	Shuffle the music
+571	Shuffle the music
 # launcher musicopen
-564	Open the music folder
+572	Open the music folder
 # launcher photodir
-565	Photos folder
+573	Photos folder
 # launcher photodir.help
-566	Photo Mode's export saves a file here. Empty: the folder named photos beside the game.
+574	Photo Mode's export saves a file here. Empty: the folder named photos beside the game.
 # launcher launcher
-567	Launcher
+575	Launcher
 # launcher ui
-568	Launcher language
+576	Launcher language
 # launcher hide
-569	Minimize the launcher while playing
+577	Minimize the launcher while playing
 # launcher autocheck
-570	Check for updates when the launcher opens
+578	Check for updates when the launcher opens
 # launcher upd.installed
-571	Installed
+579	Installed
 # launcher upd.latest
-572	Newest release
+580	Newest release
 # launcher upd.check
-573	Check now
+581	Check now
 # launcher upd.now
-574	Update now
+582	Update now
 # launcher upd.checking
-575	Checking...
+583	Checking...
 # launcher upd.uptodate
-576	You're up to date.
+584	You're up to date.
 # launcher upd.available
-577	Update available: {0}
+585	Update available: {0}
 # launcher upd.failed
-578	Couldn't check for updates.
+586	Couldn't check for updates.
 # launcher upd.notes
-579	What's new
+587	What's new
 # launcher upd.running
-580	The game is running: close it before updating.
+588	The game is running: close it before updating.
 # launcher upd.nogit
-581	Updating needs an install made by the installer.
+589	Updating needs an install made by the installer.
 # launcher upd.test.try
-582	Try test build {0}
+590	Try test build {0}
 # launcher upd.test.update
-583	Update to test build {0}
+591	Update to test build {0}
 # launcher upd.test.none
-584	No test build now
+592	No test build now
 # launcher upd.test.on
-585	On the test build
+593	On the test build
 # launcher upd.back
-586	Back to the release
+594	Back to the release
 # launcher upd.test.line
-587	Test build {0} ({1}): changes still being tried before the next release. Its notes are below. Update now goes back to the release at any time.
+595	Test build {0} ({1}): changes still being tried before the next release. Its notes are below. Update now goes back to the release at any time.
 # launcher upd.test.line.none
-588	Test builds: none newer than the release right now. New ones are posted in #gt5-test-builds on the Discord.
+596	Test builds: none newer than the release right now. New ones are posted in #gt5-test-builds on the Discord.
 # launcher upd.test.line.on
-589	You're on test build {0}. Back to the release (or Update now) returns to the release; saves and settings stay.
+597	You're on test build {0}. Back to the release (or Update now) returns to the release; saves and settings stay.
 # launcher upd.notes.release
-590	Release {0}
+598	Release {0}
 # launcher upd.notes.test
-591	Test build {0}
+599	Test build {0}
 # launcher upd.test.ask
-592	Try test build {0}?
+600	Try test build {0}?
 # launcher upd.test.ask.text
-593	A test build has changes still being tried out, so something may be wrong that the release gets right. Saves and settings stay, and Update now goes back to the release at any time.
+601	A test build has changes still being tried out, so something may be wrong that the release gets right. Saves and settings stay, and Update now goes back to the release at any time.
 # launcher upd.test.ask.yes
-594	Try it
+602	Try it
 # launcher devtest
-595	test build
+603	test build
 # launcher uw.title
-596	Updating Gran Turismo 5
+604	Updating Gran Turismo 5
 # launcher uw.start
-597	Starting the update
+605	Starting the update
 # launcher uw.fetch
-598	Getting the new version
+606	Getting the new version
 # launcher uw.prep
-599	Getting the build ready
+607	Getting the build ready
 # launcher uw.relift
-600	Translating the game's code again (about 10 minutes)
+608	Translating the game's code again (about 10 minutes)
 # launcher uw.build
-601	Building the game
+609	Building the game
 # launcher uw.files
-602	{0:N0} of {1:N0} steps
+610	{0:N0} of {1:N0} steps
 # launcher uw.finish
-603	Finishing
+611	Finishing
 # launcher uw.addon
-604	Adding {0}
+612	Adding {0}
 # launcher uw.shaders
-605	Preparing shaders
+613	Preparing shaders
 # launcher uw.shcount
-606	{0:N0} of {1:N0}
+614	{0:N0} of {1:N0}
 # launcher prep.status
-607	Preparing shaders {0:N0} of {1:N0}
+615	Preparing shaders {0:N0} of {1:N0}
 # launcher prep.now
-608	PLAY NOW
+616	PLAY NOW
 # launcher uw.done
-609	Updated to {0}
+617	Updated to {0}
 # launcher uw.donegen
-610	Update finished
+618	Update finished
 # launcher uw.uptodate
-611	Already up to date
+619	Already up to date
 # launcher uw.opening
-612	Opening the launcher...
+620	Opening the launcher...
 # launcher uw.failed
-613	The update stopped
+621	The update stopped
 # launcher uw.f.game
-614	Close the game, then update again.
+622	Close the game, then update again.
 # launcher uw.f.net
-615	Couldn't connect. Check the internet connection and try again.
+623	Couldn't connect. Check the internet connection and try again.
 # launcher uw.f.other
-616	It stopped before the end. Run Update now again to carry on.
+624	It stopped before the end. Run Update now again to carry on.
 # launcher uw.log
-617	The full text is under Details.
+625	The full text is under Details.
 # launcher uw.details
-618	Details
+626	Details
 # launcher uw.hide
-619	Hide details
+627	Hide details
 # launcher uw.open
-620	Open the launcher
+628	Open the launcher
 # launcher uw.stop
-621	Stop the update?\n\nRun Update now again later to finish it.
+629	Stop the update?\n\nRun Update now again later to finish it.
 # launcher help.logs
-622	Open the logs folder
+630	Open the logs folder
 # launcher help.save
-623	Save logs for a report
+631	Save logs for a report
 # launcher help.saved
-624	Saved to your desktop: {0}. Attach them to your report.
+632	Saved to your desktop: {0}. Attach them to your report.
 # launcher help.nologs
-625	No logs yet: start the game once first.
+633	No logs yet: start the game once first.
 # launcher help.report
-626	Report a problem
+634	Report a problem
 # launcher help.shaders
-627	Clear the shader cache
+635	Clear the shader cache
 # launcher help.pkg
-628	Install a game update or DLC (.pkg)
+636	Install a game update or DLC (.pkg)
 # launcher pkg.title
-629	Installing game updates and DLC
+637	Installing game updates and DLC
 # launcher pkg.done
-630	Installed.
+638	Installed.
 # launcher pkg.next
-631	Installed. The game is now built for this update (about 20 minutes).
+639	Installed. The game is now built for this update (about 20 minutes).
 # launcher pkg.next.manual
-632	Installed. To play the update, run setup.bat in the install folder once (about an hour).
+640	Installed. To play the update, run setup.bat in the install folder once (about an hour).
 # launcher pkg.build.title
-633	Building the game for the update
+641	Building the game for the update
 # launcher pkg.build.done
-634	The game is built for the update. Press Play.
+642	The game is built for the update. Press Play.
 # launcher pkg.build.notdone
-635	Building for the update didn't finish. Run setup.bat in the install folder to carry on.
+643	Building for the update didn't finish. Run setup.bat in the install folder to carry on.
 # launcher pkg.dlc
-636	Installed. Each DLC also needs its licence key (README, DLC).
+644	Installed. Each DLC also needs its licence key (README, DLC).
 # launcher pkg.notdone
-637	The packages weren't all installed.
+645	The packages weren't all installed.
 # launcher pkg.nounpack
-638	This install is missing a part it needs to unpack packages. Press Update now on the Updates page, then try again.
+646	This install is missing a part it needs to unpack packages. Press Update now on the Updates page, then try again.
 # launcher pkg.notpkg
-639	Those files aren't PS3 game packages.
+647	Those files aren't PS3 game packages.
 # launcher pkg.some
-640	Some packages weren't installed. The log says which.
+648	Some packages weren't installed. The log says which.
 # launcher pkg.order
-641	Updates install only in order, and some before these are missing (Details says which). Pick every update from 1.05 on, or use Help > Game version and DLC, which downloads them for you.
+649	Updates install only in order, and some before these are missing (Details says which). Pick every update from 1.05 on, or use Help > Game version and DLC, which downloads them for you.
 # launcher help.version
-642	Game version and DLC
+650	Game version and DLC
 # launcher ver.title
-643	Changing the game version
+651	Changing the game version
 # launcher ver.heading
-644	Game version
+652	Game version
 # launcher ver.yours
-645	Your game: {0} ({1}), version {2}
+653	Your game: {0} ({1}), version {2}
 # launcher ver.unknown
-646	The game's version couldn't be read (is the game installed?).
+654	The game's version couldn't be read (is the game installed?).
 # launcher ver.yours.upd
-647	Your game: {0} ({1}), with a game update whose version can't be read
+655	Your game: {0} ({1}), with a game update whose version can't be read
 # launcher ver.to
-648	Change to
+656	Change to
 # launcher ver.disc
-649	{0} (the disc)
+657	{0} (the disc)
 # launcher ver.mm
-650	{0} (the one the Master Mod needs)
+658	{0} (the one the Master Mod needs)
 # launcher ver.newest
-651	{0} (the newest)
+659	{0} (the newest)
 # launcher ver.same
-652	This is the version installed now.
+660	This is the version installed now.
 # launcher ver.modon
-653	A game mod is installed: remove it first (Help > GT5 Master Mod > Remove it), then change the version.
+661	A game mod is installed: remove it first (Help > GT5 Master Mod > Remove it), then change the version.
 # launcher ver.to100
-654	The updates' data is removed and the game is built again for the disc's version (about 20 minutes).
+662	The updates' data is removed and the game is built again for the disc's version (about 20 minutes).
 # launcher ver.dl
-655	Downloads {0} MB of official updates from Sony and installs them, then builds the game for that version (about 20 minutes once they're downloaded).
+663	Downloads {0} MB of official updates from Sony and installs them, then builds the game for that version (about 20 minutes once they're downloaded).
 # launcher ver.dl0
-656	The updates it needs are already downloaded: installs them, then builds the game for that version (about 20 minutes).
+664	The updates it needs are already downloaded: installs them, then builds the game for that version (about 20 minutes).
 # launcher ver.back
-657	Going back installs the updates from 1.05 on again.
+665	Going back installs the updates from 1.05 on again.
 # launcher ver.note
-658	Updates come straight from Sony's servers, the same ones a PS3 gets, and each is checked against Sony's list before it's used. Your saves aren't touched.
+666	Updates come straight from Sony's servers, the same ones a PS3 gets, and each is checked against Sony's list before it's used. Your saves aren't touched.
 # launcher ver.dlc.head
-659	DLC
+667	DLC
 # launcher ver.dlc.text
-660	DLC is bought content, so it can't be downloaded here: install the packages you have. Each also needs its licence key (README, DLC).
+668	DLC is bought content, so it can't be downloaded here: install the packages you have. Each also needs its licence key (README, DLC).
 # launcher ver.dlc.btn
-661	Install DLC (.pkg)...
+669	Install DLC (.pkg)...
 # launcher ver.change
-662	Change
+670	Change
 # launcher ver.done
-663	The game is at the version you chose.
+671	The game is at the version you chose.
 # launcher ver.notdone
-664	The version wasn't changed; the game is as it was. The log says why.
+672	The version wasn't changed; the game is as it was. The log says why.
 # launcher ver.space
-665	There isn't enough free disk space for the updates (the log says how much is needed).
+673	There isn't enough free disk space for the updates (the log says how much is needed).
 # launcher ver.net
-666	Downloading from Sony didn't work. Try again later: what's downloaded is kept.
+674	Downloading from Sony didn't work. Try again later: what's downloaded is kept.
 # launcher help.mod
-667	Install a game mod (.zip)
+675	Install a game mod (.zip)
 # launcher help.modremove
-668	Remove the game mod
+676	Remove the game mod
 # launcher mod.title
-669	Installing the game mod
+677	Installing the game mod
 # launcher mod.rtitle
-670	Removing the game mod
+678	Removing the game mod
 # launcher mod.done
-671	Installed. The first start after this can take a while.
+679	Installed. The first start after this can take a while.
 # launcher mod.notdone
-672	The mod wasn't installed. Nothing was changed.
+680	The mod wasn't installed. Nothing was changed.
 # launcher mod.removed
-673	Removed. The game's own files are back.
+681	Removed. The game's own files are back.
 # launcher mod.notremoved
-674	The mod wasn't removed.
+682	The mod wasn't removed.
 # launcher mod.nofit
-675	This mod doesn't fit the game installed here. The Master Mod needs game update 2.11 exactly, and the zip made for your game's region.
+683	This mod doesn't fit the game installed here. The Master Mod needs game update 2.11 exactly, and the zip made for your game's region.
 # launcher mod.noupdate
-676	Install the game update the mod needs first (the button above).
+684	Install the game update the mod needs first (the button above).
 # launcher mod.notmod
-677	That zip isn't a mod this can install.
+685	That zip isn't a mod this can install.
 # launcher mod.ask.remove
-678	Remove the game mod?
+686	Remove the game mod?
 # launcher mod.ask.remove.text
-679	The game's own files come back. A save made with the mod may not load without it.
+687	The game's own files come back. A save made with the mod may not load without it.
 # launcher help.mm
-680	GT5 Master Mod
+688	GT5 Master Mod
 # launcher mm.about
-681	Nenkai's and ddm's mod for update 2.11: restored debug features and PS2 tracks, new dealerships, Arcade's Master difficulty, custom events and more. It comes straight from the mod's own site, gt5mm.gt-mod.site.
+689	Nenkai's and ddm's mod for update 2.11: restored debug features and PS2 tracks, new dealerships, Arcade's Master difficulty, custom events and more. It comes straight from the mod's own site, gt5mm.gt-mod.site.
 # launcher mm.installed
-682	Installed: Master Mod {0}
+690	Installed: Master Mod {0}
 # launcher mm.none
-683	Not installed
+691	Not installed
 # launcher mm.newest
-684	Newest on the mod's site: {0}
+692	Newest on the mod's site: {0}
 # launcher mm.offline
-685	The mod's site couldn't be reached just now.
+693	The mod's site couldn't be reached just now.
 # launcher mm.do.ver
-686	Takes the game to update 2.11 first (the version the mod needs; downloads {0} MB from Sony), then downloads the Master Mod for your release (about 400 MB) and installs it, then builds the game for 2.11 (about 20 minutes).
+694	Takes the game to update 2.11 first (the version the mod needs; downloads {0} MB from Sony), then downloads the Master Mod for your release (about 400 MB) and installs it, then builds the game for 2.11 (about 20 minutes).
 # launcher mm.do.ver0
-687	Takes the game to update 2.11 first (the version the mod needs; its updates are already downloaded), then downloads the Master Mod for your release (about 400 MB) and installs it, then builds the game for 2.11 (about 20 minutes).
+695	Takes the game to update 2.11 first (the version the mod needs; its updates are already downloaded), then downloads the Master Mod for your release (about 400 MB) and installs it, then builds the game for 2.11 (about 20 minutes).
 # launcher mm.do.new
-688	Downloads the Master Mod {0} made for your release (about 400 MB) and installs it. The first start afterwards takes longer.
+696	Downloads the Master Mod {0} made for your release (about 400 MB) and installs it. The first start afterwards takes longer.
 # launcher mm.do.upd
-689	Downloads the Master Mod {0} and puts it in place of the one installed. Your saves stay.
+697	Downloads the Master Mod {0} and puts it in place of the one installed. Your saves stay.
 # launcher mm.do.same
-690	You have the newest version.
+698	You have the newest version.
 # launcher mm.do.offline
-691	Try again later. A zip you downloaded yourself from the mod's site installs with From a zip.
+699	Try again later. A zip you downloaded yourself from the mod's site installs with From a zip.
 # launcher mm.save
-692	A save made with the mod may not load without it: keep a copy of your save from before (the GT5\\gamedata folder).
+700	A save made with the mod may not load without it: keep a copy of your save from before (the GT5\\gamedata folder).
 # launcher mm.btn.install
-693	Install it
+701	Install it
 # launcher mm.btn.update
-694	Update to {0}
+702	Update to {0}
 # launcher mm.btn.remove
-695	Remove it
+703	Remove it
 # launcher mm.btn.zip
-696	From a zip...
+704	From a zip...
 # launcher mm.title
-697	Installing the Master Mod
+705	Installing the Master Mod
 # launcher mm.notdone
-698	The Master Mod wasn't installed. The log says why.
+706	The Master Mod wasn't installed. The log says why.
 # launcher mm.net
-699	The mod's site couldn't be reached. Try again later: what's downloaded is kept.
+707	The mod's site couldn't be reached. Try again later: what's downloaded is kept.
 # launcher mm.not211
-700	The game isn't at update 2.11, which the Master Mod needs.
+708	The game isn't at update 2.11, which the Master Mod needs.
 # launcher vol.ask
-701	Join the game's data?
+709	Join the game's data?
 # launcher vol.text
-702	The game's data was copied in pieces, as happens with some USB drives. The game needs it in one piece: joining takes a few minutes and about 12 GB of free space.
+710	The game's data was copied in pieces, as happens with some USB drives. The game needs it in one piece: joining takes a few minutes and about 12 GB of free space.
 # launcher vol.title
-703	Joining the game's data
+711	Joining the game's data
 # launcher vol.done
-704	The game's data is in one piece.
+712	The game's data is in one piece.
 # launcher vol.failed
-705	The game's data wasn't joined, so the game can't start yet.
+713	The game's data wasn't joined, so the game can't start yet.
 # launcher ask.add
-706	Add it
+714	Add it
 # launcher ask.notnow
-707	Not now
+715	Not now
 # launcher ask.keep
-708	Keep it
+716	Keep it
 # launcher busy
-709	One thing at a time: wait until this one finishes.
+717	One thing at a time: wait until this one finishes.
 # launcher st.start
-710	Starting
+718	Starting
 # launcher st.download
-711	Downloading
+719	Downloading
 # launcher st.unpack
-712	Unpacking
+720	Unpacking
 # launcher st.prepare
-713	Getting ready
+721	Getting ready
 # launcher st.build
-714	Building
+722	Building
 # launcher st.install
-715	Installing
+723	Installing
 # launcher st.copy
-716	Copying
+724	Copying
 # launcher st.join
-717	Joining
+725	Joining
 # launcher st.remove
-718	Removing
+726	Removing
 # launcher st.working
-719	Working
+727	Working
 # launcher st.stopping
-720	Stopping
+728	Stopping
 # launcher st.done
-721	Done.
+729	Done.
 # launcher st.failed
-722	Didn't finish.
+730	Didn't finish.
 # launcher st.stopped
-723	Stopped.
+731	Stopped.
 # launcher st.again
-724	You can try again any time.
+732	You can try again any time.
 # launcher st.cancel
-725	Cancel
+733	Cancel
 # launcher st.log
-726	Open the log
+734	Open the log
 # launcher st.closeask
-727	This isn't finished yet. Stop it and close the launcher?
+735	This isn't finished yet. Stop it and close the launcher?
 # launcher st.stopclose
-728	Stop and close
+736	Stop and close
 # launcher st.keepgoing
-729	Keep going
+737	Keep going
 # launcher fail.net
-730	The download didn't finish. Check the internet connection and try again.
+738	The download didn't finish. Check the internet connection and try again.
 # launcher fail.game
-731	The game is running. Close it, then try again.
+739	The game is running. Close it, then try again.
 # launcher fail.update
-732	This needs the newest version first: update on the Updates page.
+740	This needs the newest version first: update on the Updates page.
 # launcher fail.notbuilt
-733	The game isn't built yet: finish the setup first.
+741	The game isn't built yet: finish the setup first.
 # launcher fail.tools
-734	The game's build tools weren't found. Running the installer again sets them up.
+742	The game's build tools weren't found. Running the installer again sets them up.
 # launcher fail.space
-735	There isn't enough free disk space. Free some, then try again.
+743	There isn't enough free disk space. Free some, then try again.
 # launcher fail.nonvidia
-736	DLSS needs an NVIDIA graphics card, and none was found in this PC.
+744	DLSS needs an NVIDIA graphics card, and none was found in this PC.
 # launcher fail.build
-737	The build stopped before the end. The log says why: attach it if you report this.
+745	The build stopped before the end. The log says why: attach it if you report this.
 # launcher fail.other
-738	It stopped before the end. The log says why.
+746	It stopped before the end. The log says why.
 # launcher fail.start
-739	It couldn't be started. The log says why.
+747	It couldn't be started. The log says why.
 # launcher shaders.ask
-740	Delete the shader cache ({0} files, {1:0} MB)?\n\nThe game makes them again as you play, with some stutter at first. Saves and settings stay.
+748	Delete the shader cache ({0} files, {1:0} MB)?\n\nThe game makes them again as you play, with some stutter at first. Saves and settings stay.
 # launcher shaders.empty
-741	The shader cache is already empty.
+749	The shader cache is already empty.
 # launcher shaders.done
-742	Shader cache cleared. The game compiles its shaders again as you play.
+750	Shader cache cleared. The game compiles its shaders again as you play.
 # launcher shaders.partly
-743	Some files couldn't be deleted: close the game and try again.
+751	Some files couldn't be deleted: close the game and try again.
 # launcher shaders.running
-744	The game is running: close it first.
+752	The game is running: close it first.
 # launcher help.readme
-745	Read the FAQ
+753	Read the FAQ
 # launcher help.changes
-746	Changelog
+754	Changelog
 # launcher help.discord
-747	Discord
+755	Discord
 # launcher help.about
-748	An unofficial PC port of Gran Turismo 5 made by static recompilation. It needs your own copy of the game; nothing from the game is distributed.
+756	An unofficial PC port of Gran Turismo 5 made by static recompilation. It needs your own copy of the game; nothing from the game is distributed.
 # menu gt5_menu_ui.cpp
-749	Free camera
+757	Free camera
 # menu gt5_menu_ui.cpp
-750	Race or replay: WASD and mouse, or the sticks.
+758	Race or replay: WASD and mouse, or the sticks.
 # menu gt5_menu_ui.cpp
-751	Free camera key
+759	Free camera key
 # menu gt5_menu_ui.cpp
-752	Hide the HUD
+760	Hide the HUD
 # menu gt5_menu_ui.cpp
-753	For videos and screenshots: nothing is drawn over the 3D picture, the game's own menus in a race included. The F7 key switches it too. Shown again at the next start.
+761	For videos and screenshots: nothing is drawn over the 3D picture, the game's own menus in a race included. The F7 key switches it too. Shown again at the next start.
 # menu gt5_menu_ui.cpp
-754	For dashboards, rev lights and bass shakers: revs, speed, gear, pedals and lap times go out over UDP while you drive. To this PC unless GT5_TELEMETRY_ADDR in settings.bat names another address.
+762	For dashboards, rev lights and bass shakers: revs, speed, gear, pedals and lap times go out over UDP while you drive. To this PC unless GT5_TELEMETRY_ADDR in settings.bat names another address.
 # menu gt5_menu_ui.cpp
-755	Changes the colours of the whole picture, the game's own menus included. The four rows below work on top of it. Not with frame generation.
+763	Changes the colours of the whole picture, the game's own menus included. The four rows below work on top of it. Not with frame generation.
 # menu gt5_menu_ui.cpp
-756	100 is the game's own. Lower is paler, 0 is black and white.
+764	100 is the game's own. Lower is paler, 0 is black and white.
 # menu gt5_menu_ui.cpp
-757	100 is the game's own.
+765	100 is the game's own.
 # menu gt5_menu_ui.cpp
-758	0 is the game's own.
+766	0 is the game's own.
 # menu gt5_menu_ui.cpp
-759	0 is the game's own. Higher is warmer (more red), lower is cooler (more blue).
+767	0 is the game's own. Higher is warmer (more red), lower is cooler (more blue).
 # menu gt5_menu_ui.cpp
-760	10° narrower
+768	10° narrower
 # menu gt5_menu_ui.cpp
-761	5° narrower
+769	5° narrower
 # menu gt5_menu_ui.cpp
-762	5° wider
+770	5° wider
 # menu gt5_menu_ui.cpp
-763	10° wider
+771	10° wider
 # menu gt5_menu_ui.cpp
-764	15° wider
+772	15° wider
 # menu gt5_menu_ui.cpp
-765	20° wider
+773	20° wider
 # menu gt5_menu_ui.cpp
-766	25° wider
+774	25° wider
 # menu gt5_menu_ui.cpp
-767	30° wider
+775	30° wider
 # menu gt5_menu_ui.cpp
-768	40° wider
+776	40° wider
 # menu gt5_menu_ui.cpp
-769	Outside views: field of view
+777	Outside views: field of view
 # menu gt5_menu_ui.cpp
-770	Bumper, roof and chase views. The cockpit view has its own row.
+778	Bumper, roof and chase views. The cockpit view has its own row.
 # menu gt5_menu_ui.cpp
-771	200 % (more detail)
+779	200 % (more detail)
 # menu gt5_menu_ui.cpp
-772	50 % (faster)
+780	50 % (faster)
 # menu gt5_menu_ui.cpp
-773	Car detail
+781	Car detail
 # menu gt5_menu_ui.cpp
-774	How far away cars switch to simpler models. Lower: simpler cars sooner, less work for the processor.
+782	How far away cars switch to simpler models. Lower: simpler cars sooner, less work for the processor.
 # menu gt5_menu_ui.cpp
-775	Cockpit view: head movement
+783	Cockpit view: head movement
 # menu gt5_menu_ui.cpp
-776	Cockpit view: keep the horizon level
+784	Cockpit view: keep the horizon level
 # menu gt5_menu_ui.cpp
-777	The view turns with the car but never tilts sideways.
+785	The view turns with the car but never tilts sideways.
 # menu gt5_menu_ui.cpp
-778	Cockpit view: look into turns
+786	Cockpit view: look into turns
 # menu gt5_menu_ui.cpp
-779	The view turns toward the steering, this far at full lock.
+787	The view turns toward the steering, this far at full lock.
 # menu gt5_menu_ui.cpp
-780	Cockpit view: head tracking
+788	Cockpit view: head tracking
 # menu gt5_menu_ui.cpp
-781	Your own head turns the driver's. Needs OpenTrack or a phone app sending "UDP over network" to this PC, port 4242.
+789	Your own head turns the driver's. Needs OpenTrack or a phone app sending "UDP over network" to this PC, port 4242.
 # menu gt5_menu_ui.cpp
-782	Performance
+790	Performance
 # menu gt5_menu_ui.cpp
-783	About
+791	About
 # menu gt5_menu_ui.cpp
-784	Up and Down pick a page; Right, Enter or Cross goes into it.
+792	Up and Down pick a page; Right, Enter or Cross goes into it.
 # menu gt5_menu_ui.cpp
-785	Enter or Cross on a row, then press the key you want (Esc cancels). Insert or Square adds a second key; Delete or Triangle clears the row.
+793	Enter or Cross on a row, then press the key you want (Esc cancels). Insert or Square adds a second key; Delete or Triangle clears the row.
 # menu gt5_menu_ui.cpp
-786	Enter or Cross on a row, then press the wheel's button or push the pedal down (Esc cancels). Insert or Square: none (a pedal: reversed). Delete or Triangle: as the wheel has it.
+794	Enter or Cross on a row, then press the wheel's button or push the pedal down (Esc cancels). Insert or Square: none (a pedal: reversed). Delete or Triangle: as the wheel has it.
 # menu gt5_menu_ui.cpp
-787	Opens the page in your web browser.
+795	Opens the page in your web browser.
 # menu gt5_menu_ui.cpp
-788	The game's log files. Add them when you report a problem.
+796	The game's log files. Add them when you report a problem.
 # menu gt5_menu_ui.cpp
-789	Not in this version yet.
+797	Not in this version yet.
 # menu gt5_menu_ui.cpp
-790	A change applies after the game restarts.
+798	A change applies after the game restarts.
 # menu gt5_menu_ui.cpp
-791	pick DLAA or a DLSS mode above first
+799	pick DLAA or a DLSS mode above first
 # menu gt5_menu_ui.cpp
-792	only for "DLSS: custom scale" above
+800	only for "DLSS: custom scale" above
 # menu gt5_menu_ui.cpp
-793	turn frame generation on first
+801	turn frame generation on first
 # menu gt5_menu_ui.cpp
-794	2x with this generator
+802	2x with this generator
 # menu gt5_menu_ui.cpp
-795	only in window mode
+803	only in window mode
 # menu gt5_menu_ui.cpp
-796	turn "Steer with the mouse" on first
+804	turn "Steer with the mouse" on first
 # menu gt5_menu_ui.cpp
-797	the steering wheel is switched off above
+805	the steering wheel is switched off above
 # menu gt5_menu_ui.cpp
-798	not used while the mouse steers
+806	not used while the mouse steers
 # menu gt5_menu_ui.cpp
-799	add NVIDIA DLSS or AMD FSR in the launcher first
+807	add NVIDIA DLSS or AMD FSR in the launcher first
 # menu gt5_menu_ui.cpp
-800	not in this version yet
+808	not in this version yet
 # menu gt5_menu_ui.cpp
-801	restart the game to apply
+809	restart the game to apply
 # menu gt5_menu_ui.cpp
-802	applies after a restart
+810	applies after a restart
 # menu gt5_menu_ui.cpp
-803	(not set)
+811	(not set)
 # menu gt5_menu_ui.cpp
-804	Change...
+812	Change...
 # menu gt5_menu_ui.cpp
-805	Game %.0f fps
+813	Game %.0f fps
 # menu gt5_menu_ui.cpp
-806	Shown %.0f
+814	Shown %.0f
 # menu gt5_menu_ui.cpp
-807	Drawn %.0f
+815	Drawn %.0f
 # menu gt5_menu_ui.cpp
-808	Made %.0f
+816	Made %.0f
 # menu gt5_menu_ui.cpp
-809	CPU %.1f cores busy
+817	CPU %.1f cores busy
 # menu gt5_menu_ui.cpp
-810	GPU %.1f ms a frame
+818	GPU %.1f ms a frame
 # menu gt5_menu_ui.cpp
-811	Frame %d x %d
+819	Frame %d x %d
 # menu gt5_menu_ui.cpp
-812	Screen %d Hz
+820	Screen %d Hz
 # menu gt5_menu_ui.cpp
-813	%d draws
+821	%d draws
 # menu gt5_menu_ui.cpp
-814	No numbers from the game yet.
+822	No numbers from the game yet.
 # menu gt5_menu_ui.cpp
-815	game frames a second
+823	game frames a second
 # menu gt5_menu_ui.cpp
-816	, 
+824	, 
 # menu gt5_menu_ui.cpp
-817	Restart the game to apply:
+825	Restart the game to apply:
 # menu gt5_menu_ui.cpp
-818	Graphics card
+826	Graphics card
 # menu gt5_menu_ui.cpp
-819	Version history
+827	Version history
 # menu gt5_menu_ui.cpp
-820	Quit the game
+828	Quit the game
 # menu gt5_menu_ui.cpp
-821	Discord: mormonftp
+829	Discord: mormonftp
 # menu gt5_menu_ui.cpp
-822	The menu is drawn with
+830	The menu is drawn with
 # menu gt5_menu_ui.cpp
-823	The rows are GT5's own pad buttons: change a button's job in the game's options and its key follows. Left View, Right View and Flash Lights have no button at first: give them one in the game, then a key here.
+831	The rows are GT5's own pad buttons: change a button's job in the game's options and its key follows. Left View, Right View and Flash Lights have no button at first: give them one in the game, then a key here.
 # menu gt5_menu_ui.cpp
-824	Pedals from
+832	Pedals from
 # menu gt5_menu_ui.cpp
-825	Buttons from
+833	Buttons from
 # menu gt5_menu_ui.cpp
-826	Only for pedals or wheel buttons that plug in with their own USB cable. Enter or Cross: the next device found. Delete or Triangle: the wheel's own. Then set the pedals and buttons below.
+834	Only for pedals or wheel buttons that plug in with their own USB cable. Enter or Cross: the next device found. Delete or Triangle: the wheel's own. Then set the pedals and buttons below.
 # menu gt5_menu_ui.cpp
-827	The wheel
+835	The wheel
 # menu gt5_menu_ui.cpp
-828	%s (not connected)
+836	%s (not connected)
 # menu gt5_menu_ui.cpp
-829	Wheel buttons and pedals
+837	Wheel buttons and pedals
 # menu gt5_menu_ui.cpp
-830	Reading:
+838	Reading:
 # menu gt5_menu_ui.cpp
-831	a steering wheel
+839	a steering wheel
 # menu gt5_menu_ui.cpp
-832	No steering wheel found, so a button can't be picked by pressing it. Plug the wheel in before starting the game.
+840	No steering wheel found, so a button can't be picked by pressing it. Plug the wheel in before starting the game.
 # menu gt5_menu_ui.cpp
-833	Pedals:
+841	Pedals:
 # menu gt5_menu_ui.cpp
-834	 (not connected)
+842	 (not connected)
 # menu gt5_menu_ui.cpp
-835	Buttons:
+843	Buttons:
 # menu gt5_menu_ui.cpp
-836	Changes here apply after a restart.
+844	Changes here apply after a restart.
 # menu gt5_menu_ui.cpp
-837	Press a button on the wheel...
+845	Press a button on the wheel...
 # menu gt5_menu_ui.cpp
-838	As the wheel has it
+846	As the wheel has it
 # menu gt5_menu_ui.cpp
-839	Axis
+847	Axis
 # menu gt5_menu_ui.cpp
-840	, reversed
+848	, reversed
 # menu gt5_menu_ui.cpp
-841	Button %d
+849	Button %d
 # menu gt5_menu_ui.cpp
-842	Pedals
+850	Pedals
 # menu gt5_menu_ui.cpp
-843	Push the pedal down...
+851	Push the pedal down...
 # menu gt5_menu_ui.cpp
-844	Buttons
+852	Buttons
 # menu gt5_menu_ui.cpp
-845	%s  close
+853	%s  close
 # menu gt5_menu_ui.cpp
-846	Up / Down  move
+854	Up / Down  move
 # menu gt5_menu_ui.cpp
-847	Left / Right  change
+855	Left / Right  change
 # menu gt5_menu_ui.cpp
-848	Enter or Cross  choose
+856	Enter or Cross  choose
 # menu gt5_menu_ui.cpp
-849	Esc or Circle  back
+857	Esc or Circle  back
 # menu gt5_menu_ui.cpp
-850	L1 / R1 or Page Up / Down  page
+858	L1 / R1 or Page Up / Down  page
 # menu gt5_menu_ui.cpp
-851	Yes
+859	Yes
 # menu gt5_menu_ui.cpp
-852	No
+860	No
 # menu gt5_menu_ui.cpp
-853	Quit the game?
+861	Quit the game?
 # menu gt5_menu_ui.cpp
-854	Xbox button
+862	Xbox button
 # menu gt5_menu_ui.cpp
-855	%s / %s: settings
+863	%s / %s: settings
 # menu gt5_menu_ui.cpp
-856	%s: settings
+864	%s: settings
 # menu gt5_menu_ui.cpp
-857	Settings couldn't be saved
+865	Settings couldn't be saved
 # menu gt5_menu_ui.cpp
-858	Settings
+866	Settings
 # menu gt5_menu.cpp
-859	Trophy earned
+867	Trophy earned
 # menu gt5_menu.cpp
-860	HUD hidden: its key brings it back
+868	HUD hidden: its key brings it back
 # menu gt5_menu.cpp
-861	HUD hidden: the menu's Game page brings it back
+869	HUD hidden: the menu's Game page brings it back
 # menu gt5_menu.cpp
-862	Wheel not found
+870	Wheel not found
 # menu gt5_menu.cpp
-863	Wheel not responding
+871	Wheel not responding
 # menu gt5_menu.cpp
-864	Turn the wheel a little
+872	Turn the wheel a little
 # menu gt5_menu.cpp
-865	Pedals not found
+873	Pedals not found
 # menu gt5_menu.cpp
-866	Wheel buttons not found
+874	Wheel buttons not found
 # menu gt5_menu.cpp
-867	Free camera: in a race or a replay
+875	Free camera: in a race or a replay
 # menu gt5_binds.c
-868	(nothing by default: Left View?)
+876	(nothing by default: Left View?)
 # menu gt5_binds.c
-869	(nothing by default: Right View?)
+877	(nothing by default: Right View?)
 # menu gt5_binds.c
-870	R1 (right paddle: shift up)
+878	R1 (right paddle: shift up)
 # menu gt5_binds.c
-871	L1 (left paddle: shift down)
+879	L1 (left paddle: shift down)
 # menu gt5_binds.c
-872	Shifter: 1st gear
+880	Shifter: 1st gear
 # menu gt5_binds.c
-873	Shifter: 2nd gear
+881	Shifter: 2nd gear
 # menu gt5_binds.c
-874	Shifter: 3rd gear
+882	Shifter: 3rd gear
 # menu gt5_binds.c
-875	Shifter: 4th gear
+883	Shifter: 4th gear
 # menu gt5_binds.c
-876	Shifter: 5th gear
+884	Shifter: 5th gear
 # menu gt5_binds.c
-877	Shifter: 6th gear
+885	Shifter: 6th gear
 # menu gt5_binds.c
-878	Shifter: reverse
+886	Shifter: reverse
 # menu gt5_binds.c
-879	+ button
+887	+ button
 # menu gt5_binds.c
-880	- button
+888	- button
 # menu gt5_binds.c
-881	Dial, clockwise
+889	Dial, clockwise
 # menu gt5_binds.c
-882	Dial, anticlockwise
+890	Dial, anticlockwise
 # menu gt5_binds.c
-883	Throttle on a button
+891	Throttle on a button
 # menu gt5_binds.c
-884	Brake on a button
+892	Brake on a button
 # menu gt5_binds.c
-885	Clutch on a button
+893	Clutch on a button
 # menu gt5_binds.c
-886	Throttle
+894	Throttle
 # menu gt5_binds.c
-887	Clutch
+895	Clutch
 # menu gt5_settings_table.h
-888	1080p (sharper)
+896	1080p (sharper)
 # menu gt5_settings_table.h
-889	720p (faster on slow graphics)
+897	720p (faster on slow graphics)
 # menu gt5_settings_table.h
-890	K (best picture)
+898	K (best picture)
 # menu gt5_settings_table.h
-891	M (faster)
+899	M (faster)
 # menu gt5_settings_table.h
-892	J (less ghosting, more flicker)
+900	J (less ghosting, more flicker)
 # menu gt5_settings_table.h
-893	L (for Ultra Performance)
+901	L (for Ultra Performance)
 # menu gt5_settings_table.h
-894	1 frame in 2
+902	1 frame in 2
 # menu gt5_settings_table.h
-895	1 frame in 3 (laptops)
+903	1 frame in 3 (laptops)
 # menu gt5_settings_table.h
-896	1 frame in 4 (weakest PCs)
+904	1 frame in 4 (weakest PCs)
 # menu gt5_settings_table.h
-897	Sleep (recommended)
+905	Sleep (recommended)
 # menu gt5_settings_table.h
-898	Spin (busy-wait)
+906	Spin (busy-wait)
 # menu gt5_settings_table.h
-899	Automatic (CPUs with 12 threads or fewer)
+907	Automatic (CPUs with 12 threads or fewer)
 # menu gt5_settings_table.h
-900	Always
+908	Always
 # menu gt5_settings_table.h
-901	Never
+909	Never
 # menu gt5_settings_table.h
-902	Select + Start, held
+910	Select + Start, held
 # menu gt5_settings_table.h
-903	L3 + R3 (both sticks pressed)
+911	L3 + R3 (both sticks pressed)
 # menu gt5_settings_table.h
-904	None (keyboard only)
+912	None (keyboard only)
 # menu gt5_settings_table.h
-905	30 cm back
+913	30 cm back
 # menu gt5_settings_table.h
-906	20 cm back
+914	20 cm back
 # menu gt5_settings_table.h
-907	10 cm back
+915	10 cm back
 # menu gt5_settings_table.h
-908	5 cm back
+916	5 cm back
 # menu gt5_settings_table.h
-909	5 cm forward
+917	5 cm forward
 # menu gt5_settings_table.h
-910	10 cm forward
+918	10 cm forward
 # menu gt5_settings_table.h
-911	20 cm forward
+919	20 cm forward
 # menu gt5_settings_table.h
-912	30 cm forward
+920	30 cm forward
 # menu gt5_settings_table.h
-913	10 cm lower
+921	10 cm lower
 # menu gt5_settings_table.h
-914	5 cm lower
+922	5 cm lower
 # menu gt5_settings_table.h
-915	5 cm higher
+923	5 cm higher
 # menu gt5_settings_table.h
-916	10 cm higher
+924	10 cm higher
 # menu gt5_settings_table.h
-917	ja
+925	ja
 # menu gt5_settings_table.h
-918	zh-t
+926	zh-t
 # menu gt5_settings_table.h
-919	zh-s
+927	zh-s
 # menu gt5_settings_table.h
-920	Same as the launcher
+928	Same as the launcher
 # menu gt5_settings_table.h
-921	zh
+929	zh
 # menu gt5_settings_table.h
-922	Small
+930	Small
 # menu gt5_settings_table.h
-923	Large
+931	Large
 # menu gt5_settings_table.h
-924	Very large (TV)
+932	Very large (TV)
 # menu gt5_settings_table.h
-925	PS3 video mode
+933	PS3 video mode
 # menu gt5_settings_table.h
-926	DLSS model
+934	DLSS model
 # menu gt5_settings_table.h
-927	DLSS custom scale
+935	DLSS custom scale
 # menu gt5_settings_table.h
-928	Extra frames for a smoother picture.
+936	Extra frames for a smoother picture.
 # menu gt5_settings_table.h
-929	Auto picks the best one available.
+937	Auto picks the best one available.
 # menu gt5_settings_table.h
-930	3x and 4x: built-in generator only.
+938	3x and 4x: built-in generator only.
 # menu gt5_settings_table.h
-931	F11 switches full screen.
+939	F11 switches full screen.
 # menu gt5_settings_table.h
-932	Save textures (for texture packs)
+940	Save textures (for texture packs)
 # menu gt5_settings_table.h
-933	For making texture packs.
+941	For making texture packs.
 # menu gt5_settings_table.h
-934	Show the frame rate on screen
+942	Show the frame rate on screen
 # menu gt5_settings_table.h
-935	Watch mode by itself
+943	Watch mode by itself
 # menu gt5_settings_table.h
-936	For slow PCs: draws fewer frames when it can't keep up.
+944	For slow PCs: draws fewer frames when it can't keep up.
 # menu gt5_settings_table.h
-937	Watch mode draws
+945	Watch mode draws
 # menu gt5_settings_table.h
-938	Extra SPU threads
+946	Extra SPU threads
 # menu gt5_settings_table.h
-939	More can help on CPUs with many cores.
+947	More can help on CPUs with many cores.
 # menu gt5_settings_table.h
-940	Threads waiting for work
+948	Threads waiting for work
 # menu gt5_settings_table.h
-941	Short naps in wait loops
+949	Short naps in wait loops
 # menu gt5_settings_table.h
-942	Set it to what your wheel is set to.
+950	Set it to what your wheel is set to.
 # menu gt5_settings_table.h
-943	Invert force feedback
+951	Invert force feedback
 # menu gt5_settings_table.h
-944	Wheel pedals
+952	Wheel pedals
 # menu gt5_settings_table.h
-945	Throttle from
+953	Throttle from
 # menu gt5_settings_table.h
-946	Brake from
+954	Brake from
 # menu gt5_settings_table.h
-947	Clutch from
+955	Clutch from
 # menu gt5_settings_table.h
-948	Menu key
+956	Menu key
 # menu gt5_settings_table.h
-949	Menu buttons on a controller
+957	Menu buttons on a controller
 # menu gt5_settings_table.h
-950	Cockpit view: field of view
+958	Cockpit view: field of view
 # menu gt5_settings_table.h
-951	Cockpit view: seat forward / back
+959	Cockpit view: seat forward / back
 # menu gt5_settings_table.h
-952	Cockpit view: seat height
+960	Cockpit view: seat height
 # menu gt5_settings_table.h
-953	Menu language
+961	Menu language
 # menu gt5_settings_table.h
-954	Menu size
+962	Menu size

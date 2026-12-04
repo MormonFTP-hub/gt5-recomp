@@ -56,6 +56,8 @@ struct gt5_func_entry {
     void (*func)(ppu_context*);
     const char* name;
 };
+extern "C" int gt5_modevents_apply(const char* key, unsigned char* buf, uint64_t size);   // gt5_modevents.cpp
+extern "C" int gt5_modevents_count(void);
 extern "C" const gt5_func_entry function_table[];
 extern "C" const uint64_t function_table_count;
 
@@ -279,6 +281,29 @@ void say_once(const std::string& key, const char* fmt, const char* a, unsigned l
     fprintf(stderr, fmt, a, n, b);
 }
 
+// GT5_MODS_DUMP=1: what the game got for this path, once per start.
+void dump(const std::string& key, uint64_t path_ea, uint32_t buf, uint64_t size)
+{
+    {
+        std::lock_guard<std::mutex> lk(g_said_mu);
+        if (!g_dumped.insert(key).second) return;
+    }
+    const unsigned char* p = vm_base + buf;
+    if (size >= 4 && p[0] == 0xC5 && p[1] == 0xEE && p[2] == 0xF7 && p[3] == 0xFF) {
+        fprintf(stderr, "[modfiles] dump: %s is read packed by the game (not written)\n", key.c_str());
+        return;
+    }
+    std::error_code ec;
+    const std::string shown = guest_path(path_ea, false);   // as the game spells it (a mod's files match in any case)
+    const std::filesystem::path out = std::filesystem::path("mods_dump") / std::filesystem::path(shown);
+    std::filesystem::create_directories(out.parent_path(), ec);
+    FILE* fp = fopen(out.string().c_str(), "wb");
+    if (!fp) return;
+    fwrite(p, 1, (size_t)size, fp);
+    fclose(fp);
+    fprintf(stderr, "[modfiles] dump: %s (%llu bytes)\n", shown.c_str(), (unsigned long long)size);
+}
+
 }  // namespace
 
 // How many mod files replace the game's own (gt5_carstats.cpp: the "-mod" name in LAN play).
@@ -296,8 +321,8 @@ extern "C" int gt5_pre_modfile_load(ppu_context* ctx)
         std::call_once(g_once, collect);
         const char* which = "another release";
         for (const Release& r : kReleases) if ((uint32_t)ctx->gpr[2] == r.toc) which = r.name;
-        if (!g_files.empty() || g_dump) fprintf(stderr, "[modfiles] the game's file loads pass here (%s)", which);
-        if (!g_files.empty() || g_dump) fputc(10, stderr);
+        if (!g_files.empty() || g_dump || gt5_modevents_count() > 0)
+            fprintf(stderr, "[modfiles] the game's file loads pass here (%s)\n", which);
     });
     std::string key;
     const File* f = find(ctx->gpr[4], &key);
@@ -358,12 +383,15 @@ extern "C" int gt5_pre_modfile_load(ppu_context* ctx)
     return 1;   // r3 is still the result, as the game's load returns it
 }
 
-// After the game's load ran (a path no mod has): GT5_MODS_DUMP=1 keeps a copy of what the game got.
+// After the game's load ran (a path no mod has): GT5_MODS_DUMP=1 keeps a copy of what the game got, and a mod's
+// "events" part changes the numbers of an event file where it lies (gt5_modevents.cpp).
 extern "C" void gt5_hook_modfile_load(ppu_context* ctx, uint64_t r3, uint64_t r4, uint64_t r5, uint64_t)
 {
     (void)ctx;
     std::call_once(g_once, collect);
-    if (!g_dump || r5 != 0) return;
+    static int events = -1;
+    if (events < 0) events = gt5_modevents_count() > 0;
+    if ((!g_dump && !events) || r5 != 0) return;
     const uint32_t result = (uint32_t)r3;
     if (result < kLo || result >= kHi) return;
     const uint32_t buf = rd32(result + 0x20);
@@ -371,24 +399,8 @@ extern "C" void gt5_hook_modfile_load(ppu_context* ctx, uint64_t r3, uint64_t r4
     if (rd32(result) != 0 || buf < kLo || buf >= kHi || size == 0 || size > kMaxFile || buf + size > kHi) return;
     const std::string key = guest_path(r4);
     if (key.empty()) return;
-    {
-        std::lock_guard<std::mutex> lk(g_said_mu);
-        if (!g_dumped.insert(key).second) return;
-    }
-    const unsigned char* p = vm_base + buf;
-    if (size >= 4 && p[0] == 0xC5 && p[1] == 0xEE && p[2] == 0xF7 && p[3] == 0xFF) {
-        fprintf(stderr, "[modfiles] dump: %s is read packed by the game (not written)\n", key.c_str());
-        return;
-    }
-    std::error_code ec;
-    const std::string shown = guest_path(r4, false);   // as the game spells it (a mod's files match in any case)
-    const std::filesystem::path out = std::filesystem::path("mods_dump") / std::filesystem::path(shown);
-    std::filesystem::create_directories(out.parent_path(), ec);
-    FILE* fp = fopen(out.string().c_str(), "wb");
-    if (!fp) return;
-    fwrite(p, 1, (size_t)size, fp);
-    fclose(fp);
-    fprintf(stderr, "[modfiles] dump: %s (%llu bytes)\n", shown.c_str(), (unsigned long long)size);
+    if (g_dump) dump(key, r4, buf, size);              // the game's own bytes, before a mod's numbers go in
+    if (events) gt5_modevents_apply(key.c_str(), vm_base + buf, size);
 }
 
 // After the game's stat: a mod's file is there, with its own size and not packed.

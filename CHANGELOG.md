@@ -9,6 +9,15 @@ release on the tested rig in [STATUS.md](STATUS.md) unless a day says otherwise.
 
 ## 4 Dec 2026
 
+🏷️ Released as **v0.1.177**
+
+🏆 **Event changes: prize money, experience and race length**
+- Launcher > **Mods** > **Events...**: three boxes for every event of the career at once (A-Spec, B-Spec and the special events): **Prize money**, **Experience** and **Laps**. `x2` doubles, a number sets, `+1` adds, an empty box keeps the game's own. It is saved as a mod (**Event changes** on the Mods page), so a tick turns it off and every event is as it always was.
+- By hand, a mod's new `"events"` part does the same and more: `"*": {"prize": "x2"}` for every event, or one event file such as `"aspec_race/r101": {"prize": 50000}`, and any other number an event file holds (opponent skill, penalty level and so on). Such a mod is only a `mod.json`, so **Share...** and **Install a mod (.zip)...** carry it whole. [MODDING.md](MODDING.md#3-game-code-mods-gt5mods) (section 3, **Events**) has the rules.
+- The game's files don't change and nothing is built: the numbers are changed as the game loads an event's file, from the next start. `GT5_EVENTS_LOG=1` writes a line for each event file changed.
+- Europe 1.00 and 2.11 for now, as with the `files` folder it builds on.
+- Checked here: the real code on its own against all 220 event files of the 1.00 game with several sets of changes: 11,678 numbers came out as asked, nothing else in a file changed, and each file was still valid XML of the same size. The launcher window was drawn and saved off screen, and the game started with the mod on. Not tried: an event in the game (the event files are loaded when you open one, which was not done here), and 2.11.
+
 🏷️ Released as **v0.1.176**
 
 📁 **Mods can bring their own copy of a file of the game**

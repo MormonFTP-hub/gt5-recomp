@@ -36,7 +36,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 NAME = re.compile(r"[a-z0-9][a-z0-9-]{0,47}")
 # half-rate and unlock-fps come with the port; car-stats is the one the launcher's Car stats window writes.
-RESERVED = {"half-rate", "unlock-fps", "car-stats"}
+RESERVED = {"half-rate", "unlock-fps", "car-stats", "event-changes"}
 TEXT_EXT, PICTURES = {".txt", ".md"}, {"preview.png", "preview.jpg", "preview.jpeg"}
 MAX_JSON, MAX_TEXT, MAX_PICTURE, MAX_EXTRA = 8 << 20, 1 << 20, 4 << 20, 12
 LO, HI = 0x00010000, 0x10000000     # where the EBOOT and its data are (src/gt5_moddata.cpp)
@@ -204,6 +204,15 @@ def check_cars(m):
     return "ok", ""
 
 
+def check_events(m):
+    if "events" not in m:
+        return "none", ""
+    ev = m["events"]
+    if not isinstance(ev, dict) or any(not isinstance(v, dict) for v in ev.values()):
+        return "error", "\"events\" holds an event file (or \"*\") with its values, such as {\"*\": {\"prize\": \"x2\"}}"
+    return "ok", ""
+
+
 def built_in(gt5, name, patches):
     """Was the game's code last lifted with these patches of this mod (analysis/insn_patches.json)? A copy of the
     game that was built somewhere else has no such list: then, does its gt5.exe know the mod's switch at all."""
@@ -238,20 +247,21 @@ def describe(name, m, eb, gt5, files=False):
     cs, cd, cp = check_code(name, m, eb)
     ds, dd, dr = check_data(m, eb)
     ks, kd = check_cars(m)
+    es, ed = check_events(m)
     r = {"name": name, "title": s("title"), "author": s("author"), "version": s("version"), "url": s("url"),
          "description": s("description"), "source": s("source"), "default": m.get("default") is True,
          "switch": "GT5_MOD_" + name.replace("-", "_").upper(),
-         "code": cs != "none", "data": ds != "none", "cars": ks != "none", "files": bool(files),
+         "code": cs != "none", "data": ds != "none", "cars": ks != "none", "events": es != "none", "files": bool(files),
          "mistake": "", "why": "", "built": None, "clashes": [], "_code": cp, "_data": dr}
-    for state, detail in ((cs, cd), (ds, dd), (ks, kd)):
+    for state, detail in ((cs, cd), (ds, dd), (ks, kd), (es, ed)):
         if state == "error":
             r["mistake"] = detail
             break
-    if not (r["code"] or r["data"] or r["cars"] or r["files"]):
-        r["fits"], r["why"] = False, "it changes nothing: it has no \"patches\", \"data\" or \"cars\" part and no files folder"
+    if not (r["code"] or r["data"] or r["cars"] or r["events"] or r["files"]):
+        r["fits"], r["why"] = False, "it changes nothing: it has no \"patches\", \"data\", \"cars\" or \"events\" part and no files folder"
     elif r["mistake"]:
         r["fits"] = False
-    elif "ok" in (cs, ds, ks) or r["files"]:
+    elif "ok" in (cs, ds, ks, es) or r["files"]:
         r["fits"] = True
     elif "unknown" in (cs, ds):
         r["fits"] = None
@@ -290,7 +300,7 @@ def status(gt5):
         except (OSError, ValueError) as e:
             mods.append({"name": folder, "folder": folder, "title": "", "author": "", "version": "", "url": "",
                          "description": "", "source": "", "default": False, "switch": "", "code": False, "data": False,
-                         "cars": False, "files": False, "fits": False, "why": "", "built": None, "clashes": [], "_code": [], "_data": [],
+                         "cars": False, "events": False, "files": False, "fits": False, "why": "", "built": None, "clashes": [], "_code": [], "_data": [],
                          "mistake": f"mod.json can't be read ({e})"})
             continue
         r = describe(str(m.get("name") or folder), m, eb, gt5, has_files(mj.parent))
@@ -389,8 +399,8 @@ def check_package(src, gt5, rename=None):
         raise Refused("files", "This mod comes with a files folder, which a zip doesn't carry: "
                                "copy the mod's folder into GT5\\mods by hand")
     r = describe(name, m, load_eboot(gt5), gt5)
-    if not (r["code"] or r["data"] or r["cars"]):
-        raise Refused("empty", "This mod changes nothing: its mod.json has no \"patches\", \"data\" or \"cars\" part")
+    if not (r["code"] or r["data"] or r["cars"] or r["events"]):
+        raise Refused("empty", "This mod changes nothing: its mod.json has no \"patches\", \"data\", \"cars\" or \"events\" part")
     if r["mistake"]:
         raise Refused("mistake", r["mistake"])
     return name, r, raw, extras, left
@@ -457,7 +467,7 @@ def export(folder, out, gt5, rename=None):
 
 def words(r):
     kinds = [k for k, on in (("the game's code", r["code"]), ("the game's data", r["data"]), ("car stats", r["cars"]),
-                             ("files of the game", r.get("files"))) if on]
+                             ("the game's events", r.get("events")), ("files of the game", r.get("files"))) if on]
     line = f"{r['name']}: changes " + (" and ".join(kinds) if kinds else "nothing")
     if r["mistake"]:
         line += f"\n    MISTAKE: {r['mistake']} (the game can't be built while this mod is here)"

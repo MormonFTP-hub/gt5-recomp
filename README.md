@@ -87,7 +87,8 @@ window, then **Play**.
   [save backups](#save-backups), [RPCS3's community patches](#rpcs3-patches), the
   [Master Mod](#game-mods) and other mods for the game's files (with the Master Mod's Debug Cam add-on as a
   tick), texture packs, **Car stats** (a car's weight, power, torque, rev limit, drag, weight split and
-  price; [MODDING.md](MODDING.md) has the details), mods that bring their own copy of a file of the game
+  price; [MODDING.md](MODDING.md) has the details), **Events** (prize money, experience and laps for every
+  event of the career), mods that bring their own copy of a file of the game
   (a `files` folder in the mod; [MODDING.md](MODDING.md#3-game-code-mods-gt5mods)), and [Course Maker tracks](#course-maker-tracks) to export and import.
 - **LAN play:** [racing other PCs on your network](#lan-play).
 - **Updates:** your version, the newest one and what changed. **Update now** installs it.
@@ -910,7 +911,7 @@ updating the Master Mod takes the add-on off first. Without the launcher:
 <a id="sharing-mods"></a>
 ### Installing and sharing mods
 
-A mod for `GT5\mods` (a game-code, data or car-stats mod; [MODDING.md](MODDING.md#3-game-code-mods-gt5mods)
+A mod for `GT5\mods` (a game-code, data, car-stats or events mod; [MODDING.md](MODDING.md#3-game-code-mods-gt5mods)
 says how to make one) travels as a zip with its `mod.json` in it.
 
 - **Install a mod (.zip)...** on the **Mods** page checks the zip against your copy of the game and puts the
@@ -1064,6 +1065,7 @@ the launcher.
 | `GT5_MOD_<NAME>=1` | Turn on a game-code mod from `GT5\mods` ([MODDING.md](MODDING.md)). |
 | `GT5_MODS_DUMP=1` | For mod makers: write every file the game loads whole to `GT5\mods_dump`, unpacked, to start a `files` mod from ([MODDING.md](MODDING.md#3-game-code-mods-gt5mods)). |
 | `GT5_MODS_LOG=1` | List each mod file in `play.err` as the game takes it. |
+| `GT5_EVENTS_LOG=1` | A line in `play.err` for each event file a mod's `"events"` part changed. |
 | `PS3_THREAD_STATS=0` | No `[threads]` line in `play.err` (by default every 5 s: how busy each kind of thread is; a number sets the period). |
 | `GCM_DRAIN_STAT=1` | Timing lines every 5 s in `play.err`. |
 | `PS3_HANG_S=8` | Seconds without a new picture before a `[HANG]` report (`0` = none). |

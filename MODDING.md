@@ -276,6 +276,46 @@ GT5\mods\my-cars\files\specdb\GT5_JP3009\GENERIC_CAR.dbt
   mod's car table, a text file and a font list, and loaded other fonts as the changed list said. 2.11
   and the Linux build are untried, and so is a changed file in a race.
 
+**Events.** The launcher's **Mods** page has an **Events...** window: prize money, experience and laps
+for every event of the career at once (`x2` doubles, a number sets, `+1` adds). It writes a mod like any
+other, `GT5\mods\event-changes\mod.json`, and you can write the same part by hand for more:
+
+```json
+{
+  "name": "my-events",
+  "description": "Twice the prize money, longer races, and a rich Sunday Cup.",
+  "default": false,
+  "events": {
+    "*": {"prize": "x2", "experience": "x1.5", "laps": "x2"},
+    "aspec_race/r101": {"prize": 50000, "penalty_level": 0}
+  }
+}
+```
+
+- The game's events are XML files in its own data, `textdata\gt5\<folder>\<file>.xml`: `aspec_race`,
+  `bspec_race` and `special_event` on the European 1.00 game, 220 files, each with one `<event>` per race.
+  A key of `"events"` is such a file as `<folder>/<file>`, or `"*"` for every event file. A file's own
+  entry comes before `"*"`, field by field. `GT5_MODS_DUMP=1` (above) writes the files to read as you open
+  events in the game; `textdata\gt5\aspec_race\gamelist.xml` says which file is which event.
+- A field is the name of a tag in the file, and it reaches every `<tag value="number" />` of that name:
+  `prize` (the prize table, first place first), `point` (the experience table), `race_limit_laps`,
+  `ai_skill`, `penalty_level`, `entry_num` and so on. Three have a name of their own: `experience`
+  (`point`), `laps` (`race_limit_laps`) and `opponents` (`ai_skill`, `ai_skill_breaking` and
+  `ai_skill_cornering`; most events have these at 100 already, and what a higher number does is not known).
+- A value is a number (set), `"x1.5"` (times), `"+2"` or `"-2"`. A number below 0 in the file means "not
+  used here" and is left alone, laps stay at 1 or more where the race has laps, and a race by time keeps
+  its 0 laps.
+- The game's files don't change and nothing is built: the numbers change as the game loads an event, from
+  the next start, and with the mod off every event is as it always was. `set "GT5_EVENTS_LOG=1"` writes a
+  line to `logs\play.err` for each event file changed (`[events] aspec_race/r101: 48 number(s) changed`).
+- Such a mod is only its `mod.json`, so **Share...** and **Install a mod (.zip)...** carry it whole.
+- Leave alone what you don't know: the number of cars (`entry_num`, `racers_max`, `entry_max`) has to fit
+  the track's grid, and the regulation numbers decide which cars may enter.
+- Europe 1.00 and 2.11, as for **Files**. Checked here: the real code on its own against all 220 event
+  files of the 1.00 game (every number as asked, nothing else touched, each file still valid XML of the
+  same size), and a start of the game with such a mod on. Not tried: an event in the game. Whether 2.11
+  keeps its events in the same files has not been looked at.
+
 To try a data change without making a mod, use `set "PS3_POKE32=<address>=<value>"` (hex, big-endian
 32-bit words, comma separated; `logs\play.err` shows the old values). A change that has to work out
 its values while the game loads does as `GT5\src\gt5_widescreen.cpp` does for ultrawide: a function
@@ -325,7 +365,7 @@ port yet. Each line says where such a mod would start. If you start on one, say 
 |---|---|
 | More in the car data feed (`README.md`: Car data for other programs): the car's place on the track and which way it points, tyres, suspension, wheel speeds | `GT5\src\gt5_telemetry.cpp` reads what was found so far; these are not kept as plain numbers and still have to be traced in the game's code. |
 | Engine sound packs | The game's car sound files (in its own data: section 1), one set per car. They are streamed, so a mod's `files` folder (section 3) does not reach them yet. |
-| Career changes: new events, prize cars, bigger grids, harder computer drivers, credit and experience multipliers | The game's event and car databases: a mod's `files` folder (section 3, **Files**) replaces them as the game loads them, and `GT5_MODS_DUMP=1` writes the game's own to start from. Their formats still have to be worked out. |
+| Career changes: new events, prize cars, bigger grids, harder computer drivers | Prize money, experience and laps are done (section 3, **Events**), and the same `"events"` part reaches any other number of an event file. New events and prize cars need whole files: a mod's `files` folder (section 3, **Files**) with the event XML, and the prize-car tables still have to be found. |
 | More HUD pieces (a radar, tyre data, sector times) | The port's own overlay: `ui_build_car` in `GT5\src\menu\gt5_menu_ui.cpp` draws the pedal display and the lap time difference from the car data. |
 | More colour looks (film grain, a vignette, a LUT file), and the same for Vulkan and with frame generation | `GT5\src\menu\gt5_look_dx12.cpp`: one pixel shader over the finished picture, with a stand-alone test idea in its `model()`. |
 | Replay to video file | The port side: write the frames it presents and the sound it plays while a replay runs. The game's own export asks the PS3's recorder (cellRec), which `libs/misc/cellRec_hle.c` in the runtime answers with a failure today. |

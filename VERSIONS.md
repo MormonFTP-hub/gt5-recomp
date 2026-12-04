@@ -6,6 +6,7 @@ the launcher's Updates page shows the newest one's notes.
 
 | Version | Date | What changed |
 |---|---|---|
+| [v0.1.177](https://github.com/MormonFTP-hub/gt5-recomp/releases/tag/v0.1.177) | 4 Dec 2026 | Event changes: prize money, experience and laps for every event (launcher Mods > Events), and an events part for mods |
 | [v0.1.176](https://github.com/MormonFTP-hub/gt5-recomp/releases/tag/v0.1.176) | 4 Dec 2026 | Mods can bring their own copy of a file of the game (a files folder in the mod); GT5_MODS_DUMP writes the originals to start from |
 | [v0.1.175](https://github.com/MormonFTP-hub/gt5-recomp/releases/tag/v0.1.175) | 4 Dec 2026 | Car stats: the car * is every car (one line for all prices, weights and so on) |
 | [v0.1.174](https://github.com/MormonFTP-hub/gt5-recomp/releases/tag/v0.1.174) | 4 Dec 2026 | Car stats: rev limit, drag, front weight and price; power and torque now work on every car |

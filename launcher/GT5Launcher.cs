@@ -804,6 +804,16 @@ namespace Gt5Launcher
             { "save.r.other", new[] { "That backup is from another release of the game.", "这个备份来自其他发行版本的游戏。" } },
             { "mods.carstats", new[] { "Car stats...", "车辆参数..." } },
             { "mod.car-stats", new[] { "Car stats", "车辆参数" } },
+            { "mod.event-changes", new[] { "Event changes", "赛事修改" } },
+            { "mods.events", new[] { "Events...", "赛事..." } },
+            { "mods.evpart", new[] { "Changes the game's events (prize money, experience, laps).", "修改游戏的赛事（奖金、经验、圈数）。" } },
+            { "ev.title", new[] { "Event changes", "赛事修改" } },
+            { "ev.intro", new[] { "Change every event of the game's career at once: A-Spec, B-Spec and the special events. A number sets the value, x2 multiplies it, +1 or -1 adds to it, and an empty box keeps the game's own. Prize money and experience are what each finishing place pays; laps are for races counted in laps. The changes take effect the next time you start the game, and with the tick off on the Mods page every event is as it always was. A single event, or other numbers of an event, can be changed by hand: MODDING.md says how.",
+                                  "一次修改游戏生涯中的所有赛事：A-Spec、B-Spec 和特别赛事。填数字是直接设定，x2 是乘以倍数，+1 或 -1 是加减，留空则保持游戏原值。奖金和经验是每个名次获得的数值；圈数只对按圈数计算的比赛有效。更改在下次启动游戏时生效；在模组页面取消勾选后，所有赛事恢复原样。单个赛事或赛事的其他数值可以手动修改，详见 MODDING.md。" } },
+            { "ev.prize", new[] { "Prize money", "奖金" } },
+            { "ev.exp", new[] { "Experience", "经验" } },
+            { "ev.laps", new[] { "Laps", "圈数" } },
+            { "ev.saved.none", new[] { "Saved with no changes: every event is the game's own.", "已保存，没有任何修改：所有赛事保持游戏原样。" } },
             { "cs.title", new[] { "Car stats", "车辆参数" } },
             { "cs.intro", new[] { "Change a car's numbers. A number sets the value, x1.5 multiplies it, +20 or -20 adds to it, and an empty box keeps the game's value. Weight is in kg, power in PS (1 PS is 0.986 hp), torque in kgfm, the rev limit in rpm, drag as the Cd figure (for example 0.30), front weight as the share of the weight on the front wheels, and the price in credits. The car * is every car that has no line of its own. The changes take effect the next time you start the game. While this is on, your name ends in -mod in LAN play and online parties.",
                                   "修改车辆的数值。填数字即设为该值，x1.5 表示乘以 1.5，+20 或 -20 表示加减，留空则保持游戏原值。重量单位为 kg，马力为 PS（1 PS 约等于 0.986 hp），扭矩为 kgfm，转速上限为 rpm，风阻填 Cd 值（例如 0.30），前轴配重为前轮承担的重量比例，价格为游戏内的 Cr.。车辆 * 代表所有没有单独一行的车辆。更改在下次启动游戏时生效。开启期间，你在局域网对战和在线派对中的名字会以 -mod 结尾。" } },
@@ -1497,6 +1507,7 @@ namespace Gt5Launcher
         public string Folder = "", Version = "";   // its folder's name in GT5\mods (what mod_tool.py knows it by)
         public bool Code, Data;
         public bool Cars;   // "cars": changes car stats (src/gt5_carstats.cpp); shown to other players in LAN play
+        public bool Events; // "events": changes numbers of the game's events (src/gt5_modevents.cpp)
         public bool Files;  // a files folder: replaces files of the game (src/gt5_modfiles.cpp); shown the same way
         public List<ModValue> Values = new List<ModValue>();
     }
@@ -2205,6 +2216,136 @@ namespace Gt5Launcher
                 File.WriteAllText(Path.Combine(Dir(P), "mod.json"), sb.ToString(), new UTF8Encoding(false));
                 Saved = true;
                 state.Text = T.Get(cars.Count > 0 ? "cs.saved" : "cs.saved.none");
+            }
+            catch (Exception e) { state.Text = e.Message; }
+        }
+    }
+
+    // ---- Event changes (Mods page): the player's own events mod, GT5\mods\event-changes\mod.json -------------------
+    // Three numbers for every event of the game at once (src\gt5_modevents.cpp: the "*" entry of a mod's "events"
+    // part): prize money, experience, laps. Whatever else the mod's "events" part holds (other fields of "*" and
+    // entries for single event files, written by hand) is kept as it is when the window saves.
+    class EventChangesForm : Form
+    {
+        [DllImport("dwmapi.dll")] static extern int DwmSetWindowAttribute(IntPtr h, int attr, ref int v, int size);
+        public const string ModName = "event-changes";
+        static readonly string[] Fields = { "prize", "experience", "laps" };
+        static readonly string[] Names = { "ev.prize", "ev.exp", "ev.laps" };
+        const int N = 3;
+        static readonly Regex Value = new Regex(@"^\s*((x|X|\*)?\d+(\.\d+)?|[+-]\d+(\.\d+)?)\s*$");
+        readonly Paths P;
+        readonly TextBox[] boxes = new TextBox[N];
+        readonly Label state;
+        readonly List<string> rest = new List<string>();    // "*": the fields this window does not show, as "\"field\": value"
+        readonly List<string> files = new List<string>();   // the entries for single event files, as "\"file\": {...}"
+        public bool Saved;
+
+        public static string Dir(Paths p) { return Path.Combine(p.Mods, ModName); }
+
+        public EventChangesForm(Paths p)
+        {
+            P = p;
+            Text = T.Get("ev.title");
+            ClientSize = new Size(660, 360);
+            StartPosition = FormStartPosition.CenterParent;
+            FormBorderStyle = FormBorderStyle.FixedSingle; MaximizeBox = false; MinimizeBox = false; ShowInTaskbar = false;
+            BackColor = Look.Bg; ForeColor = Look.Text; Font = Look.F(10f, FontStyle.Regular);
+            try { Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath); } catch { }
+            int x = 20, y = 16;
+            Controls.Add(new Label { Text = T.Get("ev.title"), Font = Look.F(14f, FontStyle.Bold), AutoSize = true, Location = new Point(x, y) });
+            y += 40;
+            var intro = new Label { Text = T.Get("ev.intro"), ForeColor = Look.Dim, Font = Look.F(9f, FontStyle.Regular), Location = new Point(x, y),
+                                    MaximumSize = new Size(620, 0), AutoSize = true };
+            Controls.Add(intro);
+            y += intro.PreferredHeight + 14;
+            for (int i = 0; i < N; i++)
+            {
+                Controls.Add(new Label { Text = T.Get(Names[i]), AutoSize = true, Location = new Point(x, y + 4) });
+                boxes[i] = new TextBox { Location = new Point(x + 170, y), Width = 120, BackColor = Look.Panel, ForeColor = Look.Text, BorderStyle = BorderStyle.FixedSingle,
+                                         TabIndex = 10 + i };
+                Controls.Add(boxes[i]);
+                y += 32;
+            }
+            state = new Label { ForeColor = Look.Dim, Font = Look.F(9f, FontStyle.Regular), AutoSize = false, Location = new Point(x, ClientSize.Height - 52), Size = new Size(350, 40),
+                                TextAlign = ContentAlignment.MiddleLeft };
+            Controls.Add(state);
+            var save = new FlatButton(T.Get("cs.save"), Look.Blue, Color.FromArgb(90, 160, 240)) { Location = new Point(380, ClientSize.Height - 48), Size = new Size(120, 34) };
+            save.Click += delegate { Save(); };
+            var close = new FlatButton(T.Get("uw.close"), Look.Panel, Look.NavHot) { Location = new Point(520, ClientSize.Height - 48), Size = new Size(120, 34) };
+            close.Click += delegate { Close(); };
+            Controls.Add(save); Controls.Add(close);
+            LoadMod();
+            Shown += delegate { try { int on = 1; DwmSetWindowAttribute(Handle, 20, ref on, 4); } catch { } };
+        }
+
+        static string Quote(string v) { return "\"" + v.Replace("\\", "\\\\").Replace("\"", "\\\"") + "\""; }
+        static string Lit(object v) { return v is string ? Quote((string)v) : Convert.ToString(v, CultureInfo.InvariantCulture); }
+
+        // The mod as saved: the "*" entry of its "events" part fills the boxes; the rest is kept for Save.
+        void LoadMod()
+        {
+            try
+            {
+                string f = Path.Combine(Dir(P), "mod.json");
+                if (!File.Exists(f)) return;
+                var js = new JavaScriptSerializer();
+                var d = js.Deserialize<Dictionary<string, object>>(File.ReadAllText(f));
+                object o;
+                var ev = d != null && d.TryGetValue("events", out o) ? o as Dictionary<string, object> : null;
+                if (ev == null) return;
+                foreach (var kv in ev)
+                {
+                    var fields = kv.Value as Dictionary<string, object>;
+                    if (fields == null) continue;
+                    if (kv.Key != "*") { files.Add(Quote(kv.Key) + ": " + js.Serialize(fields)); continue; }
+                    foreach (var fv in fields)
+                    {
+                        if (fv.Value == null) continue;
+                        int i = Array.IndexOf(Fields, fv.Key);
+                        if (i >= 0) boxes[i].Text = Convert.ToString(fv.Value, CultureInfo.InvariantCulture);
+                        else rest.Add(Quote(fv.Key) + ": " + Lit(fv.Value));
+                    }
+                }
+            }
+            catch (Exception e) { state.Text = e.Message; }
+        }
+
+        static string Num(string v)
+        {
+            // a plain number stays a number in mod.json; "x1.5" and "+2" are text
+            double d;
+            if (Regex.IsMatch(v, @"^\d+(\.\d+)?$") && double.TryParse(v, NumberStyles.Float, CultureInfo.InvariantCulture, out d))
+                return d.ToString(CultureInfo.InvariantCulture);
+            return "\"" + v + "\"";
+        }
+
+        void Save()
+        {
+            try
+            {
+                var parts = new List<string>();
+                for (int i = 0; i < N; i++)
+                {
+                    string v = boxes[i].Text.Trim().Replace(',', '.');
+                    if (v == "") continue;
+                    if (!Value.IsMatch(v)) { state.Text = string.Format(T.Get("cs.bad"), boxes[i].Text); return; }
+                    if (v.StartsWith("X") || v.StartsWith("*")) v = "x" + v.Substring(1);
+                    parts.Add("\"" + Fields[i] + "\": " + Num(v));
+                }
+                bool shown = parts.Count > 0;
+                parts.AddRange(rest);
+                var entries = new List<string>();
+                if (parts.Count > 0) entries.Add("    \"*\": {" + string.Join(", ", parts) + "}");
+                foreach (string e in files) entries.Add("    " + e);
+                var sb = new StringBuilder();
+                sb.Append("{\n  \"name\": \"" + ModName + "\",\n");
+                sb.Append("  \"description\": \"Event changes set in the launcher (Mods > Events).\",\n");
+                sb.Append("  \"default\": true,\n");
+                sb.Append("  \"events\": {" + (entries.Count > 0 ? "\n" + string.Join(",\n", entries) + "\n  " : "") + "}\n}\n");
+                Directory.CreateDirectory(Dir(P));
+                File.WriteAllText(Path.Combine(Dir(P), "mod.json"), sb.ToString(), new UTF8Encoding(false));
+                Saved = true;
+                state.Text = T.Get(shown ? "cs.saved" : "ev.saved.none");
             }
             catch (Exception e) { state.Text = e.Message; }
         }
@@ -7328,6 +7469,8 @@ namespace Gt5Launcher
             am.Click += delegate { InstallModZip(); };
             var mf = PageButton(p, T.Get("mods.folder"), 270, y, 220);
             mf.Click += delegate { OpenFolder(P.Mods); };
+            var evb = PageButton(p, T.Get("mods.events"), 500, y, 200);
+            evb.Click += delegate { OpenEvents(); };
             y = AddHelp(p, T.Get("mods.add.help"), y + 42, 0);
 
             // Course Maker tracks high on the page, so both buttons show without scrolling.
@@ -7454,7 +7597,7 @@ namespace Gt5Launcher
                 if (mod.Author != "") what += string.Format(T.Get("mods.author"), mod.Author) + " ";
                 if (mod.Version != "") what += string.Format(T.Get("mods.version"), mod.Version) + " ";
             }
-            y = AddHelp(p, what + T.Get(mod.Files ? "mods.files" : mod.Cars ? "mods.cars" : mod.Code ? "mods.code" : "mods.data"), y - 6, 22);
+            y = AddHelp(p, what + T.Get(mod.Files ? "mods.files" : mod.Cars ? "mods.cars" : mod.Events ? "mods.evpart" : mod.Code ? "mods.code" : "mods.data"), y - 6, 22);
             // What mod_tool.py found about it on this copy of the game, when there is something to say.
             ModState st;
             if (modState.TryGetValue(mod.Folder, out st))
@@ -7541,6 +7684,16 @@ namespace Gt5Launcher
             if (strip.Busy) { status.Text = T.Get("busy"); return; }
             bool saved;
             using (var f = new CarStatsForm(P)) { f.ShowDialog(this); saved = f.Saved; }
+            if (!saved) return;
+            RebuildModsPage();
+            status.Text = T.Get("mods.val.done");
+        }
+
+        void OpenEvents()
+        {
+            if (strip.Busy) { status.Text = T.Get("busy"); return; }
+            bool saved;
+            using (var f = new EventChangesForm(P)) { f.ShowDialog(this); saved = f.Saved; }
             if (!saved) return;
             RebuildModsPage();
             status.Text = T.Get("mods.val.done");
@@ -7690,8 +7843,9 @@ namespace Gt5Launcher
         void ShareMod(ModInfo mod)
         {
             if (!ModTools.Ready(P, ModTools.Tool(P))) { strip.Note("nav.mods", "fail.update"); return; }
-            bool own = mod.Folder.Equals("car-stats", StringComparison.OrdinalIgnoreCase);
-            var dlg = new SaveFileDialog { Filter = "Mod (*.zip)|*.zip", Title = T.Get("mods.share"), FileName = (own ? "my-car-stats" : mod.Folder) + ".zip", OverwritePrompt = true };
+            bool own = mod.Folder.Equals("car-stats", StringComparison.OrdinalIgnoreCase) || mod.Folder.Equals("event-changes", StringComparison.OrdinalIgnoreCase);
+            string ownName = "my-" + mod.Folder.ToLowerInvariant();   // the port's own names can't be a shared mod's
+            var dlg = new SaveFileDialog { Filter = "Mod (*.zip)|*.zip", Title = T.Get("mods.share"), FileName = (own ? ownName : mod.Folder) + ".zip", OverwritePrompt = true };
             if (dlg.ShowDialog(this) != DialogResult.OK || string.IsNullOrEmpty(dlg.FileName)) return;
             var args = new List<string> { ModTools.Tool(P), "export", mod.Folder, dlg.FileName, "--json" };
             if (own)
@@ -7701,7 +7855,7 @@ namespace Gt5Launcher
                     nm.Append(ch >= 'a' && ch <= 'z' || ch >= '0' && ch <= '9' ? ch : '-');
                 string name = nm.ToString().Trim('-');
                 if (name.Length > 40) name = name.Substring(0, 40).Trim('-');
-                if (name == "" || name == "car-stats" || name == "half-rate" || name == "unlock-fps") name = "my-car-stats";
+                if (name == "" || name == "car-stats" || name == "event-changes" || name == "half-rate" || name == "unlock-fps") name = ownName;
                 args.Add("--as"); args.Add(name);
             }
             string file = dlg.FileName;
@@ -8037,7 +8191,7 @@ namespace Gt5Launcher
                             if (m.Version.Length > 20) m.Version = m.Version.Substring(0, 20);
                         }
                         else if (m.Source != "rpcs3") { m.Author = ""; m.Version = ""; }
-                        m.Code = ModTools.Has(d, "patches"); m.Data = ModTools.Has(d, "data"); m.Cars = d.ContainsKey("cars");
+                        m.Code = ModTools.Has(d, "patches"); m.Data = ModTools.Has(d, "data"); m.Cars = d.ContainsKey("cars"); m.Events = d.ContainsKey("events");
                         try { m.Files = Directory.Exists(Path.Combine(dir, "files")) && Directory.GetFiles(Path.Combine(dir, "files"), "*", SearchOption.AllDirectories).Length > 0; }
                         catch { m.Files = false; }
                         if (m.Source == "rpcs3" && m.Title != "") m.Name = m.Title;
