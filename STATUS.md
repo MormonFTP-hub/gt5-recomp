@@ -135,7 +135,8 @@ performance matters more than the graphics card.
 
 The last few days; the full history since 1 November is in [CHANGELOG.md](CHANGELOG.md).
 
-- **4 Dec 2026 (latest):** camera presets in the launcher (Game > Camera): a few starting points and your own.
+- **4 Dec 2026 (latest):** car data over UDP for dashboards, rev lights and shakers (DiRT Rally or OutGauge format), a pedal display and a lap time difference; all options, launcher > Game > In a race.
+- **4 Dec 2026 (v0.1.170):** camera presets in the launcher (Game > Camera): a few starting points and your own.
 - **4 Dec 2026 (v0.1.169):** F7 hides the HUD (everything drawn over the 3D picture) for videos and screenshots.
 - **4 Dec 2026 (v0.1.168):** trophies: a list in the launcher (Play page) and a "Trophy earned" notice in the game; the platinum is given with the last of the others.
 - **4 Dec 2026 (v0.1.167):** head tracking in the cockpit view (OpenTrack's UDP output; launcher > Game > Camera).

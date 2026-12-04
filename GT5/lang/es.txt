@@ -911,3 +911,15 @@ Wide view	Vista amplia
 Steady view	Vista estable
 Controller: look into turns	Mando: mirar hacia la curva
 Save as a preset	Guardar como preajuste
+In a race	En carrera
+Show pedals and steering	Mostrar pedales y dirección
+In a race, bottom right: the steering above, the brake to the left and the accelerator to the right.	En carrera, abajo a la derecha: arriba la dirección, el freno a la izquierda y el acelerador a la derecha.
+Show lap time difference	Mostrar diferencia de tiempo por vuelta
+This lap against your best whole lap of this drive, at the same place on the track. It shows from the lap after your first whole lap.	Esta vuelta frente a tu mejor vuelta completa de esta sesión, en el mismo punto del circuito. Aparece a partir de la vuelta siguiente a tu primera vuelta completa.
+Send car data to other programs	Enviar datos del coche a otros programas
+For dashboards, rev lights and bass shakers: revs, speed, gear, pedals and lap times go out over UDP while you drive. README: Car data for other programs.	Para tableros, luces de revoluciones y vibradores: las revoluciones, la velocidad, la marcha, los pedales y los tiempos de vuelta salen por UDP mientras conduces. README: Car data for other programs.
+For dashboards, rev lights and bass shakers: revs, speed, gear, pedals and lap times go out over UDP while you drive. To this PC unless GT5_TELEMETRY_ADDR in settings.bat names another address.	Para tableros, luces de revoluciones y vibradores: las revoluciones, la velocidad, la marcha, los pedales y los tiempos de vuelta salen por UDP mientras conduces. A este PC, salvo que GT5_TELEMETRY_ADDR en settings.bat indique otra dirección.
+DiRT Rally format (SimHub, port 20777)	Formato DiRT Rally (SimHub, puerto 20777)
+OutGauge format (rev lights, port 4444)	Formato OutGauge (luces de revoluciones, puerto 4444)
+Send it to	Enviarlo a
+Empty: this PC. Another PC or a phone on your network: its address, such as 192.168.1.20. A port can follow: 192.168.1.20:20777.	Vacío: este PC. Otro PC o un móvil de tu red: su dirección, por ejemplo 192.168.1.20. Puede seguir un puerto: 192.168.1.20:20777.

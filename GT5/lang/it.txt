@@ -911,3 +911,15 @@ Wide view	Visuale ampia
 Steady view	Visuale stabile
 Controller: look into turns	Controller: guarda nella curva
 Save as a preset	Salva come preset
+In a race	In gara
+Show pedals and steering	Mostra pedali e sterzo
+In a race, bottom right: the steering above, the brake to the left and the accelerator to the right.	In gara, in basso a destra: lo sterzo sopra, il freno a sinistra e l'acceleratore a destra.
+Show lap time difference	Mostra differenza sul giro
+This lap against your best whole lap of this drive, at the same place on the track. It shows from the lap after your first whole lap.	Questo giro rispetto al tuo miglior giro completo di questa sessione, nello stesso punto della pista. Compare dal giro successivo al primo giro completo.
+Send car data to other programs	Invia i dati dell'auto ad altri programmi
+For dashboards, rev lights and bass shakers: revs, speed, gear, pedals and lap times go out over UDP while you drive. README: Car data for other programs.	Per cruscotti, luci dei giri e shaker: giri, velocità, marcia, pedali e tempi sul giro escono via UDP mentre guidi. README: Car data for other programs.
+For dashboards, rev lights and bass shakers: revs, speed, gear, pedals and lap times go out over UDP while you drive. To this PC unless GT5_TELEMETRY_ADDR in settings.bat names another address.	Per cruscotti, luci dei giri e shaker: giri, velocità, marcia, pedali e tempi sul giro escono via UDP mentre guidi. A questo PC, a meno che GT5_TELEMETRY_ADDR in settings.bat indichi un altro indirizzo.
+DiRT Rally format (SimHub, port 20777)	Formato DiRT Rally (SimHub, porta 20777)
+OutGauge format (rev lights, port 4444)	Formato OutGauge (luci dei giri, porta 4444)
+Send it to	Invialo a
+Empty: this PC. Another PC or a phone on your network: its address, such as 192.168.1.20. A port can follow: 192.168.1.20:20777.	Vuoto: questo PC. Un altro PC o un telefono della tua rete: il suo indirizzo, per esempio 192.168.1.20. Può seguire una porta: 192.168.1.20:20777.

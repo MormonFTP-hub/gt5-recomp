@@ -13,6 +13,7 @@
 // The layout follows the room it has: a narrower page list and the value under its label in a narrow
 // window, a panel of at most about 1500 x 1000 (at 100 %) in a large one, pages that scroll.
 #include "gt5_menu_internal.h"
+#include "../gt5_telemetry.h"
 
 #include <math.h>
 #include <stdio.h>
@@ -61,6 +62,32 @@ const gt5_setting_def k_hud_row =
       "For videos and screenshots: nothing is drawn over the 3D picture, the game's own menus in a race included. The F7 key switches it too. Shown again at the next start.",
       "用于录像和截图：3D 画面上不再绘制任何内容，包括比赛中的游戏菜单。也可按 F7 键切换。下次启动时恢复显示。",
       "1", "", 0, 0, 0, 0, NULL, NULL, 0 };
+
+// [carhud] The car's data (gt5_telemetry.cpp), under the HUD row on the Game page: the two displays the menu
+// draws in a race, and the data for other programs. Not in the settings registry: in settings.bat, read at once.
+// Shown only when the executable has what the reader needs.
+const gt5_choice k_ch_telemetry[] = {       /* (launcher) tele */
+    { "",         "Off", "关", 0 },
+    { "dirt",     "DiRT Rally format (SimHub, port 20777)", "DiRT Rally 格式（SimHub，端口 20777）", 0 },
+    { "outgauge", "OutGauge format (rev lights, port 4444)", "OutGauge 格式（转速灯，端口 4444）", 0 },
+};
+const gt5_setting_def k_carhud_rows[] = {
+    { "GT5_HUD_INPUTS", GT5_SET_BOOL, GT5_APPLY_LIVE, GT5_PAGE_GAME, 0, "",
+      "Show pedals and steering", "显示踏板和转向",
+      "In a race, bottom right: the steering above, the brake to the left and the accelerator to the right.",
+      "比赛中显示在右下角：上方为转向，左侧为刹车，右侧为油门。",
+      "1", "", 0, 0, 0, 0, NULL, NULL, 0 },
+    { "GT5_HUD_DELTA", GT5_SET_BOOL, GT5_APPLY_LIVE, GT5_PAGE_GAME, 0, "",
+      "Show lap time difference", "显示圈速差",
+      "This lap against your best whole lap of this drive, at the same place on the track. It shows from the lap after your first whole lap.",
+      "当前圈与本次驾驶中最快完整圈在赛道同一位置的时间差。跑完第一个完整圈后的下一圈开始显示。",
+      "1", "", 0, 0, 0, 0, NULL, NULL, 0 },
+    { "GT5_TELEMETRY", GT5_SET_CHOICE, GT5_APPLY_LIVE, GT5_PAGE_GAME, 0, "",
+      "Send car data to other programs", "向其他程序发送车辆数据",
+      "For dashboards, rev lights and bass shakers: revs, speed, gear, pedals and lap times go out over UDP while you drive. To this PC unless GT5_TELEMETRY_ADDR in settings.bat names another address.",
+      "用于仪表盘、转速灯和震动器：驾驶时通过 UDP 发送转速、速度、挡位、踏板和圈速。默认只发到本机，除非在 settings.bat 中用 GT5_TELEMETRY_ADDR 指定其他地址。",
+      NULL, NULL, 0, 0, 0, 0, NULL, k_ch_telemetry, (int)(sizeof k_ch_telemetry / sizeof k_ch_telemetry[0]) },
+};
 
 // [outfov] The outside views' field of view, under the cockpit view's on the Game page. Not in the
 // settings registry: PS3_OUTSIDE_FOV in settings.bat, read by gt5_cockpit.cpp at once. Shown only when the
@@ -891,6 +918,8 @@ void settings_page(int page, const PadEdges& pad)
     if (page == GT5_PAGE_GAME && gt5_freecam_found())        // [freecam]
         for (const gt5_setting_def& d : k_freecam_rows) setting_row(&d, pad);
     if (page == GT5_PAGE_GAME) setting_row(&k_hud_row, pad);  // [hudoff]
+    if (page == GT5_PAGE_GAME && gt5_telemetry_found())       // [carhud]
+        for (const gt5_setting_def& d : k_carhud_rows) setting_row(&d, pad);
     if (page == GT5_PAGE_PERFORMANCE && gt5_car_detail_found())   // [carlod]
         setting_row(&k_car_detail_row, pad);
     pending_note();
@@ -1620,6 +1649,55 @@ void ui_build_notices()
     }
     ImGui::End();
     ImGui::PopStyleVar(2);
+}
+
+// ---- [carhud] the pedals and steering, the lap time difference: over the game while the player drives ----
+
+// The car's numbers come from gt5_telemetry.cpp (read from the game once per update of its driver). Both
+// displays are off unless switched on (GT5_HUD_INPUTS, GT5_HUD_DELTA) and are not drawn with the HUD hidden.
+void ui_build_car(bool inputs, bool delta)
+{
+    Gt5CarState st;
+    if (!gt5_car_state_read(&st)) return;
+    const ImGuiIO& io = ImGui::GetIO();
+    const float W = io.DisplaySize.x, H = io.DisplaySize.y;
+    ImDrawList* dl = ImGui::GetBackgroundDrawList();
+    if (inputs) {
+        // Bottom right. Two bars that grow from the middle: the steering above (left and right), under it the
+        // brake to the left and the accelerator to the right. No words: nothing to translate, nothing to read.
+        const float w = S(220), h = S(52), m = S(24), pad = S(10), bar = S(11), r = S(3);
+        const ImVec2 p0(floorf(W - m - w), floorf(H - m - h)), p1(p0.x + w, p0.y + h);
+        dl->AddRectFilled(p0, p1, IM_COL32(8, 10, 14, 150), S(6));
+        const float x0 = p0.x + pad, x1 = p1.x - pad, xc = floorf((x0 + x1) * 0.5f), half = xc - x0;
+        const ImU32 track = IM_COL32(255, 255, 255, 34);
+        float y = p0.y + pad;
+        dl->AddRectFilled(ImVec2(x0, y), ImVec2(x1, y + bar), track, r);
+        const float sx = xc + fminf(fmaxf(st.steer, -1.0f), 1.0f) * half;
+        if (fabsf(sx - xc) >= 1.0f)
+            dl->AddRectFilled(ImVec2(fminf(xc, sx), y), ImVec2(fmaxf(xc, sx), y + bar), ImGui::GetColorU32(kBlue), r);
+        y += bar + S(10);
+        dl->AddRectFilled(ImVec2(x0, y), ImVec2(x1, y + bar), track, r);
+        if (st.brake > 0.004f)
+            dl->AddRectFilled(ImVec2(xc - st.brake * half, y), ImVec2(xc, y + bar), ImGui::GetColorU32(kAccentHot), r);
+        if (st.throttle > 0.004f)
+            dl->AddRectFilled(ImVec2(xc, y), ImVec2(xc + st.throttle * half, y + bar), ImGui::GetColorU32(kLive), r);
+        dl->AddRectFilled(ImVec2(xc - S(1), p0.y + pad - S(3)), ImVec2(xc + S(1), p1.y - pad + S(3)), IM_COL32(255, 255, 255, 150));
+    }
+    if (delta && (st.valid & GT5T_DELTA)) {
+        // Top centre, under where the rear-view mirror is: this lap against the best whole lap of this drive
+        // at the same place on the track. Green: ahead of it. Amber: behind.
+        char text[24];
+        snprintf(text, sizeof text, "%+.2f", st.delta_s);
+        const float px = floorf(base_px() * 1.5f);
+        ImGui::PushFont(nullptr, px);
+        const ImVec2 ts = ImGui::CalcTextSize(text);
+        const ImVec2 pd(S(14), S(6));
+        const ImVec2 q0(floorf((W - ts.x) * 0.5f - pd.x), floorf(H * 0.2f)), q1(q0.x + ts.x + pd.x * 2.0f, q0.y + ts.y + pd.y * 2.0f);
+        dl->AddRectFilled(q0, q1, IM_COL32(8, 10, 14, 165), S(6));
+        const ImVec4 col = st.delta_s < -0.005f ? kLive : st.delta_s > 0.005f ? kNext : kText;
+        dl->AddText(ImVec2(q0.x + pd.x, q0.y + pd.y), ImGui::GetColorU32(col), text);
+        ImGui::PopFont();
+    }
 }
 
 // ---- the menu -------------------------------------------------------------------------------------------

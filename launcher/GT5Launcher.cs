@@ -629,6 +629,18 @@ namespace Gt5Launcher
             { "htrack.pc", new[] { "On: a tracker on this PC", "开：本机上的追踪软件" } },
             { "htrack.net", new[] { "On: from the network too (phone app)", "开：也接收网络（手机应用）" } },
             { "htport", new[] { "Head tracking port", "头部追踪端口" } },
+            { "inrace", new[] { "In a race", "比赛中" } },
+            { "hinputs", new[] { "Show pedals and steering", "显示踏板和转向" } },
+            { "hinputs.help", new[] { "In a race, bottom right: the steering above, the brake to the left and the accelerator to the right.", "比赛中显示在右下角：上方为转向，左侧为刹车，右侧为油门。" } },
+            { "hdelta", new[] { "Show lap time difference", "显示圈速差" } },
+            { "hdelta.help", new[] { "This lap against your best whole lap of this drive, at the same place on the track. It shows from the lap after your first whole lap.", "当前圈与本次驾驶中最快完整圈在赛道同一位置的时间差。跑完第一个完整圈后的下一圈开始显示。" } },
+            { "tele", new[] { "Send car data to other programs", "向其他程序发送车辆数据" } },
+            { "tele.help", new[] { "For dashboards, rev lights and bass shakers: revs, speed, gear, pedals and lap times go out over UDP while you drive. README: Car data for other programs.", "用于仪表盘、转速灯和震动器：驾驶时通过 UDP 发送转速、速度、挡位、踏板和圈速。详见 README：Car data for other programs。" } },
+            { "tele.off", new[] { "Off", "关" } },
+            { "tele.dirt", new[] { "DiRT Rally format (SimHub, port 20777)", "DiRT Rally 格式（SimHub，端口 20777）" } },
+            { "tele.og", new[] { "OutGauge format (rev lights, port 4444)", "OutGauge 格式（转速灯，端口 4444）" } },
+            { "teleaddr", new[] { "Send it to", "发送到" } },
+            { "teleaddr.help", new[] { "Empty: this PC. Another PC or a phone on your network: its address, such as 192.168.1.20. A port can follow: 192.168.1.20:20777.", "留空：本机。网络中的另一台电脑或手机：填其地址，例如 192.168.1.20。可以加端口：192.168.1.20:20777。" } },
             // Controls
             { "triggers", new[] { "Triggers", "扳机键" } },
             { "triggers.drive", new[] { "Throttle and brake", "油门和刹车" } },
@@ -1255,6 +1267,7 @@ namespace Gt5Launcher
             new[] { "PS3_COCKPIT_FOV", "" }, new[] { "PS3_COCKPIT_SEAT", "" }, new[] { "PS3_COCKPIT_HEIGHT", "" },
             new[] { "PS3_COCKPIT_HEAD", "" }, new[] { "PS3_COCKPIT_LEVEL", "" }, new[] { "PS3_COCKPIT_LOOK", "" },
             new[] { "PS3_HEADTRACK", "" }, new[] { "PS3_HEADTRACK_PORT", "" },
+            new[] { "GT5_HUD_INPUTS", "" }, new[] { "GT5_HUD_DELTA", "" }, new[] { "GT5_TELEMETRY", "" }, new[] { "GT5_TELEMETRY_ADDR", "" },
             new[] { "PS3_OUTSIDE_FOV", "" }, new[] { "PS3_USER_NAME", "" },
             // LAN play (BuildLanPage; play.bat turns them into the game's network settings).
             new[] { "GT5_LAN", "" }, new[] { "GT5_LAN_IP", "" }, new[] { "GT5_LAN_PEERS", "" }, new[] { "GT5_LAN_ID", "" }, new[] { "GT5_LAN_PASSWORD", "" },
@@ -6212,6 +6225,14 @@ namespace Gt5Launcher
             y = AddCheck(p, "intro", "intro.help", "PS3_SKIP_INTRO", "1", y + 4);
             // The player's name (PS3_USER_NAME, ps3recomp libs\system\cellUserInfo.c): "" = the game's "User".
             y = AddText(p, "uname", "uname.help", "PS3_USER_NAME", 16, y + 4);
+            // In a race (GT5\src\gt5_telemetry.cpp): the two displays the in-game menu draws from the car's data, and that
+            // data for other programs over UDP ("" = off; the address "" = this PC and the format's usual port).
+            y = AddHeading(p, T.Get("inrace"), y + 10);
+            y = AddCheck(p, "hinputs", "hinputs.help", "GT5_HUD_INPUTS", "1", y);
+            y = AddCheck(p, "hdelta", "hdelta.help", "GT5_HUD_DELTA", "1", y);
+            y = AddCombo(p, "tele", "tele.help", "GT5_TELEMETRY", new[] { new Choice("", T.Get("tele.off")), new Choice("dirt", T.Get("tele.dirt")),
+                new Choice("outgauge", T.Get("tele.og")) }, y + 4);
+            y = AddText(p, "teleaddr", "teleaddr.help", "GT5_TELEMETRY_ADDR", 40, y);
             // Sound, as on the game's Sound page (cellAudio.c): the volume of what reaches the speakers, 0-100 % in steps
             // of 5 (100 = nothing written), and quiet while another window is in front.
             y = AddHeading(p, T.Get("sound"), y + 10);

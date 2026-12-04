@@ -9,6 +9,16 @@ release on the tested rig in [STATUS.md](STATUS.md) unless a day says otherwise.
 
 ## 4 Dec 2026
 
+🏷️ Released as **v0.1.171**
+
+📡 **Car data for other programs, a pedal display and a lap time difference**
+- GT5 never had a telemetry feed (GT6 and later do). The port now reads the player's car from the game while you drive: revs, speed, gear, pedals, steering, sideways acceleration, the shift light, fuel, and in a race the lap, lap times and position. Three options use it, all off by default; with all three off nothing is read. Launcher, **Game**, **In a race**, or the Game page of the F1 menu.
+- **Send car data to other programs**: over UDP for dashboards, rev lights and bass shakers, in the DiRT Rally format (port 20777; in SimHub pick DiRT Rally 2.0) or Live for Speed's OutGauge format (port 4444). To this PC unless **Send it to** names another address on your network. The game keeps no plain numbers for the car's place on the track, tyres, suspension or wheel speeds, so those are zero. `GT5_TELEMETRY=dirt` / `outgauge` and `GT5_TELEMETRY_ADDR` in settings.bat.
+- **Show pedals and steering**: bottom right, the steering above, the brake to the left and the accelerator to the right.
+- **Show lap time difference**: top centre, this lap against your best whole lap of this drive at the same place on the track, from the lap after your first whole lap. Green ahead, amber behind.
+- Both displays are drawn by the port (Windows, DirectX 12 and Vulkan), go away with the HUD (F7), and show only while you drive yourself: not in replays or B-Spec. Lap times and position are not read on the Asian 2.01 game, so the difference isn't there.
+- Checked here: where every number is kept was read from the game's code for Europe and Asia 1.00, 2.11, Europe 2.17 and Asia 2.01, and the port checks the same at each start before it uses any of it; the lap time difference, the steering direction and both UDP packets were run in a small stand-alone program (the packets over this PC's own network); the game builds. Not tried: in a race, with SimHub or any device. The units of boost, oil pressure and fuel are the game's own and unconfirmed. Please report what your dashboard shows, and whether the steering bar goes the right way with a wheel.
+
 🏷️ Released as **v0.1.170**
 
 🎥 **Camera presets**

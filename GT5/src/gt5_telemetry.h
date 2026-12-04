@@ -1,0 +1,76 @@
+// gt5_telemetry.h - the player's car as gt5_telemetry.cpp reads it from the game, for the UDP output there and
+// for the in-game menu's pedal display and lap time difference (gt5_menu_ui.cpp).
+#pragma once
+
+#include <stdint.h>
+
+enum {
+    GT5T_CAR = 1u << 0,          // rpm, speed, gear, pedals, steering wheel, boost, oil, lateral G
+    GT5T_VELOCITY = 1u << 1,     // vel[] (agrees with speed)
+    GT5T_FUEL = 1u << 2,         // fuel, fuel_capacity (the car uses fuel in this race)
+    GT5T_REDLINE = 1u << 3,      // rpm_redline
+    GT5T_LAP = 1u << 4,          // lap, lap_time_ms, last_lap_ms, best_lap_ms, finished, total_time_ms
+    GT5T_POSITION = 1u << 5,     // position, cars
+    GT5T_LAPS_TOTAL = 1u << 6,   // laps_total
+    GT5T_DELTA = 1u << 7,        // delta_s: a whole lap of this drive is there to compare with
+    GT5T_DISTANCE = 1u << 8,     // lap_distance_m: this lap was followed from its start
+};
+
+typedef struct Gt5CarState {
+    uint32_t seq;              // +1 per published update
+    uint32_t valid;            // GT5T_* bits; a field whose bit is clear is zero
+    double host_time;          // seconds, steady clock, when it was read
+
+    // engine / drivetrain (GT5T_CAR)
+    float rpm;                 // engine speed from its angular velocity
+    float rpm_tacho;           // what the car's own rev counter shows (follows rpm with a lag)
+    int32_t gear;              // 0 = reverse, 1.. = forward gears (the game's own byte)
+    float speed_ms;            // metres per second
+    float throttle;            // 0..1, the pedal
+    float accel;               // 0..1, the accelerator after the game's own processing
+    float brake;               // 0..1
+    float handbrake;           // 0..1
+    float steering_wheel;      // the cockpit steering wheel's angle as the game keeps it
+    float steer;               // -1 left .. +1 right: the angle over the largest seen in this drive (see steer_sure)
+    int32_t steer_sure;        // 1 = left and right were told apart from the controller (gt5_telemetry_steer_hint)
+    float boost;               // as the dashboard's boost gauge reads it
+    float oil_pressure;        // as the dashboard's oil gauge reads it
+    float lat_g;               // sideways acceleration as the dashboard reads it
+    float lon_g;               // forward acceleration in g, worked out here from the speed
+    float rpm_redline;         // GT5T_REDLINE: the rpm the shift light compares with
+    int32_t shift_light;       // 1 = the game's shift indicator is on
+
+    float vel[3];              // GT5T_VELOCITY: m/s in the game's frame
+    float fuel;                // GT5T_FUEL
+    float fuel_capacity;
+
+    // race (GT5T_LAP / GT5T_POSITION / GT5T_LAPS_TOTAL)
+    int32_t lap;               // current lap, 1-based (0 before the car first crosses the line)
+    int32_t laps_total;        // 0 = not a lap race / unknown
+    int32_t position;          // 1-based
+    int32_t cars;              // entries in the race
+    uint32_t lap_time_ms;      // running time of the current lap
+    uint32_t last_lap_ms;      // 0 = none yet
+    uint32_t best_lap_ms;      // 0 = none yet
+    uint32_t total_time_ms;    // the race time once finished, else 0
+    int32_t finished;          // 1 = this car has finished
+    int32_t entry_index;       // the player's entry in the race status
+
+    // worked out here while driving
+    float lap_distance_m;      // GT5T_DISTANCE: metres driven in this lap (the speed added up)
+    float total_distance_m;    // metres driven since this car was first seen
+    float delta_s;             // GT5T_DELTA: this lap's time minus the reference lap's at the same distance
+    uint32_t ref_lap_ms;       // the reference lap's time (the best whole lap of this drive), 0 = none
+} Gt5CarState;
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+void gt5_telemetry_start(void);                  // once, when the game is loaded (gt5_cockpit.cpp's start-up hook)
+int gt5_telemetry_found(void);                   // 1: the car's data can be read in this executable
+int gt5_car_state_fresh(void);                   // 1: the player is driving right now (cheap; any thread)
+int gt5_car_state_read(Gt5CarState* out);        // 0: not driving, or nothing asked for the data
+void gt5_telemetry_steer_hint(float right);      // the controller's steering right now, -1 left .. +1 right
+#ifdef __cplusplus
+}
+#endif

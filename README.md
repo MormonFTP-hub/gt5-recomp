@@ -354,6 +354,8 @@ Every report helps, good or bad, especially from laptops, integrated graphics an
 | Cockpit field of view, seat position, level horizon? | Yes: launcher, Game, Camera ([more](#cockpit-view)). |
 | Free camera? | Yes: **F6** in a race or replay ([more](#free-camera)). |
 | Hide the HUD? | Yes: **F7** ([more](#hide-hud)). |
+| SimHub dashboards, rev lights, bass shakers? | Yes, as an option: car data over UDP ([more](#car-data)). |
+| Pedal display, lap time difference? | Yes, as options ([more](#race-displays)). |
 | Trophies? | Yes: kept on this PC and listed in the launcher ([more](#trophies)). |
 | US or Asian copy? | Yes. Japanese untried. |
 | Game updates (2.xx), DLC, Master Mod? | Yes: the launcher installs them ([more](#game-updates)). |
@@ -482,6 +484,53 @@ own menus over a race or replay, so bring it back before you pause. Screens with
 touched. It is never saved: the HUD is there again at the next start. `set "GT5_HUD_KEY=F9"` in
 `settings.bat` picks another key, `none` no key. If F7 is one of your driving keys, it stays yours.
 Together with the [free camera](#free-camera) it gives clean replay shots.
+
+<a id="car-data"></a>
+**Q: Can dashboards, rev lights or bass shakers read the car (SimHub and the like)?**
+
+Yes, as an option: launcher > **Game** > **In a race** > **Send car data to other programs** (or the Game
+page of the F1 menu). GT5 has no such feed of its own, so the port reads the car from the game while you
+drive and sends it over UDP in a format those programs already know:
+
+| Choice | What is sent | Set the other program to |
+|---|---|---|
+| DiRT Rally format | 264 bytes, the "extradata 3" packet, to port 20777 | DiRT Rally 2.0 (in SimHub: that game, UDP port 20777) |
+| OutGauge format | 92 bytes, Live for Speed's OutGauge packet, to port 4444 | Live for Speed / OutGauge |
+
+It carries revs, speed, gear, the pedals, steering, sideways and forward acceleration, the shift light and
+its revs, fuel, and in a race the lap, lap times and position. The game keeps no plain numbers for the
+car's place on the track, tyres, suspension or wheel speeds, so those stay zero: dashboards, rev lights and
+engine or gear shakers have what they need, motion rigs only the accelerations. Nothing is sent outside a
+race, in a replay or in B-Spec, and with the setting off nothing is read and no socket is opened.
+
+It goes to this PC unless **Send it to** names another address on your network (a second PC, a phone or
+tablet with a dashboard app): `192.168.1.20`, or `192.168.1.20:20777` for another port.
+
+| `settings.bat` | Effect |
+|---|---|
+| `set "GT5_TELEMETRY=dirt"` | Send the DiRT Rally format; `outgauge` for OutGauge; unset = off |
+| `set "GT5_TELEMETRY_ADDR=192.168.1.20"` | Where to (unset = this PC, the format's usual port) |
+
+`logs\play.err` has `[telemetry]` lines: whether the car's data was found in your game version, where it
+goes, and the first packet. Lap times and position are not there on the Asian 2.01 game. Not tried with
+SimHub or a real device here yet: say in the
+[discussions](https://github.com/MormonFTP-hub/gt5-recomp/discussions) what yours shows.
+
+<a id="race-displays"></a>
+**Q: Can it show my pedals, or how this lap compares with my best?**
+
+Yes, both off until switched on: launcher > **Game** > **In a race**, or the Game page of the F1 menu.
+
+- **Show pedals and steering**: bottom right, two bars that grow from the middle. Above, the steering to
+  the left and right; under it the brake to the left and the accelerator to the right. They show what the
+  car got, after the game's own assists and smoothing.
+- **Show lap time difference**: top centre, this lap against your best whole lap of this drive at the same
+  place on the track; green when ahead, amber when behind. It needs one whole lap first (from the line to
+  the line, so not the lap of a standing start) and shows from the lap after it. A restart begins again.
+
+Both are drawn by the port over the game's picture, like the F1 menu, and go away with the HUD
+([F7](#hide-hud)), in replays and in the menus. Which way is left is taken from your controller the first
+time you steer; with a wheel it starts with a guess, so tell us if the steering bar is mirrored.
 
 **Q: What resolution does it render at?**
 
