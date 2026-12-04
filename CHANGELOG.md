@@ -9,6 +9,14 @@ release on the tested rig in [STATUS.md](STATUS.md) unless a day says otherwise.
 
 ## 3 Dec 2026
 
+🏷️ Released as **v0.1.159**
+
+🔧 **A Car stats window in the launcher**
+- Launcher > **Mods** > **Car stats...**: pick a car from your game's list, type a new weight, power or torque (a number, `x1.5` or `+20`), and **Save**. It writes the car-stats mod for you, shown on the Mods page with a tick like any other mod.
+- The list of cars comes from your own game: the first time, save with no cars and start the game once, and the list is there.
+- In every launcher language.
+- Checked here: the window and the Mods page on screen; a start with an empty car-stats mod wrote the list of 1,088 cars, and a race looked as before (picture check).
+
 🏷️ Released as **v0.1.158**
 
 🏎️ **Car-stats mods: a car's weight, power and torque**

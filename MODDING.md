@@ -158,7 +158,9 @@ patches while the game runs, but here the code was turned into PC code ahead of 
 adds code of its own (most long ones), points a branch somewhere new, or changes code the port didn't
 convert is left out whole. The patches are their authors' work: keep the generated mods on your PC.
 
-**Car stats.** A mod can change a car's numbers with a `"cars"` part, by the game's car labels:
+**Car stats.** The launcher's **Mods** page has a **Car stats...** window: pick a car, give it a new
+weight, power or torque, and **Save** (it writes the mod `GT5\mods\car-stats`). By hand, a mod changes a
+car's numbers with a `"cars"` part, by the game's car labels:
 
 ```json
 {

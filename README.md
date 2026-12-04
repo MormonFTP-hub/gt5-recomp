@@ -84,7 +84,8 @@ window, then **Play**.
   [keyboard keys](#keyboard-keys).
 - **Game:** [cockpit and outside camera](#cockpit-view), [player name](#player-name), language, volume.
 - **Mods:** the mods in `GT5\mods` with their settings, [RPCS3's community patches](#rpcs3-patches), the
-  [Master Mod](#game-mods) and other mods for the game's files, and texture packs.
+  [Master Mod](#game-mods) and other mods for the game's files, texture packs, and **Car stats** (a car's
+  weight, power and torque; [MODDING.md](MODDING.md) has the details).
 - **LAN play:** [racing other PCs on your network](#lan-play).
 - **Updates:** your version, the newest one and what changed. **Update now** installs it.
 - **Help:** **Save logs for a report** (one `.zip` on the desktop, with your Windows user name, PC name and

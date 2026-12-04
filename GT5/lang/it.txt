@@ -702,3 +702,21 @@ Building the game with your mods	Ricompilazione del gioco con le tue mod
 Built with your mods	Ricompilato con le tue mod
 Save the game's textures	Salva le texture del gioco
 Changes car stats. In LAN play and online parties your name ends in -mod, so other players can see it.	Cambia i dati delle auto. Nel gioco in LAN e nelle partite online il tuo nome finisce con -mod, così gli altri giocatori lo vedono.
+Car stats...	Dati delle auto...
+Car stats	Dati delle auto
+Change a car's weight, power and torque. A number sets the value, x1.5 multiplies it, +20 or -20 adds to it, and an empty box keeps the game's value. Weight is in kg, power in PS (1 PS is 0.986 hp), torque in kgfm. The changes take effect the next time you start the game. While this is on, your name ends in -mod in LAN play and online parties.	Cambia il peso, la potenza e la coppia di un'auto. Un numero imposta il valore, x1.5 lo moltiplica, +20 o -20 lo aumenta o diminuisce, e una casella vuota lascia il valore del gioco. Il peso è in kg, la potenza in CV (PS; 1 PS è 0,986 hp) e la coppia in kgfm. Le modifiche valgono dal prossimo avvio del gioco. Finché è attivo, il tuo nome finisce con -mod nel gioco in LAN e nelle partite online.
+Car	Auto
+The list of cars shows here after you save and start the game once. Until then, type a car's label (for example _500_f_68).	L'elenco delle auto compare qui dopo che hai salvato e avviato il gioco una volta. Fino ad allora, scrivi l'etichetta di un'auto (per esempio _500_f_68).
+Weight (kg)	Peso (kg)
+Power (PS)	Potenza (PS)
+Torque (kgfm)	Coppia (kgfm)
+Add or change	Aggiungi o cambia
+Remove car	Rimuovi auto
+Save	Salva
+Pick a car first.	Scegli prima un'auto.
+"{0}" is not in this game's list of cars.	"{0}" non è nell'elenco delle auto di questo gioco.
+"{0}" is not a number, x1.5 or +20.	"{0}" non è un numero, x1.5 o +20.
+Fill in at least one of weight, power and torque.	Compila almeno uno tra peso, potenza e coppia.
+{0} is in the list. Save to keep it.	{0} è nell'elenco. Salva per tenerlo.
+Saved. The changes take effect the next time you start the game.	Salvato. Le modifiche valgono dal prossimo avvio del gioco.
+Saved with no cars. Start the game once and the list of cars shows here.	Salvato senza auto. Avvia il gioco una volta e l'elenco delle auto comparirà qui.

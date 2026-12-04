@@ -135,7 +135,8 @@ performance matters more than the graphics card.
 
 The last few days; the full history since 1 November is in [CHANGELOG.md](CHANGELOG.md).
 
-- **3 Dec 2026 (latest):** car-stats mods: a mod can change a car's weight, power and torque, and a player with one on shows `-mod` after their name in LAN play and online parties (v0.1.158).
+- **3 Dec 2026 (latest):** a **Car stats** window in the launcher's Mods page: pick a car, set its weight, power or torque (v0.1.159).
+- **3 Dec 2026:** car-stats mods: a mod can change a car's weight, power and torque, and a player with one on shows `-mod` after their name in LAN play and online parties (v0.1.158).
 - **3 Dec 2026:** a Mods page in the launcher: the mods in `GT5\mods`, RPCS3's community patches for your copy of the game (9 of 19 work on the European 2.11), the Master Mod and texture packs, in one place (v0.1.157).
 - **3 Dec 2026:** the launcher and the F1 menu in Spanish, Portuguese (Brazil), French, Italian and German (v0.1.156).
 - **2 Dec 2026:** installing a game update from a .pkg ends with the update's executable and asks for the rebuild, also for the disc's own DATA000.PKG and for a newer update on top of an older one (#69) (v0.1.150).

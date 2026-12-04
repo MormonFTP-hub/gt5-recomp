@@ -702,3 +702,21 @@ Building the game with your mods	Compilando o jogo com seus mods
 Built with your mods	Compilado com seus mods
 Save the game's textures	Salvar as texturas do jogo
 Changes car stats. In LAN play and online parties your name ends in -mod, so other players can see it.	Muda os dados dos carros. No jogo em LAN e nas partidas online seu nome termina em -mod, para que os outros jogadores vejam.
+Car stats...	Dados dos carros...
+Car stats	Dados dos carros
+Change a car's weight, power and torque. A number sets the value, x1.5 multiplies it, +20 or -20 adds to it, and an empty box keeps the game's value. Weight is in kg, power in PS (1 PS is 0.986 hp), torque in kgfm. The changes take effect the next time you start the game. While this is on, your name ends in -mod in LAN play and online parties.	Muda o peso, a potência e o torque de um carro. Um número define o valor, x1.5 multiplica, +20 ou -20 soma ou subtrai, e uma caixa vazia mantém o valor do jogo. O peso é em kg, a potência em PS (1 PS é 0,986 hp) e o torque em kgfm. As mudanças valem a partir da próxima vez que você iniciar o jogo. Enquanto estiver ligado, seu nome termina em -mod no jogo em LAN e nas partidas online.
+Car	Carro
+The list of cars shows here after you save and start the game once. Until then, type a car's label (for example _500_f_68).	A lista de carros aparece aqui depois que você salvar e iniciar o jogo uma vez. Até lá, digite o rótulo de um carro (por exemplo _500_f_68).
+Weight (kg)	Peso (kg)
+Power (PS)	Potência (PS)
+Torque (kgfm)	Torque (kgfm)
+Add or change	Adicionar ou mudar
+Remove car	Remover carro
+Save	Salvar
+Pick a car first.	Escolha um carro primeiro.
+"{0}" is not in this game's list of cars.	"{0}" não está na lista de carros deste jogo.
+"{0}" is not a number, x1.5 or +20.	"{0}" não é um número, x1.5 nem +20.
+Fill in at least one of weight, power and torque.	Preencha pelo menos um: peso, potência ou torque.
+{0} is in the list. Save to keep it.	{0} está na lista. Salve para mantê-lo.
+Saved. The changes take effect the next time you start the game.	Salvo. As mudanças valem a partir da próxima vez que você iniciar o jogo.
+Saved with no cars. Start the game once and the list of cars shows here.	Salvo sem carros. Inicie o jogo uma vez e a lista de carros aparece aqui.

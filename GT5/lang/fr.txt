@@ -702,3 +702,21 @@ Building the game with your mods	Recompilation du jeu avec vos mods
 Built with your mods	Recompilé avec vos mods
 Save the game's textures	Enregistrer les textures du jeu
 Changes car stats. In LAN play and online parties your name ends in -mod, so other players can see it.	Modifie les caractéristiques des voitures. En LAN et dans les parties en ligne, votre nom se termine par -mod, pour que les autres joueurs le voient.
+Car stats...	Caractéristiques des voitures...
+Car stats	Caractéristiques des voitures
+Change a car's weight, power and torque. A number sets the value, x1.5 multiplies it, +20 or -20 adds to it, and an empty box keeps the game's value. Weight is in kg, power in PS (1 PS is 0.986 hp), torque in kgfm. The changes take effect the next time you start the game. While this is on, your name ends in -mod in LAN play and online parties.	Modifie le poids, la puissance et le couple d'une voiture. Un nombre fixe la valeur, x1.5 la multiplie, +20 ou -20 l'augmente ou la diminue, et une case vide garde la valeur du jeu. Le poids est en kg, la puissance en ch (PS ; 1 PS vaut 0,986 hp) et le couple en kgfm. Les changements s'appliquent au prochain lancement du jeu. Tant que c'est activé, votre nom se termine par -mod en LAN et dans les parties en ligne.
+Car	Voiture
+The list of cars shows here after you save and start the game once. Until then, type a car's label (for example _500_f_68).	La liste des voitures s'affiche ici une fois que vous avez enregistré et lancé le jeu une fois. D'ici là, tapez l'étiquette d'une voiture (par exemple _500_f_68).
+Weight (kg)	Poids (kg)
+Power (PS)	Puissance (PS)
+Torque (kgfm)	Couple (kgfm)
+Add or change	Ajouter ou modifier
+Remove car	Retirer la voiture
+Save	Enregistrer
+Pick a car first.	Choisissez d'abord une voiture.
+"{0}" is not in this game's list of cars.	"{0}" n'est pas dans la liste des voitures de ce jeu.
+"{0}" is not a number, x1.5 or +20.	"{0}" n'est ni un nombre, ni x1.5, ni +20.
+Fill in at least one of weight, power and torque.	Remplissez au moins un champ : poids, puissance ou couple.
+{0} is in the list. Save to keep it.	{0} est dans la liste. Enregistrez pour le garder.
+Saved. The changes take effect the next time you start the game.	Enregistré. Les changements s'appliquent au prochain lancement du jeu.
+Saved with no cars. Start the game once and the list of cars shows here.	Enregistré sans voiture. Lancez le jeu une fois et la liste des voitures s'affichera ici.

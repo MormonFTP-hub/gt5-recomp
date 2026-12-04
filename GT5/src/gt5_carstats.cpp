@@ -5,7 +5,7 @@
 //   "cars": {"_500_f_68": {"weight": 450, "power": "x1.5"}, "m3_04": {"CHASSIS+6:u16": 1400}}
 //
 // The keys are the game's car labels (its GENERIC_CAR table's; mods\car_labels.txt lists them once the database has
-// been read). A value that is a number sets the field, "x1.5" multiplies it, "+20" / "-20" adds. Named fields:
+// been read; a mod that is on with an empty "cars" part is enough for that). A value that is a number sets the field, "x1.5" multiplies it, "+20" / "-20" adds. Named fields:
 //   weight  kg       CHASSIS (68-byte rows): +6, and +12 (a second copy; 0 in some cars, then left so)
 //   power   PS       ENGINE (116-byte rows): +28 the figure; the torque curve scales with it: n points (byte +87,
 //                    at most 16; byte +86 is 0xFA) of u16 kgfm x 100 from +34, at rpm / 100 in the bytes from +88
@@ -458,7 +458,7 @@ void apply(const Change& c, uint32_t out, uint32_t len)
 
 void row_hook(ppu_context* ctx, uint32_t table, uint32_t key, uint32_t out, bool by_index)
 {
-    if (!g_any && !g_log) return;
+    if (!g_any && !g_want && !g_log) return;
     if (!vm_base || table < 0x10000 || out < 0x10000) return;
     const uint32_t data = rd32(table + 4);
     if (data < 0x10000 || rd32(data) != 0x47544442u) return;   // "GTDB"
@@ -471,7 +471,7 @@ void row_hook(ppu_context* ctx, uint32_t table, uint32_t key, uint32_t out, bool
     } else if ((uint32_t)ctx->gpr[3] == 0) {
         return;   // not found: nothing was written
     }
-    if (g_any) read_db();
+    if (g_any || g_want) read_db();
     const std::string name = table_name(data, count, len);
     if (g_log && g_logged < 4000) {
         static std::mutex lm;
