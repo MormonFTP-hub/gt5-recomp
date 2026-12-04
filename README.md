@@ -426,6 +426,31 @@ changes, except `PS3_OUTSIDE_FOV`.
 
 `logs\play.err` has a `[cockpit]` line with the old and new values.
 
+<a id="head-tracking"></a>
+**Q: Does head tracking work (OpenTrack, TrackIR, a webcam, a phone)?**
+
+Yes, in the cockpit view: your own head turns and moves the driver's. Launcher, **Game**, **Camera**,
+**Head tracking** (or the F1 menu); off by default.
+
+1. Install [OpenTrack](https://github.com/opentrack/opentrack) and pick your tracker as its input (a webcam
+   with its neuralnet tracker, TrackIR, a phone app such as SmoothTrack, AITrack).
+2. Set OpenTrack's output to **UDP over network**, address `127.0.0.1`, port `4242`, and press Start.
+3. In the launcher choose **On: a tracker on this PC**, start a race and pick the cockpit view.
+
+A phone app that sends OpenTrack's UDP data itself can skip OpenTrack: choose **On: from the network too**
+and give the app this PC's address and port 4242. Windows asks once whether the game may use the network.
+
+| Setting | Effect |
+|---|---|
+| `set "PS3_HEADTRACK=1"` | Head tracking from a tracker on this PC; `2` also listens on the network |
+| `set "PS3_HEADTRACK_PORT=4242"` | The UDP port to listen on (unset = 4242) |
+
+A direction that comes out backwards is turned round in OpenTrack (Options, Output, the Invert boxes);
+how far the view turns for how far your head turns is OpenTrack's Mapping. When the tracker stops, the view
+eases back to straight ahead. `logs\play.err` has `[headtrack]` lines: the port it listens on and the first
+sample that arrived. Not tried with a real tracker here yet: say in the
+[discussions](https://github.com/MormonFTP-hub/gt5-recomp/discussions) how it does with yours.
+
 <a id="free-camera"></a>
 **Q: Is there a free camera?**
 

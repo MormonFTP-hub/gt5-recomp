@@ -9,6 +9,14 @@ release on the tested rig in [STATUS.md](STATUS.md) unless a day says otherwise.
 
 ## 4 Dec 2026
 
+🏷️ Released as **v0.1.167**
+
+🎧 **Head tracking in the cockpit view**
+- Your own head now turns and moves the driver's: OpenTrack (a webcam, TrackIR, a phone app through it) or anything else that sends OpenTrack's "UDP over network" data. Launcher, **Game**, **Camera**, **Head tracking**, or the Game page of the F1 menu; `PS3_HEADTRACK=1` in settings.bat. Off by default, and then nothing listens.
+- Set OpenTrack's output to UDP over network, address 127.0.0.1, port 4242. **On: from the network too** (`PS3_HEADTRACK=2`) also takes a phone app that sends straight to this PC; Windows asks once whether the game may use the network. `PS3_HEADTRACK_PORT` picks another port.
+- The view turns left and right, up and down, tilts, and moves with your head (up to 50 cm each way), after the game's own head movement and the other Camera settings. When the tracker stops or loses you, the view eases back to straight ahead in under a second. Directions and how far the view turns are set in OpenTrack (Invert and Mapping). [README: Head tracking](README.md#head-tracking).
+- Checked here: the listener on its own with a made-up tracker (data arrives, eases in, holds, eases out; broken data is ignored), and the game builds with it. Not tried: a real tracker, or the view in a race. Players test this one: say how it does with your tracker.
+
 🏷️ Released as **v0.1.166**
 
 🎞️ **Even frame spacing with vertical sync off (JohnnyGusta)**

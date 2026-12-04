@@ -256,7 +256,6 @@ port yet. Each line says where such a mod would start. If you start on one, say 
 | Mod | Where it would start |
 |---|---|
 | Telemetry out (speed, revs, gear, tyres, lap times) for SimHub dashboards, bass shakers and spotter apps | The port side: read the car's state each frame and send it over UDP. GT6 and later games have such a feed; GT5 never did. |
-| Head tracking (TrackIR, OpenTrack) in the cockpit view | The cockpit camera the port already moves (`PS3_COCKPIT_HEAD` and the settings beside it), fed from OpenTrack's UDP output. |
 | Your own music in races and menus | GT5 played music from the PS3's own music library; the port would give it a folder of your files. |
 | Engine sound packs | The game's car sound files (in its own data: section 1), one set per car. |
 | Career changes: new events, prize cars, bigger grids, harder computer drivers, credit and experience multipliers | The game's event and car databases, as a mod for the game's files or as a `"cars"`-style part for more tables. |

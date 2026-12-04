@@ -874,3 +874,10 @@ The save wasn't restored: {0}	La sauvegarde n'a pas été restaurée : {0}
 That file isn't a save backup made here.	Ce fichier n'est pas une copie de sauvegarde faite ici.
 That backup is from another release of the game.	Cette copie vient d'une autre édition du jeu.
 No mods yet. Install one someone shared, add patches from RPCS3, or make your own (MODDING.md says how).	Aucun mod pour l'instant. Installez-en un que quelqu'un a partagé, ajoutez des patchs de RPCS3 ou créez le vôtre (MODDING.md explique comment).
+Head tracking	Suivi de la tête
+Your own head turns the driver's in the cockpit view. Needs OpenTrack on this PC (or a phone app) with its output set to "UDP over network", address 127.0.0.1 (a phone: this PC's address), and the port below. README: Head tracking.	Votre propre tête fait tourner celle du pilote en vue cockpit. Nécessite OpenTrack sur ce PC (ou une appli de téléphone) avec la sortie réglée sur « UDP over network », adresse 127.0.0.1 (téléphone : l'adresse de ce PC) et le port ci-dessous. README : Head tracking.
+On: a tracker on this PC	Activé : un traqueur sur ce PC
+On: from the network too (phone app)	Activé : aussi depuis le réseau (appli de téléphone)
+Head tracking port	Port du suivi de la tête
+Cockpit view: head tracking	Vue cockpit : suivi de la tête
+Your own head turns the driver's. Needs OpenTrack or a phone app sending "UDP over network" to this PC, port 4242.	Votre propre tête fait tourner celle du pilote. Nécessite OpenTrack ou une appli de téléphone envoyant en « UDP over network » vers ce PC, port 4242.

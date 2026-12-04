@@ -874,3 +874,10 @@ The save wasn't restored: {0}	Der Spielstand wurde nicht wiederhergestellt: {0}
 That file isn't a save backup made here.	Diese Datei ist keine hier erstellte Spielstand-Sicherung.
 That backup is from another release of the game.	Diese Sicherung stammt von einer anderen Ausgabe des Spiels.
 No mods yet. Install one someone shared, add patches from RPCS3, or make your own (MODDING.md says how).	Noch keine Mods. Installiere einen, den jemand geteilt hat, füge Patches von RPCS3 hinzu oder mache einen eigenen (MODDING.md erklärt wie).
+Head tracking	Kopfverfolgung
+Your own head turns the driver's in the cockpit view. Needs OpenTrack on this PC (or a phone app) with its output set to "UDP over network", address 127.0.0.1 (a phone: this PC's address), and the port below. README: Head tracking.	Dein eigener Kopf dreht den des Fahrers in der Cockpitansicht. Benötigt OpenTrack auf diesem PC (oder eine Handy-App) mit der Ausgabe "UDP over network", Adresse 127.0.0.1 (Handy: die Adresse dieses PCs) und dem Port unten. README: Head tracking.
+On: a tracker on this PC	Ein: ein Tracker auf diesem PC
+On: from the network too (phone app)	Ein: auch aus dem Netzwerk (Handy-App)
+Head tracking port	Port der Kopfverfolgung
+Cockpit view: head tracking	Cockpitansicht: Kopfverfolgung
+Your own head turns the driver's. Needs OpenTrack or a phone app sending "UDP over network" to this PC, port 4242.	Dein eigener Kopf dreht den des Fahrers. Benötigt OpenTrack oder eine Handy-App, die "UDP over network" an diesen PC sendet, Port 4242.

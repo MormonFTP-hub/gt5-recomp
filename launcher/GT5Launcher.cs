@@ -601,6 +601,12 @@ namespace Gt5Launcher
             { "clook", new[] { "Look into turns", "转弯时看向弯道" } },
             { "clook.help", new[] { "The cockpit view turns toward the steering (wheel, mouse steering or stick), this far at full lock.", "车内视角随转向（方向盘、鼠标转向或摇杆）转动，满舵时转到此角度。" } },
             { "clook.off", new[] { "Off", "关" } },
+            { "htrack", new[] { "Head tracking", "头部追踪" } },
+            { "htrack.help", new[] { "Your own head turns the driver's in the cockpit view. Needs OpenTrack on this PC (or a phone app) with its output set to \"UDP over network\", address 127.0.0.1 (a phone: this PC's address), and the port below. README: Head tracking.", "在车内视角中，你的头部带动驾驶员的头部。需要本机上的 OpenTrack（或手机应用），输出设为“UDP over network”，地址 127.0.0.1（手机：本机地址），端口见下。详见 README：Head tracking。" } },
+            { "htrack.off", new[] { "Off", "关" } },
+            { "htrack.pc", new[] { "On: a tracker on this PC", "开：本机上的追踪软件" } },
+            { "htrack.net", new[] { "On: from the network too (phone app)", "开：也接收网络（手机应用）" } },
+            { "htport", new[] { "Head tracking port", "头部追踪端口" } },
             // Controls
             { "triggers", new[] { "Triggers", "扳机键" } },
             { "triggers.drive", new[] { "Throttle and brake", "油门和刹车" } },
@@ -1226,6 +1232,7 @@ namespace Gt5Launcher
             new[] { "PS3_KEYS", "" },
             new[] { "PS3_COCKPIT_FOV", "" }, new[] { "PS3_COCKPIT_SEAT", "" }, new[] { "PS3_COCKPIT_HEIGHT", "" },
             new[] { "PS3_COCKPIT_HEAD", "" }, new[] { "PS3_COCKPIT_LEVEL", "" }, new[] { "PS3_COCKPIT_LOOK", "" },
+            new[] { "PS3_HEADTRACK", "" }, new[] { "PS3_HEADTRACK_PORT", "" },
             new[] { "PS3_OUTSIDE_FOV", "" }, new[] { "PS3_USER_NAME", "" },
             // LAN play (BuildLanPage; play.bat turns them into the game's network settings).
             new[] { "GT5_LAN", "" }, new[] { "GT5_LAN_IP", "" }, new[] { "GT5_LAN_PEERS", "" }, new[] { "GT5_LAN_ID", "" }, new[] { "GT5_LAN_PASSWORD", "" },
@@ -5708,6 +5715,10 @@ namespace Gt5Launcher
             // Look into turns: degrees the cockpit view turns toward the steering at full lock ("" = off).
             y = AddCombo(p, "clook", "clook.help", "PS3_COCKPIT_LOOK", new[] { new Choice("", T.Get("clook.off")), new Choice("10", "10°"),
                 new Choice("20", "20°"), new Choice("30", "30°"), new Choice("45", "45°"), new Choice("60", "60°") }, y + 4);
+            // Head tracking (GT5\src\gt5_headtrack.cpp): OpenTrack's UDP output moves the cockpit view ("" = off).
+            y = AddCombo(p, "htrack", "htrack.help", "PS3_HEADTRACK", new[] { new Choice("", T.Get("htrack.off")), new Choice("1", T.Get("htrack.pc")),
+                new Choice("2", T.Get("htrack.net")) }, y + 4);
+            y = AddNumber(p, "htport", null, "PS3_HEADTRACK_PORT", 1024m, 65535m, 1m, 4242m, 0, "", y);
             y = AddCombo(p, "lang", "lang.help", "PS3_LANG", LangChoices(), y + 8);
             y = AddCheck(p, "intro", "intro.help", "PS3_SKIP_INTRO", "1", y + 4);
             // The player's name (PS3_USER_NAME, ps3recomp libs\system\cellUserInfo.c): "" = the game's "User".

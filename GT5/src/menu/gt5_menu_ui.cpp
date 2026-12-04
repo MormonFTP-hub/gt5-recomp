@@ -98,6 +98,11 @@ const gt5_choice k_ch_cockpit_look[] = {    /* (launcher) clook */
     { "10", "10°", NULL, 0 }, { "20", "20°", NULL, 0 }, { "30", "30°", NULL, 0 }, { "45", "45°", NULL, 0 },
     { "60", "60°", NULL, 0 },
 };
+const gt5_choice k_ch_headtrack[] = {       /* (launcher) htrack */
+    { "",  "Off", "关", 0 },
+    { "1", "On: a tracker on this PC", "开：本机上的追踪软件", 0 },
+    { "2", "On: from the network too (phone app)", "开：也接收网络（手机应用）", 0 },
+};
 const gt5_setting_def k_cockpit_steady_rows[] = {
     { "PS3_COCKPIT_HEAD", GT5_SET_CHOICE, GT5_APPLY_LIVE, GT5_PAGE_GAME, 0, "",
       "Cockpit view: head movement", "车内视角：头部晃动",
@@ -114,6 +119,12 @@ const gt5_setting_def k_cockpit_steady_rows[] = {
       "The view turns toward the steering, this far at full lock.",
       "视角随转向转动，满舵时转到此角度。",
       NULL, NULL, 0, 0, 0, 0, NULL, k_ch_cockpit_look, (int)(sizeof k_ch_cockpit_look / sizeof k_ch_cockpit_look[0]) },
+    // [headtrack] gt5_headtrack.cpp: PS3_HEADTRACK in settings.bat, read at once.
+    { "PS3_HEADTRACK", GT5_SET_CHOICE, GT5_APPLY_LIVE, GT5_PAGE_GAME, 0, "",
+      "Cockpit view: head tracking", "车内视角：头部追踪",
+      "Your own head turns the driver's. Needs OpenTrack or a phone app sending \"UDP over network\" to this PC, port 4242.",
+      "你的头部带动驾驶员的头部。需要 OpenTrack 或手机应用以“UDP over network”方式发送到本机的 4242 端口。",
+      NULL, NULL, 0, 0, 0, 0, NULL, k_ch_headtrack, (int)(sizeof k_ch_headtrack / sizeof k_ch_headtrack[0]) },
 };
 
 // The launcher's colours (GT5Launcher.cs, class Look), so the two look like one program.

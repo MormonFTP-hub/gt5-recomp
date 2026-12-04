@@ -14,6 +14,8 @@
 // GT5's NoiseCamera never runs in a race, so there is nothing of it to turn down.
 // What is left once the horizon is level is the nose going up and down, and that is slow (hills, braking):
 // smoothing it over a few frames changed nothing measurable, so it is left as the game has it.
+// PS3_HEADTRACK       head tracking (gt5_headtrack.cpp): the player's own head, from OpenTrack's UDP output,
+//                     turns and moves the eye after everything above
 // All are unset by default (play.bat, the launcher's Game page, the in-game menu), and then nothing here
 // touches the game: the wrapper is only put in the camera's way once one of them is set. They follow
 // the settings registry, so the menu changes them while a race runs.
@@ -103,6 +105,10 @@ struct HostWheelInput {
 };
 extern "C" int wheel_host_read(HostWheelInput* out);
 extern "C" float gt5_pad_steer(void);
+// Head tracking (gt5_headtrack.cpp): started here, asked once per update of the cockpit view.
+extern "C" void gt5_headtrack_start(void);
+extern "C" int gt5_headtrack_on(void);
+extern "C" int gt5_headtrack_pose(float* out);
 
 float player_steer()
 {
@@ -111,6 +117,7 @@ float player_steer()
     if (wheel_host_read(&w) && w.steer == w.steer) return fmaxf(-1.0f, fminf(1.0f, w.steer));
     return gt5_pad_steer();
 }
+bool s_track;         // head tracking is on
 bool s_probe;         // GT5_COCKPIT_PROBE=1
 void (*s_apply)(ppu_context*);
 uint32_t s_opd;       // InCarCamera::apply's function descriptor; 0 = no in-car camera in this executable
@@ -340,10 +347,10 @@ void incar_apply(ppu_context* ctx)
     const uint32_t self = (uint32_t)ctx->gpr[3];   // the InCarCamera
     const uint32_t st = (uint32_t)ctx->gpr[4];     // the camera state
     const float head = s_head;                     // the menu can change these on another thread
-    const bool level = s_level, probe = s_probe;
+    const bool level = s_level, probe = s_probe, track = s_track;
     const float look = s_look;
     Eye pre;
-    const bool steady = st && (head < 1.0f || level || probe || look != 0.0f);
+    const bool steady = st && (head < 1.0f || level || probe || look != 0.0f || track);
     if (steady) eye_read(st, pre);
     s_apply(ctx);
     while (g_trampoline_fn) {
@@ -386,6 +393,34 @@ void incar_apply(ppu_context* ctx)
                     e.r[0][i] = r * c - b * s;
                     e.r[2][i] = b * c + r * s;
                 }
+                changed = true;
+            }
+            // Head tracking: the player's head turns the view about its own axes (left, then up, then tilt),
+            // and moves the eye along the axes the view had before that turn (the seat's).
+            float hp[6];
+            if (track && gt5_headtrack_pose(hp)) {
+                float seat[3][3];
+                memcpy(seat, e.r, sizeof seat);
+                float c = cosf(hp[3]), s = sinf(hp[3]);
+                for (int i = 0; i < 3; i++) {            // left: right' = right cos - back sin
+                    const float r = e.r[0][i], b = e.r[2][i];
+                    e.r[0][i] = r * c - b * s;
+                    e.r[2][i] = b * c + r * s;
+                }
+                c = cosf(hp[4]); s = sinf(hp[4]);
+                for (int i = 0; i < 3; i++) {            // up: back' = back cos - up sin
+                    const float u = e.r[1][i], b = e.r[2][i];
+                    e.r[1][i] = u * c + b * s;
+                    e.r[2][i] = b * c - u * s;
+                }
+                c = cosf(hp[5]); s = sinf(hp[5]);
+                for (int i = 0; i < 3; i++) {            // tilt to the right: right' = right cos - up sin
+                    const float r = e.r[0][i], u = e.r[1][i];
+                    e.r[0][i] = r * c - u * s;
+                    e.r[1][i] = u * c + r * s;
+                }
+                for (int i = 0; i < 3; i++)
+                    e.r[3][i] += hp[0] * seat[0][i] + hp[1] * seat[1][i] + hp[2] * seat[2][i];
                 changed = true;
             }
             if (changed) eye_write(st, e);
@@ -446,7 +481,8 @@ void cockpit_refresh()
     const float head = (float)(head_pc < 0.0 ? 0.0 : head_pc > 100.0 ? 100.0 : head_pc) / 100.0f;
     const bool level = gt5_setting_float("PS3_COCKPIT_LEVEL", 0.0) != 0.0;
     const float look = setting_number("PS3_COCKPIT_LOOK", 0.0f, 90.0f) * 0.01745329f;
-    const bool steady = head < 1.0f || level || s_probe || look != 0.0f;
+    const bool track = gt5_headtrack_on() != 0;
+    const bool steady = head < 1.0f || level || s_probe || look != 0.0f || track;
     static bool said_none, said_fov;
     if (fov == 0.0f && fwd == 0.0f && up == 0.0f && !steady && !s_wrapped) return;   // the game as it is
     if (!s_opd || !s_apply) {
@@ -471,8 +507,9 @@ void cockpit_refresh()
         if (fwd == 0.0f && up == 0.0f && !steady && !s_wrapped) return;
     }
     const bool changed = fov != s_fov_extra || fwd != s_seat_fwd || up != s_seat_up || head != s_head ||
-                         level != s_level || look != s_look;
+                         level != s_level || look != s_look || track != s_track;
     s_fov_extra = fov; s_seat_fwd = fwd; s_seat_up = up; s_head = head; s_level = level; s_look = look;
+    s_track = track;
     if (!s_wrapped) {
         // The descriptor's own address stands in for the function: the vtable call lands here.
         wr32(s_opd, s_opd);
@@ -480,9 +517,10 @@ void cockpit_refresh()
     }
     if (changed)
         fprintf(stderr, "[cockpit] field of view %+.0f degrees, seat %+.0f cm forward, %+.0f cm up, head movement"
-                        " %.0f %%, horizon %s, look into turns %.0f degrees (in-car camera 0x%08X)\n", s_fov_extra,
+                        " %.0f %%, horizon %s, look into turns %.0f degrees, head tracking %s (in-car camera"
+                        " 0x%08X)\n", s_fov_extra,
                 s_seat_fwd * 100.0f, s_seat_up * 100.0f, s_head * 100.0f, s_level ? "level" : "as in the game",
-                s_look * 57.29578f, s_code);
+                s_look * 57.29578f, s_track ? "on" : "off", s_code);
 }
 
 void cockpit_setting_changed(const char*, const char*, const char*, void*) { cockpit_refresh(); }
@@ -723,7 +761,9 @@ void gt5_cockpit_apply()
             if (function_table[i].addr == s_code) s_apply = function_table[i].func;
         if (s_apply) ppu_register_function(opd, incar_apply);
     }
+    gt5_headtrack_start();   // reads PS3_HEADTRACK first: cockpit_refresh asks whether it is on
     cockpit_refresh();
+    gt5_settings_on_change("PS3_HEADTRACK", cockpit_setting_changed, nullptr);
     gt5_settings_on_change("PS3_COCKPIT_FOV", cockpit_setting_changed, nullptr);
     gt5_settings_on_change("PS3_COCKPIT_SEAT", cockpit_setting_changed, nullptr);
     gt5_settings_on_change("PS3_COCKPIT_HEIGHT", cockpit_setting_changed, nullptr);
