@@ -218,6 +218,193 @@ foreach(_eq_job jEB79FDFC jE3FDDA10)
     endforeach()
 endforeach()
 
+# Native replacements of hot SPU functions (src/native/natives.txt: image, address, symbol, source), as in
+# the Windows build (GT5/CMakeLists.txt). The lifted job file is compiled from a patched copy in which the
+# listed function is renamed and a switch with its old name picks native or lifted at run time
+# (scripts/spu_native_patch.py), so no re-lift is needed and every caller is unchanged.
+set(GT5_NATIVE_AVX2_ONLY native_w018CAD00.c native_cad00.c native_w01606C00.c native_w0163C080.c)
+set(GT5_NATIVE_DIR "${GT5_DIR}/src/native")
+# Direct branches (scripts/spu_native_patch.py --direct-bi, src/native/gt5_direct_bi.c): in the lifted code of
+# every WWS job and of the WWS job manager, a branch or call to a register holding one of the image's own
+# entries goes there without the runtime's dispatcher wherever the dispatcher would choose the same (the
+# rest is unchanged). GT5_DIRECT_BI=0 at run time: as before.
+option(GT5_SPU_DIRECT_BI "direct branches in the lifted SPU job images" ON)
+set(_dbi_args "")
+set(_dbi_deps "")
+if(GT5_SPU_DIRECT_BI AND EXISTS "${GT5_DIR}/src/gen/spu_jobs.c")
+    set(_dbi_args --direct-bi "${GT5_DIR}/src/gen/spu_jobs.c")
+    set(_dbi_deps "${GT5_DIR}/src/gen/spu_jobs.c")
+endif()
+if(EXISTS "${GT5_NATIVE_DIR}/natives.txt" AND SPU_JOB_SOURCES)
+    find_program(GT5_PYTHON NAMES python python3 HINTS "${GT5_DIR}/../venv/bin")
+    set(_nat_list "${GT5_NATIVE_DIR}/natives.txt")
+    if(NOT GT5_CPU STREQUAL "avx2")
+        # Below avx2: a copy of the list with the lines of the natives written in AVX2 made comments, so their
+        # functions stay lifted (wgen_gen.py reads natives.txt itself and calls those functions by name either way).
+        set(_nat_list "${CMAKE_BINARY_DIR}/natives_${GT5_CPU}.txt")
+        set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${GT5_NATIVE_DIR}/natives.txt")
+        file(READ "${GT5_NATIVE_DIR}/natives.txt" _nat_text)
+        set(_nat_text "\n${_nat_text}\n")
+        set(_nat_prev "")
+        while(NOT _nat_prev STREQUAL _nat_text)
+            set(_nat_prev "${_nat_text}")
+            foreach(_src ${GT5_NATIVE_AVX2_ONLY})
+                string(REPLACE "." "\\." _re "${_src}")
+                string(REGEX REPLACE "\n([A-Za-z0-9]+[ \t]+[0-9A-Fa-f]+[ \t]+[^ \t\r\n]+[ \t]+${_re}[ \t\r\n])" "\n#\\1" _nat_text "${_nat_text}")
+            endforeach()
+        endwhile()
+        string(SUBSTRING "${_nat_text}" 1 -1 _nat_text)
+        file(WRITE "${_nat_list}.tmp" "${_nat_text}")
+        configure_file("${_nat_list}.tmp" "${_nat_list}" COPYONLY)
+        string(REPLACE ";" ", " _nat_avx2 "${GT5_NATIVE_AVX2_ONLY}")
+        message(STATUS "Native SPU:      ${GT5_CPU} build: ${_nat_avx2} left out (AVX2), their functions lifted")
+    endif()
+    file(STRINGS "${_nat_list}" _nat_lines REGEX "^[A-Za-z0-9]")
+    set(_nat_skip "")
+    foreach(_l ${_nat_lines})
+        separate_arguments(_f UNIX_COMMAND "${_l}")
+        list(LENGTH _f _fn)
+        if(NOT _fn EQUAL 3)
+            continue()
+        endif()
+        list(GET _f 0 _img)
+        list(GET _f 1 _kind)
+        list(GET _f 2 _val)
+        set(_in "${SPU_DIR}/jobs/${_img}/spu_recomp.c")
+        if(NOT EXISTS "${_in}")
+            continue()
+        endif()
+        if(_kind STREQUAL "lift-sha1")
+            set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${_in}")
+            file(SHA1 "${_in}" _sha)
+            if(NOT _sha STREQUAL _val AND NOT _img IN_LIST _nat_skip)
+                list(APPEND _nat_skip ${_img})
+                message(STATUS "Native SPU:      ${_img} stays lifted (its lifted code is not the one the native functions were written for)")
+            endif()
+        elseif(_kind STREQUAL "generate")
+            list(APPEND _nat_gen_${_img} "${_val}")
+        endif()
+    endforeach()
+    set(_nat_lists "${_nat_list}")
+    set(_nat_stats "")
+    set(_nat_any OFF)
+    set(_nat_done "")
+    foreach(_l ${_nat_lines})
+        separate_arguments(_f UNIX_COMMAND "${_l}")
+        list(LENGTH _f _fn)
+        if(_fn LESS 4)
+            continue()
+        endif()
+        list(GET _f 0 _img)
+        list(GET _f 3 _src)
+        set(_in "${SPU_DIR}/jobs/${_img}/spu_recomp.c")
+        if(NOT EXISTS "${_in}" OR NOT GT5_PYTHON OR _img IN_LIST _nat_skip)
+            continue()   # this copy of the game has no such job (another release): nothing to replace
+        endif()
+        get_source_file_property(_opts "${_in}" COMPILE_OPTIONS)
+        set(_incs "${PS3RECOMP_DIR}/runtime/spu;${SPU_DIR}/jobs/${_img};${GT5_NATIVE_DIR};${CMAKE_BINARY_DIR}/spu_native/${_img}")
+        set(_stamp "")
+        if(DEFINED _nat_gen_${_img})
+            set(_stamp "${CMAKE_BINARY_DIR}/spu_native/${_img}/generated.stamp")
+        endif()
+        if(_stamp AND NOT _img IN_LIST _nat_done)
+            set(_gen_cmds "")
+            set(_gen_deps "${_in}")
+            foreach(_g ${_nat_gen_${_img}})
+                list(APPEND _gen_cmds COMMAND "${GT5_PYTHON}" "${GT5_NATIVE_DIR}/${_g}" "${_in}" "${CMAKE_BINARY_DIR}/spu_native/${_img}")
+                list(APPEND _gen_deps "${GT5_NATIVE_DIR}/${_g}")
+            endforeach()
+            add_custom_command(OUTPUT "${_stamp}"
+                ${_gen_cmds}
+                COMMAND "${CMAKE_COMMAND}" -E touch "${_stamp}"
+                DEPENDS ${_gen_deps}
+                COMMENT "Native SPU: statements of ${_img} for its native functions" VERBATIM)
+            target_sources(gt5 PRIVATE "${_stamp}")
+        endif()
+        if(NOT _img IN_LIST _nat_done)
+            list(APPEND _nat_done ${_img})
+            set(_out "${CMAKE_BINARY_DIR}/spu_native/${_img}/spu_recomp.c")
+            add_custom_command(OUTPUT "${_out}"
+                COMMAND "${GT5_PYTHON}" "${GT5_DIR}/scripts/spu_native_patch.py" "${_in}" "${_out}" ${_img} ${_nat_lists} ${_dbi_args}
+                DEPENDS "${_in}" ${_nat_lists} ${_dbi_deps} "${GT5_DIR}/scripts/spu_native_patch.py"
+                COMMENT "Native SPU functions for ${_img}" VERBATIM)
+            file(MAKE_DIRECTORY "${CMAKE_BINARY_DIR}/spu_native/${_img}")
+            set_source_files_properties("${_in}" PROPERTIES HEADER_FILE_ONLY ON)
+            target_sources(gt5 PRIVATE "${_out}")
+            set_source_files_properties("${_out}" PROPERTIES
+                INCLUDE_DIRECTORIES "${_incs}" COMPILE_DEFINITIONS SPU_USE_DISPATCH_MT COMPILE_OPTIONS "${_opts}")
+        endif()
+        get_source_file_property(_have "${GT5_NATIVE_DIR}/${_src}" COMPILE_OPTIONS)
+        if(NOT _have)
+            target_sources(gt5 PRIVATE "${GT5_NATIVE_DIR}/${_src}")
+            set(_nat_defs "SPU_USE_DISPATCH_MT;NATIVE_HOOKED")
+            if(_src MATCHES "^native_w")
+                string(APPEND _nat_defs "${_nat_stats}")
+            endif()
+            # -fdeclspec: native_common.h and native_w0163C080.c align their tables with __declspec(align(16)),
+            # which clang takes off Windows only with this (the Windows build compiles them as they are).
+            set_source_files_properties("${GT5_NATIVE_DIR}/${_src}" PROPERTIES
+                INCLUDE_DIRECTORIES "${_incs}" COMPILE_DEFINITIONS "${_nat_defs}" COMPILE_OPTIONS "${_opts};-fdeclspec")
+            if(_stamp)
+                set_source_files_properties("${GT5_NATIVE_DIR}/${_src}" PROPERTIES OBJECT_DEPENDS "${_stamp}")
+            endif()
+        endif()
+        set(_nat_any ON)
+    endforeach()
+    if(_nat_any)
+        target_sources(gt5 PRIVATE "${GT5_NATIVE_DIR}/spu_native.c")
+        set_source_files_properties("${GT5_NATIVE_DIR}/spu_native.c" PROPERTIES
+            INCLUDE_DIRECTORIES "${PS3RECOMP_DIR}/runtime/spu"
+            COMPILE_OPTIONS "-O2;-w;${GT5_CPU_SPU_FLAGS}")
+        if(EXISTS "${GT5_NATIVE_DIR}/native_snd.c")
+            target_sources(gt5 PRIVATE "${GT5_NATIVE_DIR}/native_snd.c")
+            set_source_files_properties("${GT5_NATIVE_DIR}/native_snd.c" PROPERTIES
+                INCLUDE_DIRECTORIES "${PS3RECOMP_DIR}/runtime/spu" COMPILE_OPTIONS "-O2;-w;${GT5_CPU_SPU_FLAGS}")
+        endif()
+        if(EXISTS "${GT5_NATIVE_DIR}/native_geo_switch.c")
+            target_sources(gt5 PRIVATE "${GT5_NATIVE_DIR}/native_geo_switch.c")
+            set_source_files_properties("${GT5_NATIVE_DIR}/native_geo_switch.c" PROPERTIES
+                INCLUDE_DIRECTORIES "${PS3RECOMP_DIR}/runtime/spu;${GT5_NATIVE_DIR}" COMPILE_DEFINITIONS "NATIVE_GEO_SWITCH" COMPILE_OPTIONS "-O2;-w;${GT5_CPU_SPU_FLAGS}")
+        endif()
+        list(LENGTH _nat_done _nat_n)
+        message(STATUS "Native SPU:      ${_nat_n} image(s) with native functions")
+    endif()
+endif()
+if(SPU_JOB_SOURCES AND EXISTS "${GT5_NATIVE_DIR}/gt5_direct_bi.c")
+    target_sources(gt5 PRIVATE "${GT5_NATIVE_DIR}/gt5_direct_bi.c")
+    set_source_files_properties("${GT5_NATIVE_DIR}/gt5_direct_bi.c" PROPERTIES
+        INCLUDE_DIRECTORIES "${PS3RECOMP_DIR}/runtime/spu;${GT5_NATIVE_DIR}" COMPILE_OPTIONS "-O2;-w;${GT5_CPU_SPU_FLAGS}")
+endif()
+if(_dbi_args AND SPU_JOB_SOURCES)
+    find_program(GT5_PYTHON NAMES python python3 HINTS "${GT5_DIR}/../venv/bin")
+    if(GT5_PYTHON)
+        # The images with native functions got theirs in the natives patch above; every other job image is
+        # compiled from a copy made here (the script copies an image that takes no direct branches unchanged).
+        set(_dbi_n 0)
+        foreach(_in ${SPU_JOB_SOURCES})
+            get_filename_component(_dir "${_in}" DIRECTORY)
+            get_filename_component(_img "${_dir}" NAME)
+            if(_img IN_LIST _nat_done)
+                continue()
+            endif()
+            set(_out "${CMAKE_BINARY_DIR}/spu_dbi/${_img}/spu_recomp.c")
+            add_custom_command(OUTPUT "${_out}"
+                COMMAND "${GT5_PYTHON}" "${GT5_DIR}/scripts/spu_native_patch.py" "${_in}" "${_out}" ${_img} ${_dbi_args}
+                DEPENDS "${_in}" ${_dbi_deps} "${GT5_DIR}/scripts/spu_native_patch.py"
+                COMMENT "Direct branches for ${_img}" VERBATIM)
+            file(MAKE_DIRECTORY "${CMAKE_BINARY_DIR}/spu_dbi/${_img}")
+            get_source_file_property(_opts "${_in}" COMPILE_OPTIONS)
+            set_source_files_properties("${_in}" PROPERTIES HEADER_FILE_ONLY ON)
+            target_sources(gt5 PRIVATE "${_out}")
+            set_source_files_properties("${_out}" PROPERTIES
+                INCLUDE_DIRECTORIES "${PS3RECOMP_DIR}/runtime/spu;${_dir};${GT5_NATIVE_DIR}"
+                COMPILE_DEFINITIONS SPU_USE_DISPATCH_MT COMPILE_OPTIONS "${_opts}")
+            math(EXPR _dbi_n "${_dbi_n} + 1")
+        endforeach()
+        message(STATUS "Direct branches: on (the WWS jobs' code and job manager; ${_dbi_n} job file(s) copied for it)")
+    endif()
+endif()
+
 target_link_libraries(gt5 PRIVATE ps3recomp_runtime SDL2::SDL2 ${CMAKE_DL_LIBS} m pthread)
 # thread_stack.c's pthread_create has to be in the program's dynamic symbols so that SDL's calls reach it. The
 # linker puts it there anyway because libSDL2 uses pthread_create; this says so outright where the linker can.
