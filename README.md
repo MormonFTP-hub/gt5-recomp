@@ -635,7 +635,8 @@ Launcher > **Game** > **Sound** has **Photos folder** just under the music rows 
 
 The game runs its own 1080p mode (`PS3_VIDEO_MODE=1080`, the default) and the picture is drawn at the
 launcher's **Resolution**: 720p, 1080p, 1440p, 4K or 5K. Higher costs only graphics card time. On a
-screen smaller than the picture it is scaled down, which smooths edges further.
+screen smaller than the picture it is scaled down, which smooths edges further. For slow graphics chips
+the list also goes down to 540p, 480p, 360p and 240p: the picture is drawn that small and stretched.
 
 **Q: Vulkan instead of DirectX 12?**
 
@@ -658,10 +659,13 @@ Please don't ask for builds or share them. The [installer](#install) builds it f
 <a id="slow-pc"></a>
 **Q: It's slow on my PC or laptop.**
 
-On most PCs the CPU sets the pace, so lower graphics settings rarely help. In races with many cars,
-**Car detail** at 50 % (F1 menu, Performance page) takes work off the CPU: on one 6-core processor a
-16-car race went from 19 to 39 fps; it goes down to 10 %. Under it, **Cars cast no shadows** and **No cars
-in reflections** leave the cars out of two of the game's passes. The launcher's **Speed: 30 fps**
+On most PCs the CPU sets the pace, so lower graphics settings rarely help. The launcher's **Detail** page
+has what takes work off the CPU (the same rows are in the F1 menu). In races with many cars,
+**Car detail** at 50 % does most: on one 6-core processor a
+16-car race went from 19 to 39 fps; it goes down to 10 %. **Track detail** does the same for the track's
+own objects, and **Cars cast no shadows** and **No cars in reflections** leave the cars out of two of the
+game's passes. **Texture detail** and the lower **Resolution** steps (down to 240p, on the Display page)
+help a slow graphics chip. The launcher's **Speed: 30 fps**
 helps only when the graphics card is the limit. On a laptop, plug it in and set Windows' power mode to
 *Best performance* (and the maker's performance mode): a tester's laptop CPU was held at 2.9 GHz instead of
 4.2 by its power limit. On a CPU with few cores the race itself keeps real time: when it falls behind, its
@@ -1094,7 +1098,7 @@ the launcher.
 | Variable | Effect |
 |---|---|
 | `PS3_VIDEO_MODE=1080` | The game's 1080p mode (default). |
-| `LD_RES_TARGET=2160` | Render resolution in lines (launcher: Resolution). |
+| `LD_RES_TARGET=2160` | Render resolution in lines (launcher: Resolution): `240`, `360`, `480`, `540`, `720`, `1440`, `2160`, `2880`; unset = 1080. |
 | `LD_A2C=0.5` | Hard edges on fences and tree leaves, as before v0.1.140 (`0`: drawn solid). |
 | `PAD_BACKGROUND=1` | Pads keep working when another window has focus. |
 | `PAD_TRIGGERS=drive` | Triggers as analog throttle and brake while driving (launcher: Triggers). `PAD_TRACE=2` logs what the game reads. |
@@ -1114,6 +1118,8 @@ the launcher.
 | `GT5_LAN=1`, `GT5_LAN_IP`, `GT5_LAN_PEERS`, `GT5_LAN_ID`, `GT5_LAN_PASSWORD` | [LAN play](#lan-play): on, this PC's address, other PCs' addresses, your name in the room, the shared password. |
 | `PS3_MUTE=1` | No sound. |
 | `PS3_CAR_DETAIL=50` | Cars switch to their simpler models at half the game's distance: less work for the processor in races with many cars. `200` = at twice the distance (more detail); 10-400. Also in the F1 menu, Performance page. |
+| `PS3_WORLD_DETAIL=50` | The same for the track's own objects (launcher > Detail > Track detail); 10-400. |
+| `LD_TEX_DETAIL=half`, `LD_TEX_FILTER=sharp` | Textures of cars and tracks read one (`half`), two (`quarter`) or three (`eighth`) sizes down, and unsmoothed. From the next start. |
 | `PS3_CAR_NO_SHADOW=1`, `PS3_CAR_NO_REFLECT=1` | For slow processors: the cars are left out of the shadow pass (they cast no shadow) and out of the reflection pass (other cars don't show in a car's paint and glass). Also in the F1 menu, Performance page. |
 | `GT5_LOOK_PIXELS=240` | [Old-console picture](#colour-look): big square pixels and fewer colours; `480`, `360`, `240` or `144` lines. Only a look. DirectX 12. |
 | `LD_WATCH=1` (or **F9**) | Watch mode for B-Spec and replays: draws every other frame, nothing while minimized, lower priority. Turns on after 10 s without input. |

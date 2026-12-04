@@ -35,6 +35,7 @@ extern "C" int gt5_cockpit_steady_found(void);
 // [carlod] GT5/src/gt5_carlod.cpp
 extern "C" int gt5_car_detail_found(void);
 extern "C" int gt5_car_passes_found(void);
+extern "C" int gt5_world_detail_found(void);
 
 namespace gt5m {
 
@@ -157,6 +158,32 @@ const gt5_setting_def k_outside_fov_row = {
     "保险杠、车顶和追尾视角。车内视角另有设置。",
     NULL, NULL, 0, 0, 0, 0, NULL, k_ch_outside_fov, (int)(sizeof k_ch_outside_fov / sizeof k_ch_outside_fov[0]) };
 
+// [texlow] Smaller and unfiltered textures, last on the Display page. LD_TEX_DETAIL and LD_TEX_FILTER in
+// settings.bat, read by both renderers when they make their first sampler (decode_sampler in rsx_live_draw.c,
+// vk_aniso_init in rsx_vulkan_backend.c): from the next start.
+const gt5_choice k_ch_tex_detail[] = {
+    { "",        "Full", "完整", 0 },
+    { "half",    "Half", "一半", 0 },
+    { "quarter", "Quarter", "四分之一", 0 },
+    { "eighth",  "Eighth", "八分之一", 0 },
+};
+const gt5_choice k_ch_tex_filter[] = {
+    { "",      "Smooth", "平滑", 0 },
+    { "sharp", "Sharp pixels", "锐利像素", 0 },
+};
+const gt5_setting_def k_tex_rows[] = {
+    { "LD_TEX_DETAIL", GT5_SET_CHOICE, GT5_APPLY_RESTART, GT5_PAGE_DISPLAY, 0, "",
+      "Texture detail", "贴图细节",
+      "Smaller textures on cars and tracks: a little less work for a slow graphics chip, and the look of an older game.",
+      "车辆和赛道使用更小的贴图：略微减轻较慢显卡的负担，并带来老游戏的观感。",
+      NULL, NULL, 0, 0, 0, 0, NULL, k_ch_tex_detail, (int)(sizeof k_ch_tex_detail / sizeof k_ch_tex_detail[0]) },
+    { "LD_TEX_FILTER", GT5_SET_CHOICE, GT5_APPLY_RESTART, GT5_PAGE_DISPLAY, 0, "",
+      "Texture filtering", "贴图过滤",
+      "Sharp pixels: the textures on cars and tracks are not smoothed, as on a 1990s console. Only a look.",
+      "锐利像素：车辆和赛道的贴图不做平滑处理，如同 1990 年代的主机。仅是画面风格。",
+      NULL, NULL, 0, 0, 0, 0, NULL, k_ch_tex_filter, (int)(sizeof k_ch_tex_filter / sizeof k_ch_tex_filter[0]) },
+};
+
 // [carlod] Car detail: how far away the cars switch to their simpler models, last on the Performance page. Not
 // in the settings registry: PS3_CAR_DETAIL in settings.bat, read by gt5_carlod.cpp at once. Shown only when the
 // executable has the cars' render calls and level-of-detail numbers it needs.
@@ -172,6 +199,21 @@ const gt5_setting_def k_car_detail_row = {
     "How far away cars switch to simpler models. Lower: simpler cars sooner, less work for the processor.",
     "车辆切换为简化模型的距离。越低：车辆越早简化，处理器负担越小。",
     NULL, NULL, 0, 0, 0, 0, NULL, k_ch_car_detail, (int)(sizeof k_ch_car_detail / sizeof k_ch_car_detail[0]) };
+
+// [world] Track detail, under Car detail: the same percentage for the track's own objects (PS3_WORLD_DETAIL,
+// gt5_carlod.cpp, at once). Shown only when the executable has the call it wraps.
+const gt5_choice k_ch_world_detail[] = {
+    { "",    "As in the game", "游戏原样", 0 },
+    { "200", "200 % (more detail)", "200 %（更多细节）", 0 }, { "140", "140 %", NULL, 0 },
+    { "70",  "70 %", NULL, 0 }, { "50", "50 % (faster)", "50 %（更快）", 0 }, { "35", "35 %", NULL, 0 },
+    { "20",  "20 %", NULL, 0 }, { "10", "10 % (simplest)", "10 %（最简）", 0 },
+};
+const gt5_setting_def k_world_detail_row = {
+    "PS3_WORLD_DETAIL", GT5_SET_CHOICE, GT5_APPLY_LIVE, GT5_PAGE_PERFORMANCE, 0, "",
+    "Track detail", "赛道细节",
+    "How far away the track's objects switch to simpler models. Lower: simpler scenery sooner, less work for the processor.",
+    "赛道物体切换为简化模型的距离。越低：景物越早简化，处理器负担越小。",
+    NULL, NULL, 0, 0, 0, 0, NULL, k_ch_world_detail, (int)(sizeof k_ch_world_detail / sizeof k_ch_world_detail[0]) };
 
 // [carpass] The cars left out of the shadow and the reflection pass, under Car detail. PS3_CAR_NO_SHADOW and
 // PS3_CAR_NO_REFLECT in settings.bat, read by gt5_carlod.cpp at once. Each is shown only when the executable has
@@ -990,8 +1032,12 @@ void settings_page(int page, const PadEdges& pad)
         for (const gt5_setting_def& d : k_carhud_rows) setting_row(&d, pad);
     if (page == GT5_PAGE_DISPLAY && core_look_ok())           // [look]
         for (const gt5_setting_def& d : k_look_rows) setting_row(&d, pad);
+    if (page == GT5_PAGE_DISPLAY)                                 // [texlow]
+        for (const gt5_setting_def& d : k_tex_rows) setting_row(&d, pad);
     if (page == GT5_PAGE_PERFORMANCE && gt5_car_detail_found())   // [carlod]
         setting_row(&k_car_detail_row, pad);
+    if (page == GT5_PAGE_PERFORMANCE && gt5_world_detail_found()) // [world]
+        setting_row(&k_world_detail_row, pad);
     if (page == GT5_PAGE_PERFORMANCE)                             // [carpass]
         for (int i = 0; i < 2; i++)
             if (gt5_car_passes_found() & (1 << i)) setting_row(&k_car_pass_rows[i], pad);

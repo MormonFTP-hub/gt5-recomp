@@ -9,6 +9,15 @@ release on the tested rig in [STATUS.md](STATUS.md) unless a day says otherwise.
 
 ## 4 Dec 2026
 
+🏷️ Released as **v0.1.183**
+
+🐢 **For slow PCs, part 2: a Detail page in the launcher, track detail, resolutions down to 240p, smaller and unfiltered textures**
+- The launcher has a new page, **Detail**, with everything a slow PC can leave out in one place: Car detail, Track detail, Cars cast no shadows, No cars in reflections, Texture detail and Texture filtering. Each is also in the F1 menu and in `GT5\settings.bat`; nothing changes until you pick something.
+- **Track detail** (`PS3_WORLD_DETAIL`, 10 to 400, F1 menu > Performance): the same percentage as Car detail, for the track's own objects: at 50 % they switch to their simpler models at half the distance. Works at once, with either renderer. The cars keep their own percentage. It is found by the shape of the game's code, on Europe 1.00, Asia 1.00 and 2.01, Europe 2.11 and 2.17; menu and photo scenes are left alone.
+- **Resolution** now goes down: 540p, 480p, 360p and 240p (launcher > Display, F1 menu > Display, `LD_RES_TARGET`). The 3D picture is drawn that small and stretched to the window; the least is a quarter of the game's mode (270 lines in the 1080p mode). For slow graphics chips, and with **Old-console picture** for the look.
+- **Texture detail** (`LD_TEX_DETAIL=half`, `quarter` or `eighth`) reads the textures of cars and tracks one, two or three sizes down, and **Texture filtering: Sharp pixels** (`LD_TEX_FILTER=sharp`) reads them unsmoothed, as a 1990s console did. Both renderers; from the next start. Textures without smaller sizes (most of the HUD and the menus) stay as they are.
+- Checked here: the track's call is found in all five game files by a script that does the same search, and at start-up of the 1.00 game ("slot 9 of the track's environment interface"); hidden starts with a 360-line and a 270-line picture and with quarter-size unfiltered textures; the launcher page in English and German, off screen. Not tried: a race, so Track detail has never been seen working on a track, nor how much any of this saves.
+
 🏷️ Released as **v0.1.182**
 
 🐢 **For slow PCs: cars out of the shadow and reflection passes, car detail down to 10 %, and an old-console picture**

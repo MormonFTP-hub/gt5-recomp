@@ -11,6 +11,15 @@
 //                     paint and glass (the track still does). The game's CallReflectRender is not run.
 //                     Both are for slow processors: every car left out of a pass is draw set-up and cull jobs
 //                     that aren't done. Unset: untouched. Both follow the menu too.
+// PS3_WORLD_DETAIL    the same percentage for everything else a race track draws through the level picker (the
+//                     track's own objects): 50 = simpler models at half the distance. 10..400, unset or 100 = the
+//                     game. The track pushes its level-of-detail numbers once per view (the push: K = 1 / f,
+//                     T = f * base); the call that does it is one slot of GTCourse::EnvironmentParameterInterface's
+//                     vtable (slot 9 on 1.00 and Asia 2.01, slot 10 on 2.11 / 2.17: found by the push's code, not
+//                     by number). Its wrapper runs the game's call and then scales the two words, which stay
+//                     until the next view's push. The cars keep their own percentage: their wrapper takes the
+//                     track's factor out again. Menu and photo stages (GTStage's interface, which reaches the
+//                     push through another module) are left as the game has them.
 // GT5_CARLOD_PROBE=1  test only: wraps from the start and logs, every 600 car draws, the game's two level-of-detail
 //                     numbers and the small-car factor as the game set them, the draws of each kind and the thread
 //                     that drew them.
@@ -219,6 +228,14 @@ uint32_t s_small;                          // the small-car factor (CarGraphics 
 const char* s_how = "";                    // "toc" / "absolute"
 float s_mult = 1.0f;                       // PS3_CAR_DETAIL / 100
 bool s_skip[4];                            // per render call: left out (PS3_CAR_NO_SHADOW, PS3_CAR_NO_REFLECT)
+// [world] PS3_WORLD_DETAIL
+uint32_t s_world_opd;                      // the descriptor of the slot that pushes a view's numbers, 0 = not found
+int s_world_slot = -1;
+void (*s_world_fn)(ppu_context*);
+bool s_world_wrapped;
+float s_world_mult = 1.0f;                 // PS3_WORLD_DETAIL / 100
+volatile float s_world_k, s_world_t;       // what the wrapper last wrote (0 = nothing), and the factor it used
+volatile float s_world_used = 1.0f;
 bool s_wrapped;
 bool s_probe;
 thread_local int t_depth;                  // render calls inside render calls are left to the outer one
@@ -304,16 +321,21 @@ void car_render(int i, ppu_context* ctx)
     const float m = s_mult;                    // the menu can change it on another thread
     const bool outer = t_depth == 0;
     float k = 0.0f, t = 0.0f, small = 0.0f, k_w = 0.0f, t_w = 0.0f, small_w = 0.0f;
-    if (outer && (m != 1.0f || s_probe)) {
+    const float wk = s_world_k;
+    if (outer && (m != 1.0f || s_probe || wk != 0.0f)) {
         if (s_k) { k = rdf(s_k); t = rdf(s_t); }
         if (s_small) small = rdf(s_small);
         if (s_probe) probe_note(i, k, t, small);
-        if (m != 1.0f) {
+        // [world] The track's factor is in the two words already (the push's wrapper wrote them): the cars
+        // keep their own percentage, so it comes out again for this call.
+        float mk = m;
+        if (wk != 0.0f && k == wk && s_world_used > 0.0f) mk = m / s_world_used;
+        if (mk != 1.0f) {
             // Every car looks m times as big to the level picker: K * m, T / m, the small-car factor * m.
-            if (k > 0.0f && k < 1e30f) { k_w = k * m; wrf(s_k, k_w); }
-            if (t > 0.0f && t < 1e30f) { t_w = t / m; wrf(s_t, t_w); }
-            if (small > 0.0f && small < 1e30f) { small_w = small * m; wrf(s_small, small_w); }
+            if (k > 0.0f && k < 1e30f) { k_w = k * mk; wrf(s_k, k_w); }
+            if (t > 0.0f && t < 1e30f) { t_w = t / mk; wrf(s_t, t_w); }
         }
+        if (m != 1.0f && small > 0.0f && small < 1e30f) { small_w = small * m; wrf(s_small, small_w); }
     }
     t_depth++;
     s_render[i](ctx);
@@ -331,6 +353,81 @@ void car_render(int i, ppu_context* ctx)
 
 template <int I>
 void car_render_n(ppu_context* ctx) { car_render(I, ctx); }
+
+// [world] The slot that pushes a view's level-of-detail numbers: the game's call, then the two words scaled.
+// Only fresh numbers are scaled (the words differ from what was written last), so a path through the call
+// that pushes nothing leaves them as they are.
+void world_push(ppu_context* ctx)
+{
+    s_world_fn(ctx);
+    while (g_trampoline_fn) {
+        void (*tf)(void*) = g_trampoline_fn;
+        g_trampoline_fn = nullptr;
+        tf(ctx);
+    }
+    const float m = s_world_mult;
+    if (!s_k) return;
+    const float k = rdf(s_k), t = rdf(s_t);
+    if (m == 1.0f) {
+        if (k != s_world_k) s_world_k = 0.0f;   // the game's own numbers are in force again
+        return;
+    }
+    if (k == s_world_k && t == s_world_t) return;          // nothing new was pushed
+    if (!(k > 0.0f && k < 1e30f && t > 0.0f && t < 1e30f)) { s_world_k = 0.0f; return; }
+    const float kw = k * m, tw = t / m;
+    wrf(s_k, kw);
+    wrf(s_t, tw);
+    s_world_used = m;
+    s_world_t = tw;
+    s_world_k = kw;
+}
+
+// Does the code at `code` reach (bl, `depth` levels, each body up to its first blr or 1024 instructions) a
+// function that holds `inside`?
+bool reaches(uint32_t code, int depth, uint32_t inside)
+{
+    for (int i = 0; i < 1024; i++) {
+        const uint32_t ea = code + 4 * i;
+        if (!in_image(ea) || rd32(ea) == 0x4E800020u) break;
+        const uint32_t t = bl_target(ea);
+        if (!t || !in_image(t)) continue;
+        if (t <= inside && inside - t < 0x200) {
+            bool blr = false;
+            for (uint32_t a = t; a < inside && !blr; a += 4) blr = rd32(a) == 0x4E800020u;
+            if (!blr) return true;
+        }
+        if (depth > 1 && reaches(t, depth - 1, inside)) return true;
+    }
+    return false;
+}
+
+// The push, by its code (T = f * base: lfs f1,4(r31); fmuls f1,f31,f1; bl), and the one slot of the track's
+// environment interface that reaches it.
+void find_world_push()
+{
+    const Pat sig[] = {{0xC03F0004u, F}, {0xEC3F0072u, F}, {0x48000001u, 0xFC000003u}};
+    uint32_t at = 0, vts[4];
+    if (find_code(sig, 3, &at) != 1) return;
+    if (find_vtables("N8GTCourse29EnvironmentParameterInterfaceE", vts, 4) != 1) return;
+    int hits = 0, slot = -1;
+    uint32_t opd_hit = 0;
+    for (int i = 0; i < 24; i++) {
+        const uint32_t opd = rd32(vts[0] + 8 + 4 * i);
+        if (!in_image(opd) || !in_image(rd32(opd))) break;
+        if (!reaches(rd32(opd), 2, at)) continue;
+        hits++;
+        slot = i;
+        opd_hit = opd;
+    }
+    if (hits != 1 || count_words(opd_hit) != 1) return;
+    const uint32_t code = rd32(opd_hit);
+    for (uint64_t f = 0; f < function_table_count; f++)
+        if (function_table[f].addr == code) s_world_fn = function_table[f].func;
+    if (!s_world_fn) return;
+    s_world_opd = opd_hit;
+    s_world_slot = slot;
+    ppu_register_function(opd_hit, world_push);   // nothing calls it until carlod_refresh points the descriptor here
+}
 void (*const kWrap[kCalls])(ppu_context*) = {car_render_n<0>, car_render_n<1>, car_render_n<2>, car_render_n<3>};
 
 // Reads PS3_CAR_DETAIL and, the first time it isn't 100, points the descriptors at the wrappers (one aligned word
@@ -344,8 +441,30 @@ void carlod_refresh()
     float m = (float)(pc / 100.0);
     const bool no_shadow = gt5_setting_float("PS3_CAR_NO_SHADOW", 0.0) > 0.5 && s_opd[2];
     const bool no_reflect = gt5_setting_float("PS3_CAR_NO_REFLECT", 0.0) > 0.5 && s_opd[3];
+    {   // [world]
+        double wp = gt5_setting_float("PS3_WORLD_DETAIL", 100.0);
+        if (!(wp == wp) || wp == 0.0) wp = 100.0;
+        wp = wp < 10.0 ? 10.0 : (wp > 400.0 ? 400.0 : wp);
+        const float wm = (float)(wp / 100.0);
+        static bool said_no_world;
+        if (wm != 1.0f && !(s_world_opd && s_k && s_calls_found == kCalls)) {
+            if (!said_no_world) {
+                said_no_world = true;
+                fprintf(stderr, "[carlod] the track's level of detail isn't found in this executable: PS3_WORLD_DETAIL ignored\n");
+            }
+        } else if (wm != s_world_mult) {
+            s_world_mult = wm;
+            if (!s_world_wrapped && wm != 1.0f) {
+                wr32(s_world_opd, s_world_opd);   // the descriptor's own address stands in for the function
+                s_world_wrapped = true;
+            }
+            fprintf(stderr, "[carlod] track detail %.0f %%: the track's objects switch to simpler models at %.2fx the game's"
+                            " distance (slot %d of the track's environment interface, descriptor 0x%08X)\n", wp, wm,
+                    s_world_slot, s_world_opd);
+        }
+    }
     static bool said_none;
-    if (m == 1.0f && !no_shadow && !no_reflect && !s_wrapped && !s_probe) return;   // the game as it is
+    if (m == 1.0f && !no_shadow && !no_reflect && !s_wrapped && !s_probe && !s_world_wrapped) return;   // the game as it is
     if (!s_calls_found || (!s_k && !no_shadow && !no_reflect)) {
         if (!said_none) {
             said_none = true;
@@ -405,6 +524,7 @@ void gt5_carlod_loaded()
     }
     if (!find_lod_words()) s_k = s_t = 0;
     find_small_factor(normal_opd);
+    find_world_push();
     if (s_probe)
         fprintf(stderr, "[carlod-probe] render calls %s 0x%08X, %s 0x%08X, %s 0x%08X, %s 0x%08X; level words 0x%08X/0x%08X"
                         " (%s); small-car factor 0x%08X\n", kCallShort[0], s_code[0], kCallShort[1], s_code[1],
@@ -413,6 +533,7 @@ void gt5_carlod_loaded()
     gt5_settings_on_change("PS3_CAR_DETAIL", carlod_setting_changed, nullptr);
     gt5_settings_on_change("PS3_CAR_NO_SHADOW", carlod_setting_changed, nullptr);
     gt5_settings_on_change("PS3_CAR_NO_REFLECT", carlod_setting_changed, nullptr);
+    gt5_settings_on_change("PS3_WORLD_DETAIL", carlod_setting_changed, nullptr);
 }
 
 const int s_registered = (ps3_on_loaded(gt5_carlod_loaded), 0);
@@ -423,3 +544,6 @@ const int s_registered = (ps3_on_loaded(gt5_carlod_loaded), 0);
 extern "C" int gt5_car_detail_found(void) { return s_calls_found && s_k ? 1 : 0; }
 // Bit 0: the cars can be left out of the shadow pass here; bit 1: out of the reflection pass.
 extern "C" int gt5_car_passes_found(void) { return (s_opd[2] ? 1 : 0) | (s_opd[3] ? 2 : 0); }
+// Whether the track's level of detail can be changed here (the cars' render calls are needed with it: they
+// take the track's factor out again).
+extern "C" int gt5_world_detail_found(void) { return s_world_opd && s_k && s_calls_found == kCalls ? 1 : 0; }

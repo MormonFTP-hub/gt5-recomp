@@ -6,6 +6,7 @@ the launcher's Updates page shows the newest one's notes.
 
 | Version | Date | What changed |
 |---|---|---|
+| [v0.1.183](https://github.com/MormonFTP-hub/gt5-recomp/releases/tag/v0.1.183) | 4 Dec 2026 | For slow PCs, part 2: a Detail page in the launcher, track detail (PS3_WORLD_DETAIL), resolutions down to 240p, smaller and unfiltered textures (LD_TEX_DETAIL, LD_TEX_FILTER) |
 | [v0.1.182](https://github.com/MormonFTP-hub/gt5-recomp/releases/tag/v0.1.182) | 4 Dec 2026 | For slow PCs: cars out of the shadow and reflection passes, car detail down to 10 %, and an old-console picture (PS3_CAR_NO_SHADOW, PS3_CAR_NO_REFLECT, GT5_LOOK_PIXELS) |
 | [v0.1.181](https://github.com/MormonFTP-hub/gt5-recomp/releases/tag/v0.1.181) | 4 Dec 2026 | The game on your Discord profile (Rich Presence): an option with an application ID of your own (GT5_DISCORD_APP, launcher > Game) |
 | [v0.1.180](https://github.com/MormonFTP-hub/gt5-recomp/releases/tag/v0.1.180) | 4 Dec 2026 | Credits and levels: a small save editor in the launcher (Mods > Save backups) and GT5\scripts\save_edit.py, with a backup first |

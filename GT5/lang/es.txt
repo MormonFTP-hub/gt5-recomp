@@ -992,3 +992,19 @@ Big square pixels and fewer colours, like a late-1990s console. Only a look: the
 240 lines (1999)	240 líneas (1999)
 144 lines	144 líneas
 10 % (simplest)	10 % (lo más simple)
+Detail	Detalle
+Detail: for slow PCs	Detalle: para PC lentos
+On most PCs the processor sets the pace of this game. Each row here takes work away from it, and the picture gets simpler. Nothing changes until you pick something; every row is also in the game's menu (F1).	En la mayoría de los PC, el procesador marca el ritmo de este juego. Cada fila le quita trabajo, y la imagen se simplifica. Nada cambia hasta que elijas algo; cada fila está también en el menú del juego (F1).
+Resolution (down to 240p), anti-aliasing, shadows and the 30 fps game are on the Display page; the old-console picture is under Colours there.	La resolución (hasta 240p), el antialiasing, las sombras y el juego a 30 fps están en la página Pantalla; la imagen de consola antigua está allí, en Colores.
+Track detail	Detalle del circuito
+How far away the track's objects switch to simpler models. Lower: simpler scenery sooner, less work for the processor.	A qué distancia los objetos del circuito pasan a modelos más simples. Más bajo: escenario más simple antes, menos trabajo para el procesador.
+Texture detail	Detalle de texturas
+Smaller textures on cars and tracks: a little less work for a slow graphics chip, and the look of an older game.	Texturas más pequeñas en coches y circuitos: algo menos de trabajo para un chip gráfico lento, y el aspecto de un juego más antiguo.
+Full	Completo
+Half	La mitad
+Quarter	Un cuarto
+Eighth	Un octavo
+Texture filtering	Filtrado de texturas
+Sharp pixels: the textures on cars and tracks are not smoothed, as on a 1990s console. Only a look.	Píxeles nítidos: las texturas de coches y circuitos no se suavizan, como en una consola de los 90. Solo es un estilo.
+Smooth	Suave
+Sharp pixels	Píxeles nítidos

@@ -291,6 +291,39 @@ namespace Gt5Launcher
             { "nav.play", new[] { "Play", "开始" } },
             { "nav.display", new[] { "Display", "画面" } },
             { "nav.controls", new[] { "Controls", "操控" } },
+            { "nav.detail", new[] { "Detail", "细节" } },
+            { "detail.title", new[] { "Detail: for slow PCs", "细节：适合较慢的电脑" } },
+            { "detail.intro", new[] { "On most PCs the processor sets the pace of this game. Each row here takes work away from it, and the picture gets simpler. Nothing changes until you pick something; every row is also in the game's menu (F1).",
+                                      "在大多数电脑上，决定本游戏速度的是处理器。这里的每一项都会减轻它的负担，画面也会随之简化。在你选择之前不会有任何改变；每一项在游戏菜单（F1）中也有。" } },
+            { "detail.more", new[] { "Resolution (down to 240p), anti-aliasing, shadows and the 30 fps game are on the Display page; the old-console picture is under Colours there.",
+                                     "分辨率（最低 240p）、抗锯齿、阴影和 30 帧模式在“画面”页；老主机画面在该页的“色彩”下。" } },
+            { "det.200", new[] { "200 % (more detail)", "200 %（更多细节）" } },
+            { "det.50", new[] { "50 % (faster)", "50 %（更快）" } },
+            { "det.10", new[] { "10 % (simplest)", "10 %（最简）" } },
+            { "cardetail", new[] { "Car detail", "车辆细节" } },
+            { "cardetail.help", new[] { "How far away cars switch to simpler models. Lower: simpler cars sooner, less work for the processor.",
+                                        "车辆切换为简化模型的距离。越低：车辆越早简化，处理器负担越小。" } },
+            { "worlddetail", new[] { "Track detail", "赛道细节" } },
+            { "worlddetail.help", new[] { "How far away the track's objects switch to simpler models. Lower: simpler scenery sooner, less work for the processor.",
+                                          "赛道物体切换为简化模型的距离。越低：景物越早简化，处理器负担越小。" } },
+            { "carnoshadow", new[] { "Cars cast no shadows", "车辆不投射阴影" } },
+            { "carnoshadow.help", new[] { "The cars are left out of the shadow pass: less work for the processor. The track's own shadows stay.",
+                                          "车辆不参与阴影绘制：减轻处理器负担。赛道自身的阴影保留。" } },
+            { "carnoreflect", new[] { "No cars in reflections", "反射中不显示车辆" } },
+            { "carnoreflect.help", new[] { "Other cars don't show in a car's paint and glass: less work for the processor. The track still does.",
+                                           "车漆和玻璃的反射中不再出现其他车辆：减轻处理器负担。赛道仍会反射。" } },
+            { "texdetail", new[] { "Texture detail", "贴图细节" } },
+            { "texdetail.help", new[] { "Smaller textures on cars and tracks: a little less work for a slow graphics chip, and the look of an older game.",
+                                        "车辆和赛道使用更小的贴图：略微减轻较慢显卡的负担，并带来老游戏的观感。" } },
+            { "texdetail.full", new[] { "Full", "完整" } },
+            { "texdetail.half", new[] { "Half", "一半" } },
+            { "texdetail.quarter", new[] { "Quarter", "四分之一" } },
+            { "texdetail.eighth", new[] { "Eighth", "八分之一" } },
+            { "texfilter", new[] { "Texture filtering", "贴图过滤" } },
+            { "texfilter.help", new[] { "Sharp pixels: the textures on cars and tracks are not smoothed, as on a 1990s console. Only a look.",
+                                        "锐利像素：车辆和赛道的贴图不做平滑处理，如同 1990 年代的主机。仅是画面风格。" } },
+            { "texfilter.smooth", new[] { "Smooth", "平滑" } },
+            { "texfilter.sharp", new[] { "Sharp pixels", "锐利像素" } },
             { "nav.game", new[] { "Game", "游戏" } },
             { "nav.updates", new[] { "Updates", "更新" } },
             { "nav.help", new[] { "Help", "帮助" } },
@@ -1335,6 +1368,9 @@ namespace Gt5Launcher
             new[] { "GT5_MUSIC", "" }, new[] { "GT5_MUSIC_DIR", "" }, new[] { "GT5_MUSIC_SHUFFLE", "" }, new[] { "GT5_PHOTO_DIR", "" },
             new[] { "GT5_HUD_INPUTS", "" }, new[] { "GT5_HUD_DELTA", "" }, new[] { "GT5_TELEMETRY", "" }, new[] { "GT5_TELEMETRY_ADDR", "" },
             new[] { "PS3_OUTSIDE_FOV", "" }, new[] { "PS3_USER_NAME", "" }, new[] { "GT5_DISCORD_APP", "" },
+            // The Detail page (BuildDetailPage): for slow PCs. "" = the game's own.
+            new[] { "PS3_CAR_DETAIL", "" }, new[] { "PS3_WORLD_DETAIL", "" }, new[] { "PS3_CAR_NO_SHADOW", "" }, new[] { "PS3_CAR_NO_REFLECT", "" },
+            new[] { "LD_TEX_DETAIL", "" }, new[] { "LD_TEX_FILTER", "" },
             // LAN play (BuildLanPage; play.bat turns them into the game's network settings).
             new[] { "GT5_LAN", "" }, new[] { "GT5_LAN_IP", "" }, new[] { "GT5_LAN_PEERS", "" }, new[] { "GT5_LAN_ID", "" }, new[] { "GT5_LAN_PASSWORD", "" },
         };
@@ -5539,15 +5575,17 @@ namespace Gt5Launcher
             var nav = new Panel { Dock = DockStyle.Left, Width = 180, BackColor = Look.Nav, Padding = new Padding(0, 8, 0, 0) };
             // Online parties only when ticked on the LAN page (GT5_PARTIES), or while this PC is in a party.
             bool parties = S.Get("GT5_PARTIES") == "1" || File.Exists(PartyFile("link_session.json"));
-            string[] names = parties ? new[] { "nav.play", "nav.display", "nav.controls", "nav.game", "nav.mods", "nav.lan", "nav.party", "nav.updates", "nav.help" }
-                                     : new[] { "nav.play", "nav.display", "nav.controls", "nav.game", "nav.mods", "nav.lan", "nav.updates", "nav.help" };
+            string[] names = parties ? new[] { "nav.play", "nav.display", "nav.detail", "nav.controls", "nav.game", "nav.mods", "nav.lan", "nav.party", "nav.updates", "nav.help" }
+                                     : new[] { "nav.play", "nav.display", "nav.detail", "nav.controls", "nav.game", "nav.mods", "nav.lan", "nav.updates", "nav.help" };
             int y = 10;
+            // Ten pages (with Online parties) are one more than the list's height holds at the usual size.
+            int pitch = names.Length > 9 ? 41 : 46;
             foreach (var n in names)
             {
-                var b = new FlatButton("   " + T.Get(n), Look.Nav, Look.NavHot) { TextAlign = ContentAlignment.MiddleLeft, Font = Look.F(11f, FontStyle.Regular), Size = new Size(180, 44), Location = new Point(0, y) };
+                var b = new FlatButton("   " + T.Get(n), Look.Nav, Look.NavHot) { TextAlign = ContentAlignment.MiddleLeft, Font = Look.F(11f, FontStyle.Regular), Size = new Size(180, pitch - 2), Location = new Point(0, y) };
                 string key = n;
                 b.Click += delegate { ShowPage(key); };
-                nav.Controls.Add(b); navButtons[n] = b; y += 46;
+                nav.Controls.Add(b); navButtons[n] = b; y += pitch;
             }
 
             var bottom = new Panel { Dock = DockStyle.Bottom, Height = 84, BackColor = Look.Panel };
@@ -5564,6 +5602,7 @@ namespace Gt5Launcher
             addons = Addons();
             pages["nav.play"] = BuildPlayPage();
             pages["nav.display"] = BuildDisplayPage();
+            pages["nav.detail"] = BuildDetailPage();
             pages["nav.controls"] = BuildControlsPage();
             pages["nav.game"] = BuildGamePage();
             pages["nav.mods"] = BuildModsPage();
@@ -6169,7 +6208,8 @@ namespace Gt5Launcher
             }
             // The rows in the game's order (its Display page, then its Performance page's Frame rate). One Resolution:
             // the game is always told 1080p (its mode with the sharp HUD) and the renderer scales from there.
-            y = AddCombo(p, "res", null, "LD_RES_TARGET", new[] { new Choice("720", "720p"), new Choice("", "1080p"), new Choice("1440", "1440p"), new Choice("2160", "4K"), new Choice("2880", "5K") }, y);
+            y = AddCombo(p, "res", null, "LD_RES_TARGET", new[] { new Choice("240", "240p"), new Choice("360", "360p"), new Choice("480", "480p"), new Choice("540", "540p"),
+                new Choice("720", "720p"), new Choice("", "1080p"), new Choice("1440", "1440p"), new Choice("2160", "4K"), new Choice("2880", "5K") }, y);
             // Anti-aliasing: the game's own SMAA on any PC, NVIDIA DLSS on a PC with an NVIDIA RTX card, AMD FSR on any
             // (all DirectX 12). It never asks: without its add-on a mode is greyed; the row under it adds DLSS, the
             // Generator row's adds FSR. (The game's FXAA and MSAA entries can't be picked anywhere yet.)
@@ -6230,6 +6270,31 @@ namespace Gt5Launcher
             // The old-console picture (gt5_look_dx12.cpp, the same pass): big pixels, fewer colours. "" = off.
             y = AddCombo(p, "lpixels", "lpixels.help", "GT5_LOOK_PIXELS", new[] { new Choice("", T.Get("lpixels.off")), new Choice("480", T.Get("lpixels.480")),
                 new Choice("360", T.Get("lpixels.360")), new Choice("240", T.Get("lpixels.240")), new Choice("144", T.Get("lpixels.144")) }, y + 4);
+            return p;
+        }
+
+        // Detail: what a slow PC can leave out. Each row is one of the game's own settings.bat keys and is also in the
+        // game's menu (F1: Performance and Display pages); nothing is changed until the player picks something.
+        // Car and track detail and the cars' passes are game-side (GT5\src\gt5_carlod.cpp) and work with either
+        // renderer; the two texture rows are the renderers' samplers (LD_TEX_DETAIL, LD_TEX_FILTER), from the next start.
+        Panel BuildDetailPage()
+        {
+            var p = NewPage(); int y = 0;
+            y = AddHeading(p, T.Get("detail.title"), y);
+            y = AddHelp(p, T.Get("detail.intro"), y, 0) + 6;
+            Func<string, Choice[]> percent = delegate (string key)
+            {
+                return new[] { new Choice("", T.Get("cockpit.game")), new Choice("200", T.Get("det.200")), new Choice("140", "140 %"), new Choice("70", "70 %"),
+                               new Choice("50", T.Get("det.50")), new Choice("35", "35 %"), new Choice("20", "20 %"), new Choice("10", T.Get("det.10")) };
+            };
+            y = AddCombo(p, "cardetail", "cardetail.help", "PS3_CAR_DETAIL", percent("car"), y);
+            y = AddCombo(p, "worlddetail", "worlddetail.help", "PS3_WORLD_DETAIL", percent("world"), y);
+            y = AddCheck(p, "carnoshadow", "carnoshadow.help", "PS3_CAR_NO_SHADOW", "1", y + 4);
+            y = AddCheck(p, "carnoreflect", "carnoreflect.help", "PS3_CAR_NO_REFLECT", "1", y);
+            y = AddCombo(p, "texdetail", "texdetail.help", "LD_TEX_DETAIL", new[] { new Choice("", T.Get("texdetail.full")), new Choice("half", T.Get("texdetail.half")),
+                new Choice("quarter", T.Get("texdetail.quarter")), new Choice("eighth", T.Get("texdetail.eighth")) }, y + 4);
+            y = AddCombo(p, "texfilter", "texfilter.help", "LD_TEX_FILTER", new[] { new Choice("", T.Get("texfilter.smooth")), new Choice("sharp", T.Get("texfilter.sharp")) }, y);
+            y = AddHelp(p, T.Get("detail.more"), y + 6, 0);
             return p;
         }
 

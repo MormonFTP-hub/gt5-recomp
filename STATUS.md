@@ -135,7 +135,8 @@ performance matters more than the graphics card.
 
 The last few days; the full history since 1 November is in [CHANGELOG.md](CHANGELOG.md).
 
-- **4 Dec 2026 (latest):** For slow PCs: **Cars cast no shadows** and **No cars in reflections** on the F1 menu's Performance page, Car detail down to 10 %, and an **Old-console picture** (big pixels, fewer colours; only a look). Not yet tried in a race.
+- **4 Dec 2026 (latest):** For slow PCs, part 2: a **Detail** page in the launcher, **Track detail**, Resolution down to 240p, **Texture detail** and sharp-pixel textures. Not yet tried in a race.
+- **4 Dec 2026 (v0.1.182):** For slow PCs: **Cars cast no shadows** and **No cars in reflections** on the F1 menu's Performance page, Car detail down to 10 %, and an **Old-console picture** (big pixels, fewer colours; only a look). Not yet tried in a race.
 - **4 Dec 2026 (v0.1.181):** The game on your Discord profile (Rich Presence), as an option with an application ID of your own: launcher > Game > **Discord application ID**. Not yet tried with the real Discord.
 - **4 Dec 2026 (v0.1.180):** Credits and levels: launcher > Mods > Save backups > **Credits and levels...** changes the credits and the A-Spec and B-Spec levels in the save, with a backup first (tried in the menus on Europe 1.00 only).
 - **4 Dec 2026 (v0.1.179):** A screenshot key: **F8** saves the finished picture as a PNG in `screenshots`, at the window picture's full size (DirectX 12, not with frame generation).
