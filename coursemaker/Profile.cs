@@ -15,6 +15,7 @@ namespace Gt5CourseMaker
         public event Action<int> SectionClicked;
         public bool RoadEditable;                         // dragging up or down raises or lowers the road
         public double Reach = 250;
+        public StoredRoad Road;                           // the road being edited: its start/finish stretch is shown and left alone
         public event Action<int, double, bool> RoadLift;  // row, metres up, finished
         const int L = 54, R = 16, T = 26, B = 24;
         bool lifting; int liftRow; float liftY; double liftScale;
@@ -55,6 +56,12 @@ namespace Gt5CourseMaker
                 if (k == Selected) using (var br = new SolidBrush(Color.FromArgb(34, Look.Section(k)))) g.FillRectangle(br, a, T, b - a, ph);
                 using (var br = new SolidBrush(k == Selected ? Look.Section(k) : Color.FromArgb(150, Look.Section(k)))) g.FillRectangle(br, a, Height - B + 4, b - a - 1, k == Selected ? 5 : 3);
             }
+            // The start/finish stretch, which the road tools leave as it is.
+            double la, lb;
+            bool onRoad = RoadEditable && Road != null && Road.N == Geo.N;
+            if (onRoad && RoadEdit.Locked(Road, out la, out lb))
+                using (var hb = new HatchBrush(HatchStyle.WideUpwardDiagonal, Color.FromArgb(70, TrackCanvas.LockColor), Color.FromArgb(14, TrackCanvas.LockColor)))
+                    g.FillRectangle(hb, Xs(la), T, Xs(lb) - Xs(la), ph);
             // Grid lines and heights.
             double step = Nice((zhi - zlo) / 3);
             using (var pen = new Pen(Look.Line))
@@ -97,9 +104,10 @@ namespace Gt5CourseMaker
             if (RoadEditable && HoverS >= 0)
             {
                 // The stretch a lift would move.
-                double s0 = Geo.S[Geo.IndexAt(lifting ? Geo.S[liftRow] : HoverS)];
-                float a = Xs(Math.Max(0, s0 - Reach)), b = Xs(Math.Min(Geo.Length, s0 + Reach));
-                using (var br = new SolidBrush(Color.FromArgb(28, 255, 255, 255))) g.FillRectangle(br, a, T, b - a, ph);
+                int at = Geo.IndexAt(lifting ? Geo.S[liftRow] : HoverS);
+                double s0 = Geo.S[at], reach = onRoad ? RoadEdit.ReachAt(Road, at, Reach) : Reach;
+                float a = Xs(Math.Max(0, s0 - reach)), b = Xs(Math.Min(Geo.Length, s0 + reach));
+                if (reach > 0) using (var br = new SolidBrush(Color.FromArgb(28, 255, 255, 255))) g.FillRectangle(br, a, T, b - a, ph);
             }
             if (HoverS >= 0)
             {

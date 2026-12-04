@@ -6,6 +6,7 @@ the launcher's Updates page shows the newest one's notes.
 
 | Version | Date | What changed |
 |---|---|---|
+| [v0.1.161](https://github.com/MormonFTP-hub/gt5-recomp/releases/tag/v0.1.161) | 4 Dec 2026 | Real circuits in GT5 Course Maker; start area locked and start line fixed on new tracks; safer track and ghost changes; 2.11 track and ghost fixes |
 | [v0.1.160](https://github.com/MormonFTP-hub/gt5-recomp/releases/tag/v0.1.160) | 4 Dec 2026 | GT5 Course Maker track editor; share Course Maker tracks and ghost laps; online parties get a live list, private parties and a relay |
 | [v0.1.159](https://github.com/MormonFTP-hub/gt5-recomp/releases/tag/v0.1.159) | 3 Dec 2026 | Car stats window in the launcher's Mods page; an empty car-stats mod writes the car list |
 | [v0.1.158](https://github.com/MormonFTP-hub/gt5-recomp/releases/tag/v0.1.158) | 3 Dec 2026 | Car-stats mods: a mod can change a car's weight, power and torque; -mod name tag in LAN and parties |

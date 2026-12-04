@@ -412,6 +412,8 @@ namespace Gt5Launcher
             { "party.open", new[] { "Open a party", "开一个派对" } },
             { "party.name", new[] { "Name", "名称" } },
             { "party.defname", new[] { "{0}'s party", "{0} 的派对" } },
+            // The name an unnamed party gets when "Show my name" is unticked: the host's name stays out of public lists.
+            { "party.defname.hidden", new[] { "Online party", "在线派对" } },
             { "party.slots", new[] { "Players", "人数" } },
             { "party.note", new[] { "Note", "备注" } },
             { "party.openbtn", new[] { "Open party", "开派对" } },
@@ -700,7 +702,9 @@ namespace Gt5Launcher
             { "trk.title", new[] { "Course Maker tracks", "赛道编辑器赛道" } },
             { "trk.intro", new[] { "The tracks you made in the game's Course Maker. Export saves one as a .zip to share. Import adds a track from such a .zip as your next free track and puts it in the game's own track list (a copy of that list is kept first).",
                                    "你在游戏赛道编辑器中制作的赛道。“导出”把一条赛道存为 .zip 用于分享。“导入”把这样的 .zip 中的赛道加为你的下一条空位赛道，并把它加入游戏自己的赛道列表（会先保留一份该列表的副本）。" } },
-            { "trk.test", new[] { "Import is a test feature: it hasn't been tried in the game yet. Your own tracks stay as they are.", "导入是测试功能：还没有在游戏中试过。你自己的赛道不会受影响。" } },
+            { "trk.test", new[] { "Import is a test feature. It has been tried in the game: an imported track showed in Arcade > My Tracks and raced (European game, 1.00). Your own tracks stay as they are.",
+                                  "导入是测试功能。已在游戏中试过：导入的赛道出现在街机模式 > 我的赛道中，并且可以比赛（欧版游戏 1.00）。你自己的赛道不会受影响。" } },
+            { "trk.busy", new[] { "Still working: the window can be closed once this is done.", "仍在处理中：完成后才能关闭此窗口。" } },
             { "trk.none", new[] { "No tracks yet. Tracks you make in the game's Course Maker show here.", "还没有赛道。你在游戏赛道编辑器中制作的赛道会显示在这里。" } },
             { "trk.nodata", new[] { "The game's data folder isn't there yet. Start the game once, then try again.", "游戏的数据文件夹还不存在。请先启动一次游戏，然后再试。" } },
             { "trk.col.track", new[] { "Track", "赛道" } },
@@ -727,8 +731,8 @@ namespace Gt5Launcher
                                           "用一个可以发到 Discord 的短代码分享你的计时赛幽灵圈，也可以加入其他玩家的幽灵来比赛。" } },
             { "ghost.open", new[] { "Ghosts...", "幽灵..." } },
             { "gh.title", new[] { "Ghost laps", "幽灵圈" } },
-            { "gh.intro", new[] { "Your one-lap ghosts from Time Trial. Share one to get a 6-letter code for Discord; the code works for 90 days. Sharing sends the lap and the driver name the game shows, nothing else. To race someone else's ghost, type their code below and add it, then pick Load Ghost Replay in Time Trial on that course.",
-                                  "你在计时赛中保存的单圈幽灵。分享一个即可得到一个 6 个字母的代码，发到 Discord；代码 90 天内有效。分享只发送这一圈和游戏中显示的车手名字，不会发送其他内容。要和别人的幽灵比赛，在下面输入对方的代码并加入，然后在该赛道的计时赛中选择读取幽灵。" } },
+            { "gh.intro", new[] { "Your one-lap ghosts from Time Trial. Share one to get a 6-letter code for Discord; the code works for 90 days. Sharing sends the lap (course, car, time), the driver name the game shows, when the lap was saved, and the game's title ID and version. Nothing else. To race someone else's ghost, type their code below and add it, then pick Load Ghost Replay in Time Trial on that course.",
+                                  "你在计时赛中保存的单圈幽灵。分享一个即可得到一个 6 个字母的代码，发到 Discord；代码 90 天内有效。分享会发送这一圈（赛道、车辆、时间）、游戏中显示的车手名字、这一圈的保存时间，以及游戏的标题 ID 和版本，不会发送其他内容。要和别人的幽灵比赛，在下面输入对方的代码并加入，然后在该赛道的计时赛中选择读取幽灵。" } },
             { "gh.col.course", new[] { "Track", "赛道" } },
             { "gh.col.car", new[] { "Car", "车辆" } },
             { "gh.col.time", new[] { "Lap time", "单圈时间" } },
@@ -754,6 +758,10 @@ namespace Gt5Launcher
                                      "这需要安装附带的幽灵工具（GT5\\scripts\\ghosts.py）。请更新安装后再试。" } },
             { "gh.export", new[] { "Save as a file...", "存为文件..." } },
             { "gh.import", new[] { "Add from a file...", "从文件加入..." } },
+            { "gh.remove", new[] { "Remove...", "移除..." } },
+            { "gh.remove.ask", new[] { "Take the ghost \"{0}\" out of the game? A copy of its lap and of the replay list is kept.",
+                                       "要把幽灵“{0}”从游戏中移除吗？会保留这一圈和回放列表的副本。" } },
+            { "gh.removed", new[] { "Removed. Time Trial no longer offers it.", "已移除。计时赛中将不再提供它。" } },
             { "mods.tex", new[] { "Texture packs", "纹理包" } },
             { "mods.tex.none", new[] { "No texture packs yet. A pack is a folder of pictures in GT5\\textures\\replace.", "还没有纹理包。纹理包是 GT5\\textures\\replace 中的一个图片文件夹。" } },
             { "mods.tex.add", new[] { "Install a texture pack (.zip)...", "安装纹理包（.zip）..." } },
@@ -1997,6 +2005,7 @@ namespace Gt5Launcher
         readonly Label state, empty;
         readonly List<Control> acts = new List<Control>();
         int pending;             // script runs not answered yet (the buttons wait)
+        int writing;             // of those, the ones changing the save: the window stays open until they are done
         public int Imported;     // tracks added (the Mods page says so afterwards)
         public bool Ready { get { return pending == 0; } }
         public string Said { get { return state.Text; } }
@@ -2049,6 +2058,12 @@ namespace Gt5Launcher
             acts.Add(export); acts.Add(import);
             // The list comes from the script, answered on this window's thread: so only once the window is there.
             Shown += delegate { try { int on = 1; DwmSetWindowAttribute(Handle, 20, ref on, 4); } catch { } Fill(); };
+            // An import still running finishes first: closed now, the window could be opened again (or GT5 Course Maker
+            // started) while the script is writing the save.
+            FormClosing += delegate (object s, FormClosingEventArgs e)
+            {
+                if (writing > 0 && e.CloseReason == CloseReason.UserClosing) { e.Cancel = true; state.Text = T.Get("trk.busy"); }
+            };
         }
 
         // TITLE_ID from a PARAM.SFO, "" when it can't be read.
@@ -2101,6 +2116,8 @@ namespace Gt5Launcher
         void Run(List<string> args, Action<int, string, string> done)
         {
             pending++;
+            bool writes = args.Count > 0 && args[0] == "import";
+            if (writes) writing++;
             foreach (var c in acts) c.Enabled = false;
             // This install's saves, and this game's folder when there are several (--save/--title-id go before the command).
             var a = new List<string> { Script, "--save", Games };
@@ -2109,6 +2126,7 @@ namespace Gt5Launcher
             ModTools.Run(this, P, a, delegate (int code, string o, string e)
             {
                 pending--;
+                if (writes) writing--;
                 if (pending == 0) foreach (var c in acts) c.Enabled = true;
                 if (!IsDisposed) done(code, o, e);
             });
@@ -2338,7 +2356,10 @@ namespace Gt5Launcher
     class GhostsForm : Form
     {
         [DllImport("dwmapi.dll")] static extern int DwmSetWindowAttribute(IntPtr h, int attr, ref int v, int size);
-        static readonly Regex CodeRx = new Regex("^[A-Za-z]{6}$"), CodeInText = new Regex(@"\b[A-Z]{6}\b");
+        static readonly Regex CodeRx = new Regex("^[A-Za-z]{6}$"), CodeInText = new Regex(@"\b[A-Za-z]{6}\b");
+        // The code where the shared line puts it: after "code" in the launcher's line (any of its languages) or the
+        // ghost service's "Code ABCDEF".
+        static readonly Regex CodeAfterWord = new Regex(@"(?:\bcode|\bc[oó]digo|\bcodice|代码)(?:\s*[:：]\s*|\s+)([A-Za-z]{6})(?![A-Za-z])", RegexOptions.IgnoreCase);
         readonly Paths P;
         readonly Func<bool> gameRunning;
         readonly string title, usr;
@@ -2349,6 +2370,7 @@ namespace Gt5Launcher
         readonly List<Control> acts = new List<Control>();
         string line = "";
         int pending;             // script runs not answered yet (the buttons wait)
+        int writing;             // of those, the ones changing the save: the window stays open until they are done
         public int Added;        // ghosts added while the window was open
         public bool Ready { get { return pending == 0; } }
         public string Said { get { return state.Text; } }
@@ -2397,7 +2419,8 @@ namespace Gt5Launcher
             var addLabel = new Label { Text = T.Get("gh.add.label"), AutoSize = true, Location = new Point(x, 460) };
             Controls.Add(addLabel);
             int ax = x + Math.Max(200, addLabel.PreferredWidth + 10);
-            addBox = new TextBox { Location = new Point(ax, 456), Size = new Size(120, 28), CharacterCasing = CharacterCasing.Upper, MaxLength = 200,
+            // A whole pasted Discord message fits (2000 characters): CodeOf finds the code in it.
+            addBox = new TextBox { Location = new Point(ax, 456), Size = new Size(120, 28), CharacterCasing = CharacterCasing.Upper, MaxLength = 2000,
                                    BackColor = Look.Panel, ForeColor = Look.Text, BorderStyle = BorderStyle.FixedSingle, Font = Look.F(12f, FontStyle.Bold) };
             addBox.KeyDown += delegate (object s, KeyEventArgs e) { if (e.KeyCode == Keys.Enter) { e.SuppressKeyPress = true; AddCode(addBox.Text, null); } };
             var add = new FlatButton(T.Get("gh.add"), Look.Blue, Color.FromArgb(90, 160, 240)) { Location = new Point(ax + 130, 452), Size = new Size(170, 34) };
@@ -2411,12 +2434,19 @@ namespace Gt5Launcher
             save.Click += delegate { Export(); };
             var load = new FlatButton(T.Get("gh.import"), Look.Panel, Look.NavHot) { Location = new Point(x + 190, 568), Size = new Size(190, 34) };
             load.Click += delegate { Import(); };
+            var remove = new FlatButton(T.Get("gh.remove"), Look.Panel, Look.NavHot) { Location = new Point(x + 390, 568), Size = new Size(180, 34) };
+            remove.Click += delegate { Remove(); };
             var close = new FlatButton(T.Get("uw.close"), Look.Panel, Look.NavHot) { Location = new Point(620, 568), Size = new Size(120, 34) };
             close.Click += delegate { Close(); };
-            Controls.Add(save); Controls.Add(load); Controls.Add(close);
-            acts.Add(share); acts.Add(add); acts.Add(save); acts.Add(load);
+            Controls.Add(save); Controls.Add(load); Controls.Add(remove); Controls.Add(close);
+            acts.Add(share); acts.Add(add); acts.Add(save); acts.Add(load); acts.Add(remove);
             // The list comes from the script, answered on this window's thread: so only once the window is there.
             Shown += delegate { try { int on = 1; DwmSetWindowAttribute(Handle, 20, ref on, 4); } catch { } Fill(); };
+            // Adding or removing a ghost finishes first (see TracksForm).
+            FormClosing += delegate (object s, FormClosingEventArgs e)
+            {
+                if (writing > 0 && e.CloseReason == CloseReason.UserClosing) { e.Cancel = true; state.Text = T.Get("trk.busy"); }
+            };
         }
 
         bool Tool()
@@ -2430,6 +2460,8 @@ namespace Gt5Launcher
         void Run(List<string> args, Action<int, string, string> done)
         {
             pending++;
+            bool writes = args.Count > 0 && (args[0] == "import" || args[0] == "download" || args[0] == "remove");
+            if (writes) writing++;
             foreach (var c in acts) c.Enabled = false;
             var a = new List<string> { Script, "--save", Games };
             if (title != "") { a.Add("--title-id"); a.Add(title); }
@@ -2437,6 +2469,7 @@ namespace Gt5Launcher
             ModTools.Run(this, P, a, delegate (int code, string o, string e)
             {
                 pending--;
+                if (writes) writing--;
                 if (pending == 0) foreach (var c in acts) c.Enabled = true;
                 if (!IsDisposed) done(code, o, e);
             });
@@ -2539,13 +2572,21 @@ namespace Gt5Launcher
             catch (Exception e) { state.Text = e.Message; }
         }
 
-        // The code in what was typed or pasted: the 6 letters alone, or the code in a pasted Discord line.
+        // The code in what was typed or pasted: the 6 letters alone, or the code in a pasted Discord line: the letters
+        // after "code" first, else the last 6-letter word that isn't a word of the shared line itself (GHOSTS ...).
         public static string CodeOf(string text)
         {
             text = (text ?? "").Trim();
             if (CodeRx.IsMatch(text)) return text.ToUpperInvariant();
+            var after = CodeAfterWord.Matches(text);
+            if (after.Count > 0) return after[after.Count - 1].Groups[1].Value.ToUpperInvariant();
+            var words = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            foreach (string l in new[] { T.Get("gh.line"), "GT5 ghost lap: {0}. Add it in the GT5 PC launcher (Mods > Ghost laps > Ghosts...) with the code {1}" })
+                foreach (Match w in CodeInText.Matches(l)) words.Add(w.Value);
             var all = CodeInText.Matches(text);
-            return all.Count > 0 ? all[all.Count - 1].Value : null;
+            for (int i = all.Count - 1; i >= 0; i--)
+                if (!words.Contains(all[i].Value)) return all[i].Value.ToUpperInvariant();
+            return null;
         }
 
         // done (tests): the sentence the window shows.
@@ -2582,6 +2623,25 @@ namespace Gt5Launcher
             Run(new List<string> { "export", slot, file }, delegate (int code, string o, string e)
             {
                 state.Text = code == 0 ? string.Format(T.Get("trk.exported"), Path.GetFileName(file)) : string.Format(T.Get("trk.fail"), Why(e, o));
+            });
+        }
+
+        // Takes an added ghost out of the game's replay list (ghosts.py remove keeps its lap aside).
+        void Remove()
+        {
+            string slot = Picked();
+            if (slot == null) return;
+            if (gameRunning != null && gameRunning()) { state.Text = T.Get("gh.game"); return; }
+            if (!Tool()) return;
+            var it = list.SelectedItems[0];
+            string what = (it.Text + " " + it.SubItems[2].Text).Trim();
+            if (MessageBox.Show(this, string.Format(T.Get("gh.remove.ask"), what), T.Get("gh.remove").TrimEnd('.'),
+                                MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return;
+            state.Text = T.Get("trk.working");
+            Run(new List<string> { "remove", slot }, delegate (int code, string o, string e)
+            {
+                state.Text = code == 0 ? T.Get("gh.removed") : string.Format(T.Get("trk.fail"), Why(e, o));
+                if (code == 0) { string said = state.Text; Fill(); state.Text = said; }
             });
         }
 
@@ -6057,7 +6117,7 @@ namespace Gt5Launcher
                 {
                     ServicePointManager.SecurityProtocol |= (SecurityProtocolType)3072;   // TLS 1.2
                     var req = (HttpWebRequest)WebRequest.Create(url);
-                    req.Timeout = 8000; req.UserAgent = "GT5Launcher";
+                    req.Timeout = 8000; req.ReadWriteTimeout = 8000; req.UserAgent = "GT5Launcher";   // a stalled answer ends too
                     using (var resp = req.GetResponse())
                     using (var sr = new StreamReader(resp.GetResponseStream(), Encoding.UTF8)) text = sr.ReadToEnd();
                 }
@@ -6128,7 +6188,7 @@ namespace Gt5Launcher
         void PartyOpen()
         {
             string name = partyNameBox.Text.Trim();
-            if (name == "") name = string.Format(T.Get("party.defname"), PartyPlayer());
+            if (name == "") name = partyShowName.Checked ? string.Format(T.Get("party.defname"), PartyPlayer()) : T.Get("party.defname.hidden");
             var args = new List<string> { "--host", name, "--name", PartyPlayer(), "--game", myGame, "--region", myRegion,
                                           "--slots", ((int)partySlots.Value).ToString(CultureInfo.InvariantCulture) };
             if (partyPwBox.Text.Trim() != "") { args.Add("--password"); args.Add(partyPwBox.Text.Trim()); }

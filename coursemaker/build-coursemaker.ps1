@@ -23,6 +23,9 @@ if (Test-Path $icon) { $cscArgs += "/win32icon:$icon" }
 # translations (lang\<code>.txt) go inside the exe as cm.<code>.txt
 Get-ChildItem -LiteralPath (Join-Path $PSScriptRoot "lang") -Filter "*.txt" -File -ErrorAction SilentlyContinue |
     ForEach-Object { $cscArgs += ("/resource:" + $_.FullName + ",cm." + $_.Name) }
+# real circuits (circuits\<id>.json, map data (c) OpenStreetMap contributors, ODbL) go inside as circuit.<id>.json
+Get-ChildItem -LiteralPath (Join-Path $PSScriptRoot "circuits") -Filter "*.json" -File -ErrorAction SilentlyContinue |
+    ForEach-Object { $cscArgs += ("/resource:" + $_.FullName + ",circuit." + $_.Name) }
 $out =& $csc @cscArgs $src 2>&1
 if ($LASTEXITCODE -ne 0 -or -not (Test-Path $tmp)) {
     Write-Host "course maker: building it failed (the game and the launcher are not affected):" -ForegroundColor Yellow

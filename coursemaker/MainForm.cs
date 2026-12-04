@@ -12,7 +12,7 @@ using System.Windows.Forms;
 
 namespace Gt5CourseMaker
 {
-    class MainForm : Form, IEditor
+    partial class MainForm : Form, IEditor
     {
         TrackProject project;
         TrackGeometry geo;
@@ -169,14 +169,14 @@ namespace Gt5CourseMaker
             if (!road) pitNote = false;
             canvas.Badge = ""; canvas.BadgeText = road ? S.Get(pitNote ? "cv.pitnote" : "cv.badgetext.road") : "";
             canvas.TrackChanged(refit);
-            profile.Geo = geo; profile.Selected = selected; profile.Invalidate();
+            profile.Geo = geo; profile.Road = project.Road; profile.Selected = selected; profile.Invalidate();
             stats.Geo = geo; stats.Invalidate();
             settings.Load(project, geo);
             options.Load(project);
             sections.Load(project, geo, selected);
             UpdateTitle(); UpdateCommands(); ShowView();
-            stMode.Text = road ? string.Format(S.Get("st.mode.road"), S.Get(project.Circuit ? "set.circuit" : "set.p2p"), project.Road.N)
-                               : string.Format(S.Get("st.mode"), Scenery.Find(project.Theme).Name, S.Get(project.Circuit ? "set.circuit" : "set.p2p"));
+            stMode.Text = road ? string.Format(S.Get("st.mode.road"), S.Get(project.Circuit ? "set.circuit" : "set.p2p.exp"), project.Road.N)
+                               : string.Format(S.Get("st.mode"), Scenery.Find(project.Theme).Name, S.Get(project.Circuit ? "set.circuit" : "set.p2p.exp"));
         }
 
         // ---- the road ---------------------------------------------------------------------------------------
@@ -205,9 +205,19 @@ namespace Gt5CourseMaker
             }
         }
 
+        // On the start/finish stretch nothing moves (RoadEdit.Locked): a plain word in the status bar instead.
+        bool OnLocked(StoredRoad r, int row, double reach, bool done)
+        {
+            if (RoadEdit.ReachAt(r, row, reach) > 0) return false;
+            if (done) EndDrag();
+            stMsg.Text = S.Get("st.locked");
+            return true;
+        }
+
         void OnPull(int row, double dx, double dy, bool done)
         {
             if (project.Road == null) return;
+            if (OnLocked(pullBase ?? project.Road, row, canvas.Reach, done)) return;
             if (pullBase == null) { pullBase = project.Road; dragId++; dragging = true; CheckPit(pullBase, row, canvas.Reach); }
             var b = pullBase;
             double reach = canvas.Reach;
@@ -220,6 +230,7 @@ namespace Gt5CourseMaker
         {
             if (project.Road == null) return;
             if (done) { EndDrag(); return; }
+            if (OnLocked(project.Road, row, canvas.Reach, false)) return;
             if (!smoothing) { smoothing = true; dragging = true; dragId++; CheckPit(project.Road, row, canvas.Reach); }
             double reach = canvas.Reach;
             Edit(S.Get("undo.smooth"), "drag:" + dragId, delegate(TrackProject p) { p.Road = RoadEdit.Smooth(p.Road, row, reach, 0.2); });
@@ -228,6 +239,7 @@ namespace Gt5CourseMaker
         void OnLift(int row, double dz, bool done)
         {
             if (project.Road == null) return;
+            if (OnLocked(liftBase ?? project.Road, row, profile.Reach, done)) return;
             if (liftBase == null) { liftBase = project.Road; dragId++; dragging = true; CheckPit(liftBase, row, profile.Reach); }
             var b = liftBase;
             double reach = profile.Reach;
@@ -279,6 +291,7 @@ namespace Gt5CourseMaker
             file.DropDownItems.Add(new ToolStripSeparator());
             Item(file, S.Get("m.opengame"), Keys.Control | Keys.Shift | Keys.O, delegate { OpenFromGame(); });
             Item(file, S.Get("m.savegame"), Keys.Control | Keys.Shift | Keys.G, delegate { SaveToGame(); });
+            Item(file, S.Get("m.circuit"), Keys.None, delegate { NewFromCircuit(); });
             file.DropDownItems.Add(new ToolStripSeparator());
             var export = new ToolStripMenuItem(S.Get("m.export")) { ForeColor = Look.Text };
             Item(export, S.Get("m.exportzip"), Keys.None, delegate { ExportZip(); });
@@ -861,6 +874,7 @@ namespace Gt5CourseMaker
             ShotOf(new HelpBox(), dir, "coursemaker_9_help");
             ShotOf(CalmBox.Make(S.Get("app.name"), string.Format(S.Get("ask.save"), "Knots"), new[] { S.Get("btn.save"), S.Get("btn.dontsave"), S.Get("btn.cancel") }, 0, false),
                    dir, "coursemaker_10_unsaved");
+            CircuitShots(dir);
         }
     }
 

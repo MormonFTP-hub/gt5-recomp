@@ -14,7 +14,10 @@ Commands:
   export SLOT FILE     Write one ghost to a small .gt5ghost file (the lap and what the game's list
                        needs to show it).
   import FILE          Add a ghost from such a file. Time Trial > Load Ghost Replay then offers it on that
-                       course. system.db is copied to db\system.db.backup-<date>-<time> first.
+                       course. system.db is copied to db\system.db.backup-<date>-<time> first (the newest
+                       10 copies are kept). A ghost on a course this game doesn't have is refused.
+  remove SLOT          Take a ghost out of the game's list. Its lap is kept as replay\replayNNNN.dat.removed
+                       (until another ghost is removed from the same place).
   info FILE            Print what a .gt5ghost file holds, as JSON (nothing is changed).
   upload SLOT          Send one ghost to the ghost code service and print its share code.
   download CODE        Fetch the ghost with that code and add it (as import does).
@@ -29,8 +32,9 @@ Options:
   --server URL     Another ghost code service (default: the GT5 Recomp one, or GT5_GHOSTS_URL).
   --force          Change the save even though gt5.exe is running.
 
-Close the game before import or download: the game keeps its list of replays in memory and
-writes it back on its own.
+Close the game before import, download or remove: the game keeps its list of replays in memory and
+writes it back on its own. They wait (up to 20 s) while another tool changes the same save
+(course_tracks.py's lock, USRDIR\save_tools.lock).
 
 How it works (found in the game's own scripts and files):
   * A ghost is a replay file, USRDIR\replay\replayNNNN.dat, plus a row in the game's replay list
@@ -41,8 +45,10 @@ How it works (found in the game's own scripts and files):
     so a ghost can move between releases (Europe, America, Asia) of the same game version.
   * Every replay starts with the game version that wrote it (GT5_JP3009 for 1.xx, GT5_JP3010 for
     2.xx). A ghost from the other version is refused: the game could not read it.
-  * The replay also holds the driver name the game showed in that race (the launcher's player
-    name, "User" when none was set). Nothing else about the player is in the file.
+  * A .gt5ghost file holds the lap and what the game's list says about it: course, car, lap time, the
+    driver name the game showed in that race (the launcher's player name, "User" when none was set) and
+    when the lap was saved; and the game it came from: its title ID (e.g. BCES00569) and version (game
+    version and update). Nothing else about the player is in the file.
 """
 import argparse
 import datetime
@@ -58,6 +64,7 @@ import sys
 import urllib.error
 import urllib.request
 import zipfile
+import zlib
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -305,7 +312,7 @@ def unpack_ghost(data):
         try:
             info = json.loads(z.read("ghost.json").decode("utf-8"))
             plain = z.read("replay.dat")
-        except (zipfile.BadZipFile, OSError, RuntimeError, NotImplementedError, ValueError):
+        except (zipfile.BadZipFile, zlib.error, EOFError, OSError, RuntimeError, NotImplementedError, ValueError):
             raise Fail("The ghost file is damaged.")
     if not isinstance(info, dict) or info.get("format") != FORMAT or not isinstance(info.get("row"), dict):
         raise Fail("That is not a ghost file.")
@@ -398,12 +405,19 @@ def cmd_info(args):
 
 def add_ghost(save, args, info, plain):
     """Put the lap into the save as a new ghost; returns the slot."""
+    ct.lock_save(save.usrdir)   # before the list is read: another tool's change is never written over
     target = this_game(save, args.eboot)
     if target and target != info["game"]:
         made = "2.xx" if info["game"].endswith("3010") else "1.xx" if info["game"].endswith("3009") else info["game"]
         here = "2.xx" if target.endswith("3010") else "1.xx" if target.endswith("3009") else target
         raise Fail("This ghost was driven on game version %s and this game is %s. The game can only load "
                    "ghosts from its own version." % (made, here))
+    # The course must be one this game has (its own course list in system.db): a ghost on a course it lacks, from a
+    # download it doesn't have for example, is refused here rather than given to the game.
+    courses, _ = names(save)
+    if courses and info["row"]["course_code"] not in courses:
+        raise Fail("This ghost was driven on %s, a course this game doesn't have, so it can't be added."
+                   % str(info.get("course") or "a course")[:80])
     db = save.db()
     all_rows = query(save, "SELECT id, filename, onelap, local_userid FROM t_replay_files")
     digest = hashlib.sha256(plain).hexdigest()
@@ -431,6 +445,9 @@ def add_ghost(save, args, info, plain):
 
     def add(con):
         cols = [c for c in REPLAY_COLUMNS if c in row]
+        if "remote_race_result_id" in {r[1] for r in con.execute("PRAGMA table_info(t_replay_files)")}:
+            row["remote_race_result_id"] = 0   # 2.xx saves have this column; the game gives a new replay 0
+            cols.append("remote_race_result_id")
         con.execute("INSERT INTO t_replay_files (%s) VALUES (%s)" % (", ".join(cols), ", ".join("?" * len(cols))),
                     [row[c] for c in cols])
 
@@ -464,6 +481,38 @@ def cmd_import(args):
     slot, backup = add_ghost(save, args, info, plain)
     print("Added %s as ghost %d. In Time Trial on that course, pick Load Ghost Replay. (The old replay list is kept in %s.)"
           % (summary(info), slot, os.path.basename(backup)))
+
+
+def cmd_remove(args):
+    """Take one ghost out of the game's list: its row goes (the list first), then its file is set aside as
+    replayNNNN.dat.removed. Full race replays are not touched."""
+    save = open_save(args)
+    slot = parse_slot(args.slot)
+    ct.lock_save(save.usrdir)
+    rows = [r for r in ghost_rows(save) if r.get("id") == slot]
+    if not rows:
+        raise Fail("There is no ghost in slot %d. \"list\" shows the ghosts this save has." % slot)
+    if not args.force and ct.game_running():
+        raise Fail("GT5 is running. Close it first: the game keeps its list of replays in memory and would "
+                   "write over this change.")
+    courses, cars = names(save)
+    what = describe(rows[0], courses, cars)
+    db = save.db()
+    try:
+        db.change(lambda con: con.execute("DELETE FROM t_replay_files WHERE id = ? AND onelap = 1", (slot,)))
+    except sqlite3.Error as e:
+        raise Fail("The game's replay list could not let go of the ghost (%s); nothing was changed." % e)
+    backup = ct.write_all([], db, ct.stamp_now())
+    path = local_path(save, rows[0].get("filename"))
+    kept = ""
+    if path and os.path.isfile(path):
+        try:
+            os.replace(path, path + ".removed")
+            kept = " Its lap is kept as replay\\%s.removed." % os.path.basename(path)
+        except OSError:
+            pass   # the list no longer names it, so the game doesn't use it either way
+    print("Removed ghost %d (%s).%s (The old replay list is kept in %s.)"
+          % (slot, summary(what), kept, os.path.basename(backup)))
 
 
 # ------------------------------------------------------------------ share codes
@@ -537,7 +586,8 @@ def main(argv=None):
     ap = argparse.ArgumentParser(prog="ghosts.py", description="List, share and add GT5 ghost laps.")
     sub = ap.add_subparsers(dest="cmd", required=True)
     for name, fn, params in (("list", cmd_list, ()), ("export", cmd_export, ("slot", "file")),
-                             ("import", cmd_import, ("file",)), ("info", cmd_info, ("file",)),
+                             ("import", cmd_import, ("file",)), ("remove", cmd_remove, ("slot",)),
+                             ("info", cmd_info, ("file",)),
                              ("upload", cmd_upload, ("slot",)), ("download", cmd_download, ("code",)),
                              ("fetch", cmd_fetch, ("code", "file"))):
         p = sub.add_parser(name)

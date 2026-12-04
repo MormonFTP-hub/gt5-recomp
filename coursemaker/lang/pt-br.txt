@@ -90,6 +90,7 @@ st.mode.road	Estrada · {0} · {1} linhas
 st.maderoad	Agora a estrada pode ser remodelada: arraste-a no mapa, ou para cima e para baixo no perfil de elevação.
 st.droproad	De volta à prévia gerada a partir das configurações.
 st.reshaped	Estrada remodelada. Ctrl+Z desfaz.
+st.locked	O trecho hachurado da largada e dos boxes fica como o jogo o constrói: o pórtico, os boxes e os guard-rails não acompanham a estrada, então as edições param antes dele.
 st.issue	Aviso {0} de {1}: {2}
 set.course	Pista
 set.title	Título
@@ -97,10 +98,13 @@ set.author	Autor
 set.scenery	Cenário e percurso
 set.theme	Cenário
 set.layout	Percurso
-set.theme.tip	A aparência dos morros na prévia. O jogo escolhe o cenário de acordo com a pista que esta substitui.
+set.theme.tip	A aparência dos morros na prévia. Salva como pista nova, ela recebe no jogo o cenário EIFEL CIRCUIT (aparências Eifel) ou TOSCANA TARMAC (as outras); salva sobre uma pista, mantém o cenário dessa pista.
 set.theme.road	As alturas da própria estrada, como estão salvas na pista.
 set.circuit	Circuito
 set.p2p	Ponto a ponto
+set.p2p.exp	Ponto a ponto (experimental)
+set.p2p.note	Experimental no jogo.
+set.p2p.tip	Ponto a ponto é experimental: o jogo carrega e dá para correr, mas a tela conta voltas. A largada fica a 299 m do início e a chegada 200 m antes do fim; uma largada bem no início trava o jogo.
 set.layout.tip	Um circuito é um percurso fechado que termina onde começa; ponto a ponto vai de uma largada até uma chegada, como uma etapa de rali.
 set.lentype	Tamanho
 set.lentype.item	Tipo {0}
@@ -247,6 +251,8 @@ err.pwykey	Esta pista é de uma versão do jogo cuja chave de salvamento não é
 err.notzip	Não é uma pista compartilhada: não há nenhum course.pwy dentro.
 err.helper	A lista de pistas do jogo não aceitou a pista:\n\n{0}
 err.helperslow	A ferramenta de pistas demorou demais e foi interrompida. Nada mais foi alterado.
+err.savebusy	Outra ferramenta está alterando este save agora (a janela de pistas ou de fantasmas do launcher). Tente de novo quando ela terminar; nada foi alterado.
+app.already	O GT5 Course Maker já está aberto, então essa janela foi trazida para a frente. Abra a pista lá com Arquivo > Abrir.
 err.general	Algo não funcionou como deveria:\n\n{0}\n\nSua pista continua aberta; é uma boa ideia salvá-la com um novo nome.
 region.eu	Europa
 region.us	América do Norte
@@ -271,6 +277,28 @@ sg.what.preview	A estrada é feita a partir da prévia.
 sg.what.made	A estrada foi feita a partir da prévia.
 sg.what.edited	A estrada foi remodelada aqui.
 sg.what.game	A estrada é a do próprio jogo, sem alterações.
+sg.what.circuit	A estrada é um circuito real (dados do mapa © colaboradores do OpenStreetMap).
+m.circuit	Novo a partir de um circuito &real...
+rc.title	Novo a partir de um circuito real
+rc.heading	Circuitos reais
+rc.intro	Circuitos reais de outros jogos Gran Turismo, traçados a partir do OpenStreetMap. Escolha um, e uma das suas próprias pistas para construí-lo em cima: a nova pista mantém o cenário e a área de largada e boxes dessa pista, e o trecho mais reto do circuito passa por ela.
+rc.base	Construir sobre
+rc.base.none	Nenhuma das suas pistas é um circuito ainda. Crie um no Course Maker do jogo (qualquer cenário, traçado de circuito), salve e depois volte aqui.
+rc.base.note	Sua pista continua como está. A nova mantém o cenário e as configurações dela, e os boxes ficam ao lado da reta de largada.
+rc.build	Construir
+rc.none	Nenhum circuito encontrado.
+rc.credit	Dados do mapa © colaboradores do OpenStreetMap (Open Database License).
+rc.info	{0}\n{1}\n{2}, {3} curvas, reta mais longa {5} m\nDesnível {4} m, largura da estrada {7}\nEm {6}
+rc.data	Estrada do OpenStreetMap, alturas de {0}.
+rc.data.flat	Estrada do OpenStreetMap, mantida plana (sem dados de altura limpos).
+rc.done	{0} construído sobre {1}. Salvar no jogo adiciona como pista nova.
+rc.err	Não foi possível construir {0}: {1}
+rc.err.file	Não é possível ler este arquivo de circuito.
+rc.err.base	Não é possível ler a estrada dessa pista.
+rc.err.p2p	Escolha um circuito (um traçado fechado) para construir em cima.
+rc.start	A área de largada e boxes fica no trecho mais reto do circuito, a {0} m da linha de largada real.
+rc.err.start	A área de largada dessa pista não foi feita pelo jogo. Escolha uma pista feita no Course Maker do jogo.
+rc.err.fit	ele não tem uma reta longa o bastante para a área de largada e boxes dessa pista.
 sg.game	Jogo
 sg.as	Salvar como
 sg.new	Uma pista nova
@@ -303,8 +331,9 @@ st.noteN	notas
 chk.tightN	{0} curvas são muito fechadas (até {1} m)
 set.theme.code	Cenário {0}
 set.locked	A estrada mantém as configurações com que foi feita.
-cv.pitnote	Perto da largada e da chegada: os boxes, as tendas e o pórtico ficam onde estão, então confira se a estrada ainda está alinhada com eles.
-sg.mapnote	O mapa da lista «My Tracks» do jogo não acompanha as edições feitas aqui: ele mantém a forma original da pista. O comprimento e os outros números da lista são atualizados.
+cv.pitnote	O trecho hachurado em volta da largada e dos boxes fica como o jogo o constrói: os boxes, as tendas, o pórtico e os guard-rails ali não acompanham a estrada, então as edições param antes dele.
+cv.locked	Largada e boxes: fixos
+sg.mapnote	O mapa e o ícone da lista «My Tracks» do jogo são desenhados de novo a partir desta estrada ao salvar, e o comprimento e os outros números da lista são atualizados.
 err.rules	A estrada ainda não cumpre as regras do jogo: {0}
 rule.rows	a estrada tem poucas linhas.
 rule.line	os pontos da linha {0} não estão em uma reta de lado a lado da estrada.
@@ -315,3 +344,5 @@ rule.length	o comprimento salvo ({0} m) não é o comprimento da estrada ({1} m)
 rule.start	a largada ou a chegada está fora da estrada.
 rule.zones	as zonas da estrada não vão do início ao fim.
 rule.bounds	os limites dos setores estão fora de ordem ou fora da estrada.
+rule.p2p	uma estrada ponto a ponto precisa da largada a pelo menos {0} m do início e da chegada a pelo menos {1} m antes do fim.
+rule.locked	o trecho da largada e dos boxes foi movido, mas o pórtico, os boxes e os guard-rails do jogo ficam onde estavam. Desfaça as edições ali.

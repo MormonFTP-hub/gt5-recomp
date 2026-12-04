@@ -90,6 +90,7 @@ st.mode.road	Straße · {0} · {1} Zeilen
 st.maderoad	Die Straße lässt sich jetzt umformen: Zieh sie auf der Karte oder im Höhenprofil nach oben und unten.
 st.droproad	Zurück zur Vorschau aus den Einstellungen.
 st.reshaped	Straße umgeformt. Ctrl+Z macht es rückgängig.
+st.locked	Der schraffierte Start- und Boxenbereich bleibt, wie das Spiel ihn baut: Startbrücke, Boxen und Leitplanken folgen der Straße dort nicht, deshalb enden Änderungen davor.
 st.issue	Prüfung {0} von {1}: {2}
 set.course	Strecke
 set.title	Titel
@@ -97,10 +98,13 @@ set.author	Autor
 set.scenery	Landschaft und Layout
 set.theme	Landschaft
 set.layout	Layout
-set.theme.tip	So sehen die Hügel in der Vorschau aus. Das Spiel wählt die Landschaft nach der Strecke, die ersetzt wird.
+set.theme.tip	So sehen die Hügel in der Vorschau aus. Als neue Strecke gespeichert, bekommt sie im Spiel die Landschaft EIFEL CIRCUIT (Eifel-Ansichten) oder TOSCANA TARMAC (die anderen); über eine Strecke gespeichert, behält sie deren Landschaft.
 set.theme.road	Die eigenen Höhen der Straße, wie in der Strecke gespeichert.
 set.circuit	Rundkurs
 set.p2p	Punkt zu Punkt
+set.p2p.exp	Punkt zu Punkt (experimentell)
+set.p2p.note	Im Spiel noch experimentell.
+set.p2p.tip	Punkt zu Punkt ist experimentell: Das Spiel lädt die Strecke und man kann sie fahren, aber der Bildschirm zählt Runden. Der Start liegt 299 m nach dem Anfang, das Ziel 200 m vor dem Ende; ein Start ganz am Anfang lässt das Spiel hängen.
 set.layout.tip	Ein Rundkurs ist eine Schleife, die endet, wo sie beginnt; Punkt zu Punkt führt von einem Start zu einem Ziel, wie eine Rallye-Etappe.
 set.lentype	Längentyp
 set.lentype.item	Typ {0}
@@ -247,6 +251,8 @@ err.pwykey	Diese Strecke stammt aus einer Spielversion, deren Speicherschlüssel
 err.notzip	Das ist keine geteilte Strecke: Es ist keine course.pwy darin.
 err.helper	Die Streckenliste des Spiels konnte die Strecke nicht aufnehmen:\n\n{0}
 err.helperslow	Das Strecken-Werkzeug hat zu lange gebraucht und wurde angehalten. Sonst wurde nichts geändert.
+err.savebusy	Gerade ändert ein anderes Werkzeug diesen Spielstand (das Strecken- oder Geister-Fenster des Launchers). Versuche es erneut, wenn es fertig ist; es wurde nichts geändert.
+app.already	GT5 Course Maker ist schon geöffnet, das Fenster wurde nach vorne geholt. Öffne die Strecke dort über Datei > Öffnen.
 err.general	Etwas hat nicht wie vorgesehen geklappt:\n\n{0}\n\nDeine Strecke ist noch offen; speichere sie am besten unter einem neuen Namen.
 region.eu	Europa
 region.us	Nordamerika
@@ -271,6 +277,28 @@ sg.what.preview	Die Straße wird aus der Vorschau erstellt.
 sg.what.made	Die Straße wurde aus der Vorschau erstellt.
 sg.what.edited	Die Straße wurde hier umgeformt.
 sg.what.game	Die Straße ist die des Spiels, unverändert.
+sg.what.circuit	Die Straße ist eine echte Rennstrecke (Kartendaten © OpenStreetMap-Mitwirkende).
+m.circuit	Neu aus einer &echten Rennstrecke...
+rc.title	Neu aus einer echten Rennstrecke
+rc.heading	Echte Rennstrecken
+rc.intro	Echte Rennstrecken aus anderen Gran-Turismo-Spielen, gezeichnet nach OpenStreetMap. Wähle eine aus und eine deiner eigenen Strecken als Grundlage: Die neue Strecke behält deren Landschaft und deren Start- und Boxenbereich, und der geradeste Abschnitt der Rennstrecke führt hindurch.
+rc.base	Grundlage
+rc.base.none	Noch keine deiner Strecken ist ein Rundkurs. Erstelle einen im Course Maker des Spiels (beliebige Landschaft, Rundkurs), speichere ihn und komm dann hierher zurück.
+rc.base.note	Deine Strecke bleibt, wie sie ist. Die neue übernimmt ihre Landschaft und Einstellungen, und die Boxen bleiben neben der Startgeraden.
+rc.build	Erstellen
+rc.none	Keine Rennstrecken gefunden.
+rc.credit	Kartendaten © OpenStreetMap-Mitwirkende (Open Database License).
+rc.info	{0}\n{1}\n{2}, {3} Kurven, längste Gerade {5} m\nHöhenunterschied {4} m, Straßenbreite {7}\nIn {6}
+rc.data	Straße aus OpenStreetMap, Höhen aus {0}.
+rc.data.flat	Straße aus OpenStreetMap, flach gelassen (keine sauberen Höhendaten).
+rc.done	{0} auf {1} erstellt. „Ins Spiel speichern“ fügt sie als neue Strecke hinzu.
+rc.err	{0} konnte nicht erstellt werden: {1}
+rc.err.file	Diese Rennstrecken-Datei kann nicht gelesen werden.
+rc.err.base	Die Straße dieser Strecke kann nicht gelesen werden.
+rc.err.p2p	Wähle einen Rundkurs als Grundlage.
+rc.start	Ihr Start- und Boxenbereich liegt auf dem geradesten Abschnitt der Rennstrecke, {0} m von der echten Startlinie entfernt.
+rc.err.start	Der Startbereich dieser Strecke stammt nicht vom Spiel. Wähle eine Strecke, die im Course Maker des Spiels erstellt wurde.
+rc.err.fit	Sie hat keine Gerade, die lang genug für den Start- und Boxenbereich dieser Strecke ist.
 sg.game	Spiel
 sg.as	Speichern als
 sg.new	Neue Strecke
@@ -303,8 +331,9 @@ st.noteN	Hinweise
 chk.tightN	{0} Kurven sind sehr eng (bis {1} m)
 set.theme.code	Landschaft {0}
 set.locked	Die Straße behält die Einstellungen, mit denen sie gemacht wurde.
-cv.pitnote	Nahe Start und Ziel: Boxengebäude, Zelte und Startbrücke bleiben, wo sie sind. Prüfe, ob die Straße noch zu ihnen passt.
-sg.mapnote	Die Karte in der Liste „My Tracks“ des Spiels folgt Änderungen von hier nicht: Sie behält die ursprüngliche Form der Strecke. Die Länge und die anderen Zahlen der Liste werden aktualisiert.
+cv.pitnote	Der schraffierte Bereich um Start und Boxen bleibt, wie das Spiel ihn baut: Boxengebäude, Zelte, Startbrücke und Leitplanken dort folgen der Straße nicht, deshalb enden Änderungen davor.
+cv.locked	Start und Boxen: fest
+sg.mapnote	Die Karte und das Symbol in der Liste „My Tracks“ des Spiels werden beim Speichern aus dieser Straße neu gezeichnet, und die Länge und die anderen Zahlen der Liste werden aktualisiert.
 err.rules	Die Straße erfüllt die Regeln des Spiels noch nicht: {0}
 rule.rows	die Straße hat zu wenige Reihen.
 rule.line	die Punkte von Reihe {0} liegen nicht auf einer Linie quer zur Straße.
@@ -315,3 +344,5 @@ rule.length	die gespeicherte Länge ({0} m) ist nicht die Länge der Straße ({1
 rule.start	Start oder Ziel liegt neben der Straße.
 rule.zones	die Zonen der Straße reichen nicht vom Anfang bis zum Ende.
 rule.bounds	die Abschnittsgrenzen sind nicht in Reihenfolge oder liegen neben der Straße.
+rule.p2p	eine Punkt-zu-Punkt-Straße braucht den Start mindestens {0} m nach dem Anfang und das Ziel mindestens {1} m vor dem Ende.
+rule.locked	der Start- und Boxenbereich wurde verschoben, aber Startbrücke, Boxen und Leitplanken des Spiels bleiben, wo sie waren. Mach die Änderungen dort rückgängig.

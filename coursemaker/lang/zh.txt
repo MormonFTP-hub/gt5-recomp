@@ -90,6 +90,7 @@ st.mode.road	道路 · {0} · {1} 行
 st.maderoad	现在可以改变道路形状：在地图上拖动它，或在高度剖面中上下拖动。
 st.droproad	已返回根据设置绘制的预览。
 st.reshaped	道路已改形。按 Ctrl+Z 可以撤回。
+st.locked	带斜线的起点和维修区路段保持游戏生成的样子：那里的龙门架、维修区和护栏不会跟着道路移动，所以编辑会在它之前停下。
 st.issue	检查 {0}/{1}：{2}
 set.course	赛道
 set.title	标题
@@ -97,10 +98,13 @@ set.author	作者
 set.scenery	场景与布局
 set.theme	场景
 set.layout	布局
-set.theme.tip	预览中山丘的外观。游戏会根据被替换的赛道选择场景。
+set.theme.tip	预览中山丘的外观。保存为新赛道时，游戏中使用 EIFEL CIRCUIT 场景（艾菲尔类外观）或 TOSCANA TARMAC 场景（其他外观）；保存到已有赛道上时，保留该赛道的场景。
 set.theme.road	道路自身的高度，即赛道中存储的高度。
 set.circuit	环形赛道
 set.p2p	点对点
+set.p2p.exp	点对点（实验性）
+set.p2p.note	在游戏中仍是实验性的。
+set.p2p.tip	点对点是实验性的：游戏可以载入并比赛，但画面会计算圈数。起点在开头之后 299 米，终点在结尾之前 200 米；起点放在最开头会让游戏卡住。
 set.layout.tip	环形赛道是首尾相接的闭环；点对点从起点跑到终点，就像拉力赛的一个赛段。
 set.lentype	长度类型
 set.lentype.item	类型 {0}
@@ -247,6 +251,8 @@ err.pwykey	这条赛道来自另一个游戏版本，此处不知道该版本的
 err.notzip	这不是分享的赛道：其中没有 course.pwy。
 err.helper	游戏的赛道列表无法接收这条赛道：\n\n{0}
 err.helperslow	赛道工具耗时过长，已被停止。没有更改其他内容。
+err.savebusy	另一个工具正在修改这个存档（启动器的赛道或幽灵窗口）。请等它完成后再试；没有更改任何内容。
+app.already	GT5 Course Maker 已经打开，已把那个窗口移到最前面。请在那里通过“文件 > 打开”打开赛道。
 err.general	有些操作没有正常完成：\n\n{0}\n\n你的赛道仍然打开着；建议用新名称另存一份。
 region.eu	欧洲
 region.us	北美
@@ -271,6 +277,28 @@ sg.what.preview	道路将根据预览生成。
 sg.what.made	道路是根据预览生成的。
 sg.what.edited	道路已在这里改形。
 sg.what.game	道路是游戏原有的，未改动。
+sg.what.circuit	道路是一条真实赛道（地图数据 © OpenStreetMap 贡献者）。
+m.circuit	从真实赛道新建(&R)...
+rc.title	从真实赛道新建
+rc.heading	真实赛道
+rc.intro	来自其他 Gran Turismo 游戏的真实赛道，按 OpenStreetMap 绘制。选一条赛道，再选一条你自己的赛道作为基础：新赛道沿用那条赛道的场景和起跑及维修区，真实赛道最直的一段从那里穿过。
+rc.base	基础赛道
+rc.base.none	你的赛道里还没有环形赛道。请在游戏的赛道编辑器里做一条（任意场景，环形赛道），保存后再回到这里。
+rc.base.note	你的赛道保持不变。新赛道沿用它的场景和设置，维修区仍在起跑直道旁边。
+rc.build	生成
+rc.none	没有找到赛道。
+rc.credit	地图数据 © OpenStreetMap 贡献者（Open Database License）。
+rc.info	{0}\n{1}\n{2}，{3} 个弯道，最长直道 {5} 米\n高低差 {4} 米，路宽 {7}\n出现在 {6}
+rc.data	道路来自 OpenStreetMap，高度来自 {0}。
+rc.data.flat	道路来自 OpenStreetMap，保持平坦（没有可靠的高度数据）。
+rc.done	已在 {1} 上生成 {0}。“保存到游戏”会把它作为新赛道加入。
+rc.err	无法生成 {0}：{1}
+rc.err.file	无法读取这个赛道文件。
+rc.err.base	无法读取那条赛道的道路。
+rc.err.p2p	请选择一条环形赛道作为基础。
+rc.start	它的起跑及维修区位于真实赛道最直的一段，距真实起跑线 {0} 米。
+rc.err.start	那条赛道的起跑区不是游戏生成的。请选择在游戏的 Course Maker 中制作的赛道。
+rc.err.fit	它没有足够长的直道来放那条赛道的起跑及维修区。
 sg.game	游戏
 sg.as	保存为
 sg.new	新赛道
@@ -303,8 +331,9 @@ st.noteN	条提示
 chk.tightN	{0} 个弯道非常急（最小 {1} m）
 set.theme.code	场景 {0}
 set.locked	道路保持生成时的设置不变。
-cv.pitnote	靠近起点和终点：维修区建筑、帐篷和龙门架会留在原处，请检查道路是否仍与它们对齐。
-sg.mapnote	游戏“My Tracks”列表中的地图不会随这里的编辑而改变：它保持赛道原来的形状。列表中的长度和其他数字会更新。
+cv.pitnote	起点和维修区周围带斜线的路段保持游戏生成的样子：那里的维修区建筑、帐篷、龙门架和护栏不会跟着道路移动，所以编辑会在它之前停下。
+cv.locked	起点和维修区：固定
+sg.mapnote	保存时，游戏“My Tracks”列表中的地图和图标会按这条道路重新绘制，列表中的长度和其他数字也会更新。
 err.rules	道路还不符合游戏的规则：{0}
 rule.rows	道路的行数太少。
 rule.line	第 {0} 行的点不在横跨道路的一条直线上。
@@ -315,3 +344,5 @@ rule.length	存储的长度（{0} m）不是道路的长度（{1} m）。
 rule.start	起点或终点不在道路上。
 rule.zones	道路的区域没有从起点连续到终点。
 rule.bounds	分段边界顺序不对或不在道路上。
+rule.p2p	点对点道路的起点至少要在开头之后 {0} 米，终点至少要在结尾之前 {1} 米。
+rule.locked	起点和维修区路段被移动了，但游戏的龙门架、维修区和护栏仍留在原处。请撤销那里的编辑。

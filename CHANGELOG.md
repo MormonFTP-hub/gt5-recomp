@@ -9,6 +9,35 @@ release on the tested rig in [STATUS.md](STATUS.md) unless a day says otherwise.
 
 ## 4 Dec 2026
 
+🏷️ Released as **v0.1.161**
+
+🏁 **Real circuits in GT5 Course Maker**
+- **File > New from a real circuit...** builds a real-world circuit from other Gran Turismo games onto a track you made in the game's own Course Maker: Autopolis, Barcelona-Catalunya, Circuit Gilles Villeneuve, Mount Panorama, Red Bull Ring, Road Atlanta, Silverstone, Willow Springs (Big Willow) and Yas Marina. Save it to the game as a new track and race it from Arcade > My Tracks.
+- The shapes come from OpenStreetMap (map data © OpenStreetMap contributors, ODbL) and the heights from public elevation data; nothing comes from any Gran Turismo game. Lengths are within about 1 % of the real ones.
+- The new track keeps your track's scenery and its start and pit area exactly as the game made them, because the game places the grid, gantry and pits there in one piece. The circuit's straightest stretch runs through that area, so on some circuits the start line is on a different straight from the real one. Circuit Gilles Villeneuve and Yas Marina are flat.
+- Circuits without a straight long enough for that area (Laguna Seca, Brands Hatch, Interlagos, Watkins Glen and others) are not included.
+- Also from the command line: `course_tracks.py circuits` and `course_tracks.py circuit <name> <slot>`.
+- Checked here: Silverstone built on a track made in the game showed in My Tracks with its own map, and the race loaded with the grid, gantry and pits in place.
+
+🗺️ **GT5 Course Maker: start line, start area, maps**
+- The start and pit stretch (about the first 800 m) can't be moved any more; it is shown hatched. The game keeps its guardrails, tents and pits where they were, so moving the road there put a guardrail in the lane.
+- New tracks have the start gantry, the timing line and the map's start mark in the same place (they were about 150 m apart).
+- Point-to-point tracks can be saved now. They need their start at least 250 m in and their finish at least 200 m before the end, and they are marked experimental: the race still shows "Lap 1/2" and the finish line hasn't been tried.
+- Saving a reshaped track redraws its map and its picture in My Tracks, so they show the new shape.
+- New tracks get a scenery that matches the look you picked, and the editor opens only once at a time.
+- On update 2.11 with the Master Mod, the editor and the track tools name the extra Course Maker themes the mod opens.
+
+🧩 **Tracks and ghost laps: safer to change**
+- One program at a time writes to a save, and a write that fails puts everything back. Only the newest 10 backups of the track list are kept.
+- Damaged shared files get a plain message, and long titles or wrong-size pictures in a shared track are fixed when it is added.
+- The Ghosts window has **Remove...**, refuses a ghost from a course your game doesn't have, and finds the code in a pasted Discord message.
+- On update 2.11: an added track gets the weather and time settings 2.11 keeps for each track, and an added ghost gets the replay-list value 2.11 adds. Car stats mods work on 2.11 (checked on EU 2.11 with the Master Mod).
+
+🌐 **Online parties**
+- The lobby's relay now runs one relay per party, close to its players: about 50 ms each way from the test PC instead of 79, and players in Asia no longer go through a relay in America. This needed no update and has been live since this morning.
+- A party with no name, opened with your name hidden, is called "Online party" instead of "<your name>'s party".
+- The launcher no longer misses that a party has closed, and the party list stops waiting after 8 seconds when the lobby doesn't answer.
+
 🏷️ Released as **v0.1.160**
 
 🗺️ **GT5 Course Maker: a track editor**
@@ -26,7 +55,7 @@ release on the tested rig in [STATUS.md](STATUS.md) unless a day says otherwise.
 
 👻 **Ghost laps to share** (off unless you tick it)
 - Tick **Ghost sharing** on the Mods page, then **Ghosts...** lists your Time Trial ghosts. **Share this ghost** gives a 6-letter code and a line to paste in Discord; **Add the ghost** takes a code. In the game: Time Trial > Load Ghost Replay.
-- Only between the same game version (1.xx or 2.xx). A code lasts 90 days after its last share, and only the ghost file is sent.
+- Only between the same game version (1.xx or 2.xx). A code lasts 90 days after its last share. A shared lap holds the lap, the driver name, the game version and when it was saved.
 - Checked here: a ghost added by code showed in Load Ghost Replay and loaded.
 
 🏁 **Online parties: a live list, private parties, and a relay when players can't connect**

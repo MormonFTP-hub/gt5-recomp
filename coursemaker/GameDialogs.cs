@@ -11,6 +11,7 @@ namespace Gt5CourseMaker
     class DarkDialog : Form
     {
         protected readonly Panel Bar;
+        protected override bool ShowWithoutActivation { get { return Program.Screenshot; } }   // --screenshot: off screen, never takes the focus
         public DarkDialog(string title, int w, int h)
         {
             Text = title;
@@ -218,8 +219,8 @@ namespace Gt5CourseMaker
             Controls.Add(new Label { Text = p.Title == "" ? S.Get("app.untitled") : p.Title, Font = Look.F(11f, FontStyle.Bold), AutoSize = false,
                                      Location = new Point(x, y), Size = new Size(w, 22), UseMnemonic = false });
             y += 26;
-            string what = p.Road != null ? S.Get(p.Road.FromPreview ? "sg.what.made" : p.Road.Edited ? "sg.what.edited" : "sg.what.game") : S.Get("sg.what.preview");
-            Controls.Add(new Label { Text = string.Format(S.Get("sg.summary"), S.Get(p.Circuit ? "set.circuit" : "set.p2p"), Units.Km(g.Length), what),
+            string what = p.Road != null ? S.Get(p.Road.Circuit != null ? "sg.what.circuit" : p.Road.FromPreview ? "sg.what.made" : p.Road.Edited ? "sg.what.edited" : "sg.what.game") : S.Get("sg.what.preview");
+            Controls.Add(new Label { Text = string.Format(S.Get("sg.summary"), S.Get(p.Circuit ? "set.circuit" : "set.p2p.exp"), Units.Km(g.Length), what),
                                      ForeColor = Look.Dim, AutoSize = false, Location = new Point(x, y), Size = new Size(w, 60) });
             y = 210;
             Controls.Add(new Caption(S.Get("sg.game")) { Location = new Point(22, y), Size = new Size(120, 28) });
@@ -273,7 +274,9 @@ namespace Gt5CourseMaker
             }
             replaceWhich.Selected = pick; replaceWhich.Invalidate();
             // A new place needs the helper; without one (or with no track to replace) only the other way is open.
-            mode.Selected = tracks.Count == 0 ? 1 : 0; mode.Invalidate();
+            mode.Selected = tracks.Count == 0 ? 1 : 0;
+            if (project.Road != null && project.Road.Circuit != null && CourseHelper.Available) mode.Selected = 1;  // a real circuit: keep the base track, add it beside
+            mode.Invalidate();
             loading = false;
             Show2();
         }

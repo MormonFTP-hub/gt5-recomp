@@ -668,9 +668,10 @@ namespace GT5Link
             long now = Util.Ms;
             Peer p;
             if (!peers.TryGetValue(src, out p)) { p = new Peer { Slot = src }; peers[src] = p; beatNow.Set(); }   // a check-in now fills in the name
-            if (!relayed) { if (p.Active == null || !p.Active.Equals(from)) p.Active = from; p.LastRecv = now; }
             if (dst != slot)
-            {   // pass it on: a member that can't reach dst directly sends through us
+            {   // pass it on: a member that can't reach dst directly sends through us. Its number is not checked
+                // here (dst does that), so it only counts as heard from the address we know; it never moves it.
+                if (!relayed && p.Active != null && p.Active.Equals(from)) p.LastRecv = now;
                 Peer d;
                 if (!relayed && peers.TryGetValue(dst, out d) && d.Direct(now))
                 {
@@ -682,6 +683,8 @@ namespace GT5Link
                 return;
             }
             if (!p.Accept(Util.R64(buf, 8))) return;   // a copy, or replayed
+            // Only a new frame moves the member's address: a copy sent again from elsewhere can't redirect them.
+            if (!relayed) { if (p.Active == null || !p.Active.Equals(from)) p.Active = from; p.LastRecv = now; }
             if (lobbySrc != 0) { p.LastLobbyRecv = now; if (!o.NoRelay) p.Lobby = true; }   // answer the same way
             else if (relayed) p.LastRelayRecv = now;
             byte[] pl = crypt.Open(buf, n);
@@ -1228,14 +1231,20 @@ namespace GT5Link
             {
                 if (statusFinal) return;
                 if (final) statusFinal = true;
-                try
+                // The final one is tried a few times: a reader (the launcher) holding the file open for a moment makes
+                // the delete fail, and nothing comes after it. A periodic one is simply written again next tick.
+                for (int tries = final ? 10 : 1; tries > 0; tries--)
                 {
-                    string tmp = o.Status + ".tmp";
-                    File.WriteAllText(tmp, json);
-                    if (File.Exists(o.Status)) File.Delete(o.Status);
-                    File.Move(tmp, o.Status);
+                    try
+                    {
+                        string tmp = o.Status + ".tmp";
+                        File.WriteAllText(tmp, json);
+                        if (File.Exists(o.Status)) File.Delete(o.Status);
+                        File.Move(tmp, o.Status);
+                        return;
+                    }
+                    catch { if (tries > 1) Thread.Sleep(20); }
                 }
-                catch { }
             }
         }
 

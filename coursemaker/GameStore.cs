@@ -207,6 +207,7 @@ namespace Gt5CourseMaker
             {
                 StoredRoad theirs = null;
                 try { if (replacing != null && File.Exists(replacing)) theirs = PwyFormat.Read(replacing).Road; } catch { }
+                bool replaced = theirs != null;
                 if (theirs == null)
                     foreach (var t in GameStore.Tracks(f))
                     {
@@ -214,6 +215,8 @@ namespace Gt5CourseMaker
                         if (theirs != null) break;
                     }
                 if (theirs != null) road = RoadEdit.Adopt(road, theirs);
+                // the scenery: the replaced track's; a new track's comes from the preview's look, not another track
+                if (!replaced) road.TemplateCode = Scenery.Find(p.Theme).TemplateCode;
             }
             p.Road = RoadEdit.ForSave(road, p);
             return p;
@@ -230,11 +233,14 @@ namespace Gt5CourseMaker
             RoadEdit.Require(p.Road);                                  // the game's rules, before anything is touched
             byte[] check = PwyFormat.BuildPlain(p);
             PwyFormat.Parse(check);                                   // it must read back before anything is replaced
-            backups = GameStore.Backup(f, slot);
-            Directory.CreateDirectory(f.CourseDir);
-            PwyFormat.Write(pwy, p, key);
-            Thumbs.Save(Generator.Build(p), f.CourseDir, "course" + slot.ToString("0000"));
-            listed = RefreshListEntry(f, slot);
+            using (SaveLock.Take(f.UsrDir))                           // not while the launcher's helpers change the save
+            {
+                backups = GameStore.Backup(f, slot);
+                Directory.CreateDirectory(f.CourseDir);
+                PwyFormat.Write(pwy, p, key);
+                Thumbs.Save(Generator.Build(p), f.CourseDir, "course" + slot.ToString("0000"));
+                listed = RefreshListEntry(f, slot);
+            }
         }
 
         // Into the next free place, through the helper, which adds the track-list entry. The place, or -1.
@@ -293,7 +299,7 @@ namespace Gt5CourseMaker
             w.Str("format", "gt5-course-track"); w.Num("version", 1); w.Str("pwy", "plain");
             w.Str("title", p.Title); w.Str("author", p.Author);
             w.Str("template_course_code", "0x" + p.Road.TemplateCode.ToString("x16"));
-            w.Str("comment", "");
+            w.Str("comment", p.Road != null && p.Road.Circuit != null ? "Map data (c) OpenStreetMap contributors, ODbL" : "");
             w.End();
             string tmp = path + ".writing";
             using (var fs = new FileStream(tmp, FileMode.Create, FileAccess.Write))
@@ -408,6 +414,8 @@ namespace Gt5CourseMaker
                 WorkingDirectory = Path.GetDirectoryName(script)
             };
             psi.EnvironmentVariables["PYTHONIOENCODING"] = "utf-8";
+            string lockHeld = SaveLock.HeldPath(f.UsrDir);            // our own lock: the helper goes ahead under it
+            if (lockHeld != null) psi.EnvironmentVariables["GT5_SAVE_LOCK_HELD"] = lockHeld;
             using (var p = System.Diagnostics.Process.Start(psi))
             {
                 var err = p.StandardError.ReadToEndAsync();
@@ -421,34 +429,88 @@ namespace Gt5CourseMaker
         }
     }
 
-    // The track's small pictures, drawn as the game draws its own: on a clear background, a dark band with a
-    // yellow line along the middle.
+    // The track's small pictures, drawn as the game's own Course Maker draws them when it saves (the game never
+    // redraws them from the track file: Arcade > My Tracks shows course\L, the list icon is course\M). Measured on
+    // a picture the game made: the centre line (point 2 of each row) seen from above, x to the right and z down,
+    // centred on its bounding box, scaled so the box's half diagonal is 0.86 of half the picture's height.
+    //   L (384 x 216): a black band at alpha 153, about 12 px wide, with a 2 px yellow line (255, 220, 36) at alpha 178.
+    //   M (192 x 108): an opaque yellow line (230, 216, 36) about 3 px wide in a soft black edge (alpha up to 175).
+    // Each pixel mixes the two layers by its distance from the line, as the game's pictures do: where the yellow
+    // lies on the band it takes the band's place rather than darkening over it.
     static class Thumbs
     {
         public const int LW = 384, LH = 216, MW = 192, MH = 108;
+        const double Fill = 0.86;
+
+        static double Clamp01(double v) { return v < 0 ? 0 : v > 1 ? 1 : v; }
 
         public static Bitmap Render(TrackGeometry g, int w, int h)
         {
             var bmp = new Bitmap(w, h, PixelFormat.Format32bppArgb);
-            using (var gr = Graphics.FromImage(bmp))
+            var px = new int[w * h];                                   // all clear to start with
+            if (g != null && g.N >= 2)
             {
-                gr.Clear(Color.Transparent);
-                gr.SmoothingMode = SmoothingMode.AntiAlias;
-                gr.PixelOffsetMode = PixelOffsetMode.HighQuality;
-                if (g == null || g.N < 2) return bmp;
-                double tw = Math.Max(1, g.MaxX - g.MinX), th = Math.Max(1, g.MaxY - g.MinY);
-                double s = Math.Min(w * 0.54 / tw, h * 0.62 / th);
-                double cx = (g.MinX + g.MaxX) / 2, cy = (g.MinY + g.MaxY) / 2;
-                var pts = new PointF[g.N];
-                for (int i = 0; i < g.N; i++) pts[i] = new PointF((float)((g.X[i] - cx) * s + w / 2.0), (float)(-(g.Y[i] - cy) * s + h / 2.0));
-                float k = w / (float)LW;
-                using (var band = new Pen(Color.FromArgb(153, 0, 0, 0), 8f * k) { LineJoin = LineJoin.Round, StartCap = LineCap.Round, EndCap = LineCap.Round })
-                using (var mid = new Pen(Color.FromArgb(178, 255, 220, 36), Math.Max(1.2f, 2f * k)) { LineJoin = LineJoin.Round, StartCap = LineCap.Round, EndCap = LineCap.Round })
+                bool small = h <= (MH + LH) / 2;                       // the M look up to halfway to the L size
+                double k = h / (double)(small ? MH : LH);              // line widths follow the picture size
+                double x0 = double.MaxValue, x1 = double.MinValue, y0 = double.MaxValue, y1 = double.MinValue;
+                for (int i = 0; i < g.N; i++)
                 {
-                    if (g.Closed) { gr.DrawPolygon(band, pts); gr.DrawPolygon(mid, pts); }
-                    else { gr.DrawLines(band, pts); gr.DrawLines(mid, pts); }
+                    x0 = Math.Min(x0, g.X[i]); x1 = Math.Max(x1, g.X[i]);
+                    y0 = Math.Min(y0, g.Y[i]); y1 = Math.Max(y1, g.Y[i]);
+                }
+                double half = 0.5 * Math.Sqrt((x1 - x0) * (x1 - x0) + (y1 - y0) * (y1 - y0));
+                double s = Fill * (h / 2.0) / Math.Max(1, half);
+                double cx = (x0 + x1) / 2, cy = (y0 + y1) / 2;
+                // The line in pixels (y down = z; the map's Y is -z), points closer than a third of a pixel dropped.
+                var lx = new List<double>(); var ly = new List<double>();
+                for (int i = 0; i < g.N; i++)
+                {
+                    double qx = (g.X[i] - cx) * s + w / 2.0, qy = -(g.Y[i] - cy) * s + h / 2.0;
+                    int m = lx.Count;
+                    if (m > 0 && i < g.N - 1 && Math.Abs(qx - lx[m - 1]) + Math.Abs(qy - ly[m - 1]) < 0.33) continue;
+                    lx.Add(qx); ly.Add(qy);
+                }
+                if (g.Closed && lx.Count > 2 && (lx[0] != lx[lx.Count - 1] || ly[0] != ly[lx.Count - 1])) { lx.Add(lx[0]); ly.Add(ly[0]); }
+                // Distance from each pixel's centre to the nearest piece of the line, near the line only.
+                double reach = (small ? 4.0 : 6.2) * k + 1;
+                var dist = new float[w * h];
+                for (int i = 0; i < dist.Length; i++) dist[i] = float.MaxValue;
+                for (int j = 0; j + 1 < lx.Count; j++)
+                {
+                    double ax = lx[j], ay = ly[j], bx = lx[j + 1], by = ly[j + 1];
+                    double vx = bx - ax, vy = by - ay, vv = vx * vx + vy * vy;
+                    int xa = Math.Max(0, (int)Math.Floor(Math.Min(ax, bx) - reach)), xb = Math.Min(w - 1, (int)Math.Ceiling(Math.Max(ax, bx) + reach));
+                    int ya = Math.Max(0, (int)Math.Floor(Math.Min(ay, by) - reach)), yb = Math.Min(h - 1, (int)Math.Ceiling(Math.Max(ay, by) + reach));
+                    for (int y = ya; y <= yb; y++)
+                        for (int x = xa; x <= xb; x++)
+                        {
+                            double ux = x + 0.5 - ax, uy = y + 0.5 - ay;
+                            double t = vv > 1e-12 ? Math.Max(0, Math.Min(1, (ux * vx + uy * vy) / vv)) : 0;
+                            double dx = ux - t * vx, dy = uy - t * vy;
+                            float d = (float)Math.Sqrt(dx * dx + dy * dy);
+                            if (d < dist[y * w + x]) dist[y * w + x] = d;
+                        }
+                }
+                for (int i = 0; i < px.Length; i++)
+                {
+                    double d = dist[i];
+                    if (d >= reach) continue;
+                    double edge, line; int yr, yg, yb, ya;
+                    if (small) { edge = 175 * Clamp01((4.0 * k - d) / (1.6 * k)); line = Clamp01(2.1 * k - d); yr = 230; yg = 216; yb = 36; ya = 255; }
+                    else { edge = 153 * Clamp01(6.2 * k - d); line = Clamp01(1.5 * k - d); yr = 255; yg = 220; yb = 36; ya = 178; }
+                    int a = (int)Math.Round(edge * (1 - line) + ya * line);
+                    if (a <= 0) continue;
+                    int r = (int)Math.Round(yr * line), gg = (int)Math.Round(yg * line), b = (int)Math.Round(yb * line);
+                    px[i] = (a << 24) | (r << 16) | (gg << 8) | b;
                 }
             }
+            var data = bmp.LockBits(new Rectangle(0, 0, w, h), ImageLockMode.WriteOnly, PixelFormat.Format32bppArgb);
+            try
+            {
+                for (int y = 0; y < h; y++)
+                    System.Runtime.InteropServices.Marshal.Copy(px, y * w, new IntPtr(data.Scan0.ToInt64() + (long)y * data.Stride), w);
+            }
+            finally { bmp.UnlockBits(data); }
             return bmp;
         }
 

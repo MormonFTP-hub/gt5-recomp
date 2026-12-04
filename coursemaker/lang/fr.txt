@@ -90,6 +90,7 @@ st.mode.road	Route · {0} · {1} lignes
 st.maderoad	La route peut maintenant être remodelée : faites-la glisser sur la carte, ou vers le haut et le bas dans le profil d'altitude.
 st.droproad	Retour à l'aperçu tracé d'après les paramètres.
 st.reshaped	Route remodelée. Ctrl+Z annule la modification.
+st.locked	La portion hachurée du départ et des stands reste telle que le jeu la construit : son portique, ses stands et ses rails ne suivent pas la route, donc les modifications s'arrêtent avant.
 st.issue	Vérification {0} sur {1} : {2}
 set.course	Circuit
 set.title	Titre
@@ -97,10 +98,13 @@ set.author	Auteur
 set.scenery	Décor et parcours
 set.theme	Décor
 set.layout	Parcours
-set.theme.tip	L'aspect des collines de l'aperçu. Le jeu choisit le décor d'après le circuit remplacé.
+set.theme.tip	L'aspect des collines de l'aperçu. Enregistré comme nouveau circuit, il reçoit dans le jeu le décor EIFEL CIRCUIT (aspects Eifel) ou TOSCANA TARMAC (les autres) ; enregistré sur un circuit, il garde le décor de ce circuit.
 set.theme.road	Les hauteurs propres de la route, telles qu'enregistrées dans le circuit.
 set.circuit	Circuit
 set.p2p	Point à point
+set.p2p.exp	Point à point (expérimental)
+set.p2p.note	Expérimental dans le jeu.
+set.p2p.tip	Le point à point est expérimental : le jeu le charge et on peut y courir, mais l'écran compte des tours. Le départ est à 299 m du début et l'arrivée 200 m avant la fin ; un départ tout au début bloque le jeu.
 set.layout.tip	Un circuit est une boucle qui se termine là où elle commence ; un point à point va d'un départ à une arrivée, comme une spéciale de rallye.
 set.lentype	Catégorie
 set.lentype.item	Catégorie {0}
@@ -247,6 +251,8 @@ err.pwykey	Ce circuit vient d'une version du jeu dont la clé de sauvegarde n'es
 err.notzip	Ce n'est pas un circuit partagé : il ne contient pas de course.pwy.
 err.helper	La liste de circuits du jeu n'a pas pu recevoir le circuit :\n\n{0}
 err.helperslow	L'outil des circuits a mis trop de temps et a été arrêté. Rien d'autre n'a été modifié.
+err.savebusy	Un autre outil modifie cette sauvegarde en ce moment (la fenêtre Circuits ou Fantômes du launcher). Réessayez quand il aura fini ; rien n'a été modifié.
+app.already	GT5 Course Maker est déjà ouvert : sa fenêtre a été mise au premier plan. Ouvrez-y le circuit avec Fichier > Ouvrir.
 err.general	Quelque chose n'a pas fonctionné comme prévu :\n\n{0}\n\nVotre circuit est toujours ouvert ; l'enregistrer sous un nouveau nom est une bonne idée.
 region.eu	Europe
 region.us	Amérique du Nord
@@ -271,6 +277,28 @@ sg.what.preview	La route est créée à partir de l'aperçu.
 sg.what.made	La route a été créée à partir de l'aperçu.
 sg.what.edited	La route a été remodelée ici.
 sg.what.game	La route est celle du jeu, sans modification.
+sg.what.circuit	La route est un vrai circuit (données cartographiques © contributeurs d'OpenStreetMap).
+m.circuit	Nouveau depuis un circuit &réel...
+rc.title	Nouveau depuis un circuit réel
+rc.heading	Circuits réels
+rc.intro	Des circuits réels d'autres jeux Gran Turismo, tracés d'après OpenStreetMap. Choisissez-en un, et l'une de vos propres pistes sur laquelle le construire : la nouvelle piste garde le décor et la zone de départ et des stands de cette piste, et la portion la plus droite du circuit la traverse.
+rc.base	Construire sur
+rc.base.none	Aucune de vos pistes n'est encore un circuit. Créez-en un dans le Course Maker du jeu (n'importe quel décor, tracé en circuit), enregistrez-le, puis revenez ici.
+rc.base.note	Votre piste reste telle quelle. La nouvelle garde son décor et ses réglages, et les stands restent le long de la ligne droite de départ.
+rc.build	Construire
+rc.none	Aucun circuit trouvé.
+rc.credit	Données cartographiques © contributeurs d'OpenStreetMap (Open Database License).
+rc.info	{0}\n{1}\n{2}, {3} virages, plus longue ligne droite {5} m\nDénivelé {4} m, largeur de route {7}\nDans {6}
+rc.data	Route d'après OpenStreetMap, altitudes d'après {0}.
+rc.data.flat	Route d'après OpenStreetMap, laissée plate (pas de données d'altitude propres).
+rc.done	{0} construit sur {1}. Enregistrer dans le jeu l'ajoute comme nouvelle piste.
+rc.err	Impossible de construire {0} : {1}
+rc.err.file	Ce fichier de circuit ne peut pas être lu.
+rc.err.base	La route de cette piste ne peut pas être lue.
+rc.err.p2p	Choisissez un circuit (une boucle) sur lequel construire.
+rc.start	Sa zone de départ et des stands est sur la portion la plus droite du circuit, à {0} m de la vraie ligne de départ.
+rc.err.start	La zone de départ de cette piste n'a pas été faite par le jeu. Choisissez une piste faite dans le Course Maker du jeu.
+rc.err.fit	il n'a pas de ligne droite assez longue pour la zone de départ et des stands de cette piste.
 sg.game	Jeu
 sg.as	Enregistrer comme
 sg.new	Un nouveau circuit
@@ -303,8 +331,9 @@ st.noteN	remarques
 chk.tightN	{0} virages sont très serrés (jusqu'à {1} m)
 set.theme.code	Décor {0}
 set.locked	La route garde les paramètres avec lesquels elle a été faite.
-cv.pitnote	Près du départ et de l'arrivée : les stands, les tentes et le portique restent où ils sont, vérifiez donc que la route est toujours alignée avec eux.
-sg.mapnote	La carte de la liste « My Tracks » du jeu ne suit pas les modifications faites ici : elle garde la forme d'origine du circuit. La longueur et les autres chiffres de la liste sont mis à jour.
+cv.pitnote	La portion hachurée autour du départ et des stands reste telle que le jeu la construit : les stands, les tentes, le portique et les rails à cet endroit ne suivent pas la route, donc les modifications s'arrêtent avant.
+cv.locked	Départ et stands : fixes
+sg.mapnote	La carte et l'icône de la liste « My Tracks » du jeu sont redessinées à partir de cette route à l'enregistrement, et la longueur et les autres chiffres de la liste sont mis à jour.
 err.rules	La route ne respecte pas encore les règles du jeu : {0}
 rule.rows	la route a trop peu de rangées.
 rule.line	les points de la rangée {0} ne sont pas alignés en travers de la route.
@@ -315,3 +344,5 @@ rule.length	la longueur enregistrée ({0} m) n'est pas celle de la route ({1} m)
 rule.start	le départ ou l'arrivée est hors de la route.
 rule.zones	les zones de la route ne vont pas du début à la fin.
 rule.bounds	les limites des sections sont dans le désordre ou hors de la route.
+rule.p2p	une route point à point doit avoir son départ à au moins {0} m du début et son arrivée à au moins {1} m avant la fin.
+rule.locked	la portion du départ et des stands a bougé, mais le portique, les stands et les rails du jeu restent où ils étaient. Annulez les modifications à cet endroit.

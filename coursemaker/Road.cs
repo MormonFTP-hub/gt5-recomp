@@ -31,6 +31,9 @@ namespace Gt5CourseMaker
         public byte[] PayloadTail;
         public bool FromPreview;      // built here from the preview: its zones are a stand-in until it replaces a game track
         public bool Edited;           // reshaped by hand here
+        public string Circuit;        // built from a real circuit (Circuits.cs): its id, for the OSM credit
+        public float[][] LockRows;    // the start/finish stretch's rows as they were before any edit (RoadEdit.Locked)
+        public int LockFrom;          // ... from this row on
 
         public bool Closed { get { return (Flags & 1) != 0; } }
         public int N { get { return Rows.Length; } }
@@ -171,9 +174,77 @@ namespace Gt5CourseMaker
             return closed ? Math.Min(d, L - d) : d;
         }
 
+        // ---- the start/finish stretch ------------------------------------------------------------------------
+        // The game builds the start gantry, the pits, the tents and the guardrails along them from the start/finish
+        // unit (the kind-9 zone) and they don't follow the road: on a road pulled sideways there, a guardrail stood
+        // across the lane (wip_v0102\course\VALIDATION.md, track A). So the rows of that stretch stay as they are, and
+        // an edit near it reaches no closer than LockGap.
+        public const uint StartUnit = 9;
+        public const double UnitLength = 800, UnitLine = 299;        // the unit on the game's own tracks: 0..800 m, its line at 299 m
+        public const double StartRatio = UnitLine / UnitLength;      // the line's place in the unit, whatever its length
+        public const double LockGap = 12, MinReach = 30;             // metres
+        public const double P2PStartMin = 250, P2PGoalMargin = 200;   // point to point: start this far in, finish this far before the end
+
+        // The stretch, in metres along the road: false when the road has no start/finish unit.
+        public static bool Locked(StoredRoad r, out double from, out double to)
+        {
+            from = to = 0;
+            if (r == null) return false;
+            foreach (var z in r.Zones)
+                if (z.Kind == StartUnit && z.End > z.Start) { from = z.Start; to = z.End; return true; }
+            return false;
+        }
+
+        // How far along the road `s` is from the stretch: 0 inside it, MaxValue when there is none.
+        public static double ToLocked(StoredRoad r, double s, double L)
+        {
+            double a, b;
+            if (!Locked(r, out a, out b)) return double.MaxValue;
+            if (s >= a && s <= b) return 0;
+            if (!r.Closed) return s < a ? a - s : s - b;
+            double ahead = ((a - s) % L + L) % L, behind = ((s - b) % L + L) % L;   // the loop's last row is its first
+            return Math.Min(ahead, behind);
+        }
+
+        // The reach an edit at row `at` may have: short of the stretch, 0 (no edit) on it or too close to it.
+        public static double ReachAt(StoredRoad r, int at, double reach)
+        {
+            if (r == null || r.N < 2) return reach;
+            var cum = r.Cumulative();
+            double gap = ToLocked(r, cum[Math.Max(0, Math.Min(r.N - 1, at))], cum[r.N - 1]);
+            if (gap == double.MaxValue) return reach;
+            double most = gap - LockGap;
+            if (most < MinReach) return 0;
+            return Math.Min(reach, most);
+        }
+
+        // The stretch's rows as they are now, kept with the road so Check can tell if anything moved them.
+        public static void Snapshot(StoredRoad from, StoredRoad into)
+        {
+            double a, b;
+            into.LockRows = null; into.LockFrom = 0;
+            if (from.N < 2 || !Locked(from, out a, out b)) return;
+            var cum = from.Cumulative();
+            int i0 = 0, i1 = from.N - 1;
+            while (i0 < from.N - 1 && cum[i0] < a) i0++;
+            while (i1 > 0 && cum[i1] > b) i1--;
+            if (i1 < i0) return;
+            into.LockFrom = i0;
+            into.LockRows = new float[i1 - i0 + 1][];
+            Array.Copy(from.Rows, i0, into.LockRows, 0, into.LockRows.Length);
+        }
+
+        static StoredRoad KeepLock(StoredRoad before, StoredRoad r)
+        {
+            if (before.LockRows == null) Snapshot(before, r);
+            return r;
+        }
+
         // Pull the road at row `at` by (dx, dy) on the map (metres; y up on the map is -z in the game).
         public static StoredRoad Pull(StoredRoad b, int at, double dx, double dy, double reach)
         {
+            reach = ReachAt(b, at, reach);
+            if (reach <= 0) return b;
             int n = b.N;
             var cum = b.Cumulative();
             double L = cum[n - 1];
@@ -187,12 +258,14 @@ namespace Gt5CourseMaker
                 touched[i] = w > 0;
             }
             if (b.Closed) { centre[n - 1] = centre[0]; touched[n - 1] = touched[0]; }
-            return Finish(b, Recentre(b, centre, touched));
+            return KeepLock(b, Finish(b, Recentre(b, centre, touched)));
         }
 
         // Raise or lower the road at row `at` by dz metres.
         public static StoredRoad Lift(StoredRoad b, int at, double dz, double reach)
         {
+            reach = ReachAt(b, at, reach);
+            if (reach <= 0) return b;
             int n = b.N;
             var cum = b.Cumulative();
             double L = cum[n - 1];
@@ -207,12 +280,14 @@ namespace Gt5CourseMaker
             }
             if (b.Closed) r.Rows[n - 1] = r.Rows[0];
             r.Edited = true;
-            return Finish(b, r);
+            return KeepLock(b, Finish(b, r));
         }
 
         // Even out the bends near row `at`: each centre point moves part of the way to the middle of its neighbours.
         public static StoredRoad Smooth(StoredRoad b, int at, double reach, double strength)
         {
+            reach = ReachAt(b, at, reach);
+            if (reach <= 0) return b;
             int n = b.N;
             var cum = b.Cumulative();
             double L = cum[n - 1];
@@ -230,7 +305,7 @@ namespace Gt5CourseMaker
                 touched[i] = true;
             }
             if (b.Closed) { centre[n - 1] = centre[0]; touched[n - 1] = touched[0]; }
-            return Finish(b, Recentre(b, centre, touched));
+            return KeepLock(b, Finish(b, Recentre(b, centre, touched)));
         }
 
         static int Prev(int i, int n, bool closed) { return i > 0 ? i - 1 : (closed ? n - 2 : 0); }
@@ -385,7 +460,8 @@ namespace Gt5CourseMaker
                 s += len;
             }
             if (g.Closed) rows[rows.Count - 1] = rows[0];
-            var r = new StoredRoad { Rows = rows.ToArray(), Segments = segs, Flags = g.Closed ? 1u : 0u, FromPreview = true };
+            var r = new StoredRoad { Rows = rows.ToArray(), Segments = segs, Flags = g.Closed ? 1u : 0u, FromPreview = true,
+                                     TemplateCode = Scenery.Find(p.Theme).TemplateCode };
             var cum = r.Cumulative();
             r.Length = (float)cum[r.N - 1];
             r.StartDistance = g.Closed ? (float)lead : 0f;
@@ -393,12 +469,73 @@ namespace Gt5CourseMaker
             for (int k = 1; k < p.Sections.Count; k++) r.SectionBounds.Add((float)((g.SectionStart[k] + lead) % Math.Max(1e-6, r.Length)));
             r.SectionBounds.Sort();                         // the game's bounds rise from the start line
             r.DateTime = p.StartDateTime;                   // the game's own tracks keep the start time here too
+            PlaceStart(r);
             r.Zones = MakeZones(r, p.Seed);
+            Snapshot(r, r);
             return r;
         }
 
-        // Zones in the pattern of the game's own tracks: a run of 2..10 stretches over the whole road (9 over the
-        // first 800 m, 10 for 100 m around each section bound), then longer and shorter marked stretches.
+        // The game puts its start gantry on the start/finish unit's line (StartRatio into the kind-9 zone) and counts
+        // laps at start_distance, so the two must be one place (VALIDATION.md, track B). Laid out the game's way: a
+        // loop's rows begin UnitLine before the start line, as on the game's own tracks; a point-to-point road starts
+        // UnitLine in and finishes P2PGoalMargin before its end (a start at 0 with the finish at the very end hangs the
+        // game's race load; track C).
+        static void PlaceStart(StoredRoad r)
+        {
+            int n = r.N, m = n - 1;
+            if (n < 3) return;
+            var cum = r.Cumulative();
+            double L = cum[m];
+            if (!r.Closed)
+            {
+                r.StartDistance = (float)Math.Min(UnitLine, L * 0.3);
+                r.GoalDistance = (float)Math.Max(r.StartDistance + 1, L - P2PGoalMargin);
+                return;
+            }
+            double S = r.StartDistance;
+            Func<double, double> lineFrom = delegate(double c) { return ((S - c) % L + L) % L; };   // the start, seen from a new row 0 at c
+            double want = ((S - UnitLine) % L + L) % L;
+            int k = 0;
+            for (int i = 1; i < m; i++) if (Math.Abs(cum[i] - want) < Math.Abs(cum[k] - want)) k = i;
+            // Cut a straight there; never a corner (it would count as two).
+            foreach (var sg in r.Segments)
+            {
+                int a = sg.Start, b = sg.Start + sg.Points - 1;
+                if (k <= a || k >= b) continue;
+                if (sg.Radius != 0) k = Math.Abs(lineFrom(cum[a]) - UnitLine) <= Math.Abs(lineFrom(cum[b]) - UnitLine) ? a : b;
+                break;
+            }
+            if (k >= m) k = 0;
+            if (k == 0) return;
+            double c0 = cum[k];
+            var rows = new float[n][];
+            for (int j = 0; j < m; j++) rows[j] = r.Rows[(k + j) % m];
+            rows[m] = rows[0];
+            var segs = new List<RoadSegment>();
+            foreach (var sg in r.Segments)                  // from row k to the old end ...
+            {
+                int a = sg.Start, b = sg.Start + sg.Points - 1;
+                if (b <= k) continue;
+                int a2 = Math.Max(a, k);
+                segs.Add(new RoadSegment { Start = a2 - k, Points = b - a2 + 1, Radius = sg.Radius });
+            }
+            foreach (var sg in r.Segments)                  // ... then from the old start to row k
+            {
+                int a = sg.Start, b = sg.Start + sg.Points - 1;
+                if (a >= k) continue;
+                int b2 = Math.Min(b, k);
+                segs.Add(new RoadSegment { Start = a + m - k, Points = b2 - a + 1, Radius = sg.Radius });
+            }
+            r.Rows = rows; r.Segments = segs;
+            r.StartDistance = r.GoalDistance = (float)lineFrom(c0);
+            for (int i = 0; i < r.SectionBounds.Count; i++)
+                r.SectionBounds[i] = (float)Math.Max(1, Math.Min(L - 1, ((r.SectionBounds[i] - c0) % L + L) % L));
+            r.SectionBounds.Sort();
+        }
+
+        // Zones in the pattern of the game's own tracks: a run of 2..10 stretches over the whole road (9, the
+        // start/finish unit, from 0 to where its line falls on the start line; 10 for 100 m around each section bound),
+        // then longer and shorter marked stretches, all inside the road.
         public static List<RoadZone> MakeZones(StoredRoad r, uint seed)
         {
             var z = new List<RoadZone>();
@@ -407,8 +544,9 @@ namespace Gt5CourseMaker
             var marks = new List<double[]>();
             foreach (var b in r.SectionBounds) marks.Add(new double[] { b - 50, b + 50 });
             double at = 0;
-            double first = Math.Min(800, L * 0.2);
-            z.Add(new RoadZone { Kind = 9, Start = 0, End = (float)first }); at = first;
+            double first = r.StartDistance > 1 ? r.StartDistance / StartRatio : Math.Min(UnitLength, L * 0.2);
+            first = Math.Min(first, L * 0.45);
+            z.Add(new RoadZone { Kind = StartUnit, Start = 0, End = (float)first }); at = first;
             uint[] kinds = { 2, 3, 4, 5, 6, 7, 8 };
             while (at < L - 1)
             {
@@ -432,19 +570,15 @@ namespace Gt5CourseMaker
         }
 
         // A road made here takes on the parts of the game track it replaces that this editor doesn't know the meaning
-        // of: its scenery code and the rest, and its zones, stretched to this road's length.
+        // of: its scenery code and the rest. Its zones stay its own, made from its start line: the other track's,
+        // stretched to this road, put the game's start gantry 160 m from the timing line and ran past the end of a
+        // point-to-point road (VALIDATION.md, tracks B and C).
         public static StoredRoad Adopt(StoredRoad mine, StoredRoad theirs)
         {
             var r = mine.Copy();
             r.TemplateCode = theirs.TemplateCode; r.UnknownDc = theirs.UnknownDc; r.Version = theirs.Version; r.ParamVersion = theirs.ParamVersion;
             r.FrameTag = theirs.FrameTag; r.FrameSub = theirs.FrameSub; r.FrameTail = theirs.FrameTail;
             r.Vec94 = new List<float[]>(theirs.Vec94);
-            if (theirs.Length > 0 && theirs.Zones.Count > 0)
-            {
-                double f = r.Length / theirs.Length;
-                r.Zones = new List<RoadZone>();
-                foreach (var z in theirs.Zones) r.Zones.Add(new RoadZone { Kind = z.Kind, Start = (float)(z.Start * f), End = (float)(z.End * f) });
-            }
             r.FromPreview = false;
             return r;
         }
@@ -534,6 +668,21 @@ namespace Gt5CourseMaker
             {
                 if (bnd <= prev || bnd >= r.Length) { bad.Add(S.Get("rule.bounds")); break; }
                 prev = bnd;
+            }
+            // point to point: the start well in and the finish well before the end (VALIDATION.md, track C)
+            if (!r.Closed && (r.StartDistance < P2PStartMin - 0.5 || r.GoalDistance > r.Length - P2PGoalMargin + 0.5 || r.GoalDistance <= r.StartDistance))
+                bad.Add(string.Format(S.Get("rule.p2p"), P2PStartMin, P2PGoalMargin));
+            // the start/finish stretch as it was before any edit
+            if (r.LockRows != null)
+            {
+                bool same = r.LockFrom >= 0 && r.LockFrom + r.LockRows.Length <= n;
+                for (int k = 0; same && k < r.LockRows.Length; k++)
+                {
+                    var a = r.Rows[r.LockFrom + k]; var b = r.LockRows[k];
+                    if (ReferenceEquals(a, b)) continue;
+                    for (int q = 0; q < 15; q++) if (Math.Abs(a[q] - b[q]) > 0.01) { same = false; break; }
+                }
+                if (!same) bad.Add(S.Get("rule.locked"));
             }
             return bad;
         }

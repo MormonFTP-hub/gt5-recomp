@@ -90,6 +90,7 @@ st.mode.road	Strada · {0} · {1} righe
 st.maderoad	Ora la strada si può rimodellare: trascinala sulla mappa, oppure in su e in giù nel profilo altimetrico.
 st.droproad	Ritorno all'anteprima tracciata dalle impostazioni.
 st.reshaped	Strada rimodellata. Ctrl+Z annulla la modifica.
+st.locked	Il tratto tratteggiato di partenza e box resta come lo costruisce il gioco: portale, box e guardrail non seguono la strada, quindi le modifiche si fermano prima.
 st.issue	Controllo {0} di {1}: {2}
 set.course	Circuito
 set.title	Titolo
@@ -97,10 +98,13 @@ set.author	Autore
 set.scenery	Scenario e percorso
 set.theme	Scenario
 set.layout	Percorso
-set.theme.tip	L'aspetto delle colline dell'anteprima. Il gioco sceglie lo scenario in base al circuito che viene sostituito.
+set.theme.tip	L'aspetto delle colline dell'anteprima. Salvato come circuito nuovo, nel gioco riceve lo scenario EIFEL CIRCUIT (aspetti Eifel) o TOSCANA TARMAC (gli altri); salvato su un circuito, mantiene lo scenario di quel circuito.
 set.theme.road	Le altezze proprie della strada, come salvate nel circuito.
 set.circuit	Circuito
 set.p2p	Punto a punto
+set.p2p.exp	Punto a punto (sperimentale)
+set.p2p.note	Sperimentale nel gioco.
+set.p2p.tip	Il punto a punto è sperimentale: il gioco lo carica e ci si può correre, ma lo schermo conta i giri. La partenza è a 299 m dall'inizio e l'arrivo 200 m prima della fine; una partenza proprio all'inizio blocca il gioco.
 set.layout.tip	Un circuito è un anello che finisce dove comincia; un punto a punto va da una partenza a un arrivo, come una prova speciale di rally.
 set.lentype	Categoria
 set.lentype.item	Categoria {0}
@@ -247,6 +251,8 @@ err.pwykey	Questo circuito viene da una versione del gioco di cui qui non si con
 err.notzip	Non è un circuito condiviso: non contiene un course.pwy.
 err.helper	L'elenco dei circuiti del gioco non ha potuto accogliere il circuito:\n\n{0}
 err.helperslow	Lo strumento dei circuiti ci ha messo troppo ed è stato fermato. Non è stato cambiato nient'altro.
+err.savebusy	Un altro strumento sta modificando questo salvataggio proprio ora (la finestra Circuiti o Fantasmi del launcher). Riprova quando ha finito; non è stato cambiato nulla.
+app.already	GT5 Course Maker è già aperto: quella finestra è stata portata in primo piano. Apri lì il circuito con File > Apri.
 err.general	Qualcosa non ha funzionato come doveva:\n\n{0}\n\nIl tuo circuito è ancora aperto; conviene salvarlo con un nuovo nome.
 region.eu	Europa
 region.us	Nord America
@@ -271,6 +277,28 @@ sg.what.preview	La strada viene creata dall'anteprima.
 sg.what.made	La strada è stata creata dall'anteprima.
 sg.what.edited	La strada è stata rimodellata qui.
 sg.what.game	La strada è quella del gioco, senza modifiche.
+sg.what.circuit	La strada è un circuito reale (dati della mappa © contributori di OpenStreetMap).
+m.circuit	Nuovo da un circuito &reale...
+rc.title	Nuovo da un circuito reale
+rc.heading	Circuiti reali
+rc.intro	Circuiti reali di altri giochi Gran Turismo, tracciati da OpenStreetMap. Scegline uno e una delle tue piste su cui costruirlo: la nuova pista tiene lo scenario e la zona di partenza e dei box di quella pista, e il tratto più dritto del circuito ci passa attraverso.
+rc.base	Costruisci su
+rc.base.none	Nessuna delle tue piste è ancora un circuito. Creane uno nel Course Maker del gioco (qualsiasi scenario, tracciato a circuito), salvalo e poi torna qui.
+rc.base.note	La tua pista resta com'è. La nuova ne tiene lo scenario e le impostazioni, e i box restano accanto al rettilineo di partenza.
+rc.build	Costruisci
+rc.none	Nessun circuito trovato.
+rc.credit	Dati della mappa © contributori di OpenStreetMap (Open Database License).
+rc.info	{0}\n{1}\n{2}, {3} curve, rettilineo più lungo {5} m\nDislivello {4} m, larghezza della strada {7}\nIn {6}
+rc.data	Strada da OpenStreetMap, altezze da {0}.
+rc.data.flat	Strada da OpenStreetMap, lasciata piatta (niente dati di altezza puliti).
+rc.done	{0} costruito su {1}. Salva nel gioco lo aggiunge come nuova pista.
+rc.err	Impossibile costruire {0}: {1}
+rc.err.file	Questo file di circuito non si può leggere.
+rc.err.base	La strada di quella pista non si può leggere.
+rc.err.p2p	Scegli un circuito (un anello) su cui costruire.
+rc.start	La sua zona di partenza e dei box è sul tratto più dritto del circuito, a {0} m dalla vera linea di partenza.
+rc.err.start	La zona di partenza di quella pista non l'ha fatta il gioco. Scegli una pista fatta nel Course Maker del gioco.
+rc.err.fit	non ha un rettilineo abbastanza lungo per la zona di partenza e dei box di quella pista.
 sg.game	Gioco
 sg.as	Salva come
 sg.new	Un nuovo circuito
@@ -303,8 +331,9 @@ st.noteN	note
 chk.tightN	{0} curve sono molto strette (fino a {1} m)
 set.theme.code	Scenario {0}
 set.locked	La strada mantiene le impostazioni con cui è stata creata.
-cv.pitnote	Vicino a partenza e arrivo: box, tende e portale restano dove sono, quindi controlla che la strada sia ancora allineata con loro.
-sg.mapnote	La mappa nell'elenco «My Tracks» del gioco non segue le modifiche fatte qui: mantiene la forma originale del circuito. La lunghezza e gli altri numeri dell'elenco vengono aggiornati.
+cv.pitnote	Il tratto tratteggiato intorno a partenza e box resta come lo costruisce il gioco: box, tende, portale e guardrail lì non seguono la strada, quindi le modifiche si fermano prima.
+cv.locked	Partenza e box: fissi
+sg.mapnote	La mappa e l'icona nell'elenco «My Tracks» del gioco vengono ridisegnate da questa strada al salvataggio, e la lunghezza e gli altri numeri dell'elenco vengono aggiornati.
 err.rules	La strada non rispetta ancora le regole del gioco: {0}
 rule.rows	la strada ha troppe poche file.
 rule.line	i punti della fila {0} non sono su una linea attraverso la strada.
@@ -315,3 +344,5 @@ rule.length	la lunghezza salvata ({0} m) non è la lunghezza della strada ({1} m
 rule.start	la partenza o l'arrivo è fuori dalla strada.
 rule.zones	le zone della strada non vanno dall'inizio alla fine.
 rule.bounds	i confini delle sezioni sono in disordine o fuori dalla strada.
+rule.p2p	una strada punto a punto deve avere la partenza ad almeno {0} m dall'inizio e l'arrivo ad almeno {1} m prima della fine.
+rule.locked	il tratto di partenza e box è stato spostato, ma il portale, i box e i guardrail del gioco restano dov'erano. Annulla le modifiche in quel punto.

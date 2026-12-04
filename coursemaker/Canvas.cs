@@ -162,6 +162,7 @@ namespace Gt5CourseMaker
                     using (var pen = RoadPen(Color.FromArgb(54, 58, 68), RoadPx(r))) g.DrawLines(pen, Slice(pts, r, 0, 0));
             }
             if (wide) DrawKerbs(g);
+            if (Geo.FromRoad && Project != null && Project.Road != null) DrawLocked(g, pts);
 
             // The middle line in each section's colour.
             foreach (var r in runs)
@@ -425,23 +426,55 @@ namespace Gt5CourseMaker
             }
         }
 
-        // Where a pull would reach: the stretch of road it moves, brightest where it moves most.
+        // The start/finish stretch the road tools leave as it is (RoadEdit.Locked): hatched, with a label inside the loop.
+        public static readonly Color LockColor = Color.FromArgb(255, 190, 70);
+        void DrawLocked(Graphics g, PointF[] pts)
+        {
+            double a, b;
+            if (!RoadEdit.Locked(Project.Road, out a, out b) || Geo.N != Project.Road.N) return;
+            int i0 = -1, i1 = -1;
+            for (int i = 0; i < Geo.N; i++) if (Geo.S[i] >= a && Geo.S[i] <= b) { if (i0 < 0) i0 = i; i1 = i; }
+            if (i0 < 0 || i1 <= i0) return;
+            var p = new PointF[i1 - i0 + 1];
+            Array.Copy(pts, i0, p, 0, p.Length);
+            int mid = (i0 + i1) / 2;
+            float w = (float)Math.Max(12, Geo.W[mid] * scale + 12);
+            using (var hb = new HatchBrush(HatchStyle.WideUpwardDiagonal, Color.FromArgb(150, LockColor), Color.FromArgb(40, LockColor)))
+            using (var pen = new Pen(hb, w) { LineJoin = LineJoin.Round })
+                g.DrawLines(pen, p);
+            float nx, ny; Across(pts, mid, out nx, out ny);
+            var centre = ToScreen((Geo.MinX + Geo.MaxX) / 2, (Geo.MinY + Geo.MaxY) / 2);
+            if (nx * (pts[mid].X - centre.X) + ny * (pts[mid].Y - centre.Y) > 0) { nx = -nx; ny = -ny; }   // inside: the start's flag is outside
+            string t = S.Get("cv.locked");
+            var f = Look.F(8f, FontStyle.Bold);
+            var sz = TextRenderer.MeasureText(t, f);
+            float ext = Math.Abs(nx) * (sz.Width / 2f + 7) + Math.Abs(ny) * 10;
+            var at = new PointF(pts[mid].X + nx * (w / 2 + 8 + ext), pts[mid].Y + ny * (w / 2 + 8 + ext));
+            var rr = new RectangleF(at.X - sz.Width / 2f - 7, at.Y - 10, sz.Width + 14, 20);
+            Look.FillRound(g, Color.FromArgb(235, 40, 34, 22), rr, 4);
+            Look.DrawRound(g, LockColor, rr, 4, 1.2f);
+            Look.Draw(g, t, f, Rectangle.Round(rr), LockColor, TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
+        }
+
+        // Where a pull would reach: the stretch of road it moves, brightest where it moves most. It stops short of the
+        // start/finish stretch; on that stretch nothing moves (the ring turns amber).
         void DrawBrush(Graphics g, PointF[] pts)
         {
             int at = roadDrag ? grabRow : (HoverS >= 0 ? Geo.IndexAt(HoverS) : -1);
             if (at < 0) return;
             double s0 = Geo.S[at];
-            for (int i = 0; i + 1 < Geo.N; i++)
+            double reach = Project != null && Project.Road != null && Project.Road.N == Geo.N ? RoadEdit.ReachAt(Project.Road, at, Reach) : Reach;
+            for (int i = 0; i + 1 < Geo.N && reach > 0; i++)
             {
                 double d = Math.Abs(Geo.S[i] - s0);
                 if (Geo.Closed) d = Math.Min(d, Geo.Length - d);
-                if (d >= Reach) continue;
-                double w = 0.5 * (1 + Math.Cos(Math.PI * d / Reach));
+                if (d >= reach) continue;
+                double w = 0.5 * (1 + Math.Cos(Math.PI * d / reach));
                 using (var pen = new Pen(Color.FromArgb((int)(40 + 150 * w), 255, 255, 255), (float)(3 + 5 * w)) { StartCap = LineCap.Round, EndCap = LineCap.Round })
                     g.DrawLine(pen, pts[i], pts[i + 1]);
             }
             var p = pts[at];
-            Color c = Tool == RoadTool.Pull ? Look.BlueHot : Look.Green;
+            Color c = reach <= 0 ? LockColor : Tool == RoadTool.Pull ? Look.BlueHot : Look.Green;
             using (var b = new SolidBrush(Color.FromArgb(60, c))) g.FillEllipse(b, p.X - 14, p.Y - 14, 28, 28);
             using (var pen = new Pen(c, 2f)) g.DrawEllipse(pen, p.X - 14, p.Y - 14, 28, 28);
         }

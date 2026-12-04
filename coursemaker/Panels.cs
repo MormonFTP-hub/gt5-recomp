@@ -22,7 +22,7 @@ namespace Gt5CourseMaker
         readonly IEditor ed;
         readonly TextField title, author;
         readonly ChoiceBox theme, weather, lengthType;
-        readonly Label themeInfo, lengthNote, timeText;
+        readonly Label themeInfo, lengthNote, timeText, layoutNote;
         readonly Segmented layout;
         readonly ValueSlider length, time, width;
         readonly NumBox lengthNum, seed, widthNum;
@@ -73,6 +73,10 @@ namespace Gt5CourseMaker
                 ed.Edit(S.Get("undo.layout"), null, delegate(TrackProject p) { p.Circuit = c; });
             };
             tip.SetToolTip(layout, S.Get("set.layout.tip"));
+            // point to point is experimental in the game (VALIDATION.md): said under the choice while it is picked
+            layoutNote = new Label { ForeColor = Look.Amber, Font = Look.F(8.5f), AutoSize = false, Location = new Point(fx, y - 6), Size = new Size(fw, 18) };
+            Controls.Add(layoutNote); y += 16;
+            tip.SetToolTip(layoutNote, S.Get("set.p2p.tip"));
 
             lengthType = new ChoiceBox();
             for (int i = 0; i < Limits.LengthTypes; i++) lengthType.Items.Add(string.Format(S.Get("set.lentype.item"), i));
@@ -225,6 +229,7 @@ namespace Gt5CourseMaker
                     if (c.Enabled != (p.Road == null)) { c.Enabled = p.Road == null; c.Invalidate(); }
                 layout.Selected = p.Circuit ? 0 : 1;
                 layout.Enabled = p.Road == null; layout.Invalidate();
+                layoutNote.Text = p.Circuit ? "" : S.Get("set.p2p.note");
                 lengthType.Selected = p.LengthType;
                 length.Value = Math.Round(p.Lengthy * 100); lengthNum.Value = Math.Round(p.Lengthy * 100);
                 lengthNote.Text = p.Road != null && g != null ? string.Format(S.Get("set.length.road"), Units.Km(g.Stats.Length))

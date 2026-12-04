@@ -6,7 +6,8 @@
 //   --game <folder>                         the GT5 folder (with hdd0 in it), when it isn't next to the program
 //   --screenshot <folder>                   pictures of the window in a few states, as PNG, then exit
 //   --selftest <file>                       checks of the game's files, the road editing and the preview, written to <file>
-//   --write-test                            with --selftest: also replace and add tracks in the --game folder (a copy!)
+//   --write-test                            with --selftest: also replace and add tracks, in a temporary copy of the
+//                                           --game folder's saves (course and db folders), deleted afterwards
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
@@ -51,7 +52,13 @@ namespace Gt5CourseMaker
             GameStore.Find(game);
             S.LoadLanguage(GameStore.Gt5Dir);
 
-            if (selftest != null) { File.WriteAllText(selftest, SelfTest.Run(), new UTF8Encoding(false)); return; }
+            if (selftest != null)
+            {
+                string copy = SelfTest.WriteToo ? SelfTest.UseCopy() : null;
+                try { File.WriteAllText(selftest, SelfTest.Run(), new UTF8Encoding(false)); }
+                finally { if (copy != null) try { Directory.Delete(copy, true); } catch { } }
+                return;
+            }
             if (shots != null)
             {
                 Screenshot = true;
@@ -69,7 +76,38 @@ namespace Gt5CourseMaker
             {
                 try { CalmBox.Problem(Form.ActiveForm, string.Format(S.Get("err.general"), e.Exception.Message)); } catch { }
             };
-            Application.Run(new MainForm(open));
+            // One Course Maker at a time: a second start brings the open one to the front.
+            bool first;
+            using (var one = new Mutex(true, "Local\\GT5CourseMaker", out first))
+            {
+                if (!first)
+                {
+                    ShowOther();
+                    if (open != null) CalmBox.Tell(null, S.Get("app.already"));
+                    return;
+                }
+                Application.Run(new MainForm(open));
+            }
+        }
+
+        [DllImport("user32.dll")] static extern bool SetForegroundWindow(IntPtr h);
+        [DllImport("user32.dll")] static extern bool ShowWindow(IntPtr h, int cmd);
+        [DllImport("user32.dll")] static extern bool IsIconic(IntPtr h);
+
+        static void ShowOther()
+        {
+            try
+            {
+                var self = Process.GetCurrentProcess();
+                foreach (var p in Process.GetProcessesByName(self.ProcessName))
+                {
+                    if (p.Id == self.Id || p.MainWindowHandle == IntPtr.Zero) continue;
+                    if (IsIconic(p.MainWindowHandle)) ShowWindow(p.MainWindowHandle, 9);   // SW_RESTORE
+                    SetForegroundWindow(p.MainWindowHandle);
+                    return;
+                }
+            }
+            catch { }
         }
     }
 
@@ -199,7 +237,7 @@ namespace Gt5CourseMaker
             var ga = Generator.Build(TrackProject.NewDefault(99));
             var gb = Generator.Build(TrackProject.NewDefault(99));
             Line("preview: the same seed gives the same track", ga.N == gb.N && ga.Length == gb.Length && ga.Stats.Corners == gb.Stats.Corners);
-            int runs = 0, bad = 0, crossing = 0, roadsBad = 0, worstSeed = 0; double worstErr = 0, worstRoad = 0;
+            int runs = 0, bad = 0, crossing = 0, roadsBad = 0, worstSeed = 0, made = 0, lineOff = 0, cornersOff = 0; double worstErr = 0, worstRoad = 0;
             var sw = Stopwatch.StartNew();
             for (uint seed = 1; seed <= 300; seed++)
                 foreach (bool circuit in new[] { true, false })
@@ -237,6 +275,15 @@ namespace Gt5CourseMaker
                             var rules = RoadEdit.Check(qr.Road);
                             if (rules.Count > 0) { ok = false; o.Append("      seed ").Append(seed).Append(": ").Append(string.Join(" ", rules)).Append("\r\n"); }
                             if (!ok) { roadsBad++; o.Append("      seed ").Append(seed).Append(circuit ? " circuit" : " point to point").Append(": road made from the preview is off\r\n"); }
+                            // The game's start gantry (the start/finish unit's line) on the start line; the preview's corners are the road's.
+                            made++;
+                            double ua, ub;
+                            bool unit = RoadEdit.Locked(road, out ua, out ub);
+                            double uline = ua + RoadEdit.StartRatio * (ub - ua);
+                            bool lineOk = unit && Math.Abs(uline - road.StartDistance) < 0.5 && (circuit ? road.GoalDistance == road.StartDistance
+                                          : road.StartDistance >= RoadEdit.P2PStartMin && road.GoalDistance <= road.Length - RoadEdit.P2PGoalMargin + 0.01);
+                            if (!lineOk) { lineOff++; o.Append(string.Format(inv, "      seed {0}: unit {1:0.0}..{2:0.0} m (line {3:0.0}), start {4:0.0}, finish {5:0.0}, length {6:0.0}\r\n", seed, ua, ub, uline, road.StartDistance, road.GoalDistance, road.Length)); }
+                            if (g2.Stats.Corners != g.Stats.Corners) { cornersOff++; o.Append(string.Format("      seed {0}: preview {1} corners, road {2}\r\n", seed, g.Stats.Corners, g2.Stats.Corners)); }
                         }
                     }
                     catch (Exception ex) { bad++; o.Append("      seed ").Append(seed).Append(": ").Append(ex.GetType().Name).Append(' ').Append(ex.Message).Append("\r\n"); }
@@ -245,11 +292,160 @@ namespace Gt5CourseMaker
             Line(string.Format(inv, "preview: lengths within {0:0.00} % of the asked length (worst seed {1})", worstErr * 100, worstSeed), worstErr < 0.01);
             Line(string.Format(inv, "preview: roads made from 60 previews (the game's rules included), {0} off, lengths within {1:0.00} %", roadsBad, worstRoad * 100), roadsBad == 0);
             Info(string.Format("preview: {0} of {1} random tracks cross themselves", crossing, runs));
+            Line(string.Format("preview: on the {0} roads made, the start line is where the game puts its start gantry (point to point: start {1} m in or more, finish {2} m before the end or more), {3} off",
+                               made, RoadEdit.P2PStartMin, RoadEdit.P2PGoalMargin, lineOff), made > 0 && lineOff == 0);
+            Line(string.Format("preview: on the {0} roads made, the preview counts as many corners as the road, {1} off", made, cornersOff), made > 0 && cornersOff == 0);
+            LockTests(inv);
+            SaveChecks();
+            RealCircuits.SelfTest(Line, Info);
             o.Append(fails == 0 ? "all checks passed\r\n" : fails + " checks failed\r\n");
             return o.ToString();
         }
 
-        // Saving into the game: over a track, and into a new place (with the install's helper). Only on a copy.
+        // A new track's scenery, damaged counts in a track file, and the save lock.
+        static void SaveChecks()
+        {
+            try
+            {
+                var e = TrackProject.NewDefault(5); e.Theme = "eifel";
+                var t = TrackProject.NewDefault(5); t.Theme = "death_valley"; t.Title = ""; t.Author = "";
+                Line("scenery: a road made from the preview takes its look's game scenery (Eifel looks EIFEL CIRCUIT, others TOSCANA TARMAC)",
+                     RoadEdit.FromPreview(Generator.Build(e), e).TemplateCode == 0x0000002900000100UL
+                     && RoadEdit.FromPreview(Generator.Build(t), t).TemplateCode == 0x0000002900000101UL);
+                var f = GameStore.Folders().Count > 0 ? GameStore.Folders()[0] : null;
+                if (f != null && GameStore.Tracks(f).Count > 0)
+                {
+                    var made = GameSave.ForGame(e, Generator.Build(e), f, null);
+                    Line("scenery: a new track keeps its own scenery, not another track's", made.Road.TemplateCode == 0x0000002900000100UL);
+                    var over = GameStore.Tracks(f)[0];
+                    var replaced = GameSave.ForGame(e, Generator.Build(e), f, over.Pwy);
+                    Line("scenery: a track saved over one keeps that one's scenery", replaced.Road.TemplateCode == PwyFormat.Read(over.Pwy).Road.TemplateCode);
+                }
+
+                // a damaged count in a track file is refused as "not a track", not a crash or a huge allocation
+                var plain = PwyFormat.BuildPlain(GameSave.ForGame(t, Generator.Build(t), null, null));
+                int bad = 0;
+                foreach (int at in new[] { 7, 59 })   // the frame's payload length; the number of rows (empty title and author)
+                {
+                    var b = (byte[])plain.Clone();
+                    b[at] = 0x7F; b[at + 1] = 0xFF; b[at + 2] = 0xFF; b[at + 3] = 0xF0;
+                    try { PwyFormat.Parse(b); }
+                    catch (InvalidDataException) { bad++; }
+                    catch (Exception) { }
+                }
+                Line("read: a track file with a damaged count is refused plainly", bad == 2);
+
+                // the save lock: held, shared by the helpers this program runs, and really locked against others
+                string dir = Path.Combine(Path.GetTempPath(), "gt5coursemaker-lock-" + Guid.NewGuid().ToString("N"));
+                Directory.CreateDirectory(dir);
+                try
+                {
+                    bool held, others = false, again;
+                    using (SaveLock.Take(dir))
+                    {
+                        using (SaveLock.Take(dir)) { }
+                        held = SaveLock.HeldPath(dir) != null;
+                        using (var fs = new FileStream(Path.Combine(dir, SaveLock.FileName), FileMode.Open, FileAccess.ReadWrite, FileShare.ReadWrite))
+                            try { fs.Lock(0, 1); fs.Unlock(0, 1); } catch (IOException) { others = true; }
+                    }
+                    using (var fs = new FileStream(Path.Combine(dir, SaveLock.FileName), FileMode.Open, FileAccess.ReadWrite, FileShare.ReadWrite))
+                        try { fs.Lock(0, 1); fs.Unlock(0, 1); again = true; } catch (IOException) { again = false; }
+                    Line("save lock: taken, kept while in use, closed to other programs, and free again after", held && others && again && SaveLock.HeldPath(dir) == null);
+                }
+                finally { try { Directory.Delete(dir, true); } catch { } }
+            }
+            catch (Exception ex) { Line("save checks: " + ex.GetType().Name + " " + ex.Message, false); }
+        }
+
+        // The start/finish stretch the road tools leave alone, and roads made here keeping their own zones.
+        static void LockTests(IFormatProvider inv)
+        {
+            try
+            {
+                var q = TrackProject.NewDefault(4242); q.Theme = "toscana";
+                var road = RoadEdit.FromPreview(Generator.Build(q), q);
+                double la, lb;
+                bool has = RoadEdit.Locked(road, out la, out lb);
+                Line(string.Format(inv, "lock: a road made from the preview has a start/finish stretch ({0:0} to {1:0} m, start {2:0.0} m)", la, lb, road.StartDistance),
+                     has && road.LockRows != null);
+                var cum = road.Cumulative();
+                int on = 0; while (on < road.N - 1 && cum[on] < road.StartDistance) on++;
+                Line("lock: pull, lift and smooth on the stretch move nothing", ReferenceEquals(RoadEdit.Pull(road, on, 40, 0, 250), road)
+                     && ReferenceEquals(RoadEdit.Lift(road, on, 10, 250), road) && ReferenceEquals(RoadEdit.Smooth(road, on, 250, 0.5), road));
+                int near = 0; while (near < road.N - 1 && cum[near] < lb + 100) near++;
+                var edits = new[] { RoadEdit.Pull(road, near, 40, 0, 400), RoadEdit.Lift(road, near, 10, 400), RoadEdit.Smooth(RoadEdit.Pull(road, near, 40, 0, 400), near, 400, 0.5) };
+                double worst = 0, grabbed = 0;
+                foreach (var e in edits)
+                    for (int i = 0; i < road.N; i++)
+                        if (cum[i] >= la - 1 && cum[i] <= lb + 1) worst = Math.Max(worst, RowGap(e.Rows[i], road.Rows[i]));
+                grabbed = RowGap(edits[0].Rows[near], road.Rows[near]);
+                Line(string.Format(inv, "lock: edits 100 m past it with a 400 m reach stop short of it (moved {0:0.000} m there, {1:0.0} m where grabbed)", worst, grabbed),
+                     worst == 0 && grabbed > 30);
+                bool rules = true;
+                foreach (var e in edits) if (RoadEdit.Check(RoadEdit.ForSave(e, q)).Count > 0) rules = false;
+                Line("lock: those edits keep the game's rules", rules);
+                var forced = road.Copy();
+                var row = (float[])forced.Rows[on].Clone();
+                for (int k = 0; k < 5; k++) row[3 * k + 1] += 3;
+                forced.Rows[on] = row;
+                Line("lock: Check refuses a road whose start/finish stretch was moved", RoadEdit.Check(forced).Contains(S.Get("rule.locked")));
+
+                // Saved over a game track: the zones stay this road's own (Adopt used to stretch the other track's).
+                var other = TrackProject.NewDefault(77); other.Circuit = false;
+                var theirs = RoadEdit.FromPreview(Generator.Build(other), other);
+                var adopted = RoadEdit.Adopt(road, theirs);
+                bool same = adopted.Zones.Count == road.Zones.Count;
+                for (int i = 0; same && i < road.Zones.Count; i++)
+                    same = adopted.Zones[i].Kind == road.Zones[i].Kind && adopted.Zones[i].Start == road.Zones[i].Start && adopted.Zones[i].End == road.Zones[i].End;
+                Line("adopt: a road made here keeps its own zones", same);
+                var p2p = TrackProject.NewDefault(4242); p2p.Circuit = false; p2p.Theme = "toscana";
+                var pr = RoadEdit.Adopt(RoadEdit.FromPreview(Generator.Build(p2p), p2p), RoadEdit.FromPreview(Generator.Build(q), q));
+                var pb = RoadEdit.Check(RoadEdit.ForSave(pr, p2p));
+                Line(string.Format(inv, "point to point from a preview, over a circuit: the game's rules hold (start {0:0.0} m, finish {1:0.0} of {2:0.0} m){3}", pr.StartDistance, pr.GoalDistance, pr.Length,
+                                   pb.Count == 0 ? "" : " (" + string.Join(" ", pb) + ")"), pb.Count == 0);
+                var early = pr.Copy(); early.StartDistance = 0; early.GoalDistance = early.Length;
+                Line("point to point: Check refuses a start at 0 and a finish at the very end", RoadEdit.Check(early).Contains(string.Format(S.Get("rule.p2p"), RoadEdit.P2PStartMin, RoadEdit.P2PGoalMargin)));
+            }
+            catch (Exception ex) { Line("lock: " + ex.GetType().Name + " " + ex.Message, false); }
+        }
+
+        // --write-test changes a copy: each game folder's course and db folders (and the install's EBOOT.elf, for a
+        // region's key) in a temporary folder that GameStore then uses. Returns that folder, deleted after the test.
+        public static string UseCopy()
+        {
+            GC.KeepAlive(CourseHelper.Available);   // the helper is looked up from the install before the switch
+            string root = Path.Combine(Path.GetTempPath(), "gt5coursemaker-writetest-" + Guid.NewGuid().ToString("N"));
+            string gt5 = Path.Combine(root, "GT5");
+            foreach (var f in GameStore.Folders())
+            {
+                string game = Path.GetDirectoryName(f.UsrDir);
+                string to = Path.Combine(Path.Combine(Path.Combine(Path.Combine(gt5, "hdd0"), "game"), Path.GetFileName(game)), "USRDIR");
+                Directory.CreateDirectory(to);
+                foreach (var sub in new[] { "course", "db" }) CopyTree(Path.Combine(f.UsrDir, sub), Path.Combine(to, sub));
+                string sfo = Path.Combine(game, "PARAM.SFO");
+                if (File.Exists(sfo)) File.Copy(sfo, Path.Combine(Path.GetDirectoryName(to), "PARAM.SFO"));
+            }
+            string eboot = GameStore.Eboot();
+            if (eboot != null)
+            {
+                Directory.CreateDirectory(Path.Combine(gt5, "input"));
+                File.Copy(eboot, Path.Combine(Path.Combine(gt5, "input"), "EBOOT.elf"));
+            }
+            GameStore.Gt5Dir = gt5;
+            return root;
+        }
+
+        static void CopyTree(string from, string to)
+        {
+            if (!Directory.Exists(from)) return;
+            Directory.CreateDirectory(to);
+            foreach (var file in Directory.GetFiles(from))
+                if (Path.GetFileName(file).IndexOf(".backup-", StringComparison.OrdinalIgnoreCase) < 0)   // the helper's old copies stay out
+                    File.Copy(file, Path.Combine(to, Path.GetFileName(file)));
+            foreach (var d in Directory.GetDirectories(from)) CopyTree(d, Path.Combine(to, Path.GetFileName(d)));
+        }
+
+        // Saving into the game: over a track, and into a new place (with the install's helper). On a copy (UseCopy).
         static void WriteTests()
         {
             var folders = GameStore.Folders();

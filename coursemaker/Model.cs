@@ -40,12 +40,26 @@ namespace Gt5CourseMaker
             return All[0];
         }
 
+        // The game scenery a new track made from the preview gets (0x29 << 32 | the COURSE row, FORMAT.md): the Eifel
+        // looks take EIFEL CIRCUIT (template05), the dry hills TOSCANA TARMAC (template06). A track that replaces
+        // one of the game's keeps that track's scenery.
+        public ulong TemplateCode
+        {
+            get { return Code == "eifel" || Code == "eifel_flat" ? 0x0000002900000100UL : 0x0000002900000101UL; }
+        }
+
         // The game's scenery for a stored road, by its template code, as the game names it (in capitals).
-        // template02-04 have no name in the game, so their label is shown; any other code shows "Scenery <code>".
+        // template02-04 have no name in the 1.xx game, so their label is shown. template12-20: themes the 2.11 Course Maker
+        // offers with the Master Mod (names from its Arcade text). Any other code shows "Scenery <code>".
         static readonly ulong[] GameCodes = { 0x29000000F1UL, 0x29000000F2UL, 0x29000000F5UL, 0x29000000F6UL, 0x2900000100UL,
-                                              0x2900000101UL, 0x2900000102UL, 0x2900000103UL, 0x2900000105UL, 0x2900000106UL };
+                                              0x2900000101UL, 0x2900000102UL, 0x2900000103UL, 0x2900000105UL, 0x2900000106UL,
+                                              0x2900000168UL, 0x290000016AUL, 0x290000016BUL, 0x290000016DUL, 0x290000016EUL,
+                                              0x290000016FUL, 0x2900000170UL, 0x2900000171UL };
         static readonly string[] GameNames = { "LIÈGE GRAVEL", "template02", "template03", "template04", "EIFEL CIRCUIT",
-                                               "TOSCANA TARMAC", "MT ASO TARMAC", "ALASKA SNOW", "EIFEL KART TRACK", "TOKYO BAY KART TRACK" };
+                                               "TOSCANA TARMAC", "MT ASO TARMAC", "ALASKA SNOW", "EIFEL KART TRACK", "TOKYO BAY KART TRACK",
+                                               "LIÈGE ALTERNATE GRAVEL", "LIÈGE GRAVEL UK1609", "LIÈGE ALTERNATE GRAVEL UK1609",
+                                               "EIFEL ALTERNATE CIRCUIT UK1609", "EIFEL CIRCUIT UK1609", "TOSCANA TARMAC UK1609",
+                                               "EIFEL KART UK1609", "EIFEL KART 2 UK1609" };
         public static string GameName(ulong code)
         {
             int i = Array.IndexOf(GameCodes, code);
@@ -178,6 +192,7 @@ namespace Gt5CourseMaker
             w.Num("startDistance", r.StartDistance); w.Num("goalDistance", r.GoalDistance);
             w.Num("pathwayVersion", r.Version); w.Num("paramVersion", r.ParamVersion); w.Bool("hasParams", r.HasParams);
             w.Bool("fromPreview", r.FromPreview); w.Bool("edited", r.Edited);
+            if (r.Circuit != null) w.Str("circuit", r.Circuit);
             w.Str("frame", Hex(new[] { r.FrameTag, r.FrameSub }) + "/" + Hex(r.FrameTail));
             if (r.PayloadTail != null) w.Str("payloadTail", Hex(r.PayloadTail));
             w.Floats("sectionBounds", r.SectionBounds);
@@ -267,6 +282,7 @@ namespace Gt5CourseMaker
             r.HasParams = !(Get(d, "hasParams") is bool) || (bool)Get(d, "hasParams");
             r.FromPreview = Get(d, "fromPreview") is bool && (bool)Get(d, "fromPreview");
             r.Edited = Get(d, "edited") is bool && (bool)Get(d, "edited");
+            r.Circuit = Get(d, "circuit") as string;
             var fr = Str(d, "frame", "0a06/00").Split('/');
             var tags = Unhex(fr[0]);
             if (tags.Length == 2) { r.FrameTag = tags[0]; r.FrameSub = tags[1]; }
@@ -308,8 +324,15 @@ namespace Gt5CourseMaker
             var l = new List<double>();
             var list = o as IList;
             if (list == null) return l;
-            foreach (var v in list) { try { l.Add(Convert.ToDouble(v, CultureInfo.InvariantCulture)); } catch { l.Add(0); } }
+            foreach (var v in list) { try { l.Add(ToD(v)); } catch { l.Add(0); } }
             return l;
+        }
+        // JavaScriptSerializer hands numbers back as decimal, and decimal -> double in .NET Framework is not always the
+        // nearest double: going through the text is, so a number written with "R" reads back exactly.
+        internal static double ToD(object o)
+        {
+            if (o is decimal) return double.Parse(((decimal)o).ToString(CultureInfo.InvariantCulture), NumberStyles.Float, CultureInfo.InvariantCulture);
+            return Convert.ToDouble(o, CultureInfo.InvariantCulture);
         }
         static object Get(Dictionary<string, object> d, string k) { object o; return d.TryGetValue(k, out o) ? o : null; }
         static string Str(Dictionary<string, object> d, string k, string def) { var o = Get(d, k) as string; return o ?? def; }
@@ -317,7 +340,7 @@ namespace Gt5CourseMaker
         {
             var o = Get(d, k);
             if (o == null) return def;
-            try { return Convert.ToDouble(o, CultureInfo.InvariantCulture); } catch { return def; }
+            try { return ToD(o); } catch { return def; }
         }
         static double Clamp(double v, double a, double b) { return double.IsNaN(v) ? a : Math.Max(a, Math.Min(b, v)); }
     }

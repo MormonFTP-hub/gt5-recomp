@@ -18,6 +18,7 @@ namespace Gt5CourseMaker
     class PwyKey
     {
         public string Text; public uint[] Words; public string Name;
+        public string TitleId;   // an EBOOT's key: the title ID next to it in the boot settings (null if not found)
         public PwyKey(string name, string text, uint w0, uint w1, uint w2, uint w3) { Name = name; Text = text; Words = new[] { w0, w1, w2, w3 }; }
     }
 
@@ -152,7 +153,15 @@ namespace Gt5CourseMaker
                     int e = so; while (e < so + 64 && d[e] != 0) e++;
                     string text = Encoding.ASCII.GetString(d, so, e - so);
                     if (text.Length < 4) continue;
-                    return new PwyKey("eboot", text, Be32(d, wo), Be32(d, wo + 4), Be32(d, wo + 8), Be32(d, wo + 12));
+                    var key = new PwyKey("eboot", text, Be32(d, wo), Be32(d, wo + 4), Be32(d, wo + 8), Be32(d, wo + 12));
+                    // the title ID ("BCES00569") is the setting just before "GT.VOL"
+                    int tp = at(vaOf(j) - 4, 4), to = tp < 0 ? -1 : at(Be32(d, tp), 9);
+                    if (to >= 0)
+                    {
+                        string tid = Encoding.ASCII.GetString(d, to, 9);
+                        if (System.Text.RegularExpressions.Regex.IsMatch(tid, "^[A-Z]{4}[0-9]{5}$")) key.TitleId = tid;
+                    }
+                    return key;
                 }
             }
             return null;
@@ -203,7 +212,7 @@ namespace Gt5CourseMaker
             public string Str()
             {
                 int n = (int)U32();
-                if (n < 0 || O + n > b.Length) throw new InvalidDataException("text");
+                if (n < 0 || (long)O + n > b.Length) throw new InvalidDataException("text");
                 string s = Encoding.UTF8.GetString(b, O, n);
                 O += n + ((4 - n % 4) % 4);
                 return s;
@@ -217,7 +226,7 @@ namespace Gt5CourseMaker
             var road = new StoredRoad();
             road.FrameTag = plain[5]; road.FrameSub = plain[6];
             int n = (int)Be32(plain, 7);
-            if (n < 0 || 11 + n > plain.Length) throw new InvalidDataException(S.Get("err.notpwy"));
+            if (n < 0 || 11L + n > plain.Length) throw new InvalidDataException(S.Get("err.notpwy"));
             road.FrameTail = new byte[plain.Length - 11 - n];
             Array.Copy(plain, 11 + n, road.FrameTail, 0, road.FrameTail.Length);
             var payload = new byte[n];
@@ -234,16 +243,19 @@ namespace Gt5CourseMaker
             road.DateTime = r.U32();
             road.StartDistance = r.F32(); road.GoalDistance = r.F32();
             int rows = (int)r.U32();
-            if (rows < 2 || rows * 60 > r.Left) throw new InvalidDataException(S.Get("err.notpwy"));
+            // Each count is checked against what is left (in 64 bits, so a damaged count can't wrap around).
+            Action<int, int> fits = delegate(int count, int each) { if (count < 0 || (long)count * each > r.Left) throw new InvalidDataException(S.Get("err.notpwy")); };
+            if (rows < 2) throw new InvalidDataException(S.Get("err.notpwy"));
+            fits(rows, 60);
             road.Rows = new float[rows][];
             for (int i = 0; i < rows; i++) { var row = new float[15]; for (int k = 0; k < 15; k++) row[k] = r.F32(); road.Rows[i] = row; }
-            int segs = (int)r.U32();
+            int segs = (int)r.U32(); fits(segs, 12);
             for (int i = 0; i < segs; i++) road.Segments.Add(new RoadSegment { Points = (int)r.U32(), Start = (int)r.U32(), Radius = r.F32() });
-            int v94 = (int)r.U32();
+            int v94 = (int)r.U32(); fits(v94, 16);
             for (int i = 0; i < v94; i++) road.Vec94.Add(new[] { r.F32(), r.F32(), r.F32(), r.F32() });
-            int nb = (int)r.U32();
+            int nb = (int)r.U32(); fits(nb, 4);
             for (int i = 0; i < nb; i++) road.SectionBounds.Add(r.F32());
-            int nz = (int)r.U32();
+            int nz = (int)r.U32(); fits(nz, 12);
             for (int i = 0; i < nz; i++) road.Zones.Add(new RoadZone { Kind = r.U32(), Start = r.F32(), End = r.F32() });
             uint m = r.U32();
             if (m == ParamMagic)
@@ -256,7 +268,7 @@ namespace Gt5CourseMaker
                 p.UseRandomSeed = r.U32() != 0;
                 p.Weather = (int)r.U32();
                 p.StartDateTime = r.U32();
-                int ns = (int)r.U32();
+                int ns = (int)r.U32(); fits(ns, 16);
                 p.Sections.Clear();
                 for (int i = 0; i < ns; i++) p.Sections.Add(new SectionParam { Width = r.F32(), Curvy = r.F32(), Sharpness = r.F32(), Bank = r.F32() });
                 road.HasParams = true;
@@ -358,6 +370,8 @@ namespace Gt5CourseMaker
             if (f.TitleId == "BCES00569") return Eu;
             if (f.TitleId == "BCAS20108") return Asia;
             Keys();
+            // the EBOOT's key only for its own game: another region's save would get tracks it can't open
+            if (ebootKey != null && ebootKey.TitleId != null && f.TitleId != null && ebootKey.TitleId != f.TitleId) return null;
             return ebootKey;
         }
 

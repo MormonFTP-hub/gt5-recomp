@@ -75,7 +75,7 @@ function Remove-Addon([string]$usr) {
     if (-not (Test-Path -LiteralPath $list)) { return -1 }
     $keep = Join-Path $usr "PDIPFS_before_addon"
     $pd = Join-Path $usr "PDIPFS"
-    $n = 0
+    $n = 0; $missing = @()
     foreach ($l in [IO.File]::ReadAllLines($list)) {
         if ($l.Length -lt 3 -or ($l[0] -ne '+' -and $l[0] -ne '*')) { continue }
         $rel = $l.Substring(2).Trim()
@@ -83,13 +83,19 @@ function Remove-Addon([string]$usr) {
         $dst = Join-Path $pd $rel
         if ($l[0] -eq '*') {
             $old = Join-Path $keep $rel
-            if (-not (Test-Path -LiteralPath $old)) { Fail "The mod's own copy of PDIPFS\$rel is missing from PDIPFS_before_addon: nothing more was changed. Installing the mod again puts it back." }
+            # The mod's own copy is gone (the folder deleted by hand, say): the add-on's file stays for now and the rest
+            # goes on, so turning it off, removing the mod or installing it again still works (both put that file right).
+            if (-not (Test-Path -LiteralPath $old)) { $missing += $rel; continue }
             Copy-Item -LiteralPath $old -Destination $dst -Force
         } elseif (Test-Path -LiteralPath $dst) { Remove-Item -LiteralPath $dst -Force }
         $n++
     }
-    Remove-Item -LiteralPath $keep -Recurse -Force -ErrorAction SilentlyContinue
+    if ($missing.Count) {
+        Say "  note: the mod's own copy of $($missing.Count) file(s) wasn't in PDIPFS_before_addon ($($missing[0])$(if ($missing.Count -gt 1) { ', ...' })), so the add-on's copy stays there. Installing the mod again puts the mod's own back; removing the mod puts the game's own back." Yellow
+    }
+    # The list first: without it nothing points at the folder, so a stop between the two leaves no add-on "on".
     Remove-Item -LiteralPath $list -Force
+    Remove-Item -LiteralPath $keep -Recurse -Force -ErrorAction SilentlyContinue
     return $n
 }
 

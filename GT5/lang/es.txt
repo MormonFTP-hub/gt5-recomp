@@ -106,6 +106,7 @@ Join	Unirse
 Open a party	Abrir un grupo
 Name	Nombre
 {0}'s party	Grupo de {0}
+Online party	Grupo online
 Players	Jugadores
 Note	Nota
 Open party	Abrir grupo
@@ -733,7 +734,8 @@ Course Maker...	Course Maker...
 GT5CourseMaker.exe isn't there yet: run Update.bat once.	GT5CourseMaker.exe aún no está: ejecuta Update.bat una vez.
 Tracks made in the game's Course Maker: export one as a .zip to share it, or import one someone sent you.	Circuitos hechos en el Course Maker del juego: exporta uno como .zip para compartirlo, o importa uno que te hayan enviado.
 The tracks you made in the game's Course Maker. Export saves one as a .zip to share. Import adds a track from such a .zip as your next free track and puts it in the game's own track list (a copy of that list is kept first).	Los circuitos que hiciste en el Course Maker del juego. Exportar guarda uno como .zip para compartirlo. Importar añade el circuito de un .zip así como tu siguiente circuito libre y lo pone en la lista de circuitos del propio juego (antes se guarda una copia de esa lista).
-Import is a test feature: it hasn't been tried in the game yet. Your own tracks stay as they are.	Importar es una función de prueba: aún no se ha probado en el juego. Tus propios circuitos no cambian.
+Import is a test feature. It has been tried in the game: an imported track showed in Arcade > My Tracks and raced (European game, 1.00). Your own tracks stay as they are.	Importar es una función de prueba. Ya se ha probado en el juego: un circuito importado apareció en Arcade > My Tracks y se pudo correr (juego europeo, 1.00). Tus propios circuitos no cambian.
+Still working: the window can be closed once this is done.	Todavía trabajando: la ventana se podrá cerrar cuando termine.
 No tracks yet. Tracks you make in the game's Course Maker show here.	Aún no hay circuitos. Los circuitos que hagas en el Course Maker del juego aparecen aquí.
 The game's data folder isn't there yet. Start the game once, then try again.	La carpeta de datos del juego aún no existe. Inicia el juego una vez y vuelve a intentarlo.
 Track	Circuito
@@ -772,7 +774,7 @@ Ghost laps	Vueltas fantasma
 Ghost sharing	Compartir fantasmas
 Share your Time Trial ghost laps with a short code you can post on Discord, and add other players' ghosts to race against.	Comparte tus vueltas fantasma de Time Trial con un código corto que puedes publicar en Discord, y añade fantasmas de otros jugadores para correr contra ellos.
 Ghosts...	Fantasmas...
-Your one-lap ghosts from Time Trial. Share one to get a 6-letter code for Discord; the code works for 90 days. Sharing sends the lap and the driver name the game shows, nothing else. To race someone else's ghost, type their code below and add it, then pick Load Ghost Replay in Time Trial on that course.	Tus fantasmas de una vuelta de Time Trial. Comparte uno para obtener un código de 6 letras para Discord; el código vale durante 90 días. Al compartir solo se envía la vuelta y el nombre de piloto que muestra el juego, nada más. Para correr contra el fantasma de otra persona, escribe su código abajo y añádelo; luego elige Load Ghost Replay en Time Trial en ese circuito.
+Your one-lap ghosts from Time Trial. Share one to get a 6-letter code for Discord; the code works for 90 days. Sharing sends the lap (course, car, time), the driver name the game shows, when the lap was saved, and the game's title ID and version. Nothing else. To race someone else's ghost, type their code below and add it, then pick Load Ghost Replay in Time Trial on that course.	Tus fantasmas de una vuelta de Time Trial. Comparte uno para obtener un código de 6 letras para Discord; el código vale durante 90 días. Al compartir se envía la vuelta (circuito, coche, tiempo), el nombre de piloto que muestra el juego, cuándo se guardó la vuelta y el ID de título y la versión del juego. Nada más. Para correr contra el fantasma de otra persona, escribe su código abajo y añádelo; luego elige Load Ghost Replay en Time Trial en ese circuito.
 Lap time	Tiempo de vuelta
 No ghosts yet. In Time Trial, drive a lap, then save it as a ghost from the pause menu. It shows here after that.	Aún no hay fantasmas. En Time Trial, da una vuelta y guárdala como fantasma desde el menú de pausa. Después aparecerá aquí.
 Share this ghost	Compartir este fantasma
@@ -788,6 +790,9 @@ A ghost code is 6 letters, such as KTRWXA.	Un código de fantasma tiene 6 letras
 Getting the ghost...	Obteniendo el fantasma...
 Added. In Time Trial on that course, pick Load Ghost Replay.	Añadido. En Time Trial en ese circuito, elige Load Ghost Replay.
 Pick a ghost first.	Elige primero un fantasma.
+Remove...	Quitar...
+Take the ghost "{0}" out of the game? A copy of its lap and of the replay list is kept.	¿Quitar el fantasma "{0}" del juego? Se guarda una copia de su vuelta y de la lista de repeticiones.
+Removed. Time Trial no longer offers it.	Quitado. Time Trial ya no lo ofrece.
 Close the game first: it keeps its list of replays while it runs.	Cierra primero el juego: mantiene su lista de repeticiones mientras está abierto.
 This needs the ghosts tool that comes with the install (GT5\\scripts\\ghosts.py). Update the install, then try again.	Esto necesita la herramienta de fantasmas que viene con la instalación (GT5\\scripts\\ghosts.py). Actualiza la instalación y vuelve a intentarlo.
 Save as a file...	Guardar como archivo...

@@ -357,26 +357,10 @@ namespace Gt5CourseMaker
             for (int i = 0; i < g.N; i++) { zlo = Math.Min(zlo, g.Z[i]); zhi = Math.Max(zhi, g.Z[i]); }
             st.HeightDiff = g.N > 0 ? zhi - zlo : 0;
 
-            // Corners: arcs one after another in the same direction with less than 30 m of straight between are one corner.
+            // Corners: one for each arc, as the road made from the preview has them (each arc becomes one of its curved
+            // pieces) and as the game's track list counts them (its pieces with a radius).
             var groups = new List<List<Piece>>();
-            List<Piece> cur = null; double gap = 0; int dir = 0;
-            foreach (var pc in g.Pieces)
-            {
-                if (!pc.Arc) { gap += pc.S1 - pc.S0; continue; }
-                int d = Math.Sign(pc.Turn);
-                if (cur != null && d == dir && gap < 30) cur.Add(pc);
-                else { cur = new List<Piece> { pc }; groups.Add(cur); dir = d; }
-                gap = 0;
-            }
-            if (g.Closed && groups.Count > 1)
-            {
-                // The loop: the last corner may run on into the first across the start line.
-                double lead = groups[0][0].S0, tail = g.Length - groups[groups.Count - 1][groups[groups.Count - 1].Count - 1].S1;
-                if (lead + tail < 30 && Math.Sign(groups[0][0].Turn) == Math.Sign(groups[groups.Count - 1][0].Turn))
-                {
-                    groups[groups.Count - 1].AddRange(groups[0]); groups.RemoveAt(0);
-                }
-            }
+            foreach (var pc in g.Pieces) if (pc.Arc && pc.Turn != 0) groups.Add(new List<Piece> { pc });
             st.MinRadius = double.MaxValue;
             foreach (var grp in groups)
             {
@@ -387,7 +371,6 @@ namespace Gt5CourseMaker
                     if (pc.R < minR) minR = pc.R;
                     if (Math.Abs(pc.Turn) > Math.Abs(apex.Turn)) apex = pc;
                 }
-                if (Math.Abs(turn) < 0.26) continue;          // under 15 degrees: a kink, not a corner
                 double mid = apex.A0 + apex.Turn / 2;
                 var c = new Corner
                 {

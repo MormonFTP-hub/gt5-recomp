@@ -304,9 +304,12 @@ Things to know:
   The car must be in your game too (DLC cars need the DLC).
 - Close the game before adding a ghost: the game keeps its replay list in memory and would write over it.
   The launcher keeps a copy of the old list next to it (`system.db.backup-<date>`).
-- What a code sends: the lap (the game's replay file) with the track, car and time, and the driver name
-  shown in the game. Codes work for 90 days after the last share. Nothing else about you is kept.
+- What a code sends: the lap (the game's replay file) with the track, car and time, the driver name
+  shown in the game, when the lap was saved, and the game's title ID and version. Codes work for 90 days
+  after the last share. Nothing else about you is kept.
 - **Save as a file...** and **Add from a file...** do the same with a `.gt5ghost` file, no code needed.
+- **Remove...** takes the picked ghost out of the game, for example one you added (close the game first).
+  Its lap is kept as `replay\replay<number>.dat.removed`.
 
 Without the launcher, from the `GT5` folder: `..\venv\Scripts\python.exe scripts\ghosts.py list`, then
 `export <slot> <file>`, `import <file>`, `upload <slot>` and `download <code>` (`--help` for the rest).
@@ -767,6 +770,12 @@ a `.zip` as your next free track and puts it in the game's track list (`db\syste
 first as `system.db.backup-<date>-<time>`); anything else is refused, and your own tracks are never written
 over. Close the game first. The window uses `GT5\scripts\course_tracks.py` (it can also be run by hand; its
 first lines say how). Import is a test feature: it hasn't been tried in the game yet.
+
+Real circuits from other Gran Turismo games (Silverstone, Mount Panorama, Red Bull Ring, Barcelona and
+more) can be built on a track you made: **GT5 Course Maker > File > New from a real circuit...**, or
+`course_tracks.py circuit <id> <slot>`. Their shapes come from OpenStreetMap (map data © OpenStreetMap
+contributors, ODbL); [coursemaker/README.md](coursemaker/README.md#real-circuits) has the list and how they
+are made.
 
 <a id="dlc"></a>
 
