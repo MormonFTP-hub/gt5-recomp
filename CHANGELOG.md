@@ -9,6 +9,14 @@ release on the tested rig in [STATUS.md](STATUS.md) unless a day says otherwise.
 
 ## 4 Dec 2026
 
+🏷️ Released as **v0.1.163**
+
+🏁 **Real circuits: what a full lap showed**
+- A test driver that steers drove two full laps of Silverstone built in GT5 Course Maker: both laps counted, the race ended normally, and the guardrails and boards along the circuit sit on the new road's edges.
+- **Yas Marina is taken out for now**: the game doesn't finish loading it. If you added it, delete that track in the game's My Tracks.
+- The computer cars don't get round the real circuits yet (on Silverstone they stopped partway round), so race them on your own or in Time Trial.
+- On a point-to-point track the finish line counts as a lap, so the race doesn't end there yet.
+
 🏷️ Released as **v0.1.162**
 
 🌐 **Online parties: Kick, and plain reasons**

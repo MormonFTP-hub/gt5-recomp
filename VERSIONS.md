@@ -6,6 +6,7 @@ the launcher's Updates page shows the newest one's notes.
 
 | Version | Date | What changed |
 |---|---|---|
+| [v0.1.163](https://github.com/MormonFTP-hub/gt5-recomp/releases/tag/v0.1.163) | 4 Dec 2026 | Yas Marina taken out of the real circuits (it doesn't finish loading); notes on computer cars and point-to-point finishes |
 | [v0.1.162](https://github.com/MormonFTP-hub/gt5-recomp/releases/tag/v0.1.162) | 4 Dec 2026 | Party hosts can kick a player; plain reasons when you leave a party or the relay says no; GT5 Course Maker easier to use |
 | [v0.1.161](https://github.com/MormonFTP-hub/gt5-recomp/releases/tag/v0.1.161) | 4 Dec 2026 | Real circuits in GT5 Course Maker; start area locked and start line fixed on new tracks; safer track and ghost changes; 2.11 track and ghost fixes |
 | [v0.1.160](https://github.com/MormonFTP-hub/gt5-recomp/releases/tag/v0.1.160) | 4 Dec 2026 | GT5 Course Maker track editor; share Course Maker tracks and ghost laps; online parties get a live list, private parties and a relay |

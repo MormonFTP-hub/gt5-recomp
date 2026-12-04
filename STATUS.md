@@ -135,7 +135,8 @@ performance matters more than the graphics card.
 
 The last few days; the full history since 1 November is in [CHANGELOG.md](CHANGELOG.md).
 
-- **4 Dec 2026 (latest):** party hosts can kick a player; plain reasons when you leave a party or the relay says no; GT5 Course Maker is easier to use (start card, help, plain words, sharp at high scaling).
+- **4 Dec 2026 (latest):** Yas Marina taken out of the real circuits (it doesn't finish loading); a full lap of Silverstone checked; computer cars don't get round real circuits yet.
+- **4 Dec 2026 (v0.1.162):** party hosts can kick a player; plain reasons when you leave a party or the relay says no; GT5 Course Maker is easier to use (start card, help, plain words, sharp at high scaling).
 - **4 Dec 2026 (v0.1.161):** real circuits from other Gran Turismo games in GT5 Course Maker (File > New from a real circuit...); the start area is locked and the start line fixed on new tracks; safer track and ghost changes; one party relay per party.
 - **4 Dec 2026 (v0.1.160):** **GT5 Course Maker**, a track editor (launcher > Mods > Course Maker...); share Course Maker tracks and ghost laps; online parties get a live list, private parties and a relay.
 - **3 Dec 2026:** a **Car stats** window in the launcher's Mods page: pick a car, set its weight, power or torque (v0.1.159).

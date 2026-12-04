@@ -64,17 +64,20 @@ Nothing is scaled. A circuit that has no straight long enough for this is not of
 | Road Atlanta | Gran Turismo 7 | 1740 m | up to 27 m |
 | Silverstone (Grand Prix) | Gran Turismo 6 | 1530 m | up to 37 m |
 | Willow Springs (Big Willow) | Gran Turismo 6, Sport, 7 | 220 m | up to 15 m |
-| Yas Marina (Grand Prix, 2021 layout) | Gran Turismo 7 | 1990 m | under 3 m |
 
 Not included, because they have no straight long enough for the start and pit area without losing a real corner
 or changing by more than 40 m: Laguna Seca, Brands Hatch (Grand Prix and Indy), Interlagos, Horse Thief Mile,
-Watkins Glen (its back straight ends in the Bus Stop chicane) and Ascari. Their circuit files are kept with the
-development files in case a way round this is found.
+Watkins Glen (its back straight ends in the Bus Stop chicane) and Ascari. Yas Marina is taken out for now: the game
+doesn't finish loading it. Their circuit files are kept with the development files in case a way round this is found.
+
+Good to know: the computer cars don't get round the real circuits yet (on Silverstone they stopped partway round),
+so race them on your own or in Time Trial. On a point-to-point track the finish line counts as a lap, so the race
+doesn't end there yet.
 
 How they are made: each circuit's centre line comes from OpenStreetMap, and its heights from public elevation
 models (USGS 3DEP in the United States, EU-DEM in Europe, SRTM elsewhere, through OpenTopoData), smoothed along
-the road. Circuit Gilles Villeneuve and Yas Marina are kept flat, because the elevation data there is trees
-and buildings, not the road. Where OpenStreetMap has no width for a circuit, its road is 12 m wide. The shapes,
+the road. Circuit Gilles Villeneuve is kept flat, because the elevation data there is trees and buildings,
+not the road. Where OpenStreetMap has no width for a circuit, its road is 12 m wide. The shapes,
 lengths and hills are close to the real ones, but this is not a laser scan: kerbs, run-off and buildings come
 from the game's scenery, not from the real place. Nothing in them comes from any Gran Turismo game.
 
