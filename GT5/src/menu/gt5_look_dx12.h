@@ -13,7 +13,7 @@ struct Params {
     float sat;         // 0 = black and white, 1 = nothing
     float gamma;       // exponent on the result, 1 = nothing
     float gain[3];     // red, green, blue: 1 = nothing (warmth is red up, blue down)
-    float pad;
+    float rows;        // the old-console picture: how many lines the picture is cut into, 0 = nothing
 };
 
 bool init(ID3D12Device* dev);    // false: no look in this run
@@ -33,5 +33,18 @@ bool from_settings(const char* look, double colour_pct, double contrast_pct, dou
 
 // The same arithmetic as the pixel shader, on one colour (0..1 each): the test's reference.
 void model(const Params& p, const float in[3], float out[3]);
+
+// The old-console picture (GT5_LOOK_PIXELS: 480, 360, 240, 144; anything else = off) into p->rows. With it
+// the picture is cut into square blocks, one colour each (the pixel in the block's middle, so edges shimmer
+// as they did), and the colour is cut to 32 steps a channel with a 4x4 ordered dither. Only a look: the
+// game draws what it drew. True: on.
+bool pixels_from_setting(const char* rows, Params* p);
+
+// The test's reference for it. The block size in pixels for a picture `height` high (1 = no blocks);
+// the pixel a block at (x, y) takes its colour from, in a picture w x h; and the colour after the 32 steps
+// (c is what model() gave) for the pixel at (x, y).
+unsigned block_size(const Params& p, unsigned height);
+void block_source(unsigned block, unsigned x, unsigned y, unsigned w, unsigned h, unsigned* sx, unsigned* sy);
+void block_colour(unsigned block, unsigned x, unsigned y, const float c[3], float out[3]);
 
 }  // namespace gt5look

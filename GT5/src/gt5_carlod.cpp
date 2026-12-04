@@ -2,9 +2,15 @@
 //
 // PS3_CAR_DETAIL      percent of the game's switching distance for the cars' level of detail: 100 = the game,
 //                     50 = every car switches to its simpler models at half the distance (less work for the
-//                     processor), 200 = at twice the distance (more detail). Accepted 25..400. Unset (or 100):
+//                     processor), 200 = at twice the distance (more detail). Accepted 10..400. Unset (or 100):
 //                     nothing here touches the game, no hook is put in. Follows the settings registry, so the
 //                     in-game menu (Performance page, menu\gt5_menu_ui.cpp) can change it during a race.
+// PS3_CAR_NO_SHADOW=1   the cars are not drawn into the shadow pass: they cast no shadow (the track's own
+//                     objects still do). The game's CallShadowRender is simply not run.
+// PS3_CAR_NO_REFLECT=1  the cars are not drawn into the reflection pass: other cars don't show in a car's
+//                     paint and glass (the track still does). The game's CallReflectRender is not run.
+//                     Both are for slow processors: every car left out of a pass is draw set-up and cull jobs
+//                     that aren't done. Unset: untouched. Both follow the menu too.
 // GT5_CARLOD_PROBE=1  test only: wraps from the start and logs, every 600 car draws, the game's two level-of-detail
 //                     numbers and the small-car factor as the game set them, the draws of each kind and the thread
 //                     that drew them.
@@ -212,6 +218,7 @@ uint32_t s_k, s_t;                         // the two level-of-detail words (sta
 uint32_t s_small;                          // the small-car factor (CarGraphics globals +4), 0 = not found
 const char* s_how = "";                    // "toc" / "absolute"
 float s_mult = 1.0f;                       // PS3_CAR_DETAIL / 100
+bool s_skip[4];                            // per render call: left out (PS3_CAR_NO_SHADOW, PS3_CAR_NO_REFLECT)
 bool s_wrapped;
 bool s_probe;
 thread_local int t_depth;                  // render calls inside render calls are left to the outer one
@@ -291,6 +298,9 @@ void probe_note(int i, float k, float t, float small)
 
 void car_render(int i, ppu_context* ctx)
 {
+    // Left out of this pass: the render call returns nothing (its last instructions restore registers and
+    // return), so not running it is all there is to do.
+    if (s_skip[i]) return;
     const float m = s_mult;                    // the menu can change it on another thread
     const bool outer = t_depth == 0;
     float k = 0.0f, t = 0.0f, small = 0.0f, k_w = 0.0f, t_w = 0.0f, small_w = 0.0f;
@@ -330,11 +340,13 @@ void carlod_refresh()
 {
     double pc = gt5_setting_float("PS3_CAR_DETAIL", 100.0);
     if (!(pc == pc) || pc == 0.0) pc = 100.0;   // unset, empty or not a number: the game
-    pc = pc < 25.0 ? 25.0 : (pc > 400.0 ? 400.0 : pc);
-    const float m = (float)(pc / 100.0);
+    pc = pc < 10.0 ? 10.0 : (pc > 400.0 ? 400.0 : pc);
+    float m = (float)(pc / 100.0);
+    const bool no_shadow = gt5_setting_float("PS3_CAR_NO_SHADOW", 0.0) > 0.5 && s_opd[2];
+    const bool no_reflect = gt5_setting_float("PS3_CAR_NO_REFLECT", 0.0) > 0.5 && s_opd[3];
     static bool said_none;
-    if (m == 1.0f && !s_wrapped && !s_probe) return;   // the game as it is
-    if (!s_calls_found || !s_k) {
+    if (m == 1.0f && !no_shadow && !no_reflect && !s_wrapped && !s_probe) return;   // the game as it is
+    if (!s_calls_found || (!s_k && !no_shadow && !no_reflect)) {
         if (!said_none) {
             said_none = true;
             fprintf(stderr, "[carlod] the cars' level of detail isn't found in this executable (render calls %d of %d,"
@@ -342,6 +354,12 @@ void carlod_refresh()
         }
         return;
     }
+    if (!s_k) m = 1.0f;                         // only the passes can be switched here
+    if (no_shadow != s_skip[2] || no_reflect != s_skip[3])
+        fprintf(stderr, "[carlod] cars in the shadow pass: %s; in the reflection pass: %s\n", no_shadow ? "left out" : "drawn",
+                no_reflect ? "left out" : "drawn");
+    s_skip[2] = no_shadow;
+    s_skip[3] = no_reflect;
     const bool changed = m != s_mult;
     s_mult = m;
     if (!s_wrapped) {
@@ -393,6 +411,8 @@ void gt5_carlod_loaded()
                 kCallShort[2], s_code[2], kCallShort[3], s_code[3], s_k, s_t, s_how, s_small);
     carlod_refresh();
     gt5_settings_on_change("PS3_CAR_DETAIL", carlod_setting_changed, nullptr);
+    gt5_settings_on_change("PS3_CAR_NO_SHADOW", carlod_setting_changed, nullptr);
+    gt5_settings_on_change("PS3_CAR_NO_REFLECT", carlod_setting_changed, nullptr);
 }
 
 const int s_registered = (ps3_on_loaded(gt5_carlod_loaded), 0);
@@ -401,3 +421,5 @@ const int s_registered = (ps3_on_loaded(gt5_carlod_loaded), 0);
 
 // For the in-game menu: whether the car detail can be changed in this executable.
 extern "C" int gt5_car_detail_found(void) { return s_calls_found && s_k ? 1 : 0; }
+// Bit 0: the cars can be left out of the shadow pass here; bit 1: out of the reflection pass.
+extern "C" int gt5_car_passes_found(void) { return (s_opd[2] ? 1 : 0) | (s_opd[3] ? 2 : 0); }

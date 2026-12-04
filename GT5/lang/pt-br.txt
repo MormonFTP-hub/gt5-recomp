@@ -981,3 +981,14 @@ This save is laid out in a way the launcher does not know. Nothing was changed.	
 The save could not be changed: {0}	Não foi possível mudar o save: {0}
 Discord application ID	ID do aplicativo do Discord
 Shows the game on your Discord profile while you play: the time played, and on track the lap and your position. Make an application at discord.com/developers/applications (its name is what Discord shows) and paste its Application ID here. Empty: off. Used from the next start of the game. README: Discord.	Mostra o jogo no seu perfil do Discord enquanto você joga: o tempo jogado e, na pista, a volta e a sua posição. Crie um aplicativo em discord.com/developers/applications (o nome dele é o que o Discord mostra) e cole aqui o Application ID. Vazio: desligado. Vale a partir do próximo início do jogo. README: Discord.
+Cars cast no shadows	Os carros não projetam sombras
+The cars are left out of the shadow pass: less work for the processor. The track's own shadows stay.	Os carros ficam fora da passada de sombras: menos trabalho para o processador. As sombras da própria pista continuam.
+No cars in reflections	Sem carros nos reflexos
+Other cars don't show in a car's paint and glass: less work for the processor. The track still does.	Os outros carros não aparecem na pintura e nos vidros de um carro: menos trabalho para o processador. A pista continua aparecendo.
+Old-console picture	Imagem de console antigo
+Big square pixels and fewer colours, like a late-1990s console. Only a look: the game does not run faster with it. Not with frame generation.	Pixels quadrados grandes e menos cores, como um console do fim dos anos 90. É só um visual: o jogo não roda mais rápido com ele. Não com a geração de quadros.
+480 lines	480 linhas
+360 lines	360 linhas
+240 lines (1999)	240 linhas (1999)
+144 lines	144 linhas
+10 % (simplest)	10 % (o mais simples)

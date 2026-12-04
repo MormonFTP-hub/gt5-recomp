@@ -169,8 +169,8 @@ bool key_in_game_map(const char* name)
 
 void look_say()   // [look] one line in the log when the colour look goes on or off
 {
-    if (s.look_on) fprintf(stderr, "[look] colour look on: colour %.2f, contrast %.2f, brightness %+.2f, red %.2f, blue %.2f\n",
-                           s.look.sat, s.look.contrast, s.look.bright, s.look.gain[0], s.look.gain[2]);
+    if (s.look_on) fprintf(stderr, "[look] colour look on: colour %.2f, contrast %.2f, brightness %+.2f, red %.2f, blue %.2f, old-console lines %d\n",
+                           s.look.sat, s.look.contrast, s.look.bright, s.look.gain[0], s.look.gain[2], (int)s.look.rows);
     else fprintf(stderr, "[look] colour look off\n");
 }
 
@@ -225,6 +225,8 @@ void refresh_settings()
         const bool was = s.look_on;
         s.look_on = gt5look::from_settings(b, gt5_setting_float("GT5_LOOK_COLOUR", 100), gt5_setting_float("GT5_LOOK_CONTRAST", 100),
                                            gt5_setting_float("GT5_LOOK_BRIGHT", 0), gt5_setting_float("GT5_LOOK_WARM", 0), &s.look);
+        gt5_setting_str("GT5_LOOK_PIXELS", b, sizeof b);     // the old-console picture rides on the same pass
+        if (gt5look::pixels_from_setting(b, &s.look)) s.look_on = true;
         if (s.look_on != was && s.look_can) look_say();
     }
     s.notices_allowed = gt5_setting_bool("GT5_NOTICES", 1) != 0;

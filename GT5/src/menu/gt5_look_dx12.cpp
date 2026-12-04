@@ -6,6 +6,7 @@
 #include <d3dcompiler.h>
 #include <math.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 namespace gt5look {
@@ -41,17 +42,35 @@ const char k_vs[] =
     "    float2 p = float2((id << 1) & 2, id & 2);\n"
     "    return float4(p * float2(2.0, -2.0) + float2(-1.0, 1.0), 0.0, 1.0);\n"
     "}\n";
+// g.w is the old-console picture's block size in pixels (0 = off): the block's middle pixel gives the colour,
+// which is then cut to 32 steps a channel with a 4x4 ordered dither that follows the blocks.
+// (With an sRGB view the steps would be even in linear light, not to the eye; the game's window is plain.)
 const char k_ps[] =
     "Texture2D<float4> Src : register(t0);\n"
     "cbuffer P : register(b0) { float4 a; float4 g; };\n"
+    "static const float k_bayer[16] = { 0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5 };\n"
     "float4 main(float4 pos : SV_Position) : SV_Target {\n"
-    "    float3 c = Src.Load(int3(pos.xy, 0)).rgb * g.rgb;\n"
+    "    uint2 px = uint2(pos.xy);\n"
+    "    uint block = (uint)g.w;\n"
+    "    uint2 cell = uint2(0, 0);\n"
+    "    if (block > 0) {\n"
+    "        uint w, h;\n"
+    "        Src.GetDimensions(w, h);\n"
+    "        cell = px / block;\n"
+    "        px = min(cell * block + block / 2, uint2(w - 1, h - 1));\n"
+    "    }\n"
+    "    float3 c = Src.Load(int3(px, 0)).rgb * g.rgb;\n"
     "    float l = dot(c, float3(0.2126, 0.7152, 0.0722));\n"
     "    c = lerp(float3(l, l, l), c, a.z);\n"
     "    c = (c - 0.5) * a.y + 0.5 + a.x;\n"
     "    c = pow(saturate(c), a.w);\n"
+    "    if (block > 0) {\n"
+    "        float d = (k_bayer[(cell.y & 3) * 4 + (cell.x & 3)] + 0.5) / 16.0 - 0.5;\n"
+    "        c = saturate(floor(c * 31.0 + 0.5 + d) / 31.0);\n"
+    "    }\n"
     "    return float4(c, 1.0);\n"
     "}\n";
+const float k_bayer[16] = { 0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5 };
 
 DXGI_FORMAT typeless_of(DXGI_FORMAT f)
 {
@@ -237,7 +256,9 @@ bool record(ID3D12GraphicsCommandList* l, ID3D12Resource* back_buffer, D3D12_CPU
     l->OMSetRenderTargets(1, &rtv, FALSE, nullptr);
     l->IASetPrimitiveTopology(D3D_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
     l->SetGraphicsRootDescriptorTable(0, s.heap->GetGPUDescriptorHandleForHeapStart());
-    l->SetGraphicsRoot32BitConstants(1, 8, &p, 0);
+    Params q = p;
+    q.rows = p.rows > 0.0f ? (float)block_size(p, bb.Height) : 0.0f;   // the shader gets the block size
+    l->SetGraphicsRoot32BitConstants(1, 8, &q, 0);
     l->DrawInstanced(3, 1, 0, 0);
     return true;
 }
@@ -259,7 +280,7 @@ bool from_settings(const char* look, double colour_pct, double contrast_pct, dou
     if (out) {
         out->bright = bri; out->contrast = con; out->sat = sat; out->gamma = 1.0f;
         out->gain[0] = 1.0f + warm; out->gain[1] = 1.0f; out->gain[2] = 1.0f - warm;
-        out->pad = 0.0f;
+        out->rows = 0.0f;
     }
     return fabsf(sat - 1.0f) > 0.001f || fabsf(con - 1.0f) > 0.001f || fabsf(bri) > 0.001f || fabsf(warm) > 0.001f;
 }
@@ -274,6 +295,39 @@ void model(const Params& p, const float in[3], float out[3])
         v = (v - 0.5f) * p.contrast + 0.5f + p.bright;
         v = v < 0.0f ? 0.0f : v > 1.0f ? 1.0f : v;
         out[i] = powf(v, p.gamma);
+    }
+}
+
+bool pixels_from_setting(const char* rows, Params* p)
+{
+    const int n = rows ? atoi(rows) : 0;
+    const bool on = n == 480 || n == 360 || n == 240 || n == 144;
+    if (p) p->rows = on ? (float)n : 0.0f;
+    return on;
+}
+
+unsigned block_size(const Params& p, unsigned height)
+{
+    if (!(p.rows > 0.0f)) return 0;
+    const unsigned b = (unsigned)((float)height / p.rows + 0.5f);
+    return b < 1 ? 1 : b;
+}
+
+void block_source(unsigned block, unsigned x, unsigned y, unsigned w, unsigned h, unsigned* sx, unsigned* sy)
+{
+    if (!block) { *sx = x; *sy = y; return; }
+    const unsigned qx = x / block * block + block / 2, qy = y / block * block + block / 2;
+    *sx = qx < w - 1 ? qx : w - 1;
+    *sy = qy < h - 1 ? qy : h - 1;
+}
+
+void block_colour(unsigned block, unsigned x, unsigned y, const float c[3], float out[3])
+{
+    if (!block) { for (int i = 0; i < 3; i++) out[i] = c[i]; return; }
+    const float d = (k_bayer[(y / block & 3) * 4 + (x / block & 3)] + 0.5f) / 16.0f - 0.5f;
+    for (int i = 0; i < 3; i++) {
+        const float v = floorf(c[i] * 31.0f + 0.5f + d) / 31.0f;
+        out[i] = v < 0.0f ? 0.0f : v > 1.0f ? 1.0f : v;
     }
 }
 

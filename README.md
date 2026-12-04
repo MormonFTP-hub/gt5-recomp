@@ -589,6 +589,10 @@ rows. Screenshots the game saves itself (Photo Mode) keep the game's own colours
 keys are `GT5_LOOK` (`vivid`, `warm`, `cool`, `soft`, `mono`), `GT5_LOOK_COLOUR`, `GT5_LOOK_CONTRAST`,
 `GT5_LOOK_BRIGHT` and `GT5_LOOK_WARM`.
 
+**Old-console picture** in the same place cuts the finished picture into big square pixels (480, 360, 240
+or 144 lines) with fewer colours, like a late-1990s console: `GT5_LOOK_PIXELS`. It is only a look; the game
+draws what it drew and does not run faster with it.
+
 <a id="own-music"></a>
 **Q: Can the game play my own music?**
 
@@ -656,7 +660,8 @@ Please don't ask for builds or share them. The [installer](#install) builds it f
 
 On most PCs the CPU sets the pace, so lower graphics settings rarely help. In races with many cars,
 **Car detail** at 50 % (F1 menu, Performance page) takes work off the CPU: on one 6-core processor a
-16-car race went from 19 to 39 fps. The launcher's **Speed: 30 fps**
+16-car race went from 19 to 39 fps; it goes down to 10 %. Under it, **Cars cast no shadows** and **No cars
+in reflections** leave the cars out of two of the game's passes. The launcher's **Speed: 30 fps**
 helps only when the graphics card is the limit. On a laptop, plug it in and set Windows' power mode to
 *Best performance* (and the maker's performance mode): a tester's laptop CPU was held at 2.9 GHz instead of
 4.2 by its power limit. On a CPU with few cores the race itself keeps real time: when it falls behind, its
@@ -1108,7 +1113,9 @@ the launcher.
 | `PS3_USER_NAME=Jess` | Player name instead of "User". |
 | `GT5_LAN=1`, `GT5_LAN_IP`, `GT5_LAN_PEERS`, `GT5_LAN_ID`, `GT5_LAN_PASSWORD` | [LAN play](#lan-play): on, this PC's address, other PCs' addresses, your name in the room, the shared password. |
 | `PS3_MUTE=1` | No sound. |
-| `PS3_CAR_DETAIL=50` | Cars switch to their simpler models at half the game's distance: less work for the processor in races with many cars. `200` = at twice the distance (more detail); 25-400. Also in the F1 menu, Performance page. |
+| `PS3_CAR_DETAIL=50` | Cars switch to their simpler models at half the game's distance: less work for the processor in races with many cars. `200` = at twice the distance (more detail); 10-400. Also in the F1 menu, Performance page. |
+| `PS3_CAR_NO_SHADOW=1`, `PS3_CAR_NO_REFLECT=1` | For slow processors: the cars are left out of the shadow pass (they cast no shadow) and out of the reflection pass (other cars don't show in a car's paint and glass). Also in the F1 menu, Performance page. |
+| `GT5_LOOK_PIXELS=240` | [Old-console picture](#colour-look): big square pixels and fewer colours; `480`, `360`, `240` or `144` lines. Only a look. DirectX 12. |
 | `LD_WATCH=1` (or **F9**) | Watch mode for B-Spec and replays: draws every other frame, nothing while minimized, lower priority. Turns on after 10 s without input. |
 | `LD_SHADERS=wait` | Asynchronous shader loading off. |
 | `LD_ASYNC_SHADERS=0` | Build new shaders one at a time on the graphics thread. |

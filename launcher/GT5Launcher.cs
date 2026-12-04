@@ -652,6 +652,14 @@ namespace Gt5Launcher
             { "tele.off", new[] { "Off", "关" } },
             { "tele.dirt", new[] { "DiRT Rally format (SimHub, port 20777)", "DiRT Rally 格式（SimHub，端口 20777）" } },
             { "tele.og", new[] { "OutGauge format (rev lights, port 4444)", "OutGauge 格式（转速灯，端口 4444）" } },
+            { "lpixels", new[] { "Old-console picture", "老主机画面" } },
+            { "lpixels.help", new[] { "Big square pixels and fewer colours, like a late-1990s console. Only a look: the game does not run faster with it. Not with frame generation.",
+                                      "大方块像素、较少颜色，像 1990 年代末的主机。仅是画面风格：游戏不会因此变快。开启帧生成时无效。" } },
+            { "lpixels.off", new[] { "Off", "关" } },
+            { "lpixels.480", new[] { "480 lines", "480 行" } },
+            { "lpixels.360", new[] { "360 lines", "360 行" } },
+            { "lpixels.240", new[] { "240 lines (1999)", "240 行（1999）" } },
+            { "lpixels.144", new[] { "144 lines", "144 行" } },
             { "discord", new[] { "Discord application ID", "Discord 应用 ID" } },
             { "discord.help", new[] { "Shows the game on your Discord profile while you play: the time played, and on track the lap and your position. Make an application at discord.com/developers/applications (its name is what Discord shows) and paste its Application ID here. Empty: off. Used from the next start of the game. README: Discord.",
                                       "游玩时把游戏显示在你的 Discord 个人资料上：已玩时间，在赛道上还有圈数和名次。在 discord.com/developers/applications 创建一个应用（它的名称就是 Discord 显示的名称），然后把它的 Application ID 粘贴到这里。留空：关闭。下次启动游戏时生效。详见 README：Discord。" } },
@@ -1323,7 +1331,7 @@ namespace Gt5Launcher
             new[] { "PS3_COCKPIT_FOV", "" }, new[] { "PS3_COCKPIT_SEAT", "" }, new[] { "PS3_COCKPIT_HEIGHT", "" },
             new[] { "PS3_COCKPIT_HEAD", "" }, new[] { "PS3_COCKPIT_LEVEL", "" }, new[] { "PS3_COCKPIT_LOOK", "" },
             new[] { "PS3_HEADTRACK", "" }, new[] { "PS3_HEADTRACK_PORT", "" },
-            new[] { "GT5_LOOK", "" }, new[] { "GT5_LOOK_COLOUR", "" }, new[] { "GT5_LOOK_CONTRAST", "" }, new[] { "GT5_LOOK_BRIGHT", "" }, new[] { "GT5_LOOK_WARM", "" },
+            new[] { "GT5_LOOK", "" }, new[] { "GT5_LOOK_COLOUR", "" }, new[] { "GT5_LOOK_CONTRAST", "" }, new[] { "GT5_LOOK_BRIGHT", "" }, new[] { "GT5_LOOK_WARM", "" }, new[] { "GT5_LOOK_PIXELS", "" },
             new[] { "GT5_MUSIC", "" }, new[] { "GT5_MUSIC_DIR", "" }, new[] { "GT5_MUSIC_SHUFFLE", "" }, new[] { "GT5_PHOTO_DIR", "" },
             new[] { "GT5_HUD_INPUTS", "" }, new[] { "GT5_HUD_DELTA", "" }, new[] { "GT5_TELEMETRY", "" }, new[] { "GT5_TELEMETRY_ADDR", "" },
             new[] { "PS3_OUTSIDE_FOV", "" }, new[] { "PS3_USER_NAME", "" }, new[] { "GT5_DISCORD_APP", "" },
@@ -5250,7 +5258,7 @@ namespace Gt5Launcher
         // line under Renderer. The rows the game's own menu hides on Vulkan (rsx_vulkan_backend.c, vk_menu_start, after
         // the Vulkan menu's first stage); take a key out when Vulkan gains that feature.
         static readonly string[] VulkanLacks = { "LD_FG_METHOD", "LD_FRAMEGEN_MULT", "PS3_TEX_DUMP", "LD_SHADERS",
-                                                 "GT5_LOOK", "GT5_LOOK_COLOUR", "GT5_LOOK_CONTRAST", "GT5_LOOK_BRIGHT", "GT5_LOOK_WARM" };
+                                                 "GT5_LOOK", "GT5_LOOK_COLOUR", "GT5_LOOK_CONTRAST", "GT5_LOOK_BRIGHT", "GT5_LOOK_WARM", "GT5_LOOK_PIXELS" };
         // New shaders (LD_SHADERS) when not chosen ("" = this): false = wait for them, true = build in the background.
         // The game has the same constant (gt5_settings.h, GT5_SHADERS_BG_DEFAULT): flip both together.
         static readonly bool ShadersBgDefault = true;
@@ -6219,6 +6227,9 @@ namespace Gt5Launcher
             y = AddNumber(p, "lcontrast", null, "GT5_LOOK_CONTRAST", 50m, 150m, 2m, 100m, 0, "%", y);
             y = AddNumber(p, "lbright", null, "GT5_LOOK_BRIGHT", -20m, 20m, 1m, 0m, 0, "", y);
             y = AddNumber(p, "lwarm", "lnums.help", "GT5_LOOK_WARM", -20m, 20m, 1m, 0m, 0, "", y);
+            // The old-console picture (gt5_look_dx12.cpp, the same pass): big pixels, fewer colours. "" = off.
+            y = AddCombo(p, "lpixels", "lpixels.help", "GT5_LOOK_PIXELS", new[] { new Choice("", T.Get("lpixels.off")), new Choice("480", T.Get("lpixels.480")),
+                new Choice("360", T.Get("lpixels.360")), new Choice("240", T.Get("lpixels.240")), new Choice("144", T.Get("lpixels.144")) }, y + 4);
             return p;
         }
 

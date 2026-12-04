@@ -9,6 +9,15 @@ release on the tested rig in [STATUS.md](STATUS.md) unless a day says otherwise.
 
 ## 4 Dec 2026
 
+🏷️ Released as **v0.1.182**
+
+🐢 **For slow PCs: cars out of the shadow and reflection passes, car detail down to 10 %, and an old-console picture**
+- Two new switches on the F1 menu's Performance page, under Car detail: **Cars cast no shadows** (`PS3_CAR_NO_SHADOW=1`) and **No cars in reflections** (`PS3_CAR_NO_REFLECT=1`). Each leaves the cars out of one of the game's passes, so the processor has less to set up and cull per car. The track's own shadows and the track in a car's paint stay. Both work at once, during a race too.
+- **Car detail** now goes down to 20 % and 10 % (`PS3_CAR_DETAIL`, was 25 at the lowest): cars take their simplest models almost at once.
+- **Old-console picture** (Display page of the F1 menu, launcher > Display > Colours, `GT5_LOOK_PIXELS` = `480`, `360`, `240` or `144`): the finished picture in big square pixels with fewer colours and a dither pattern, like a late-1990s console. It is only a look, drawn by the colour pass: the game does not run faster with it. DirectX 12, not with frame generation.
+- These are the first pieces of a larger "how light do you want it" setting; the rest follows.
+- Checked here: the old-console arithmetic against a reference on the graphics card and on Windows' software renderer, and one hidden start of the 1.00 game with everything on: the log names both passes as left out and car detail at 10 %, and the logo screen shows in 240-line blocks. Not tried: a race, so how much the two switches save and how the cars look without their shadows is for players to tell.
+
 🏷️ Released as **v0.1.181**
 
 🎮 **The game on your Discord profile (Rich Presence)**

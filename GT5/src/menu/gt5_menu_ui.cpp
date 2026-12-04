@@ -34,6 +34,7 @@ extern "C" int gt5_outside_fov_found(void);
 extern "C" int gt5_cockpit_steady_found(void);
 // [carlod] GT5/src/gt5_carlod.cpp
 extern "C" int gt5_car_detail_found(void);
+extern "C" int gt5_car_passes_found(void);
 
 namespace gt5m {
 
@@ -99,6 +100,13 @@ const gt5_choice k_ch_look[] = {            /* (launcher) look */
     { "soft",  "Soft", "柔和", 0 },
     { "mono",  "Black and white", "黑白", 0 },
 };
+const gt5_choice k_ch_look_pixels[] = {
+    { "",    "Off", "关", 0 },
+    { "480", "480 lines", "480 行", 0 },
+    { "360", "360 lines", "360 行", 0 },
+    { "240", "240 lines (1999)", "240 行（1999）", 0 },
+    { "144", "144 lines", "144 行", 0 },
+};
 const gt5_setting_def k_look_rows[] = {
     { "GT5_LOOK", GT5_SET_CHOICE, GT5_APPLY_LIVE, GT5_PAGE_DISPLAY, 0, "",
       "Colour look", "色彩风格",
@@ -125,6 +133,11 @@ const gt5_setting_def k_look_rows[] = {
       "0 is the game's own. Higher is warmer (more red), lower is cooler (more blue).",
       "0 为游戏原样。数值越高越暖（偏红），越低越冷（偏蓝）。",
       NULL, NULL, -20, 20, 1, 0, NULL, NULL, 0 },
+    { "GT5_LOOK_PIXELS", GT5_SET_CHOICE, GT5_APPLY_LIVE, GT5_PAGE_DISPLAY, 0, "",
+      "Old-console picture", "老主机画面",
+      "Big square pixels and fewer colours, like a late-1990s console. Only a look: the game does not run faster with it. Not with frame generation.",
+      "大方块像素、较少颜色，像 1990 年代末的主机。仅是画面风格：游戏不会因此变快。开启帧生成时无效。",
+      NULL, NULL, 0, 0, 0, 0, NULL, k_ch_look_pixels, (int)(sizeof k_ch_look_pixels / sizeof k_ch_look_pixels[0]) },
 };
 
 // [outfov] The outside views' field of view, under the cockpit view's on the Game page. Not in the
@@ -151,6 +164,7 @@ const gt5_choice k_ch_car_detail[] = {
     { "",    "As in the game", "游戏原样", 0 },
     { "200", "200 % (more detail)", "200 %（更多细节）", 0 }, { "140", "140 %", NULL, 0 },
     { "70",  "70 %", NULL, 0 }, { "50", "50 % (faster)", "50 %（更快）", 0 }, { "35", "35 %", NULL, 0 },
+    { "20",  "20 %", NULL, 0 }, { "10", "10 % (simplest)", "10 %（最简）", 0 },
 };
 const gt5_setting_def k_car_detail_row = {
     "PS3_CAR_DETAIL", GT5_SET_CHOICE, GT5_APPLY_LIVE, GT5_PAGE_PERFORMANCE, 0, "",
@@ -158,6 +172,22 @@ const gt5_setting_def k_car_detail_row = {
     "How far away cars switch to simpler models. Lower: simpler cars sooner, less work for the processor.",
     "车辆切换为简化模型的距离。越低：车辆越早简化，处理器负担越小。",
     NULL, NULL, 0, 0, 0, 0, NULL, k_ch_car_detail, (int)(sizeof k_ch_car_detail / sizeof k_ch_car_detail[0]) };
+
+// [carpass] The cars left out of the shadow and the reflection pass, under Car detail. PS3_CAR_NO_SHADOW and
+// PS3_CAR_NO_REFLECT in settings.bat, read by gt5_carlod.cpp at once. Each is shown only when the executable has
+// the render call it switches.
+const gt5_setting_def k_car_pass_rows[] = {
+    { "PS3_CAR_NO_SHADOW", GT5_SET_BOOL, GT5_APPLY_LIVE, GT5_PAGE_PERFORMANCE, 0, "",
+      "Cars cast no shadows", "车辆不投射阴影",
+      "The cars are left out of the shadow pass: less work for the processor. The track's own shadows stay.",
+      "车辆不参与阴影绘制：减轻处理器负担。赛道自身的阴影保留。",
+      "1", "", 0, 0, 0, 0, NULL, NULL, 0 },
+    { "PS3_CAR_NO_REFLECT", GT5_SET_BOOL, GT5_APPLY_LIVE, GT5_PAGE_PERFORMANCE, 0, "",
+      "No cars in reflections", "反射中不显示车辆",
+      "Other cars don't show in a car's paint and glass: less work for the processor. The track still does.",
+      "车漆和玻璃的反射中不再出现其他车辆：减轻处理器负担。赛道仍会反射。",
+      "1", "", 0, 0, 0, 0, NULL, NULL, 0 },
+};
 
 // [csteady] The cockpit view's head movement and level horizon, under its seat height on the Game page.
 // Not in the settings registry: PS3_COCKPIT_HEAD and PS3_COCKPIT_LEVEL in settings.bat, read by
@@ -962,6 +992,9 @@ void settings_page(int page, const PadEdges& pad)
         for (const gt5_setting_def& d : k_look_rows) setting_row(&d, pad);
     if (page == GT5_PAGE_PERFORMANCE && gt5_car_detail_found())   // [carlod]
         setting_row(&k_car_detail_row, pad);
+    if (page == GT5_PAGE_PERFORMANCE)                             // [carpass]
+        for (int i = 0; i < 2; i++)
+            if (gt5_car_passes_found() & (1 << i)) setting_row(&k_car_pass_rows[i], pad);
     pending_note();
 }
 
