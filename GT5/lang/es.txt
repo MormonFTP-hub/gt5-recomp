@@ -881,3 +881,21 @@ On: from the network too (phone app)	Activado: también desde la red (app de mó
 Head tracking port	Puerto del seguimiento de cabeza
 Cockpit view: head tracking	Vista de cabina: seguimiento de cabeza
 Your own head turns the driver's. Needs OpenTrack or a phone app sending "UDP over network" to this PC, port 4242.	Tu propia cabeza gira la del piloto. Necesita OpenTrack o una app de móvil que envíe "UDP over network" a este PC, puerto 4242.
+Trophies	Trofeos
+Trophies...	Trofeos...
+Trophies: {0} of {1}	Trofeos: {0} de {1}
+{0} of {1} earned	{0} de {1} conseguidos
+Hidden trophy	Trofeo oculto
+Keep playing to find out.	Sigue jugando para descubrirlo.
+Earned	Conseguido
+Platinum	Platino
+Gold	Oro
+Silver	Plata
+Bronze	Bronce
+The game's own trophies, earned as you play. They are kept on this PC (GT5\\gamedata\\trophies) and are not sent to PlayStation Network.	Los trofeos del propio juego, que se consiguen al jugar. Se guardan en este PC (GT5\\gamedata\\trophies) y no se envían a PlayStation Network.
+Trophy earned	Trofeo conseguido
+Wheel not found	Volante no encontrado
+Wheel not responding	El volante no responde
+Turn the wheel a little	Gira un poco el volante
+Pedals not found	Pedales no encontrados
+Wheel buttons not found	Botones del volante no encontrados

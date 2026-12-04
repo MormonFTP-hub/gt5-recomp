@@ -353,6 +353,7 @@ Every report helps, good or bad, especially from laptops, integrated graphics an
 | Resolution above 1080p? | Yes: up to 5K (launcher, Display, Resolution). |
 | Cockpit field of view, seat position, level horizon? | Yes: launcher, Game, Camera ([more](#cockpit-view)). |
 | Free camera? | Yes: **F6** in a race or replay ([more](#free-camera)). |
+| Trophies? | Yes: kept on this PC and listed in the launcher ([more](#trophies)). |
 | US or Asian copy? | Yes. Japanese untried. |
 | Game updates (2.xx), DLC, Master Mod? | Yes: the launcher installs them ([more](#game-updates)). |
 | Vulkan? | Yes, as an option. DirectX 12 is the default and faster. |
@@ -556,6 +557,16 @@ Launcher > **Game** > **Player name** (up to 16 characters, from the next start)
 With DLC installed the game shows it as an online name: only letters, digits, `-` and `_` (3 to 16),
 starting with a letter, so "Jess K." shows as "JessK"; a name that can't be written that way shows as
 "PS3Player".
+
+<a id="trophies"></a>
+**Q: Does the game still give trophies?**
+
+Yes. It hands them out as on the console and they are kept on this PC, in `GT5\gamedata\trophies`. Nothing
+is sent to PlayStation Network. The launcher's **Play** page says how many you have, and **Trophies...**
+lists all of them with their pictures, grades and the day you earned each; hidden ones stay hidden until
+you earn them. In the game, **Trophy earned** and the trophy's name show in the top right corner for a few
+seconds (`set "GT5_NOTICES=0"` in `settings.bat` for no corner notices). The platinum comes with the last of
+the others. Updates never touch them.
 
 <a id="saves"></a>
 **Q: Where are my saves? Can I use an RPCS3 save?**

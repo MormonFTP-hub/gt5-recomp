@@ -4892,6 +4892,7 @@ index 93eba8cf..ffad7380 100644
      int slot = sysmodule_slot(id);
      if (slot < 0)
 diff --git a/libs/system/cellSysutil.c b/libs/system/cellSysutil.c
+index c4eb87d..5ea3b20 100644
 --- a/libs/system/cellSysutil.c
 +++ b/libs/system/cellSysutil.c
 @@ -6,6 +6,7 @@
@@ -4902,7 +4903,7 @@ diff --git a/libs/system/cellSysutil.c b/libs/system/cellSysutil.c
  #include "ps3emu/guest_call.h"
  #include <stdio.h>
  #include <stdlib.h>
-@@ -219,6 +220,7 @@
+@@ -219,6 +220,7 @@ s32 cellSysutilCheckCallback(void)
       * its dismissal. Done before the drain so the callback it queues is
       * delivered on this same poll. */
      { extern void cellMsgDialog_tick(void); cellMsgDialog_tick(); }
@@ -4910,26 +4911,35 @@ diff --git a/libs/system/cellSysutil.c b/libs/system/cellSysutil.c
      /* Turn psnr replies and pushes into queued NP callbacks first, so this
       * same poll delivers them. A no-op when no psnr server is configured. */
      { extern void np_psnr_pump(void); np_psnr_pump(); }
-@@ -462,16 +464,15 @@
+@@ -412,6 +414,9 @@ static s32 sysutil_language(void)
+     return lang;
+ }
+ 
++/* The same for the runtime's own code (the trophy notice picks its names by it). */
++s32 ps3_system_language(void) { return sysutil_language(); }
++
+ s32 cellSysutilGetSystemParamInt(s32 id, u32 value_ea)
+ {
+     if (!value_ea)
+@@ -462,16 +467,15 @@ s32 cellSysutilGetSystemParamString(s32 id, u32 buf_ea, u32 bufsize)
          return CELL_SYSUTIL_ERROR_VALUE;
  
      switch (id) {
 -    case CELL_SYSUTIL_SYSTEMPARAM_ID_NICKNAME: {
 -        const char* s = "ps3recomp_user";
+-        u32 i;
+-        for (i = 0; s[i] && i < bufsize - 1; i++) vm_write8(buf_ea + i, (uint8_t)s[i]);
+-        vm_write8(buf_ea + i, 0);
+-        break;
+-    }
 +    case CELL_SYSUTIL_SYSTEMPARAM_ID_NICKNAME:
-+    case CELL_SYSUTIL_SYSTEMPARAM_ID_CURRENT_USERNAME: {
+     case CELL_SYSUTIL_SYSTEMPARAM_ID_CURRENT_USERNAME: {
+-        const char* s = "User";
 +        /* The player's name (PS3_USER_NAME, cellUserInfo.c). The nickname stays "ps3recomp_user"
 +         * while no name is set, as before. */
 +        char name[64];
 +        const char* s = name;
          u32 i;
--        for (i = 0; s[i] && i < bufsize - 1; i++) vm_write8(buf_ea + i, (uint8_t)s[i]);
--        vm_write8(buf_ea + i, 0);
--        break;
--    }
--    case CELL_SYSUTIL_SYSTEMPARAM_ID_CURRENT_USERNAME: {
--        const char* s = "User";
--        u32 i;
 +        ps3_user_name(name, sizeof name);
 +        if (id == CELL_SYSUTIL_SYSTEMPARAM_ID_NICKNAME && strcmp(name, "User") == 0) s = "ps3recomp_user";
          for (i = 0; s[i] && i < bufsize - 1; i++) vm_write8(buf_ea + i, (uint8_t)s[i]);
@@ -22792,9 +22802,261 @@ diff --git a/libs/input/cellKb.h b/libs/input/cellKb.h
  s32 cellKbSetReadMode(u32 port_no, u32 rmode);
  s32 cellKbSetCodeType(u32 port_no, u32 codetype);
 diff --git a/libs/network/sceNpTrophy.c b/libs/network/sceNpTrophy.c
+index d956e6d..174acec 100644
 --- a/libs/network/sceNpTrophy.c
 +++ b/libs/network/sceNpTrophy.c
-@@ -590,3 +590,34 @@
+@@ -171,6 +171,221 @@ static void trophy_load(TrophyContext* ctx)
+     printf("[sceNpTrophy] Loaded trophy data from %s\n", filepath);
+ }
+ 
++/* ---------------------------------------------------------------------------
++ * [trophy-notice] The game's own trophy file: names and grades
++ *
++ * <disc>/PS3_GAME/TROPDIR/<commId>_<nn>/TROPHY.TRP is a plain container: a
++ * table of (name[32], offset u64, size u64) entries from 0x40, big-endian,
++ * the count at +16 and the entry size at +20. TROP.SFM / TROP_<lang>.SFM in
++ * it are plain XML: <trophy id="005" hidden="yes" ttype="S" pid="000">
++ * <name>..</name>. Read once, on the first unlock: for the words in a corner
++ * of the picture (gt5_menu_notice) and for the platinum, which needs to know
++ * which trophy that is. No file, or one that doesn't read: no names, no
++ * platinum, everything else as before.
++ * -----------------------------------------------------------------------*/
++
++#include "../../runtime/syscalls/sys_fs.h"   /* sys_fs_translate_path: where the disc is on this PC */
++#include "gt5_menu.h"                         /* gt5_menu_notice */
++
++s32 ps3_system_language(void);                /* cellSysutil.c: CELL_SYSUTIL_LANG_* the game runs in */
++
++#define TROPHY_NAME_MAX 96
++
++typedef struct {
++    int  state;                                           /* 0 not looked for, 1 read, -1 none */
++    char comm[16];                                        /* the set it was read for */
++    u32  count;                                           /* highest id + 1 */
++    char grade[SCE_NP_TROPHY_MAX_NUM_TROPHIES];           /* 'P' 'G' 'S' 'B', 0 = not in the file */
++    char name[SCE_NP_TROPHY_MAX_NUM_TROPHIES][TROPHY_NAME_MAX];      /* the game's language */
++    char name_zh[SCE_NP_TROPHY_MAX_NUM_TROPHIES][TROPHY_NAME_MAX];   /* Chinese, for a Chinese menu */
++} TrophyInfo;
++
++static TrophyInfo s_info;
++
++static u32 trp_be32(const unsigned char* p)
++{
++    return ((u32)p[0] << 24) | ((u32)p[1] << 16) | ((u32)p[2] << 8) | (u32)p[3];
++}
++
++/* One named entry of the container as a NUL-ended string, or NULL. The caller frees it. */
++static char* trp_entry(FILE* fp, const unsigned char* table, u32 n, u32 esize, const char* want)
++{
++    for (u32 i = 0; i < n; i++) {
++        const unsigned char* e = table + (size_t)i * esize;
++        if (strncmp((const char*)e, want, 32) != 0) continue;
++        /* offset and size are 64-bit; a trophy file is a few MB, the high halves are zero */
++        if (trp_be32(e + 32) || trp_be32(e + 40)) return NULL;
++        const u32 off = trp_be32(e + 36), size = trp_be32(e + 44);
++        if (!size || size > (1u << 20)) return NULL;
++        char* buf = (char*)malloc((size_t)size + 1);
++        if (!buf) return NULL;
++        if (fseek(fp, (long)off, SEEK_SET) != 0 || fread(buf, 1, size, fp) != size) { free(buf); return NULL; }
++        buf[size] = '\0';
++        return buf;
++    }
++    return NULL;
++}
++
++/* "&amp;" and its kind, in place. */
++static void trp_unescape(char* s)
++{
++    static const struct { const char* from; char to; } k[] = {
++        {"&amp;", '&'}, {"&apos;", '\''}, {"&quot;", '"'}, {"&lt;", '<'}, {"&gt;", '>'},
++    };
++    char* w = s;
++    while (*s) {
++        unsigned i;
++        for (i = 0; i < sizeof k / sizeof k[0]; i++) {
++            const size_t n = strlen(k[i].from);
++            if (strncmp(s, k[i].from, n) == 0) { *w++ = k[i].to; s += n; break; }
++        }
++        if (i == sizeof k / sizeof k[0]) *w++ = *s++;
++    }
++    *w = '\0';
++}
++
++/* Copy at most room-1 bytes, never the first half of a UTF-8 letter. */
++static void trp_copy_utf8(char* dst, size_t room, const char* src, size_t len)
++{
++    if (len >= room) {
++        len = room - 1;
++        while (len && ((unsigned char)src[len] & 0xC0) == 0x80) len--;
++    }
++    memcpy(dst, src, len);
++    dst[len] = '\0';
++}
++
++/* Every <trophy ..> of one XML table: its grade (grades != NULL) and its name (names != NULL). */
++static u32 trp_parse(const char* xml, char* grades, char (*names)[TROPHY_NAME_MAX])
++{
++    u32 top = 0;
++    const char* p = xml;
++    while ((p = strstr(p, "<trophy id=\"")) != NULL) {
++        p += 12;
++        const long id = strtol(p, NULL, 10);
++        const char* tag_end = strchr(p, '>');
++        if (!tag_end) break;
++        if (id >= 0 && id < SCE_NP_TROPHY_MAX_NUM_TROPHIES) {
++            if ((u32)id + 1 > top) top = (u32)id + 1;
++            if (grades) {
++                const char* t = strstr(p, "ttype=\"");
++                if (t && t < tag_end && strchr("PGSB", t[7])) grades[id] = t[7];
++            }
++            if (names && tag_end[-1] != '/') {
++                const char* close = strstr(tag_end, "</trophy>");
++                const char* a = strstr(tag_end, "<name>");
++                const char* b = a ? strstr(a, "</name>") : NULL;
++                if (a && b && close && b < close) {
++                    trp_copy_utf8(names[id], TROPHY_NAME_MAX, a + 6, (size_t)(b - (a + 6)));
++                    trp_unescape(names[id]);
++                }
++            }
++        }
++        p = tag_end;
++    }
++    return top;
++}
++
++static void trophy_info_load(const TrophyContext* ctx)
++{
++    char comm[16];
++    snprintf(comm, sizeof comm, "%.9s", ctx->commId.data);
++    if (s_info.state && strcmp(s_info.comm, comm) == 0) return;
++    memset(&s_info, 0, sizeof s_info);
++    snprintf(s_info.comm, sizeof s_info.comm, "%s", comm);
++    s_info.state = -1;
++
++    char guest[256], host[1024];
++    snprintf(guest, sizeof guest, "/dev_bdvd/PS3_GAME/TROPDIR/%s_%02u/TROPHY.TRP", comm, (unsigned)ctx->commId.num);
++    sys_fs_translate_path(guest, host, (int)sizeof host);
++    FILE* fp = fopen(host, "rb");
++    if (!fp) {
++        printf("[sceNpTrophy] no trophy file at %s: trophies are kept, without their names\n", host);
++        return;
++    }
++    unsigned char head[0x40];
++    unsigned char* table = NULL;
++    char* conf = NULL;
++    char* names = NULL;
++    char* names_zh = NULL;
++    do {
++        if (fread(head, 1, sizeof head, fp) != sizeof head || trp_be32(head) != 0xDCA24D00u) break;
++        const u32 n = trp_be32(head + 16), esize = trp_be32(head + 20);
++        if (!n || n > 4096 || esize < 48 || esize > 256) break;
++        table = (unsigned char*)malloc((size_t)n * esize);
++        if (!table || fread(table, esize, n, fp) != n) break;
++
++        /* names in the language the game runs in (Japanese, Korean and Chinese letters aren't in the
++         * menu's everyday font: English there), English when the set has no table for it */
++        const s32 lang = ps3_system_language();
++        char file[32];
++        if (lang != CELL_SYSUTIL_LANG_JAPANESE && lang != CELL_SYSUTIL_LANG_KOREAN &&
++            lang != CELL_SYSUTIL_LANG_CHINESE_T && lang != CELL_SYSUTIL_LANG_CHINESE_S) {
++            snprintf(file, sizeof file, "TROP_%02d.SFM", (int)lang);
++            names = trp_entry(fp, table, n, esize, file);
++            /* a set without Brazilian Portuguese has Portugal's */
++            if (!names && lang == CELL_SYSUTIL_LANG_PORTUGUESE_BR) names = trp_entry(fp, table, n, esize, "TROP_07.SFM");
++        }
++        if (!names) names = trp_entry(fp, table, n, esize, "TROP_01.SFM");
++        if (!names) names = trp_entry(fp, table, n, esize, "TROP.SFM");
++        names_zh = trp_entry(fp, table, n, esize, "TROP_11.SFM");
++        if (!names_zh) names_zh = trp_entry(fp, table, n, esize, "TROP_10.SFM");
++        conf = trp_entry(fp, table, n, esize, "TROPCONF.SFM");
++        if (!names && !conf) break;
++
++        if (conf) s_info.count = trp_parse(conf, s_info.grade, NULL);
++        if (names) {
++            const u32 c = trp_parse(names, conf ? NULL : s_info.grade, s_info.name);
++            if (c > s_info.count) s_info.count = c;
++        }
++        if (names_zh) trp_parse(names_zh, NULL, s_info.name_zh);
++        s_info.state = 1;
++        printf("[sceNpTrophy] trophy file read: %u trophies, names %s\n", s_info.count, names ? "found" : "not found");
++    } while (0);
++    if (s_info.state != 1) printf("[sceNpTrophy] the trophy file at %s doesn't read: trophies are kept, without their names\n", host);
++    free(conf); free(names); free(names_zh); free(table);
++    fclose(fp);
++}
++
++/* "Trophy earned" and its name in a corner of the picture; trophies earned in the same few seconds
++ * share the notice (the game hands several out at once at the end of a race). */
++static void trophy_notice(SceNpTrophyId id)
++{
++    static time_t s_last = 0;
++    static char   s_en[160], s_zh[160];
++    const time_t now = time(NULL);
++    if (now - s_last > 8) s_en[0] = s_zh[0] = '\0';
++    s_last = now;
++
++    char num[32];
++    snprintf(num, sizeof num, "#%d", (int)id);
++    const char* en = (s_info.state == 1 && s_info.name[id][0]) ? s_info.name[id] : num;
++    const char* zh = (s_info.state == 1 && s_info.name_zh[id][0]) ? s_info.name_zh[id] : en;
++    if (strlen(s_en) + strlen(en) + 2 < sizeof s_en) { strcat(s_en, "\n"); strcat(s_en, en); }
++    if (strlen(s_zh) + strlen(zh) + 2 < sizeof s_zh) { strcat(s_zh, "\n"); strcat(s_zh, zh); }
++
++    char line_en[192], line_zh[192];
++    snprintf(line_en, sizeof line_en, "Trophy earned%s", s_en);
++    snprintf(line_zh, sizeof line_zh, "\xE8\x8E\xB7\xE5\xBE\x97\xE5\xA5\x96\xE6\x9D\xAF%s", s_zh);   /* 获得奖杯 */
++    gt5_menu_notice(GT5_NOTICE_TROPHY, line_en, line_zh, 8000);
++}
++
++/* The platinum's id when every other trophy of the set is earned and it isn't yet, else -1. */
++static SceNpTrophyId trophy_platinum_due(const TrophyContext* ctx)
++{
++    if (s_info.state != 1) return SCE_NP_TROPHY_INVALID_TROPHY_ID;
++    SceNpTrophyId plat = SCE_NP_TROPHY_INVALID_TROPHY_ID;
++    u32 others = 0;
++    for (u32 i = 0; i < s_info.count && i < ctx->total_trophies; i++) {
++        if (!s_info.grade[i]) continue;
++        if (s_info.grade[i] == 'P') { plat = (SceNpTrophyId)i; continue; }
++        if (!ctx->unlocked[i]) return SCE_NP_TROPHY_INVALID_TROPHY_ID;
++        others++;
++    }
++    if (plat < 0 || !others || ctx->unlocked[plat]) return SCE_NP_TROPHY_INVALID_TROPHY_ID;
++    return plat;
++}
++
+ static u32 trophy_count_unlocked(TrophyContext* ctx)
+ {
+     u32 count = 0;
+@@ -513,14 +728,23 @@ s32 sceNpTrophyUnlockTrophy(SceNpTrophyContext context,
+            context, s_contexts[context].commId.data);
+     printf("************************************************************\n");
+ 
++    /* [trophy-notice] its name on the screen, and the platinum with the last of the others, as the
++     * console gives it (the grades come from the game's trophy file; without it, no platinum) */
++    trophy_info_load(&s_contexts[context]);
++    trophy_notice(trophyId);
++    const SceNpTrophyId plat = trophy_platinum_due(&s_contexts[context]);
++    if (plat != SCE_NP_TROPHY_INVALID_TROPHY_ID) {
++        s_contexts[context].unlocked[plat] = 1;
++        s_contexts[context].unlock_time[plat] = (u64)time(NULL);
++        printf("[sceNpTrophy] every other trophy is earned: the platinum (#%d) too\n", (int)plat);
++        trophy_notice(plat);
++    }
++
+     /* Save immediately */
+     trophy_save(&s_contexts[context]);
+ 
+-    /* Check if all non-platinum trophies are unlocked -> platinum */
+-    if (platinumId) {
+-        vm_write32((u32)(uintptr_t)platinumId, (u32)SCE_NP_TROPHY_INVALID_TROPHY_ID);
+-        /* Simplified: don't auto-award platinum without grade info */
+-    }
++    if (platinumId)
++        vm_write32((u32)(uintptr_t)platinumId, (u32)plat);
+ 
+     return CELL_OK;
+ }
+@@ -590,3 +814,34 @@ s32 sceNpTrophyGetGameProgress(SceNpTrophyContext context,
             context, pct);
      return CELL_OK;
  }
@@ -49402,7 +49664,7 @@ diff --git a/runtime/settings/gt5_menu.h b/runtime/settings/gt5_menu.h
 new file mode 100644
 --- /dev/null
 +++ b/runtime/settings/gt5_menu.h
-@@ -0,0 +1,215 @@
+@@ -0,0 +1,217 @@
 +/*
 + * gt5_menu - the in-game settings menu of the GT5 PC port (Dear ImGui on Direct3D 12 and Vulkan).
 + *
@@ -49469,8 +49731,10 @@ new file mode 100644
 +/* A few plain words in a corner of the picture about something the player can put right (a wheel that
 + * isn't found or stopped answering). One notice per id: the same id again replaces it, en NULL takes it
 + * away. It shows for ms milliseconds from when it is first on the screen (0: until taken away), not
-+ * while the menu is open; zh NULL = the English. GT5_NOTICES=0: none are shown. Any thread. */
-+enum { GT5_NOTICE_WHEEL = 0, GT5_NOTICE_COUNT = 4 };
++ * while the menu is open; zh NULL = the English. GT5_NOTICES=0: none are shown. Any thread.
++ * A notice may have more lines ("\n"): in the menu's other languages its first line is looked up in
++ * the language file, the rest is shown as it is (a trophy's name). */
++enum { GT5_NOTICE_WHEEL = 0, GT5_NOTICE_TROPHY = 1, GT5_NOTICE_COUNT = 4 };
 +void gt5_menu_notice(int id, const char* en, const char* zh, unsigned ms);
 +
 +/* The PC wheel as DirectInput reports it, for the wheel map's "press a button" rows. Any thread.

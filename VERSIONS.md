@@ -6,6 +6,7 @@ the launcher's Updates page shows the newest one's notes.
 
 | Version | Date | What changed |
 |---|---|---|
+| [v0.1.168](https://github.com/MormonFTP-hub/gt5-recomp/releases/tag/v0.1.168) | 4 Dec 2026 | Trophies: a list in the launcher and a Trophy earned notice in the game |
 | [v0.1.167](https://github.com/MormonFTP-hub/gt5-recomp/releases/tag/v0.1.167) | 4 Dec 2026 | Head tracking in the cockpit view (OpenTrack's UDP output; launcher > Game > Camera) |
 | [v0.1.166](https://github.com/MormonFTP-hub/gt5-recomp/releases/tag/v0.1.166) | 4 Dec 2026 | Even frame spacing with vertical sync off (choppy 60 fps); Linux builds get the native SPU code (PR #79 by zarif98) |
 | [v0.1.165](https://github.com/MormonFTP-hub/gt5-recomp/releases/tag/v0.1.165) | 4 Dec 2026 | Mods page: install a mod from a zip and share your own; each mod says when it can't work; save backups (made by themselves before a game-file mod) |

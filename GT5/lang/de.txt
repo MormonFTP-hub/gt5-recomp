@@ -881,3 +881,21 @@ On: from the network too (phone app)	Ein: auch aus dem Netzwerk (Handy-App)
 Head tracking port	Port der Kopfverfolgung
 Cockpit view: head tracking	Cockpitansicht: Kopfverfolgung
 Your own head turns the driver's. Needs OpenTrack or a phone app sending "UDP over network" to this PC, port 4242.	Dein eigener Kopf dreht den des Fahrers. Benötigt OpenTrack oder eine Handy-App, die "UDP over network" an diesen PC sendet, Port 4242.
+Trophies	Trophäen
+Trophies...	Trophäen...
+Trophies: {0} of {1}	Trophäen: {0} von {1}
+{0} of {1} earned	{0} von {1} erhalten
+Hidden trophy	Versteckte Trophäe
+Keep playing to find out.	Spiele weiter, um es herauszufinden.
+Earned	Erhalten
+Platinum	Platin
+Gold	Gold
+Silver	Silber
+Bronze	Bronze
+The game's own trophies, earned as you play. They are kept on this PC (GT5\\gamedata\\trophies) and are not sent to PlayStation Network.	Die Trophäen des Spiels, beim Spielen verdient. Sie bleiben auf diesem PC (GT5\\gamedata\\trophies) und werden nicht an das PlayStation Network gesendet.
+Trophy earned	Trophäe erhalten
+Wheel not found	Lenkrad nicht gefunden
+Wheel not responding	Lenkrad reagiert nicht
+Turn the wheel a little	Lenkrad ein wenig drehen
+Pedals not found	Pedale nicht gefunden
+Wheel buttons not found	Lenkradtasten nicht gefunden

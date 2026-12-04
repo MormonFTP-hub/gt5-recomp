@@ -601,6 +601,19 @@ namespace Gt5Launcher
             { "clook", new[] { "Look into turns", "转弯时看向弯道" } },
             { "clook.help", new[] { "The cockpit view turns toward the steering (wheel, mouse steering or stick), this far at full lock.", "车内视角随转向（方向盘、鼠标转向或摇杆）转动，满舵时转到此角度。" } },
             { "clook.off", new[] { "Off", "关" } },
+            // The game's trophies (TrophiesForm, the Play page's line).
+            { "tro.title", new[] { "Trophies", "奖杯" } },
+            { "tro.button", new[] { "Trophies...", "奖杯..." } },
+            { "tro.line", new[] { "Trophies: {0} of {1}", "奖杯：{0} / {1}" } },
+            { "tro.count", new[] { "{0} of {1} earned", "已获得 {0} / {1}" } },
+            { "tro.intro", new[] { "The game's own trophies, earned as you play. They are kept on this PC (GT5\\gamedata\\trophies) and are not sent to PlayStation Network.", "游戏自带的奖杯，随游玩获得。它们只保存在这台电脑上（GT5\\gamedata\\trophies），不会发送到 PlayStation Network。" } },
+            { "tro.hidden", new[] { "Hidden trophy", "隐藏奖杯" } },
+            { "tro.hidden.detail", new[] { "Keep playing to find out.", "继续游玩即可揭晓。" } },
+            { "tro.earned", new[] { "Earned", "已获得" } },
+            { "tro.p", new[] { "Platinum", "白金" } },
+            { "tro.g", new[] { "Gold", "金" } },
+            { "tro.s", new[] { "Silver", "银" } },
+            { "tro.b", new[] { "Bronze", "铜" } },
             { "htrack", new[] { "Head tracking", "头部追踪" } },
             { "htrack.help", new[] { "Your own head turns the driver's in the cockpit view. Needs OpenTrack on this PC (or a phone app) with its output set to \"UDP over network\", address 127.0.0.1 (a phone: this PC's address), and the port below. README: Head tracking.", "在车内视角中，你的头部带动驾驶员的头部。需要本机上的 OpenTrack（或手机应用），输出设为“UDP over network”，地址 127.0.0.1（手机：本机地址），端口见下。详见 README：Head tracking。" } },
             { "htrack.off", new[] { "Off", "关" } },
@@ -2924,6 +2937,293 @@ namespace Gt5Launcher
     }
 
     // ---- Look ---------------------------------------------------------------------------------------
+    // The game's trophies. Their names and pictures come from the game's own trophy file (TROPHY.TRP, read here and
+    // never changed), and which ones are earned from what the game wrote under GT5\gamedata\trophies. They stay on
+    // this PC: nothing is sent anywhere.
+    class Trophy
+    {
+        public int Id;
+        public string Grade = "B", Name = "", Detail = "";
+        public bool Hidden, Earned;
+        public DateTime When;
+        public byte[] Png;
+    }
+
+    class TrophySet
+    {
+        public string Title = "";
+        public readonly List<Trophy> List = new List<Trophy>();
+        public int Earned { get { int n = 0; foreach (var t in List) if (t.Earned) n++; return n; } }
+
+        static long Be(byte[] d, int o, int n)
+        {
+            long v = 0;
+            for (int i = 0; i < n; i++) v = (v << 8) | d[o + i];
+            return v;
+        }
+
+        // The files inside a TROPHY.TRP: name -> {offset, size}. Null when it isn't one.
+        static Dictionary<string, long[]> Entries(byte[] d)
+        {
+            if (d.Length < 0x40 || Be(d, 0, 4) != 0xDCA24D00L) return null;
+            long count = Be(d, 16, 4), size = Be(d, 20, 4);
+            if (count <= 0 || count > 4096 || size < 48 || size > 256) return null;
+            var e = new Dictionary<string, long[]>(StringComparer.OrdinalIgnoreCase);
+            for (int i = 0; i < count; i++)
+            {
+                int at = 0x40 + i * (int)size;
+                if (at + size > d.Length) return null;
+                int len = 0;
+                while (len < 32 && d[at + len] != 0) len++;
+                long off = Be(d, at + 32, 8), sz = Be(d, at + 40, 8);
+                if (off < 0 || sz < 0 || off + sz > d.Length) continue;
+                e[Encoding.ASCII.GetString(d, at, len)] = new[] { off, sz };
+            }
+            return e;
+        }
+
+        static string Text(byte[] d, Dictionary<string, long[]> e, string name)
+        {
+            long[] at;
+            if (!e.TryGetValue(name, out at)) return null;
+            return Encoding.UTF8.GetString(d, (int)at[0], (int)at[1]);
+        }
+
+        static string Tag(string xml, string tag)
+        {
+            var m = Regex.Match(xml, "<" + tag + ">(.*?)</" + tag + ">", RegexOptions.Singleline);
+            return m.Success ? WebUtility.HtmlDecode(m.Groups[1].Value.Trim()) : "";
+        }
+
+        // The trophy files this install has: a game update's (GT5\hdd0\game\<id>\TROPDIR) before the disc's.
+        public static List<string> Files(Paths p)
+        {
+            var found = new List<string>();
+            try
+            {
+                string hdd = Path.Combine(p.Gt5, "hdd0", "game");
+                if (Directory.Exists(hdd))
+                    foreach (string g in Directory.GetDirectories(hdd))
+                    {
+                        string t = Path.Combine(g, "TROPDIR");
+                        if (Directory.Exists(t)) found.AddRange(Directory.GetFiles(t, "TROPHY.TRP", SearchOption.AllDirectories));
+                    }
+                string disc = Path.Combine(p.Gt5, "vfs", "PS3_GAME", "TROPDIR");
+                if (Directory.Exists(disc)) found.AddRange(Directory.GetFiles(disc, "TROPHY.TRP", SearchOption.AllDirectories));
+            }
+            catch { }
+            return found;
+        }
+
+        // The PS3's number for each language of the launcher (TROP_<nn>.SFM), the closest ones first.
+        static string[] LangFiles(string lang)
+        {
+            switch (lang)
+            {
+                case "zh": return new[] { "TROP_11.SFM", "TROP_10.SFM" };
+                case "es": return new[] { "TROP_03.SFM" };
+                case "pt-br": return new[] { "TROP_17.SFM", "TROP_07.SFM" };
+                case "fr": return new[] { "TROP_02.SFM" };
+                case "it": return new[] { "TROP_05.SFM" };
+                case "de": return new[] { "TROP_04.SFM" };
+                default: return new[] { "TROP_01.SFM" };
+            }
+        }
+
+        // The set with what is earned, or null when the install has no trophy file that can be read. pictures: also
+        // each trophy's picture (the window wants them; the Play page's one line doesn't).
+        public static TrophySet Load(Paths p, string lang, bool pictures)
+        {
+            foreach (string file in Files(p))
+            {
+                try
+                {
+                    byte[] d = File.ReadAllBytes(file);
+                    var e = Entries(d);
+                    if (e == null) continue;
+                    string conf = Text(d, e, "TROPCONF.SFM");
+                    string names = null;
+                    foreach (string n in LangFiles(lang)) { names = Text(d, e, n); if (names != null) break; }
+                    if (names == null) names = Text(d, e, "TROP.SFM");
+                    if (conf == null || names == null) continue;
+                    var set = new TrophySet { Title = Tag(names, "title-name") };
+                    var texts = new Dictionary<int, string[]>();
+                    foreach (Match m in Regex.Matches(names, "<trophy id=\"(\\d+)\"[^>]*>(.*?)</trophy>", RegexOptions.Singleline))
+                        texts[int.Parse(m.Groups[1].Value)] = new[] { Tag(m.Groups[2].Value, "name"), Tag(m.Groups[2].Value, "detail") };
+                    foreach (Match m in Regex.Matches(conf, "<trophy id=\"(\\d+)\" hidden=\"(\\w+)\" ttype=\"(\\w)\""))
+                    {
+                        var t = new Trophy { Id = int.Parse(m.Groups[1].Value), Hidden = m.Groups[2].Value == "yes", Grade = m.Groups[3].Value.ToUpperInvariant() };
+                        string[] tx;
+                        if (texts.TryGetValue(t.Id, out tx)) { t.Name = tx[0]; t.Detail = tx[1]; }
+                        long[] at;
+                        if (pictures && e.TryGetValue("TROP" + t.Id.ToString("000") + ".PNG", out at))
+                        {
+                            t.Png = new byte[at[1]];
+                            Array.Copy(d, at[0], t.Png, 0, at[1]);
+                        }
+                        set.List.Add(t);
+                    }
+                    if (set.List.Count == 0) continue;
+                    set.ReadEarned(p, Tag(conf, "npcommid"));
+                    return set;
+                }
+                catch { }
+            }
+            return null;
+        }
+
+        // GT5\gamedata\trophies\<set>.json, written by the game: { "trophies": [ { "id": 15, "timestamp": 1795058439 }, ... ] }.
+        void ReadEarned(Paths p, string commId)
+        {
+            try
+            {
+                string dir = Path.Combine(p.Gt5, "gamedata", "trophies");
+                if (!Directory.Exists(dir)) return;
+                foreach (string f in Directory.GetFiles(dir, "*.json"))
+                {
+                    string stem = Path.GetFileNameWithoutExtension(f);
+                    if (commId != "" && !commId.StartsWith(stem, StringComparison.OrdinalIgnoreCase)) continue;
+                    var top = new JavaScriptSerializer().DeserializeObject(File.ReadAllText(f)) as Dictionary<string, object>;
+                    object rows;
+                    if (top == null || !top.TryGetValue("trophies", out rows) || !(rows is object[])) continue;
+                    foreach (object row in (object[])rows)
+                    {
+                        var r = row as Dictionary<string, object>;
+                        object id, ts;
+                        if (r == null || !r.TryGetValue("id", out id)) continue;
+                        int n = Convert.ToInt32(id, CultureInfo.InvariantCulture);
+                        foreach (var t in List)
+                        {
+                            if (t.Id != n) continue;
+                            t.Earned = true;
+                            if (r.TryGetValue("timestamp", out ts))
+                            {
+                                long secs = Convert.ToInt64(ts, CultureInfo.InvariantCulture);
+                                if (secs > 0) t.When = new DateTime(1970, 1, 1, 0, 0, 0, DateTimeKind.Utc).AddSeconds(secs).ToLocalTime();
+                            }
+                        }
+                    }
+                }
+            }
+            catch { }
+        }
+    }
+
+    class TrophiesForm : Form
+    {
+        [DllImport("dwmapi.dll")] static extern int DwmSetWindowAttribute(IntPtr h, int attr, ref int v, int size);
+        readonly TrophySet set;
+        readonly ListBox list;
+        readonly Dictionary<int, Image> pictures = new Dictionary<int, Image>();
+        readonly Font nameFont = Look.F(10.5f, FontStyle.Bold), textFont = Look.F(9f, FontStyle.Regular);
+        public int Count { get { return list.Items.Count; } }
+
+        public static string GradeName(string g)
+        {
+            return T.Get(g == "P" ? "tro.p" : g == "G" ? "tro.g" : g == "S" ? "tro.s" : "tro.b");
+        }
+        static Color GradeColor(string g)
+        {
+            return g == "P" ? Color.FromArgb(160, 200, 235) : g == "G" ? Color.FromArgb(226, 186, 82) : g == "S" ? Color.FromArgb(190, 196, 206) : Color.FromArgb(196, 132, 86);
+        }
+
+        public TrophiesForm(TrophySet s)
+        {
+            set = s;
+            Text = T.Get("tro.title");
+            ClientSize = new Size(760, 640);
+            StartPosition = FormStartPosition.CenterParent;
+            FormBorderStyle = FormBorderStyle.FixedSingle; MaximizeBox = false; MinimizeBox = false; ShowInTaskbar = false;
+            BackColor = Look.Bg; ForeColor = Look.Text; Font = Look.F(10f, FontStyle.Regular);
+            try { Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath); } catch { }
+            int x = 20, y = 16;
+            Controls.Add(new Label { Text = T.Get("tro.title"), Font = Look.F(14f, FontStyle.Bold), AutoSize = true, Location = new Point(x, y) });
+            y += 40;
+            // "6 of 57", then each grade's share.
+            var sb = new StringBuilder(string.Format(T.Get("tro.count"), set.Earned, set.List.Count));
+            foreach (string g in new[] { "P", "G", "S", "B" })
+            {
+                int all = 0, got = 0;
+                foreach (var t in set.List) if (t.Grade == g) { all++; if (t.Earned) got++; }
+                if (all > 0) sb.Append("      " + GradeName(g) + "  " + got + " / " + all);
+            }
+            Controls.Add(new Label { Text = sb.ToString(), AutoSize = true, Location = new Point(x, y) });
+            y += 26;
+            var intro = new Label { Text = T.Get("tro.intro"), ForeColor = Look.Dim, Font = Look.F(9f, FontStyle.Regular), Location = new Point(x, y),
+                                    MaximumSize = new Size(720, 0), AutoSize = true };
+            Controls.Add(intro);
+            y += intro.PreferredHeight + 12;
+            list = new ListBox { DrawMode = DrawMode.OwnerDrawFixed, ItemHeight = 72, IntegralHeight = false, BorderStyle = BorderStyle.None,
+                                 BackColor = Look.Panel, ForeColor = Look.Text, Location = new Point(x, y), Size = new Size(720, 580 - y),
+                                 SelectionMode = SelectionMode.None };
+            list.DrawItem += Draw;
+            // Earned ones first (the newest on top), then the rest in the game's order.
+            var rows = new List<Trophy>(set.List);
+            rows.Sort(delegate (Trophy a, Trophy b)
+            {
+                if (a.Earned != b.Earned) return a.Earned ? -1 : 1;
+                if (a.Earned && a.When != b.When) return b.When.CompareTo(a.When);
+                return a.Id.CompareTo(b.Id);
+            });
+            foreach (var t in rows) list.Items.Add(t);
+            Controls.Add(list);
+            var close = new FlatButton(T.Get("uw.close"), Look.Panel, Look.NavHot) { Location = new Point(620, 592), Size = new Size(120, 34) };
+            close.Click += delegate { Close(); };
+            Controls.Add(close);
+            Shown += delegate { try { int on = 1; DwmSetWindowAttribute(Handle, 20, ref on, 4); } catch { } };
+            Disposed += delegate { foreach (var i in pictures.Values) i.Dispose(); nameFont.Dispose(); textFont.Dispose(); };
+        }
+
+        Image Picture(Trophy t)
+        {
+            Image img;
+            if (pictures.TryGetValue(t.Id, out img)) return img;
+            try { if (t.Png != null) img = Image.FromStream(new MemoryStream(t.Png)); } catch { img = null; }
+            pictures[t.Id] = img;
+            return img;
+        }
+
+        void Draw(object sender, DrawItemEventArgs e)
+        {
+            if (e.Index < 0 || e.Index >= list.Items.Count) return;
+            var t = (Trophy)list.Items[e.Index];
+            var g = e.Graphics;
+            Rectangle r = e.Bounds;
+            using (var back = new SolidBrush(e.Index % 2 == 0 ? Look.Panel : Color.FromArgb(28, 31, 41))) g.FillRectangle(back, r);
+            bool secret = t.Hidden && !t.Earned;
+            var box = new Rectangle(r.X + 10, r.Y + 8, 56, 56);
+            Image img = secret ? null : Picture(t);
+            if (img != null)
+            {
+                g.InterpolationMode = InterpolationMode.HighQualityBicubic;
+                if (t.Earned) g.DrawImage(img, box);
+                else
+                    using (var dim = new System.Drawing.Imaging.ImageAttributes())
+                    {
+                        // not earned yet: grey and darker
+                        var m = new System.Drawing.Imaging.ColorMatrix(new[] {
+                            new[] { 0.12f, 0.12f, 0.12f, 0f, 0f }, new[] { 0.22f, 0.22f, 0.22f, 0f, 0f }, new[] { 0.06f, 0.06f, 0.06f, 0f, 0f },
+                            new[] { 0f, 0f, 0f, 1f, 0f }, new[] { 0f, 0f, 0f, 0f, 1f } });
+                        dim.SetColorMatrix(m);
+                        g.DrawImage(img, box, 0, 0, img.Width, img.Height, GraphicsUnit.Pixel, dim);
+                    }
+            }
+            else
+                using (var b = new SolidBrush(Look.NavHot)) g.FillRectangle(b, box);
+            Color nameColor = t.Earned ? Look.Text : Look.Dim;
+            string name = secret ? T.Get("tro.hidden") : t.Name, detail = secret ? T.Get("tro.hidden.detail") : t.Detail;
+            const TextFormatFlags One = TextFormatFlags.Left | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix;
+            const TextFormatFlags Wrap = TextFormatFlags.Left | TextFormatFlags.WordBreak | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix;
+            TextRenderer.DrawText(g, name, nameFont, new Rectangle(r.X + 78, r.Y + 8, r.Width - 78 - 190, 22), nameColor, One);
+            TextRenderer.DrawText(g, detail, textFont, new Rectangle(r.X + 78, r.Y + 31, r.Width - 78 - 190, 36), Look.Dim, Wrap);
+            const TextFormatFlags Right = TextFormatFlags.Right | TextFormatFlags.NoPrefix;
+            TextRenderer.DrawText(g, GradeName(t.Grade), textFont, new Rectangle(r.Right - 186, r.Y + 10, 172, 20), t.Earned ? GradeColor(t.Grade) : Look.Dim, Right);
+            if (t.Earned)
+                TextRenderer.DrawText(g, t.When.Year > 1971 ? t.When.ToString("d", CultureInfo.CurrentCulture) : T.Get("tro.earned"), textFont,
+                                      new Rectangle(r.Right - 186, r.Y + 32, 172, 20), Look.Text, Right);
+        }
+    }
+
     static class Look
     {
         public static readonly Color Bg = Color.FromArgb(14, 16, 22);
@@ -4729,6 +5029,21 @@ namespace Gt5Launcher
                 }
                 f.Close();
             }
+            // And Play > Trophies, with this install's trophies.
+            TrophySet tro = TrophySet.Load(P, T.Lang, true);
+            if (tro != null)
+                using (var f = new TrophiesForm(tro))
+                {
+                    f.StartPosition = FormStartPosition.Manual; f.Location = new Point(-4000, -4000);
+                    f.Show();
+                    Application.DoEvents();
+                    using (var bmp = new Bitmap(f.Width, f.Height))
+                    {
+                        f.DrawToBitmap(bmp, new Rectangle(0, 0, f.Width, f.Height));
+                        bmp.Save(Path.Combine(dir, "launcher_trophies.png"), System.Drawing.Imaging.ImageFormat.Png);
+                    }
+                    f.Close();
+                }
         }
 
         // (A first start used to pick 720p from the processor count: a graphics choice made from the CPU, while the
@@ -5389,11 +5704,29 @@ namespace Gt5Launcher
             var menu = new Label { ForeColor = Look.Dim, AutoSize = true, Location = new Point(0, y + 150), MaximumSize = new Size(700, 0), Font = Look.F(10f, FontStyle.Regular) };
             var warn = new Label { ForeColor = Look.Text, AutoSize = true, Location = new Point(0, y + 186), MaximumSize = new Size(700, 0), Font = Look.F(10f, FontStyle.Regular) };
             p.Controls.Add(menu); p.Controls.Add(warn);
-            Action refresh = delegate { summary.Text = Summary(); menu.Text = string.Format(T.Get("menukey"), MenuKeys()); warn.Text = Warning(); RefreshPlayButton(); };
+            // The game's trophies: how many are earned, and the list (only when this install has the game's trophy file).
+            var troLine = new Label { ForeColor = Look.Text, AutoSize = true, Location = new Point(0, y + 246), Font = Look.F(10f, FontStyle.Regular), Visible = false };
+            var troBtn = new FlatButton(T.Get("tro.button"), Look.Panel, Look.NavHot) { Location = new Point(0, y + 274), Size = new Size(170, 32), Visible = false };
+            troBtn.Click += delegate { OpenTrophies(); };
+            p.Controls.Add(troLine); p.Controls.Add(troBtn);
+            Action trophies = delegate
+            {
+                TrophySet set = TrophySet.Load(P, T.Lang, false);
+                troLine.Visible = troBtn.Visible = set != null;
+                if (set != null) troLine.Text = string.Format(T.Get("tro.line"), set.Earned, set.List.Count);
+            };
+            Action refresh = delegate { summary.Text = Summary(); menu.Text = string.Format(T.Get("menukey"), MenuKeys()); warn.Text = Warning(); RefreshPlayButton(); trophies(); };
             p.VisibleChanged += delegate { if (p.Visible) refresh(); };
             playRefresh = refresh;
             refresh();
             return p;
+        }
+
+        void OpenTrophies()
+        {
+            TrophySet set = TrophySet.Load(P, T.Lang, true);
+            if (set == null) return;
+            using (var f = new TrophiesForm(set)) f.ShowDialog(this);
         }
 
         // The languages of the game's own list (gt5_settings_table.h, k_ch_lang).

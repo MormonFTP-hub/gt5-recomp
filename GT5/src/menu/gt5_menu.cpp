@@ -93,7 +93,7 @@ struct State {
     bool have_stats = false;
     // notices (gt5_menu_notice)
     SRWLOCK notice_lock = SRWLOCK_INIT;
-    struct Notice { char en[96]; char zh[96]; unsigned ms; ULONGLONG until; bool on; } notice[GT5_NOTICE_COUNT] = {};
+    struct Notice { char en[192]; char zh[192]; unsigned ms; ULONGLONG until; bool on; } notice[GT5_NOTICE_COUNT] = {};
     volatile LONG notices_on = 0;          // any notice is waiting or showing
     bool notices_allowed = true;           // GT5_NOTICES
     // time
@@ -312,6 +312,18 @@ bool keys_up()
 // else (F1, F11, Esc, Alt+F4) is left to the window.
 
 const int kNoticeFreecam = GT5_NOTICE_COUNT - 1;
+
+// The notices the runtime's own code sends (the wheel's, a trophy's first line), listed here for the
+// language files: lang/gen_lang.py collects this file's ("English", "中文") pairs, and ui_build_notices
+// looks a notice's first line up among them.
+[[maybe_unused]] const char* const kRuntimeNotices[][2] = {
+    { "Trophy earned", "获得奖杯" },
+    { "Wheel not found", "未找到方向盘" },
+    { "Wheel not responding", "方向盘无响应" },
+    { "Turn the wheel a little", "请稍微转动方向盘" },
+    { "Pedals not found", "未找到踏板" },
+    { "Wheel buttons not found", "未找到方向盘按钮" },
+};
 
 unsigned fc_key_bit(WPARAM vk)
 {

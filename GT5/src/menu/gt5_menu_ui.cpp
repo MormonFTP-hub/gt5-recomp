@@ -1595,7 +1595,15 @@ void ui_build_notices()
     ImGui::PushStyleVar(ImGuiStyleVar_WindowBorderSize, 0.0f);
     ImGui::Begin("##notices", nullptr, ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoSavedSettings |
                                        ImGuiWindowFlags_NoInputs | ImGuiWindowFlags_NoFocusOnAppearing | ImGuiWindowFlags_NoNav | ImGuiWindowFlags_NoMove);
-    for (int i = 0; i < n; i++) ImGui::TextUnformatted(lines[i]);
+    for (int i = 0; i < n; i++) {
+        // In the menu's other languages a notice's first line is looked up in the language file; what
+        // follows it (a trophy's name, which the game has in its own language) is shown as it is.
+        char* rest = strchr(lines[i], '\n');
+        if (ui.zh || !ui.lang) { ImGui::TextUnformatted(lines[i]); continue; }
+        if (rest) *rest = '\0';
+        ImGui::TextUnformatted(TR(lines[i]));
+        if (rest) ImGui::TextUnformatted(rest + 1);
+    }
     ImGui::End();
     ImGui::PopStyleVar(2);
 }

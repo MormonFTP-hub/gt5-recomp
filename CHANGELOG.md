@@ -9,6 +9,16 @@ release on the tested rig in [STATUS.md](STATUS.md) unless a day says otherwise.
 
 ## 4 Dec 2026
 
+🏷️ Released as **v0.1.168**
+
+🏆 **Trophies**
+- The game was already recording its trophies as you play; now you can see them. The launcher's **Play** page says how many you have ("Trophies: 6 of 59") and **Trophies...** lists all of them with their pictures, grades and the day you earned each. Hidden ones stay hidden until earned. Names and pictures come from your own disc, in the launcher's language where the disc has it.
+- Earning one in the game shows **Trophy earned** and its name in the top right corner for a few seconds, in the game's language (`GT5_NOTICES=0` switches the corner notices off).
+- The platinum is now given with the last of the other trophies, as on the console. Before, it was never given.
+- They stay on this PC (`GT5\gamedata\trophies`); nothing is sent to PlayStation Network.
+- The wheel's corner notices ("Wheel not found" and its kind) now follow the menu's language too.
+- Checked here: the launcher's list against a real trophy file, looked at off screen; the notice text and the platinum with the runtime's trophy code run by itself against the disc's file (English, French, German, Japanese falling back to English); the game builds. Not tried: earning a trophy in a running game, so the corner notice has not been seen on the picture yet.
+
 🏷️ Released as **v0.1.167**
 
 🎧 **Head tracking in the cockpit view**
