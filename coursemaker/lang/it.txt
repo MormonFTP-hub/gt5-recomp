@@ -1,0 +1,317 @@
+# GT5 Course Maker: Italiano (it). key<TAB>text, \n is a new line.
+app.name	GT5 Course Maker
+app.untitled	Circuito senza titolo
+btn.ok	OK
+btn.cancel	Annulla
+btn.close	Chiudi
+btn.save	Salva
+btn.dontsave	Non salvare
+ask.save	Salvare prima le modifiche a "{0}"?
+m.file	&File
+m.edit	&Modifica
+m.view	&Visualizza
+m.help	&Aiuto
+m.new	&Nuovo circuito
+m.open	&Apri...
+m.recent	Circuiti &recenti
+m.recent.none	(ancora nessun circuito)
+m.recent.clear	Svuota l'elenco
+m.save	&Salva
+m.saveas	Salva &con nome...
+m.opengame	Apri dal &gioco...
+m.savegame	Salva nel gi&oco...
+m.export	&Esporta
+m.exportzip	Un circuito da condividere (ZIP)...
+m.exportpic	Immagine della mappa (PNG)...
+m.exportthumbs	Le immagini dei circuiti del gioco (PNG)...
+m.exit	Esc&i
+m.undo	&Annulla
+m.redo	&Ripeti
+m.undo.what	&Annulla: {0}
+m.redo.what	&Ripeti: {0}
+m.addsec	Aggiu&ngi una sezione
+m.dupsec	&Duplica la sezione
+m.removesec	Ri&muovi la sezione
+m.upsec	Sposta la sezione &su
+m.downsec	Sposta la sezione &giù
+m.seed	Nuovo s&eme
+m.makeroad	Rendi la strada modi&ficabile
+m.droproad	Torna all'ante&prima
+m.pull	Strumento strada: &Tira
+m.smooth	Strumento strada: Sm&ussa
+key.del	Del
+m.zoomin	Zoom &avanti
+m.zoomout	Zoom &indietro
+m.fit	&Mostra tutto il circuito
+m.grid	&Griglia
+m.corners	&Numeri delle curve
+m.seclabels	Nomi delle &sezioni
+m.arrows	&Frecce di direzione
+m.checks	&Controlli sulla mappa
+m.profile	&Profilo altimetrico
+m.helpitem	&Come funziona
+m.about	&Informazioni su GT5 Course Maker
+tb.new	Nuovo
+tb.new.tip	Nuovo circuito (Ctrl+N)
+tb.open	Apri
+tb.open.tip	Apri un circuito (Ctrl+O)
+tb.save	Salva
+tb.save.tip	Salva (Ctrl+S)
+tb.undo	Annulla
+tb.undo.tip	Annulla (Ctrl+Z)
+tb.redo	Ripeti
+tb.redo.tip	Ripeti (Ctrl+Y)
+tb.add	Aggiungi
+tb.add.tip	Aggiungi una sezione dopo quella selezionata (Insert)
+tb.seed	Nuovo seme
+tb.seed.tip	Genera un nuovo seme: un nuovo circuito con le stesse impostazioni (Ctrl+R)
+tb.zoomin.tip	Zoom avanti (Ctrl++)
+tb.zoomout.tip	Zoom indietro (Ctrl+-)
+tb.fit	Adatta
+tb.fit.tip	Mostra tutto il circuito (Ctrl+0, o doppio clic sulla mappa)
+tb.opengame	Apri dal gioco
+tb.opengame.tip	Apri uno dei circuiti salvati nel gioco (Ctrl+Shift+O)
+tb.savegame	Salva nel gioco
+tb.savegame.tip	Salva questo circuito nell'elenco dei circuiti del gioco (Ctrl+Shift+G)
+st.ready	Pronto.
+st.new	Nuovo circuito.
+st.opened	{0} aperto.
+st.saved	{0} salvato.
+st.exported	Immagine {0} salvata.
+st.thumbs	Immagini del circuito salvate.
+st.openedgame	{0} aperto dal gioco.
+st.savedgame	Salvato nel gioco come {0}.
+st.undone	Annullato: {0}.
+st.redone	Ripetuto: {0}.
+st.zoom	{0} %
+st.cursor	x {0} m, y {1} m
+st.mode	Anteprima · {0} · {1}
+st.mode.road	Strada · {0} · {1} righe
+st.maderoad	Ora la strada si può rimodellare: trascinala sulla mappa, oppure in su e in giù nel profilo altimetrico.
+st.droproad	Ritorno all'anteprima tracciata dalle impostazioni.
+st.reshaped	Strada rimodellata. Ctrl+Z annulla la modifica.
+st.issue	Controllo {0} di {1}: {2}
+set.course	Circuito
+set.title	Titolo
+set.author	Autore
+set.scenery	Scenario e percorso
+set.theme	Scenario
+set.layout	Percorso
+set.theme.tip	L'aspetto delle colline dell'anteprima. Il gioco sceglie lo scenario in base al circuito che viene sostituito.
+set.theme.road	Le altezze proprie della strada, come salvate nel circuito.
+set.circuit	Circuito
+set.p2p	Punto a punto
+set.layout.tip	Un circuito è un anello che finisce dove comincia; un punto a punto va da una partenza a un arrivo, come una prova speciale di rally.
+set.lentype	Categoria
+set.lentype.item	Categoria {0}
+set.lentype.tip	L'impostazione di lunghezza del gioco (da 0 a 3). Insieme a Lunghezza stabilisce quanto è lungo il circuito che il gioco costruisce.
+set.length	Lunghezza
+set.length.tip	In che punto della gamma della categoria si trova il circuito, da 0 a 100 %.
+set.length.road	La strada è lunga {0}.
+set.length.preview	L'anteprima è lunga circa {0} km.
+set.generation	Generazione
+set.seed	Seme
+set.seed.tip	Il numero da cui viene costruito il circuito: lo stesso seme con le stesse impostazioni dà sempre lo stesso circuito.
+set.dice.tip	Genera un nuovo seme (Ctrl+R)
+set.random	Nuovo seme ogni volta
+set.random.tip	Il gioco sceglie un nuovo seme ogni volta che costruisce il circuito, quindi cambia a ogni visita.
+set.conditions	Condizioni
+set.weather	Meteo
+set.time	Orario
+wx.item	Impostazione {0}
+set.weather.tip	L'impostazione meteo del gioco per il circuito, come numero. I circuiti creati nel gioco usano 1.
+set.width	Larghezza
+set.width.note	Imposta tutte le sezioni insieme.
+set.mixed	mista
+theme.eifel	Eifel
+theme.eifel.info	Colline boscose in Germania: salite, avvallamenti e dossi ciechi.
+theme.eifel_flat	Eifel Flat
+theme.eifel_flat.info	Le stesse foreste, su terreno pianeggiante.
+theme.andalusia	Andalusia
+theme.andalusia.info	Colline aride e ondulate nel sud della Spagna.
+theme.toscana	Toscana
+theme.toscana.info	Campagna toscana: cipressi e dolci pendii.
+theme.death_valley	Death Valley
+theme.death_valley.info	Deserto aperto con lunghi tratti veloci e scorrevoli.
+sec.heading	Sezioni
+sec.count	{0} di {1}
+sec.name	Sezione {0}
+sec.corner1	{0} curva
+sec.c	T
+sec.s	C
+sec.w	L
+sec.b	I
+sec.add.tip	Aggiungi una sezione dopo questa (Insert)
+sec.dup.tip	Duplica questa sezione (Ctrl+D)
+sec.remove.tip	Rimuovi questa sezione (Del)
+sec.up.tip	Sposta su (Alt+Up)
+sec.down.tip	Sposta giù (Alt+Down)
+sec.curvy	Tortuosità
+sec.curvy.lo	rettilinea
+sec.curvy.hi	tortuosa
+sec.curvy.tip	Quante curve ha la sezione e quanto si allargano.
+sec.sharp	Chiusura
+sec.sharp.lo	ampie
+sec.sharp.hi	strette
+sec.sharp.tip	Quanto sono strette le curve: curvoni ampi o tornanti.
+sec.width	Larghezza
+sec.width.lo	stretta
+sec.width.hi	larga
+sec.width.tip	La larghezza della strada in questa sezione.
+sec.bank	Inclinazione
+sec.bank.lo	piana
+sec.bank.hi	forte
+sec.bank.tip	Quanto le curve sono inclinate verso l'interno.
+sec.info	Lunga {0}, a partire da {1}. {2} curve, la più stretta {3}.
+cv.badge	ANTEPRIMA
+cv.badgetext.road	Trascina la strada per rimodellarla. La forma resta, a meno che il circuito non venga modificato di nuovo nel Course Maker del gioco, che la ricostruisce dalle impostazioni.
+cv.start	PARTENZA
+cv.finish	ARRIVO
+cv.startfinish	PARTENZA / ARRIVO
+cv.hover	Sezione {0}  ·  {1}  ·  quota {2} m
+cv.radius	raggio {0} m
+cv.fast	veloce
+cv.medium	media
+cv.tight	stretta
+pf.title	ALTIMETRIA
+pf.hover	{0}  ·  {1} m  ·  {2} %
+pf.summary	{0} m dal punto più basso al più alto, pendenza massima {1} %
+st.length	Lunghezza
+st.corners	Curve
+st.straight	Rettilineo più lungo
+st.height	Dislivello
+st.checks	Controlli
+st.ok	Tutto ok
+st.warn1	da rivedere
+st.note1	nota
+chk.cross	Qui la strada si incrocia
+chk.touch	Qui due parti della strada si toccano
+chk.open	L'anello non si chiude
+chk.tight	La curva {0} è molto stretta ({1} m)
+chk.steep	Salita più ripida: {0} %
+chk.ends	Partenza e arrivo sono vicini
+undo.title	titolo
+undo.author	autore
+undo.theme	scenario
+undo.layout	percorso
+undo.length	lunghezza
+undo.seed	seme
+undo.random	nuovo seme ogni volta
+undo.weather	meteo
+undo.time	orario
+undo.width	larghezza strada
+undo.curvy	tortuosità
+undo.sharp	chiusura
+undo.secwidth	larghezza sezione
+undo.bank	inclinazione
+undo.add	aggiunta sezione
+undo.dup	duplicazione sezione
+undo.remove	rimozione sezione
+undo.move	spostamento sezione
+undo.pull	trascinamento strada
+undo.smooth	smussatura strada
+undo.lift	altezza strada
+undo.makeroad	strada modificabile
+undo.droproad	ritorno all'anteprima
+ob.road	STRADA
+ob.pull	Tira
+ob.smooth	Smussa
+ob.tool.tip	Tira: trascina la strada e il tratto intorno la segue. Smussa: passa lungo la strada per ammorbidirne le curve. (Ctrl+1, Ctrl+2)
+ob.reach	Portata
+ob.reach.tip	Fin dove arriva lungo la strada, in entrambe le direzioni, l'effetto di Tira o di Smussa.
+ob.make	Rendi la strada modificabile
+ob.make.tip	Trasforma l'anteprima in una strada vera e propria, che si può trascinare per darle forma (Ctrl+E).
+ob.drop	Torna all'anteprima
+ob.drop.tip	Dimentica la strada e mostra di nuovo l'anteprima tracciata dalle impostazioni.
+ob.preview	Anteprima tracciata dalle impostazioni e dal seme. Rendi la strada modificabile per modellarla a mano.
+ask.drop.title	Torna all'anteprima
+ask.drop.game	Questa strada è quella salvata nel circuito del gioco. Mostrare invece l'anteprima tracciata dalle impostazioni? Annulla riporta indietro la strada.
+ask.drop.edited	La strada è stata rimodellata a mano. Mostrare invece l'anteprima tracciata dalle impostazioni? Annulla riporta indietro la strada.
+ask.drop.yes	Mostra l'anteprima
+dlg.filter	Circuiti di GT5 Course Maker (*.gt5track)|*.gt5track|Tutti i file (*.*)|*.*
+dlg.openfilter	Circuiti (*.gt5track, *.pwy, *.zip)|*.gt5track;*.pwy;*.zip|Circuiti di GT5 Course Maker (*.gt5track)|*.gt5track|File dei circuiti del gioco (*.pwy)|*.pwy|Circuiti condivisi (*.zip)|*.zip|Tutti i file (*.*)|*.*
+dlg.zip	Circuito condiviso (*.zip)|*.zip
+dlg.png	Immagine PNG (*.png)|*.png
+dlg.open	Apri un circuito
+dlg.save	Salva il circuito
+dlg.thumbs	La cartella per le due immagini (L e M, come le tiene il gioco):
+err.missing	{0} non c'è più. Potrebbe essere stato spostato o eliminato.
+err.open	Impossibile aprire {0}.\n\n{1}
+err.save	Impossibile salvare {0}.\n\n{1}
+err.opengame	Impossibile aprire {0}.\n\n{1}
+err.savegame	Impossibile salvare {0} nel gioco.\n\n{1}
+err.notproject	Non è un circuito di GT5 Course Maker, oppure è danneggiato.
+err.denied	Windows non l'ha permesso: il file potrebbe essere di sola lettura o in una cartella protetta.
+err.notpwy	Non è un file di circuito di GT5, oppure è danneggiato.
+err.pwykey	Questo circuito viene da una versione del gioco di cui qui non si conosce la chiave dei salvataggi. Metti l'EBOOT.elf decifrato di quel gioco nella cartella GT5\\input e riprova.
+err.notzip	Non è un circuito condiviso: non contiene un course.pwy.
+err.helper	L'elenco dei circuiti del gioco non ha potuto accogliere il circuito:\n\n{0}
+err.helperslow	Lo strumento dei circuiti ci ha messo troppo ed è stato fermato. Non è stato cambiato nient'altro.
+err.general	Qualcosa non ha funzionato come doveva:\n\n{0}\n\nIl tuo circuito è ancora aperto; conviene salvarlo con un nuovo nome.
+region.eu	Europa
+region.us	Nord America
+region.asia	Asia
+region.jp	Giappone
+region.other	Gioco
+og.title	Apri dal gioco
+og.heading	Circuiti salvati nel gioco
+og.open	Apri
+og.nopic	nessuna immagine
+og.empty	Ancora nessun circuito nel gioco. I circuiti creati nel Course Maker del gioco compaiono qui.
+og.nogame	Il gioco non è stato trovato accanto a questo programma.
+og.nogame.long	Il gioco non è stato trovato accanto a questo programma. Avvia GT5 Course Maker dalla cartella di installazione del gioco (il launcher lo fa).
+og.nosave	Il gioco non ha ancora dati salvati.
+og.nosave.long	Il gioco non ha ancora dati salvati. Giocaci una volta, poi torna qui.
+og.note	Apre il circuito con la strada così come la salva il gioco.
+sg.title	Salva nel gioco
+sg.heading	Salva nel gioco
+sg.save	Salva
+sg.summary	{0}, {1}.\n{2}
+sg.what.preview	La strada viene creata dall'anteprima.
+sg.what.made	La strada è stata creata dall'anteprima.
+sg.what.edited	La strada è stata rimodellata qui.
+sg.what.game	La strada è quella del gioco, senza modifiche.
+sg.game	Gioco
+sg.as	Salva come
+sg.new	Un nuovo circuito
+sg.replace	Sostituisci un circuito
+sg.nothing	Nel gioco non ci sono circuiti da sostituire.
+sg.full	L'elenco dei circuiti del gioco è pieno.
+sg.target.new	Va nel prossimo posto libero dell'elenco dei circuiti del gioco. Nel gioco non viene sostituito nulla.
+sg.target.replace	Sostituisce {0}. Prima ne viene tenuta una copia nella cartella coursemaker_backups.
+sg.ask	Sostituire "{0}" ({1}) con questo circuito? Una copia del circuito che c'è ora viene tenuta in coursemaker_backups, nella cartella GT5.
+sg.replace.yes	Sostituiscilo
+sg.keepnote	La strada entra nel gioco con la forma data qui. Se il circuito viene modificato di nuovo nel Course Maker del gioco, il gioco ricostruisce la strada dalle impostazioni e questa forma si perde.
+sg.nohelper	Un nuovo posto nell'elenco dei circuiti del gioco richiede lo strumento dei circuiti incluso nell'installazione di GT5 (GT5\\scripts\\course_tracks.py), che non è stato trovato. Sostituisci invece uno dei circuiti del gioco.
+sg.nohelper.short	Un nuovo posto richiede lo strumento dei circuiti dell'installazione, che non è stato trovato. Sostituisci invece un circuito.
+sg.running	GT5 è in esecuzione. Chiudi prima il gioco: tiene in memoria il suo elenco dei circuiti e sovrascriverebbe la modifica.
+sg.done	"{0}" è nel gioco come {1}. Avvia il gioco e trovalo nell'elenco dei circuiti del Course Maker.
+sg.listold	L'elenco dei circuiti del gioco potrebbe mostrare ancora il vecchio titolo e i vecchi numeri di questo circuito (lo strumento dei circuiti dell'installazione non c'era per aggiornarlo).
+sg.notlisted	Questo circuito non ha una voce nell'elenco dei circuiti del gioco, quindi il gioco potrebbe non mostrarlo. Salvalo come nuovo circuito per aggiungerlo all'elenco.
+sg.backup	Il circuito che c'era viene tenuto in coursemaker_backups, nella cartella GT5.
+about.title	Informazioni su GT5 Course Maker
+about.version	Versione {0}
+about.text	Un editor di circuiti per la ricompilazione per PC di Gran Turismo 5: apri i circuiti creati nel Course Maker del gioco, rimodella la loro strada, cambia le loro impostazioni e salvali di nuovo nel gioco.\n\nÈ uno strumento fatto da fan. Non è realizzato da Sony Interactive Entertainment o Polyphony Digital, né è collegato a loro.
+help.title	Come funziona
+help.heading	Creare un circuito
+help.text	Un circuito del Course Maker contiene due cose: la strada vera e propria (il centro, i bordi e le banchine, ogni pochi metri) e le impostazioni da cui il gioco l'ha creata: scenario, circuito o punto a punto, lunghezza, seme, e le sezioni con tortuosità, chiusura, larghezza e inclinazione.\n\nApri un circuito dal gioco e la mappa mostra la sua strada come è salvata. Trascina la strada per darle una nuova forma (Portata stabilisce fin dove arriva il trascinamento), passaci sopra con Smussa, oppure trascina in su e in giù il profilo altimetrico. Un nuovo circuito parte da un'anteprima tracciata dalle impostazioni; con Rendi la strada modificabile puoi modellarla a mano.\n\nSalva nel gioco sostituisce uno dei circuiti del gioco (ne viene tenuta una copia) o ne aggiunge uno nuovo. Se un circuito viene modificato di nuovo nel Course Maker del gioco, il gioco ricostruisce la strada dalle impostazioni.
+help.keys	Tasti
+help.keylist	Ctrl+N / O / S|Nuovo, apri, salva\nCtrl+Z / Ctrl+Y|Annulla, ripeti (fin dove vuoi)\nCtrl+R|Nuovo seme\nCtrl+E|Rendi la strada modificabile\nCtrl+1 / Ctrl+2|Strumento strada: tira, smussa\nInsert / Ctrl+D / Del|Aggiungi, duplica, rimuovi una sezione\nAlt+Up / Alt+Down|Sposta la sezione\nPage Up / Page Down|Scegli la sezione precedente o successiva\nCtrl++ / Ctrl+- / Ctrl+0|Zoom avanti, zoom indietro, mostra tutto il circuito\nFrecce (sulla mappa)|Sposta la mappa\nCtrl+Shift+O / G|Apri dal gioco, salva nel gioco
+sec.cornerN	{0} curve
+st.warnN	da rivedere
+st.noteN	note
+chk.tightN	{0} curve sono molto strette (fino a {1} m)
+set.theme.code	Scenario {0}
+set.locked	La strada mantiene le impostazioni con cui è stata creata.
+cv.pitnote	Vicino a partenza e arrivo: box, tende e portale restano dove sono, quindi controlla che la strada sia ancora allineata con loro.
+sg.mapnote	La mappa nell'elenco «My Tracks» del gioco non segue le modifiche fatte qui: mantiene la forma originale del circuito. La lunghezza e gli altri numeri dell'elenco vengono aggiornati.
+err.rules	La strada non rispetta ancora le regole del gioco: {0}
+rule.rows	la strada ha troppe poche file.
+rule.line	i punti della fila {0} non sono su una linea attraverso la strada.
+rule.square	la fila {0} non è perpendicolare alla strada.
+rule.loop	il circuito non è chiuso (l'ultima fila deve essere la prima).
+rule.segments	i tratti della strada non coprono tutte le file.
+rule.length	la lunghezza salvata ({0} m) non è la lunghezza della strada ({1} m).
+rule.start	la partenza o l'arrivo è fuori dalla strada.
+rule.zones	le zone della strada non vanno dall'inizio alla fine.
+rule.bounds	i confini delle sezioni sono in disordine o fuori dalla strada.

@@ -7,6 +7,35 @@ release on the tested rig in [STATUS.md](STATUS.md) unless a day says otherwise.
 > or repeated frames (fixed on 4 Nov and 9 Nov), so treat them as rough before-and-after comparisons.
 > From 9 Nov on, numbers are the game's own frames.
 
+## 4 Dec 2026
+
+🏷️ Released as **v0.1.160**
+
+🗺️ **GT5 Course Maker: a track editor**
+- Launcher > **Mods** > **Course Maker...** opens a separate program. Open one of your Course Maker tracks from the game and you see its real road, its sections, an elevation strip and its numbers (length, corners, longest straight, height difference).
+- Reshape the road: pull it, smooth it, raise or lower it on the elevation strip, with undo. A new track starts as a preview from the settings and becomes a road you can shape.
+- **Save to game** replaces a track (the old one is kept as a backup) or adds a new one. It checks the road against the game's rules first, and won't save while the game runs.
+- Good to know: a reshaped track keeps its shape unless you edit it again in the game's own Course Maker, which builds it anew from the settings. Buildings near the start and the pits stay where they were. The map picture in My Tracks keeps the original shape; the length and other numbers update.
+- In every launcher language.
+- Checked here on the European 1.00: an added track showed in Arcade > My Tracks and raced, and a road raised by 25 m on the main straight raced over the new hill.
+
+🧩 **Mods page: Course Maker tracks, the Master Mod's Debug Cam, RPCS3's patch list**
+- **Tracks...** lists your Course Maker tracks with their pictures. **Export** puts one in a zip to share; **Import** adds someone's zip as a new track in your game's list. Close the game first.
+- With the Master Mod installed, a tick turns on its **Debug Cam add-on** (from the mod's own zip). Untick it and the mod's files are put back.
+- The RPCS3 patches window has **Get RPCS3's GT5 patches**: it downloads RPCS3's patch list when you press it, then shows which patches fit your game.
+
+👻 **Ghost laps to share** (off unless you tick it)
+- Tick **Ghost sharing** on the Mods page, then **Ghosts...** lists your Time Trial ghosts. **Share this ghost** gives a 6-letter code and a line to paste in Discord; **Add the ghost** takes a code. In the game: Time Trial > Load Ghost Replay.
+- Only between the same game version (1.xx or 2.xx). A code lasts 90 days after its last share, and only the ghost file is sent.
+- Checked here: a ghost added by code showed in Load Ghost Replay and loaded.
+
+🏁 **Online parties: a live list, private parties, and a relay when players can't connect**
+- The Online parties page keeps the list of open parties up to date by itself: who's in each, players, game version, region. Join from the list.
+- Open a party as **Public** (listed) or **Private** (joined by code only). Untick **Show my name in public lists** to show as "Hidden driver".
+- Two players whose connection can't go straight through now play through the lobby's relay after about 10 seconds, instead of waiting on "connecting". Each player shows as connected, through another player, or through the lobby relay, and if nothing works there's a plain message after about half a minute.
+- The Discord server has an **open-lobbies** channel listing the open public parties, updated every minute.
+- Checked here: all of it on one PC against the live lobby. Not tried yet: the relay between two real PCs with the game.
+
 ## 3 Dec 2026
 
 🏷️ Released as **v0.1.159**

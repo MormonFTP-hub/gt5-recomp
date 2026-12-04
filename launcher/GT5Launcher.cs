@@ -484,6 +484,25 @@ namespace Gt5Launcher
             { "party.tip.invite", new[] { "Copies a line with the code to paste in Discord.", "复制一行带代码的文字，可以粘贴到 Discord。" } },
             { "party.tip.leave", new[] { "Leaves the party. If you are the host, the party closes for everyone.", "离开派对。如果你是主机，派对会为所有人关闭。" } },
             { "party.tip.members", new[] { "Everyone in the party, with their connection and ping to you.", "派对中的每个人，以及他们的连接和到你的延迟。" } },
+            { "party.vis", new[] { "Who can find it", "谁能找到它" } },
+            { "party.public", new[] { "Public (listed)", "公开（显示在列表中）" } },
+            { "party.private", new[] { "Private (code only)", "私密（只能凭代码加入）" } },
+            { "party.showname", new[] { "Show my name in public lists", "在公开列表中显示我的名字" } },
+            { "party.hidden", new[] { "Hidden driver", "隐藏的车手" } },
+            { "party.totals", new[] { "{0} open  ·  {1} players", "{0} 个开放  ·  {1} 位玩家" } },
+            { "party.drivers", new[] { "Drivers: {0}", "车手：{0}" } },
+            { "party.needpw", new[] { "This party has a password: type it next to Password, then press Join.", "这个派对有密码：在“密码”旁输入后，再按“加入”。" } },
+            { "party.info.hidden", new[] { "your name is hidden in public lists", "你的名字在公开列表中隐藏" } },
+            { "party.st.lobby", new[] { "through the lobby relay", "经由大厅中继" } },
+            { "party.st.unreach", new[] { "can't be reached yet", "暂时无法连接" } },
+            { "party.unreach", new[] { "Can't reach {0} yet: no direct path has worked so far. The link keeps trying by itself. If it stays like this, the help (?) on this page has what to try.",
+                                       "暂时无法连接 {0}：到目前为止还没有可用的直接连接。连接程序会自己继续尝试。如果一直这样，可以看看本页的帮助 (?)。" } },
+            { "party.unreach.relay", new[] { "Can't reach {0} yet: there is no direct path, and the lobby relay isn't available right now. The link keeps trying by itself.",
+                                             "暂时无法连接 {0}：没有直接连接，大厅中继现在也不可用。连接程序会自己继续尝试。" } },
+            { "party.tip.vis", new[] { "Public: the party is in the list for everyone. Private: it isn't in any list, and players join with its code (Copy invite puts it on the clipboard).",
+                                       "公开：所有人都能在列表中看到这个派对。私密：它不在任何列表中，玩家凭代码加入（“复制邀请”会复制代码）。" } },
+            { "party.tip.showname", new[] { "Untick to show as \"Hidden driver\" in public lists. The members of your party still see your name.",
+                                            "取消勾选后，你在公开列表中显示为“隐藏的车手”。派对里的成员仍然能看到你的名字。" } },
             { "uname", new[] { "Player name", "玩家名称" } },
             { "uname.help", new[] { "The name the game shows on GT Life and beside the other drivers in a race, up to 16 characters. Empty: User. Used from the next start of the game.",
                                     "游戏在 GT Life 和比赛中与其他车手并列显示的名字，最多 16 个字符。留空为 User。下次启动游戏时生效。" } },
@@ -662,6 +681,79 @@ namespace Gt5Launcher
             { "mods.file.add", new[] { "Install a mod for the game's files (.zip)...", "安装游戏文件模组（.zip）..." } },
             { "mods.file.remove", new[] { "Remove the installed mod", "移除已安装的模组" } },
             { "mods.file.help", new[] { "Mods for the game's files replace files in the game's update data, one mod at a time. The Master Mod is one of them.", "游戏文件模组会替换游戏更新数据中的文件，一次只能装一个。Master Mod 就是其中之一。" } },
+            // The Master Mod's Debug Cam add-on (install_mod.ps1 -Addon), a tick shown only when it can be used.
+            { "mods.dcam", new[] { "Debug Cam add-on", "Debug Cam 附加组件" } },
+            { "mods.dcam.help", new[] { "Part of the Master Mod, off unless ticked: in Photo Mode during a replay, a free debug camera takes the place of the walking camera. Takes effect the next time you start the game; untick to put the Master Mod's own files back.",
+                                        "Master Mod 的一部分，勾选后才会开启：在回放的照片模式中，自由的调试镜头会取代步行镜头。下次启动游戏时生效；取消勾选即可恢复 Master Mod 原本的文件。" } },
+            { "dcam.title", new[] { "Turning on the Debug Cam add-on", "正在开启 Debug Cam 附加组件" } },
+            { "dcam.rtitle", new[] { "Turning off the Debug Cam add-on", "正在关闭 Debug Cam 附加组件" } },
+            { "dcam.on", new[] { "The Debug Cam add-on is on from the next start of the game.", "Debug Cam 附加组件将在下次启动游戏时开启。" } },
+            { "dcam.off", new[] { "The Debug Cam add-on is off: the Master Mod's own files are back.", "Debug Cam 附加组件已关闭：Master Mod 原本的文件已恢复。" } },
+            { "dcam.fail", new[] { "The Debug Cam add-on wasn't changed. The log says why.", "Debug Cam 附加组件未更改。详情见日志。" } },
+            // Course Maker tracks (TracksForm): the game's own saved tracks, exported to a .zip and imported from one.
+            { "mods.tracks", new[] { "Course Maker tracks", "赛道编辑器赛道" } },
+            { "mods.tracks.open", new[] { "Tracks...", "赛道..." } },
+            // GT5 Course Maker (GT5CourseMaker.exe, built next to the launcher from coursemaker\): the track editor.
+            { "mods.coursemaker", new[] { "Course Maker...", "赛道编辑器..." } },
+            { "mods.coursemaker.none", new[] { "GT5CourseMaker.exe isn't there yet: run Update.bat once.", "还没有 GT5CourseMaker.exe：请运行一次 Update.bat。" } },
+            { "mods.tracks.help", new[] { "Tracks made in the game's Course Maker: export one as a .zip to share it, or import one someone sent you.", "在游戏的赛道编辑器中制作的赛道：可以导出为 .zip 分享，也可以导入别人发给你的赛道。" } },
+            { "trk.title", new[] { "Course Maker tracks", "赛道编辑器赛道" } },
+            { "trk.intro", new[] { "The tracks you made in the game's Course Maker. Export saves one as a .zip to share. Import adds a track from such a .zip as your next free track and puts it in the game's own track list (a copy of that list is kept first).",
+                                   "你在游戏赛道编辑器中制作的赛道。“导出”把一条赛道存为 .zip 用于分享。“导入”把这样的 .zip 中的赛道加为你的下一条空位赛道，并把它加入游戏自己的赛道列表（会先保留一份该列表的副本）。" } },
+            { "trk.test", new[] { "Import is a test feature: it hasn't been tried in the game yet. Your own tracks stay as they are.", "导入是测试功能：还没有在游戏中试过。你自己的赛道不会受影响。" } },
+            { "trk.none", new[] { "No tracks yet. Tracks you make in the game's Course Maker show here.", "还没有赛道。你在游戏赛道编辑器中制作的赛道会显示在这里。" } },
+            { "trk.nodata", new[] { "The game's data folder isn't there yet. Start the game once, then try again.", "游戏的数据文件夹还不存在。请先启动一次游戏，然后再试。" } },
+            { "trk.col.track", new[] { "Track", "赛道" } },
+            { "trk.col.author", new[] { "Made by", "制作者" } },
+            { "trk.col.length", new[] { "Length", "长度" } },
+            { "trk.col.corners", new[] { "Corners", "弯道" } },
+            { "trk.col.inlist", new[] { "Shown in game", "游戏中显示" } },
+            { "trk.listed", new[] { "yes", "是" } },
+            { "trk.notlisted", new[] { "no", "否" } },
+            { "trk.export", new[] { "Export...", "导出..." } },
+            { "trk.import", new[] { "Import (test)...", "导入（测试）..." } },
+            { "trk.folder", new[] { "Open the folder", "打开文件夹" } },
+            { "trk.pick", new[] { "Pick a track first.", "请先选择一条赛道。" } },
+            { "trk.working", new[] { "Working...", "处理中..." } },
+            { "trk.exported", new[] { "Saved as {0}.", "已保存为 {0}。" } },
+            { "trk.imported", new[] { "Added. Start the game to see it in your track list.", "已加入。启动游戏即可在你的赛道列表中看到它。" } },
+            { "trk.noscript", new[] { "This needs the course tracks tool that comes with the install (GT5\\scripts\\course_tracks.py). Update the install, then try again.",
+                                      "这需要安装附带的赛道工具（GT5\\scripts\\course_tracks.py）。请更新安装后再试。" } },
+            { "trk.game", new[] { "Close the game first: it keeps its list of tracks while it runs.", "请先关闭游戏：游戏运行时会占用赛道列表。" } },
+            { "trk.fail", new[] { "That didn't work: {0}", "未成功：{0}" } },
+            { "mods.ghosts", new[] { "Ghost laps", "幽灵圈" } },
+            { "ghost.share", new[] { "Ghost sharing", "幽灵分享" } },
+            { "ghost.share.help", new[] { "Share your Time Trial ghost laps with a short code you can post on Discord, and add other players' ghosts to race against.",
+                                          "用一个可以发到 Discord 的短代码分享你的计时赛幽灵圈，也可以加入其他玩家的幽灵来比赛。" } },
+            { "ghost.open", new[] { "Ghosts...", "幽灵..." } },
+            { "gh.title", new[] { "Ghost laps", "幽灵圈" } },
+            { "gh.intro", new[] { "Your one-lap ghosts from Time Trial. Share one to get a 6-letter code for Discord; the code works for 90 days. Sharing sends the lap and the driver name the game shows, nothing else. To race someone else's ghost, type their code below and add it, then pick Load Ghost Replay in Time Trial on that course.",
+                                  "你在计时赛中保存的单圈幽灵。分享一个即可得到一个 6 个字母的代码，发到 Discord；代码 90 天内有效。分享只发送这一圈和游戏中显示的车手名字，不会发送其他内容。要和别人的幽灵比赛，在下面输入对方的代码并加入，然后在该赛道的计时赛中选择读取幽灵。" } },
+            { "gh.col.course", new[] { "Track", "赛道" } },
+            { "gh.col.car", new[] { "Car", "车辆" } },
+            { "gh.col.time", new[] { "Lap time", "单圈时间" } },
+            { "gh.col.date", new[] { "Saved", "保存时间" } },
+            { "gh.none", new[] { "No ghosts yet. In Time Trial, drive a lap, then save it as a ghost from the pause menu. It shows here after that.",
+                                 "还没有幽灵。在计时赛中跑一圈，然后在暂停菜单中把它存为幽灵，之后就会显示在这里。" } },
+            { "gh.share", new[] { "Share this ghost", "分享这个幽灵" } },
+            { "gh.sending", new[] { "Sending...", "正在发送..." } },
+            { "gh.copy", new[] { "Copy for Discord", "复制到 Discord" } },
+            { "gh.line", new[] { "GT5 ghost lap: {0}. Add it in the GT5 PC launcher (Mods > Ghost laps > Ghosts...) with the code {1}",
+                                 "GT5 幽灵圈：{0}。在 GT5 PC 启动器中（模组 > 幽灵圈 > 幽灵...）用代码 {1} 加入" } },
+            { "gh.shared", new[] { "Shared. The code works until {0}. Copy it and post it on Discord.", "已分享。代码有效期至 {0}。复制后发到 Discord 即可。" } },
+            { "gh.shared.nodate", new[] { "Shared. Copy the code and post it on Discord.", "已分享。复制代码后发到 Discord 即可。" } },
+            { "gh.copied", new[] { "Copied. Paste it in Discord.", "已复制。粘贴到 Discord 即可。" } },
+            { "gh.add.label", new[] { "Someone's code (6 letters):", "别人的代码（6 个字母）：" } },
+            { "gh.add", new[] { "Add the ghost", "加入幽灵" } },
+            { "gh.badcode", new[] { "A ghost code is 6 letters, such as KTRWXA.", "幽灵代码是 6 个字母，例如 KTRWXA。" } },
+            { "gh.fetching", new[] { "Getting the ghost...", "正在获取幽灵..." } },
+            { "gh.added", new[] { "Added. In Time Trial on that course, pick Load Ghost Replay.", "已加入。在该赛道的计时赛中选择读取幽灵。" } },
+            { "gh.pick", new[] { "Pick a ghost first.", "请先选择一个幽灵。" } },
+            { "gh.game", new[] { "Close the game first: it keeps its list of replays while it runs.", "请先关闭游戏：游戏运行时会占用回放列表。" } },
+            { "gh.noscript", new[] { "This needs the ghosts tool that comes with the install (GT5\\scripts\\ghosts.py). Update the install, then try again.",
+                                     "这需要安装附带的幽灵工具（GT5\\scripts\\ghosts.py）。请更新安装后再试。" } },
+            { "gh.export", new[] { "Save as a file...", "存为文件..." } },
+            { "gh.import", new[] { "Add from a file...", "从文件加入..." } },
             { "mods.tex", new[] { "Texture packs", "纹理包" } },
             { "mods.tex.none", new[] { "No texture packs yet. A pack is a folder of pictures in GT5\\textures\\replace.", "还没有纹理包。纹理包是 GT5\\textures\\replace 中的一个图片文件夹。" } },
             { "mods.tex.add", new[] { "Install a texture pack (.zip)...", "安装纹理包（.zip）..." } },
@@ -676,7 +768,7 @@ namespace Gt5Launcher
             { "mods.rm.text", new[] { "Its folder in GT5\\mods is deleted.", "它在 GT5\\mods 中的文件夹将被删除。" } },
             { "mods.rm.done", new[] { "The mod was removed.", "模组已移除。" } },
             { "mods.rm.fail", new[] { "The mod couldn't be removed: {0}", "无法移除模组：{0}" } },
-            { "mods.nolist", new[] { "Get RPCS3's list first: Add patches from RPCS3, then Get the newest list.", "请先获取 RPCS3 的列表：点击“从 RPCS3 添加补丁”，再点“获取最新列表”。" } },
+            { "mods.nolist", new[] { "Get RPCS3's list first: Add patches from RPCS3, then Get RPCS3's GT5 patches.", "请先获取 RPCS3 的列表：点击“从 RPCS3 添加补丁”，再点“获取 RPCS3 的 GT5 补丁”。" } },
             { "mods.val.wait", new[] { "Changing the mod...", "正在更改模组..." } },
             { "mods.val.done", new[] { "Done. It takes effect the next time you start the game.", "完成。下次启动游戏时生效。" } },
             { "mods.val.fail", new[] { "The mod couldn't be changed: {0}", "无法更改模组：{0}" } },
@@ -690,9 +782,9 @@ namespace Gt5Launcher
             { "tex.f.there", new[] { "A pack with that name is already there. Remove it first.", "已有同名的纹理包。请先移除它。" } },
             { "r3.title", new[] { "Patches from RPCS3", "来自 RPCS3 的补丁" } },
             { "r3.intro", new[] { "RPCS3's community patches for this copy of the game, made by the people named with each. Tick the ones you want and press Apply. Greyed ones can't work in this port (it says why). A patch that changes the game's code needs the game built again.", "RPCS3 社区为这份游戏制作的补丁，作者列在每一项旁边。勾选想要的补丁后点“应用”。灰色的无法在本移植版中使用（会说明原因）。修改游戏代码的补丁需要重新构建游戏。" } },
-            { "r3.get", new[] { "Get the newest list", "获取最新列表" } },
+            { "r3.get", new[] { "Get RPCS3's GT5 patches", "获取 RPCS3 的 GT5 补丁" } },
             { "r3.apply", new[] { "Apply", "应用" } },
-            { "r3.none", new[] { "Press Get the newest list to fetch RPCS3's patches from rpcs3.net.", "点击“获取最新列表”从 rpcs3.net 获取 RPCS3 的补丁。" } },
+            { "r3.none", new[] { "Press Get RPCS3's GT5 patches: it downloads the patch list RPCS3 itself uses (from rpcs3.net) and shows which patches fit your game. Nothing is downloaded until you press it.", "点击“获取 RPCS3 的 GT5 补丁”：会下载 RPCS3 自己使用的补丁列表（来自 rpcs3.net），并显示哪些补丁适合你的游戏。按下之前不会下载任何东西。" } },
             { "r3.getting", new[] { "Getting the list from rpcs3.net...", "正在从 rpcs3.net 获取列表..." } },
             { "r3.reading", new[] { "Reading the list...", "正在读取列表..." } },
             { "r3.applying", new[] { "Applying...", "正在应用..." } },
@@ -1498,10 +1590,11 @@ namespace Gt5Launcher
             y += 56;
             settings = new Panel { Location = new Point(x, y), Size = new Size(780, 560 - y), BackColor = Look.Bg, AutoScroll = true };
             Controls.Add(settings);
-            state = new Label { ForeColor = Look.Dim, Font = Look.F(9f, FontStyle.Regular), AutoSize = false, Location = new Point(x, 570), Size = new Size(330, 40),
+            state = new Label { ForeColor = Look.Dim, Font = Look.F(9f, FontStyle.Regular), AutoSize = false, Location = new Point(x, 570), Size = new Size(250, 40),
                                 TextAlign = ContentAlignment.MiddleLeft };
             Controls.Add(state);
-            getBtn = new FlatButton(T.Get("r3.get"), Look.Panel, Look.NavHot) { Location = new Point(360, 574), Size = new Size(180, 34) };
+            // RPCS3's own patch list, downloaded only when this is pressed (ModTools.Download), then listed for this game.
+            getBtn = new FlatButton(T.Get("r3.get"), Look.Panel, Look.NavHot) { Location = new Point(280, 574), Size = new Size(260, 34) };
             getBtn.Click += delegate { GetList(); };
             applyBtn = new FlatButton(T.Get("r3.apply"), Look.Blue, Color.FromArgb(90, 160, 240)) { Location = new Point(550, 574), Size = new Size(120, 34) };
             applyBtn.Click += delegate { Apply(); };
@@ -1511,7 +1604,7 @@ namespace Gt5Launcher
             Shown += delegate
             {
                 try { int on = 1; DwmSetWindowAttribute(Handle, 20, ref on, 4); } catch { }
-                if (File.Exists(ModTools.PatchFile(P))) ListPatches(); else { state.Text = T.Get("r3.none"); Ready = true; }
+                if (File.Exists(ModTools.PatchFile(P))) ListPatches(); else { notes.Text = T.Get("r3.none"); Ready = true; }
             };
             FormClosing += delegate (object s, FormClosingEventArgs e) { if (busy) e.Cancel = true; };
         }
@@ -1883,6 +1976,624 @@ namespace Gt5Launcher
                 state.Text = T.Get(cars.Count > 0 ? "cs.saved" : "cs.saved.none");
             }
             catch (Exception e) { state.Text = e.Message; }
+        }
+    }
+
+    // ---- Course Maker tracks (Mods page): the player's saved tracks, through GT5\scripts\course_tracks.py ---------
+    // A track is hdd0\game\<title ID>\USRDIR\course\courseNNNN.pwy with its pictures in course\L and course\M, and the
+    // game lists it only when its own list (system.db, table t_course_files) has a row for it. The script does the
+    // work, through the install's Python (ModTools.Run): "list <hdd0\game>" (JSON: slot, title, author, length,
+    // corners, file, thumbnails, in-list), "export <slot> <zip>", and "import <zip>" (it checks the zip, takes the
+    // next free slot and adds the row, with a copy of system.db kept first). Import is a test feature.
+    class TracksForm : Form
+    {
+        [DllImport("dwmapi.dll")] static extern int DwmSetWindowAttribute(IntPtr h, int attr, ref int v, int size);
+        static readonly Regex TitleRx = new Regex(@"^[A-Z]{4}\d{5}$");
+        readonly Paths P;
+        readonly Func<bool> gameRunning;
+        readonly string title, usr;
+        readonly ListView list;
+        readonly ImageList pics;
+        readonly Label state, empty;
+        readonly List<Control> acts = new List<Control>();
+        int pending;             // script runs not answered yet (the buttons wait)
+        public int Imported;     // tracks added (the Mods page says so afterwards)
+        public bool Ready { get { return pending == 0; } }
+        public string Said { get { return state.Text; } }
+        public string CourseDir { get { return usr == null ? null : Path.Combine(usr, "course"); } }
+        public string Script { get { return Path.Combine(P.Gt5, "scripts", "course_tracks.py"); } }
+        string Games { get { return Path.Combine(P.Gt5, "hdd0", "game"); } }
+
+        public TracksForm(Paths p, Func<bool> running)
+        {
+            P = p; gameRunning = running;
+            title = GameId(p, out usr);
+            Text = T.Get("trk.title");
+            ClientSize = new Size(760, 600);
+            StartPosition = FormStartPosition.CenterParent;
+            FormBorderStyle = FormBorderStyle.FixedSingle; MaximizeBox = false; MinimizeBox = false; ShowInTaskbar = false;
+            BackColor = Look.Bg; ForeColor = Look.Text; Font = Look.F(10f, FontStyle.Regular);
+            try { Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath); } catch { }
+            int x = 20, y = 16;
+            Controls.Add(new Label { Text = T.Get("trk.title"), Font = Look.F(14f, FontStyle.Bold), AutoSize = true, Location = new Point(x, y) });
+            y += 40;
+            var intro = new Label { Text = T.Get("trk.intro"), ForeColor = Look.Dim, Font = Look.F(9f, FontStyle.Regular), Location = new Point(x, y),
+                                    MaximumSize = new Size(720, 0), AutoSize = true };
+            Controls.Add(intro);
+            y += intro.PreferredHeight + 12;
+            pics = new ImageList { ImageSize = new Size(128, 72), ColorDepth = ColorDepth.Depth32Bit };
+            list = new ListView { View = View.Details, FullRowSelect = true, HideSelection = false, MultiSelect = false, SmallImageList = pics,
+                                  BackColor = Look.Panel, ForeColor = Look.Text, BorderStyle = BorderStyle.None,
+                                  Location = new Point(x, y), Size = new Size(720, 440 - y) };
+            list.Columns.Add(T.Get("trk.col.track"), 270); list.Columns.Add(T.Get("trk.col.author"), 140); list.Columns.Add(T.Get("trk.col.length"), 100);
+            list.Columns.Add(T.Get("trk.col.corners"), 80); list.Columns.Add(T.Get("trk.col.inlist"), 110);
+            // "No tracks yet" sits inside the list, over its empty space.
+            empty = new Label { ForeColor = Look.Dim, AutoSize = false, Size = new Size(680, 44), Location = new Point(14, 40), BackColor = Look.Panel, Visible = false };
+            list.Controls.Add(empty);
+            Controls.Add(list);
+            var test = new Label { Text = T.Get("trk.test"), ForeColor = Look.Dim, Font = Look.F(9f, FontStyle.Regular), Location = new Point(x, 450),
+                                   MaximumSize = new Size(720, 0), AutoSize = true };
+            Controls.Add(test);
+            state = new Label { ForeColor = Look.Text, Font = Look.F(9.5f, FontStyle.Regular), AutoSize = false, Location = new Point(x, 496), Size = new Size(720, 44),
+                                TextAlign = ContentAlignment.MiddleLeft };
+            Controls.Add(state);
+            var export = new FlatButton(T.Get("trk.export"), Look.Blue, Color.FromArgb(90, 160, 240)) { Location = new Point(x, 552), Size = new Size(160, 34) };
+            export.Click += delegate { Export(); };
+            var import = new FlatButton(T.Get("trk.import"), Look.Panel, Look.NavHot) { Location = new Point(x + 170, 552), Size = new Size(200, 34) };
+            import.Click += delegate { Import(); };
+            var folder = new FlatButton(T.Get("trk.folder"), Look.Panel, Look.NavHot) { Location = new Point(x + 380, 552), Size = new Size(190, 34) };
+            folder.Click += delegate { OpenFolder(); };
+            var close = new FlatButton(T.Get("uw.close"), Look.Panel, Look.NavHot) { Location = new Point(620, 552), Size = new Size(120, 34) };
+            close.Click += delegate { Close(); };
+            Controls.Add(export); Controls.Add(import); Controls.Add(folder); Controls.Add(close);
+            acts.Add(export); acts.Add(import);
+            // The list comes from the script, answered on this window's thread: so only once the window is there.
+            Shown += delegate { try { int on = 1; DwmSetWindowAttribute(Handle, 20, ref on, 4); } catch { } Fill(); };
+        }
+
+        // TITLE_ID from a PARAM.SFO, "" when it can't be read.
+        static string SfoTitle(string path)
+        {
+            try
+            {
+                byte[] b = File.ReadAllBytes(path);
+                if (b.Length < 20 || b[1] != (byte)'P' || b[2] != (byte)'S' || b[3] != (byte)'F') return "";
+                int keyT = BitConverter.ToInt32(b, 8), dataT = BitConverter.ToInt32(b, 12), n = BitConverter.ToInt32(b, 16);
+                for (int i = 0; i < n && 20 + i * 16 + 16 <= b.Length; i++)
+                {
+                    int e = 20 + i * 16, ko = BitConverter.ToUInt16(b, e), len = BitConverter.ToInt32(b, e + 4), off = BitConverter.ToInt32(b, e + 12);
+                    int k0 = keyT + ko, k1 = k0;
+                    while (k1 < b.Length && b[k1] != 0) k1++;
+                    if (Encoding.ASCII.GetString(b, k0, k1 - k0) != "TITLE_ID" || dataT + off + len > b.Length) continue;
+                    return Encoding.ASCII.GetString(b, dataT + off, len).TrimEnd('\0').Trim();
+                }
+            }
+            catch { }
+            return "";
+        }
+
+        // The game's ID (its disc's PARAM.SFO, else the game folder in hdd0\game) and its data folder (null when it isn't there).
+        public static string GameId(Paths p, out string usr)
+        {
+            usr = null;
+            string id = SfoTitle(Path.Combine(p.Gt5, "vfs", "PS3_GAME", "PARAM.SFO"));
+            string games = Path.Combine(p.Gt5, "hdd0", "game");
+            try
+            {
+                if (!TitleRx.IsMatch(id) && Directory.Exists(games))
+                    foreach (string g in Directory.GetDirectories(games))
+                        if (TitleRx.IsMatch(Path.GetFileName(g)) && Directory.Exists(Path.Combine(g, "USRDIR"))) { id = Path.GetFileName(g); break; }
+                if (TitleRx.IsMatch(id) && Directory.Exists(Path.Combine(games, id, "USRDIR"))) usr = Path.Combine(games, id, "USRDIR");
+            }
+            catch { }
+            return TitleRx.IsMatch(id) ? id : "";
+        }
+
+        // The tool is there (it comes with the install, as does its Python); else says so.
+        bool Tool()
+        {
+            if (File.Exists(Script) && File.Exists(ModTools.Py(P))) return true;
+            state.Text = T.Get("trk.noscript");
+            return false;
+        }
+
+        // course_tracks.py with these arguments; done gets (exit code, output, errors) on this window's thread.
+        void Run(List<string> args, Action<int, string, string> done)
+        {
+            pending++;
+            foreach (var c in acts) c.Enabled = false;
+            // This install's saves, and this game's folder when there are several (--save/--title-id go before the command).
+            var a = new List<string> { Script, "--save", Games };
+            if (title != "") { a.Add("--title-id"); a.Add(title); }
+            a.AddRange(args);
+            ModTools.Run(this, P, a, delegate (int code, string o, string e)
+            {
+                pending--;
+                if (pending == 0) foreach (var c in acts) c.Enabled = true;
+                if (!IsDisposed) done(code, o, e);
+            });
+        }
+
+        public void Fill()
+        {
+            if (usr == null) { Put(new List<Dictionary<string, object>>()); return; }
+            if (!Tool()) { Put(new List<Dictionary<string, object>>()); return; }
+            state.Text = T.Get("trk.working");
+            Run(new List<string> { "list" }, delegate (int code, string o, string e)
+            {
+                var rows = code == 0 ? Rows(o) : null;
+                if (rows == null) state.Text = string.Format(T.Get("trk.fail"), Why(e, o));
+                else if (state.Text == T.Get("trk.working")) state.Text = "";   // an import's sentence stays
+                Put(rows ?? new List<Dictionary<string, object>>());
+            });
+        }
+
+        // The script's reason (its last line, without its "course_tracks: " name).
+        static string Why(string e, string o)
+        {
+            string s = ModTools.LastLine(e, o);
+            return s.StartsWith("course_tracks: ", StringComparison.Ordinal) ? s.Substring(15) : s;
+        }
+
+        // The script's list: [ {...}, ... ] or { "tracks": [ ... ] }; null when it isn't such JSON.
+        static List<Dictionary<string, object>> Rows(string json)
+        {
+            try
+            {
+                object d = new JavaScriptSerializer { MaxJsonLength = int.MaxValue }.DeserializeObject(json);
+                var arr = d as object[];
+                var top = d as Dictionary<string, object>;
+                if (arr == null && top != null)
+                    foreach (string k in new[] { "tracks", "courses" }) if (top.ContainsKey(k) && top[k] is object[]) { arr = (object[])top[k]; break; }
+                if (arr == null) return null;
+                var l = new List<Dictionary<string, object>>();
+                foreach (object o in arr) { var r = o as Dictionary<string, object>; if (r != null) l.Add(r); }
+                return l;
+            }
+            catch { return null; }
+        }
+
+        static string Field(Dictionary<string, object> r, params string[] keys)
+        {
+            foreach (string k in keys) { string v = ModTools.Str(r, k); if (v != "") return v; }
+            return "";
+        }
+        // "course0003" from 3 or "course0003" (for the pictures' names).
+        static string SlotName(string slot)
+        {
+            var m = Regex.Match(slot ?? "", @"(\d+)$");
+            int n;
+            return m.Success && int.TryParse(m.Groups[1].Value, out n) ? "course" + n.ToString("D4", CultureInfo.InvariantCulture) : (slot ?? "");
+        }
+        // Whether the game's own list has it; null when the script doesn't say.
+        static bool? InList(Dictionary<string, object> r)
+        {
+            foreach (string k in new[] { "in_list", "in-list", "inList", "listed" })
+            {
+                object o;
+                if (r.TryGetValue(k, out o) && o is bool) return (bool)o;
+            }
+            return null;
+        }
+        // The length in km (the game keeps metres).
+        static string Km(Dictionary<string, object> r)
+        {
+            object o;
+            if (!r.TryGetValue("length", out o) || o == null) return "";
+            if (o is string) return (string)o;
+            double m;
+            try { m = Convert.ToDouble(o, CultureInfo.InvariantCulture); } catch { return ""; }
+            if (m <= 0) return "";
+            return (m >= 100 ? m / 1000.0 : m).ToString("0.00", CultureInfo.CurrentCulture) + " km";
+        }
+
+        void Put(List<Dictionary<string, object>> rows)
+        {
+            list.BeginUpdate();
+            list.Items.Clear();
+            pics.Images.Clear();
+            foreach (var r in rows)
+            {
+                string slot = Field(r, "slot"), name = SlotName(slot);
+                if (slot == "") continue;
+                pics.Images.Add(name, Thumb(r, name));
+                string t = Field(r, "title");
+                var it = new ListViewItem(t != "" ? t : name, name) { Tag = slot };
+                it.SubItems.Add(Field(r, "author"));
+                it.SubItems.Add(Km(r));
+                it.SubItems.Add(Field(r, "corners", "corner"));
+                bool? inl = InList(r);
+                it.SubItems.Add(inl == null ? "" : T.Get(inl.Value ? "trk.listed" : "trk.notlisted"));
+                list.Items.Add(it);
+            }
+            list.EndUpdate();
+            empty.Text = T.Get(usr == null ? "trk.nodata" : "trk.none");
+            empty.Visible = list.Items.Count == 0;
+            if (list.Items.Count > 0) list.Items[list.Items.Count - 1].Selected = true;
+        }
+
+        // A picture path from the script: a full path, one in the game's terms (/APP_DATA_RAW/course/M/...), or one
+        // under the game's data folder.
+        string Local(string f)
+        {
+            if (string.IsNullOrEmpty(f)) return null;
+            try
+            {
+                if (f.StartsWith("/APP_DATA", StringComparison.Ordinal))
+                {
+                    int i = f.IndexOf('/', 1);
+                    return usr == null || i < 0 ? null : Path.Combine(usr, f.Substring(i + 1).Replace('/', '\\'));
+                }
+                if (Path.IsPathRooted(f)) return f;
+                foreach (string b in new[] { usr, CourseDir, Games, P.Gt5 })
+                    if (b != null && File.Exists(Path.Combine(b, f))) return Path.Combine(b, f);
+            }
+            catch { }
+            return null;
+        }
+
+        // The track's smaller picture (the script's thumbnails, else course\M or course\L by its slot), fitted into
+        // the list's 128 x 72.
+        Image Thumb(Dictionary<string, object> r, string name)
+        {
+            var tries = new List<string>();
+            object t;
+            if (r.TryGetValue("thumbnails", out t) || r.TryGetValue("thumbnail", out t))
+            {
+                if (t is string) tries.Add((string)t);
+                var arr = t as object[];
+                if (arr != null) foreach (object o in arr) tries.Add(Convert.ToString(o, CultureInfo.InvariantCulture));
+                var d = t as Dictionary<string, object>;
+                if (d != null) foreach (string k in new[] { "M", "m", "L", "l" }) if (d.ContainsKey(k)) tries.Add(ModTools.Str(d, k));
+            }
+            if (CourseDir != null) { tries.Add(Path.Combine(CourseDir, "M", name + ".png")); tries.Add(Path.Combine(CourseDir, "L", name + ".png")); }
+            var bmp = new Bitmap(128, 72);
+            using (var g = Graphics.FromImage(bmp))
+            {
+                g.Clear(Look.Bg);
+                foreach (string want in tries)
+                {
+                    string f = Local(want);
+                    if (f == null || !File.Exists(f)) continue;
+                    try
+                    {
+                        using (var ms = new MemoryStream(File.ReadAllBytes(f)))
+                        using (var img = Image.FromStream(ms))
+                        {
+                            g.InterpolationMode = InterpolationMode.HighQualityBicubic;
+                            float s = Math.Min(128f / img.Width, 72f / img.Height);
+                            int w = Math.Max(1, (int)(img.Width * s)), h = Math.Max(1, (int)(img.Height * s));
+                            g.DrawImage(img, (128 - w) / 2, (72 - h) / 2, w, h);
+                        }
+                        break;
+                    }
+                    catch { }
+                }
+            }
+            return bmp;
+        }
+
+        void Export()
+        {
+            if (list.SelectedItems.Count == 0) { state.Text = T.Get("trk.pick"); return; }
+            if (!Tool()) return;
+            var it = list.SelectedItems[0];
+            string slot = (string)it.Tag, safe = Regex.Replace(it.Text, "[\\\\/:*?\"<>|]", "").Trim();
+            var dlg = new SaveFileDialog { Filter = "Track (*.zip)|*.zip", FileName = "GT5 track " + (safe != "" ? safe : SlotName(slot)) + ".zip",
+                                           Title = T.Get("trk.export"), OverwritePrompt = true };
+            if (dlg.ShowDialog(this) != DialogResult.OK || string.IsNullOrEmpty(dlg.FileName)) return;
+            ExportTo(slot, dlg.FileName, null);
+        }
+
+        // done (tests): the sentence the window shows.
+        public void ExportTo(string slot, string zip, Action<string> done)
+        {
+            state.Text = T.Get("trk.working");
+            Run(new List<string> { "export", slot, zip }, delegate (int code, string o, string e)
+            {
+                state.Text = code == 0 ? string.Format(T.Get("trk.exported"), Path.GetFileName(zip)) : string.Format(T.Get("trk.fail"), Why(e, o));
+                if (done != null) done(state.Text);
+            });
+        }
+
+        void Import()
+        {
+            if (gameRunning != null && gameRunning()) { state.Text = T.Get("trk.game"); return; }
+            if (!Tool()) return;
+            var dlg = new OpenFileDialog { Filter = "Track (*.zip)|*.zip", Title = T.Get("trk.import") };
+            if (dlg.ShowDialog(this) != DialogResult.OK || string.IsNullOrEmpty(dlg.FileName)) return;
+            ImportFrom(dlg.FileName, null);
+        }
+
+        // The script checks the zip and refuses anything that isn't a track; the game must be closed (it keeps its
+        // list while it runs). done (tests): the sentence the window shows.
+        public void ImportFrom(string zip, Action<string> done)
+        {
+            string no = usr == null ? T.Get("trk.nodata") : gameRunning != null && gameRunning() ? T.Get("trk.game") : null;
+            if (no != null) { state.Text = no; if (done != null) done(no); return; }
+            state.Text = T.Get("trk.working");
+            Run(new List<string> { "import", zip }, delegate (int code, string o, string e)
+            {
+                if (code == 0) Imported++;
+                state.Text = code == 0 ? T.Get("trk.imported") : string.Format(T.Get("trk.fail"), Why(e, o));
+                if (done != null) done(state.Text);
+                if (code == 0) { string said = state.Text; Fill(); state.Text = said; }
+            });
+        }
+
+        void OpenFolder()
+        {
+            string d = CourseDir != null && Directory.Exists(CourseDir) ? CourseDir : usr;
+            if (d == null) { state.Text = T.Get("trk.nodata"); return; }
+            try { Process.Start("explorer.exe", "\"" + d + "\""); } catch (Exception e) { state.Text = e.Message; }
+        }
+    }
+
+    // ---- Ghost laps (Mods page, when "Ghost sharing" is ticked): GT5\scripts\ghosts.py ---------------------------------
+    // A ghost is a one-lap replay Time Trial saved (USRDIR\replay\replayNNNN.dat) with its row in the game's replay list
+    // (system.db, t_replay_files, onelap = 1). The script does the work through the install's Python: "list" (JSON),
+    // "upload <slot>" (sends the lap to the ghost code service, answers {code, expires, course, car, time}),
+    // "download <code>" (fetches and adds it, with a copy of system.db kept first), "export <slot> <file>" and
+    // "import <file>" for .gt5ghost files. Time Trial > Load Ghost Replay then offers an added ghost on its course.
+    class GhostsForm : Form
+    {
+        [DllImport("dwmapi.dll")] static extern int DwmSetWindowAttribute(IntPtr h, int attr, ref int v, int size);
+        static readonly Regex CodeRx = new Regex("^[A-Za-z]{6}$"), CodeInText = new Regex(@"\b[A-Z]{6}\b");
+        readonly Paths P;
+        readonly Func<bool> gameRunning;
+        readonly string title, usr;
+        readonly ListView list;
+        readonly Label state, empty;
+        readonly TextBox codeBox, addBox;
+        readonly FlatButton copy;
+        readonly List<Control> acts = new List<Control>();
+        string line = "";
+        int pending;             // script runs not answered yet (the buttons wait)
+        public int Added;        // ghosts added while the window was open
+        public bool Ready { get { return pending == 0; } }
+        public string Said { get { return state.Text; } }
+        public string Code { get { return codeBox.Text; } }
+        public string Line { get { return line; } }
+        public int Count { get { return list.Items.Count; } }
+        public string Script { get { return Path.Combine(P.Gt5, "scripts", "ghosts.py"); } }
+        string Games { get { return Path.Combine(P.Gt5, "hdd0", "game"); } }
+
+        public GhostsForm(Paths p, Func<bool> running)
+        {
+            P = p; gameRunning = running;
+            title = TracksForm.GameId(p, out usr);
+            Text = T.Get("gh.title");
+            ClientSize = new Size(760, 616);
+            StartPosition = FormStartPosition.CenterParent;
+            FormBorderStyle = FormBorderStyle.FixedSingle; MaximizeBox = false; MinimizeBox = false; ShowInTaskbar = false;
+            BackColor = Look.Bg; ForeColor = Look.Text; Font = Look.F(10f, FontStyle.Regular);
+            try { Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath); } catch { }
+            int x = 20, y = 16;
+            Controls.Add(new Label { Text = T.Get("gh.title"), Font = Look.F(14f, FontStyle.Bold), AutoSize = true, Location = new Point(x, y) });
+            y += 40;
+            var intro = new Label { Text = T.Get("gh.intro"), ForeColor = Look.Dim, Font = Look.F(9f, FontStyle.Regular), Location = new Point(x, y),
+                                    MaximumSize = new Size(720, 0), AutoSize = true };
+            Controls.Add(intro);
+            y += intro.PreferredHeight + 12;
+            list = new ListView { View = View.Details, FullRowSelect = true, HideSelection = false, MultiSelect = false,
+                                  BackColor = Look.Panel, ForeColor = Look.Text, BorderStyle = BorderStyle.None,
+                                  Location = new Point(x, y), Size = new Size(720, 392 - y) };
+            list.Columns.Add(T.Get("gh.col.course"), 235); list.Columns.Add(T.Get("gh.col.car"), 195);
+            list.Columns.Add(T.Get("gh.col.time"), 140); list.Columns.Add(T.Get("gh.col.date"), 140);
+            empty = new Label { ForeColor = Look.Dim, AutoSize = false, Size = new Size(680, 66), Location = new Point(14, 40), BackColor = Look.Panel, Visible = false };
+            list.Controls.Add(empty);
+            Controls.Add(list);
+
+            // Share: the code, and the line to paste in Discord.
+            var share = new FlatButton(T.Get("gh.share"), Look.Blue, Color.FromArgb(90, 160, 240)) { Location = new Point(x, 404), Size = new Size(200, 34) };
+            share.Click += delegate { Share(); };
+            codeBox = new TextBox { ReadOnly = true, BorderStyle = BorderStyle.None, BackColor = Look.Bg, ForeColor = Look.Text, Font = Look.F(16f, FontStyle.Bold),
+                                    Location = new Point(x + 216, 407), Size = new Size(120, 30), TabStop = false };
+            copy = new FlatButton(T.Get("gh.copy"), Look.Panel, Look.NavHot) { Location = new Point(x + 346, 404), Size = new Size(230, 34), Enabled = false };
+            copy.Click += delegate { Copy(); };
+            Controls.Add(share); Controls.Add(codeBox); Controls.Add(copy);
+
+            // Add a ghost: someone else's code.
+            var addLabel = new Label { Text = T.Get("gh.add.label"), AutoSize = true, Location = new Point(x, 460) };
+            Controls.Add(addLabel);
+            int ax = x + Math.Max(200, addLabel.PreferredWidth + 10);
+            addBox = new TextBox { Location = new Point(ax, 456), Size = new Size(120, 28), CharacterCasing = CharacterCasing.Upper, MaxLength = 200,
+                                   BackColor = Look.Panel, ForeColor = Look.Text, BorderStyle = BorderStyle.FixedSingle, Font = Look.F(12f, FontStyle.Bold) };
+            addBox.KeyDown += delegate (object s, KeyEventArgs e) { if (e.KeyCode == Keys.Enter) { e.SuppressKeyPress = true; AddCode(addBox.Text, null); } };
+            var add = new FlatButton(T.Get("gh.add"), Look.Blue, Color.FromArgb(90, 160, 240)) { Location = new Point(ax + 130, 452), Size = new Size(170, 34) };
+            add.Click += delegate { AddCode(addBox.Text, null); };
+            Controls.Add(addBox); Controls.Add(add);
+
+            state = new Label { ForeColor = Look.Text, Font = Look.F(9.5f, FontStyle.Regular), AutoSize = false, Location = new Point(x, 500), Size = new Size(720, 54),
+                                TextAlign = ContentAlignment.MiddleLeft };
+            Controls.Add(state);
+            var save = new FlatButton(T.Get("gh.export"), Look.Panel, Look.NavHot) { Location = new Point(x, 568), Size = new Size(180, 34) };
+            save.Click += delegate { Export(); };
+            var load = new FlatButton(T.Get("gh.import"), Look.Panel, Look.NavHot) { Location = new Point(x + 190, 568), Size = new Size(190, 34) };
+            load.Click += delegate { Import(); };
+            var close = new FlatButton(T.Get("uw.close"), Look.Panel, Look.NavHot) { Location = new Point(620, 568), Size = new Size(120, 34) };
+            close.Click += delegate { Close(); };
+            Controls.Add(save); Controls.Add(load); Controls.Add(close);
+            acts.Add(share); acts.Add(add); acts.Add(save); acts.Add(load);
+            // The list comes from the script, answered on this window's thread: so only once the window is there.
+            Shown += delegate { try { int on = 1; DwmSetWindowAttribute(Handle, 20, ref on, 4); } catch { } Fill(); };
+        }
+
+        bool Tool()
+        {
+            if (File.Exists(Script) && File.Exists(ModTools.Py(P))) return true;
+            state.Text = T.Get("gh.noscript");
+            return false;
+        }
+
+        // ghosts.py with these arguments; done gets (exit code, output, errors) on this window's thread.
+        void Run(List<string> args, Action<int, string, string> done)
+        {
+            pending++;
+            foreach (var c in acts) c.Enabled = false;
+            var a = new List<string> { Script, "--save", Games };
+            if (title != "") { a.Add("--title-id"); a.Add(title); }
+            a.AddRange(args);
+            ModTools.Run(this, P, a, delegate (int code, string o, string e)
+            {
+                pending--;
+                if (pending == 0) foreach (var c in acts) c.Enabled = true;
+                if (!IsDisposed) done(code, o, e);
+            });
+        }
+
+        static string Why(string e, string o)
+        {
+            string s = ModTools.LastLine(e, o);
+            return s.StartsWith("ghosts: ", StringComparison.Ordinal) ? s.Substring(8) : s;
+        }
+
+        static Dictionary<string, object> Json(string s)
+        {
+            try { return new JavaScriptSerializer { MaxJsonLength = int.MaxValue }.DeserializeObject(s) as Dictionary<string, object>; }
+            catch { return null; }
+        }
+
+        public void Fill()
+        {
+            if (usr == null || !Tool()) { Put(new object[0]); return; }
+            state.Text = T.Get("trk.working");
+            Run(new List<string> { "list" }, delegate (int code, string o, string e)
+            {
+                var d = code == 0 ? Json(o) : null;
+                object g = null;
+                if (d == null || !d.TryGetValue("ghosts", out g) || !(g is object[])) { state.Text = string.Format(T.Get("trk.fail"), Why(e, o)); Put(new object[0]); return; }
+                if (state.Text == T.Get("trk.working")) state.Text = "";   // an earlier sentence stays
+                Put((object[])g);
+            });
+        }
+
+        void Put(object[] rows)
+        {
+            string keep = list.SelectedItems.Count > 0 ? (string)list.SelectedItems[0].Tag : null;
+            list.BeginUpdate();
+            list.Items.Clear();
+            foreach (object o in rows)
+            {
+                var r = o as Dictionary<string, object>;
+                string slot = ModTools.Str(r, "slot");
+                if (slot == "") continue;
+                string course = ModTools.Str(r, "course");
+                var it = new ListViewItem(course != "" ? course : "?") { Tag = slot };
+                it.SubItems.Add(ModTools.Str(r, "car"));
+                it.SubItems.Add(ModTools.Str(r, "time"));
+                it.SubItems.Add(ModTools.Str(r, "date"));
+                list.Items.Add(it);
+                if (slot == keep) it.Selected = true;
+            }
+            list.EndUpdate();
+            empty.Text = T.Get(usr == null ? "trk.nodata" : "gh.none");
+            empty.Visible = list.Items.Count == 0;
+            if (list.Items.Count > 0 && list.SelectedItems.Count == 0) list.Items[0].Selected = true;
+        }
+
+        // The selected ghost's slot, or null (and says so).
+        string Picked()
+        {
+            if (list.SelectedItems.Count > 0) return (string)list.SelectedItems[0].Tag;
+            state.Text = T.Get("gh.pick");
+            return null;
+        }
+
+        void Share()
+        {
+            string slot = Picked();
+            if (slot != null && Tool()) ShareSlot(slot, null);
+        }
+
+        // done (tests): the sentence the window shows.
+        public void ShareSlot(string slot, Action<string> done)
+        {
+            state.Text = T.Get("gh.sending");
+            Run(new List<string> { "upload", slot }, delegate (int code, string o, string e)
+            {
+                var d = code == 0 ? Json(o) : null;
+                string c = d != null ? ModTools.Str(d, "code") : "";
+                if (!CodeRx.IsMatch(c)) state.Text = string.Format(T.Get("trk.fail"), Why(e, o));
+                else
+                {
+                    var what = new List<string>();
+                    foreach (string k in new[] { "course", "car", "time" }) { string v = ModTools.Str(d, k); if (v != "") what.Add(v); }
+                    ShowCode(c, string.Format(T.Get("gh.line"), string.Join(", ", what.ToArray()), c));
+                    string until = ModTools.Str(d, "expires");
+                    state.Text = until != "" ? string.Format(T.Get("gh.shared"), until) : T.Get("gh.shared.nodate");
+                }
+                if (done != null) done(state.Text);
+            });
+        }
+
+        public void ShowCode(string code, string text)
+        {
+            codeBox.Text = code; line = text; copy.Enabled = true;
+        }
+
+        void Copy()
+        {
+            if (line == "") return;
+            try { Clipboard.SetText(line); state.Text = T.Get("gh.copied"); }
+            catch (Exception e) { state.Text = e.Message; }
+        }
+
+        // The code in what was typed or pasted: the 6 letters alone, or the code in a pasted Discord line.
+        public static string CodeOf(string text)
+        {
+            text = (text ?? "").Trim();
+            if (CodeRx.IsMatch(text)) return text.ToUpperInvariant();
+            var all = CodeInText.Matches(text);
+            return all.Count > 0 ? all[all.Count - 1].Value : null;
+        }
+
+        // done (tests): the sentence the window shows.
+        public void AddCode(string typed, Action<string> done)
+        {
+            string c = CodeOf(typed);
+            string no = c == null ? T.Get("gh.badcode") : usr == null ? T.Get("trk.nodata") : gameRunning != null && gameRunning() ? T.Get("gh.game") : null;
+            if (no == null && !Tool()) no = state.Text;
+            if (no != null) { state.Text = no; if (done != null) done(no); return; }
+            addBox.Text = c;
+            state.Text = T.Get("gh.fetching");
+            Run(new List<string> { "download", c }, delegate (int code, string o, string e) { AfterAdd(code, o, e, done); });
+        }
+
+        void AfterAdd(int code, string o, string e, Action<string> done)
+        {
+            if (code == 0) { Added++; addBox.Text = ""; }
+            state.Text = code == 0 ? T.Get("gh.added") : string.Format(T.Get("trk.fail"), Why(e, o));
+            if (done != null) done(state.Text);
+            if (code == 0) { string said = state.Text; Fill(); state.Text = said; }
+        }
+
+        void Export()
+        {
+            string slot = Picked();
+            if (slot == null || !Tool()) return;
+            var it = list.SelectedItems[0];
+            string safe = Regex.Replace(it.Text + " " + it.SubItems[2].Text, "[\\\\/:*?\"<>|]", "").Trim();
+            var dlg = new SaveFileDialog { Filter = "GT5 ghost (*.gt5ghost)|*.gt5ghost", FileName = "GT5 ghost " + safe + ".gt5ghost",
+                                           Title = T.Get("gh.export"), OverwritePrompt = true };
+            if (dlg.ShowDialog(this) != DialogResult.OK || string.IsNullOrEmpty(dlg.FileName)) return;
+            state.Text = T.Get("trk.working");
+            string file = dlg.FileName;
+            Run(new List<string> { "export", slot, file }, delegate (int code, string o, string e)
+            {
+                state.Text = code == 0 ? string.Format(T.Get("trk.exported"), Path.GetFileName(file)) : string.Format(T.Get("trk.fail"), Why(e, o));
+            });
+        }
+
+        void Import()
+        {
+            if (usr == null) { state.Text = T.Get("trk.nodata"); return; }
+            if (gameRunning != null && gameRunning()) { state.Text = T.Get("gh.game"); return; }
+            if (!Tool()) return;
+            var dlg = new OpenFileDialog { Filter = "GT5 ghost (*.gt5ghost)|*.gt5ghost", Title = T.Get("gh.import") };
+            if (dlg.ShowDialog(this) != DialogResult.OK || string.IsNullOrEmpty(dlg.FileName)) return;
+            state.Text = T.Get("trk.working");
+            Run(new List<string> { "import", dlg.FileName }, delegate (int code, string o, string e) { AfterAdd(code, o, e, null); });
         }
     }
 
@@ -3780,6 +4491,36 @@ namespace Gt5Launcher
                 }
                 f.Close();
             }
+            // And Mods > Course Maker tracks, with this install's tracks.
+            using (var f = new TracksForm(P, null))
+            {
+                f.StartPosition = FormStartPosition.Manual; f.Location = new Point(-4000, -4000);
+                f.Show();
+                var until = DateTime.Now.AddSeconds(30);   // the list comes from course_tracks.py
+                do { Application.DoEvents(); Thread.Sleep(50); } while (!f.Ready && DateTime.Now < until);
+                Application.DoEvents();
+                using (var bmp = new Bitmap(f.Width, f.Height))
+                {
+                    f.DrawToBitmap(bmp, new Rectangle(0, 0, f.Width, f.Height));
+                    bmp.Save(Path.Combine(dir, "launcher_tracks.png"), System.Drawing.Imaging.ImageFormat.Png);
+                }
+                f.Close();
+            }
+            // And Mods > Ghost laps > Ghosts, with this install's ghosts.
+            using (var f = new GhostsForm(P, null))
+            {
+                f.StartPosition = FormStartPosition.Manual; f.Location = new Point(-4000, -4000);
+                f.Show();
+                var until = DateTime.Now.AddSeconds(30);   // the list comes from ghosts.py
+                do { Application.DoEvents(); Thread.Sleep(50); } while (!f.Ready && DateTime.Now < until);
+                Application.DoEvents();
+                using (var bmp = new Bitmap(f.Width, f.Height))
+                {
+                    f.DrawToBitmap(bmp, new Rectangle(0, 0, f.Width, f.Height));
+                    bmp.Save(Path.Combine(dir, "launcher_ghosts.png"), System.Drawing.Imaging.ImageFormat.Png);
+                }
+                f.Close();
+            }
         }
 
         // (A first start used to pick 720p from the processor count: a graphics choice made from the CPU, while the
@@ -4930,6 +5671,11 @@ namespace Gt5Launcher
         DateTime partyListAt = DateTime.MinValue;
         bool partyFetching, partyLeaving, partyQuiet;
         int partyResumes;
+        CheckBox partyShowName;
+        RadioButton partyPublic, partyPrivate;
+        Label partyTotals;
+        // Since when each member has been "connecting": past 45 s it shows as can't be reached (an older link never says so).
+        readonly Dictionary<int, DateTime> partyWaitSince = new Dictionary<int, DateTime>();
 
         static string PStr(Dictionary<string, object> d, string k) { object o; return d != null && d.TryGetValue(k, out o) && o != null ? Convert.ToString(o, CultureInfo.InvariantCulture) : ""; }
         static int PNum(Dictionary<string, object> d, string k, int dflt)
@@ -4952,7 +5698,7 @@ namespace Gt5Launcher
             if (!lanReady) y = AddHelp(p, T.Get("lan.need"), y, 0) + 4;
             myGame = PartyGame(out myRegion);
             // Two views in one place: the list (Join, Open a party), and the party this PC is in.
-            partyBrowse = new Panel { Location = new Point(0, y), Size = new Size(720, 520), BackColor = Look.Bg, Enabled = lanReady };
+            partyBrowse = new Panel { Location = new Point(0, y), Size = new Size(720, 630), BackColor = Look.Bg, Enabled = lanReady };
             partyIn = new Panel { Location = new Point(0, y), Size = new Size(720, 560), BackColor = Look.Bg, Visible = false };
             p.Controls.Add(partyBrowse); p.Controls.Add(partyIn);
             BuildPartyBrowse(partyBrowse);
@@ -4989,10 +5735,21 @@ namespace Gt5Launcher
             var refresh = new FlatButton(T.Get("party.refresh"), Look.Panel, Look.NavHot) { Size = new Size(110, 30), Location = new Point(590, y) };
             refresh.Click += delegate { partyListAt = DateTime.MinValue; PartyFetch(); };
             b.Controls.Add(refresh);
+            partyTotals = new Label { ForeColor = Look.Dim, AutoSize = false, Size = new Size(300, 22), Location = new Point(280, y + 5), TextAlign = ContentAlignment.MiddleRight };
+            b.Controls.Add(partyTotals);
             y += 38;
-            partyList = new ListBox { Location = new Point(0, y), Size = new Size(700, 232), BackColor = Look.Panel, ForeColor = Look.Text, BorderStyle = BorderStyle.None,
-                                      DrawMode = DrawMode.OwnerDrawFixed, ItemHeight = 46, IntegralHeight = false };
+            // Kept up to date while the page is in view (PartyTick, every 5 s): public parties only, private ones never show.
+            partyList = new ListBox { Location = new Point(0, y), Size = new Size(700, 266), BackColor = Look.Panel, ForeColor = Look.Text, BorderStyle = BorderStyle.None,
+                                      DrawMode = DrawMode.OwnerDrawFixed, ItemHeight = 66, IntegralHeight = false };
             partyList.DrawItem += DrawPartyRow;
+            partyList.MouseClick += (s, ev) =>
+            {   // the Join button drawn on a row
+                int i = partyList.IndexFromPoint(ev.Location);
+                if (i < 0 || i >= partyRows.Count || !PartyCanJoin(partyRows[i]) || !PartyJoinRect(partyList.GetItemRectangle(i)).Contains(ev.Location)) return;
+                partySel = PStr(partyRows[i], "code"); partyCode.Text = partySel;
+                if (PBool(partyRows[i], "locked") && partyJoinPw.Text.Trim() == "") { partyErr.Text = T.Get("party.needpw"); partyJoinPw.Focus(); return; }
+                PartyJoin();
+            };
             partyList.SelectedIndexChanged += delegate
             {
                 if (partyQuiet) return;
@@ -5006,7 +5763,7 @@ namespace Gt5Launcher
             partyListNote = new Label { ForeColor = Look.Dim, AutoSize = false, Size = new Size(660, 40), Location = new Point(12, 16), BackColor = Look.Panel, Text = T.Get("party.loading") };
             partyList.Controls.Add(partyListNote);
             b.Controls.Add(partyList);
-            y += 244;
+            y += 278;
             PartyLabel(b, "party.code", 0, y);
             partyCode = PartyBox(b, 90, y, 100, 6);
             partyCode.CharacterCasing = CharacterCasing.Upper;
@@ -5015,7 +5772,12 @@ namespace Gt5Launcher
             var join = new FlatButton(T.Get("party.join"), Look.Accent, Look.AccentHot) { Size = new Size(110, 30), Location = new Point(590, y - 3), Font = Look.F(10f, FontStyle.Bold) };
             join.Click += delegate { PartyJoin(); };
             b.Controls.Add(join);
-            y += 46;
+            y += 38;
+            // For joining and for opening a party; kept in settings.bat. Unticked: "Hidden driver" in public lists (--hide-name).
+            partyShowName = new CheckBox { Text = T.Get("party.showname"), AutoSize = true, Location = new Point(0, y), ForeColor = Look.Text, Checked = S.Get("GT5_PARTY_HIDE_NAME") != "1" };
+            partyShowName.CheckedChanged += delegate { S.Set("GT5_PARTY_HIDE_NAME", partyShowName.Checked ? "" : "1"); SaveQuiet(); };
+            b.Controls.Add(partyShowName);
+            y += 40;
             b.Controls.Add(new Label { Text = T.Get("party.open"), Font = Look.F(11f, FontStyle.Bold), ForeColor = Look.Text, AutoSize = true, Location = new Point(0, y) });
             y += 32;
             PartyLabel(b, "party.name", 0, y);
@@ -5028,7 +5790,12 @@ namespace Gt5Launcher
             partyPwBox = PartyBox(b, 90, y, 170, 32);
             PartyLabel(b, "party.note", 280, y);
             partyNoteBox = PartyBox(b, 350, y, 350, 80);
-            y += 42;
+            y += 38;
+            PartyLabel(b, "party.vis", 0, y);
+            partyPublic = new RadioButton { Text = T.Get("party.public"), AutoSize = true, Location = new Point(180, y + 2), ForeColor = Look.Text, Checked = true };
+            partyPrivate = new RadioButton { Text = T.Get("party.private"), AutoSize = true, Location = new Point(410, y + 2), ForeColor = Look.Text };
+            b.Controls.Add(partyPublic); b.Controls.Add(partyPrivate);
+            y += 38;
             var open = new FlatButton(T.Get("party.openbtn"), Look.Accent, Look.AccentHot) { Size = new Size(160, 34), Location = new Point(0, y), Font = Look.F(10f, FontStyle.Bold) };
             open.Click += delegate { PartyOpen(); };
             b.Controls.Add(open);
@@ -5042,6 +5809,9 @@ namespace Gt5Launcher
             partyTips.SetToolTip(partySlots, T.Get("party.tip.slots"));
             partyTips.SetToolTip(partyNoteBox, T.Get("party.tip.note"));
             partyTips.SetToolTip(open, T.Get("party.tip.open"));
+            partyTips.SetToolTip(partyPublic, T.Get("party.tip.vis"));
+            partyTips.SetToolTip(partyPrivate, T.Get("party.tip.vis"));
+            partyTips.SetToolTip(partyShowName, T.Get("party.tip.showname"));
         }
 
         // Help on the Online parties page: how hosting, joining and ping work, what to do when stuck, and the way to ask.
@@ -5077,7 +5847,7 @@ namespace Gt5Launcher
             partyTips.SetToolTip(invite, T.Get("party.tip.invite"));
             partyTips.SetToolTip(leave, T.Get("party.tip.leave"));
             y += 36;
-            partyInfo = new Label { ForeColor = Look.Dim, AutoSize = false, Size = new Size(700, 22), Location = new Point(0, y) };
+            partyInfo = new Label { ForeColor = Look.Dim, AutoSize = false, AutoEllipsis = true, Size = new Size(700, 22), Location = new Point(0, y) };
             b.Controls.Add(partyInfo);
             y += 28;
             partyMembers = new ListBox { Location = new Point(0, y), Size = new Size(700, 206), BackColor = Look.Panel, ForeColor = Look.Text, BorderStyle = BorderStyle.None,
@@ -5122,17 +5892,36 @@ namespace Gt5Launcher
                 if (PBool(p, "locked")) DrawLock(g, r.X + 16 + Math.Min(450, TextRenderer.MeasureText(g, name, f, new Size(460, 22), flags).Width), r.Y + 8, Look.Dim);
             }
             var bits = new List<string>();
-            if (PStr(p, "host") != "") bits.Add(PStr(p, "host"));
+            string host = PBool(p, "host_hidden") ? T.Get("party.hidden") : PStr(p, "host");
+            if (host != "") bits.Add(host + " (" + T.Get("party.host") + ")");
             if (game != "") bits.Add(game + (other ? " (" + T.Get("party.other") + ")" : ""));
             if (PStr(p, "region") != "") bits.Add(PStr(p, "region"));
             if (PStr(p, "note") != "") bits.Add(PStr(p, "note"));
+            // The drivers' shown names (lobby API v2; an older lobby has no list): a hidden one is "Hidden driver".
+            var names = new List<string>();
+            var ms = p.ContainsKey("members") ? p["members"] as object[] : null;
+            if (ms != null) foreach (object o in ms) { var m = o as Dictionary<string, object>; if (m != null) names.Add(PBool(m, "hidden") ? T.Get("party.hidden") : PStr(m, "name")); }
             using (var f = Look.F(8.75f, FontStyle.Regular))
             {
-                TextRenderer.DrawText(g, string.Join("  ·  ", bits.ToArray()), f, new Rectangle(r.X + 12, r.Y + 25, 520, 18), Look.Dim, flags);
+                TextRenderer.DrawText(g, string.Join("  ·  ", bits.ToArray()), f, new Rectangle(r.X + 12, r.Y + 25, 500, 18), Look.Dim, flags);
+                if (names.Count > 0) TextRenderer.DrawText(g, string.Format(T.Get("party.drivers"), string.Join(", ", names.ToArray())), f, new Rectangle(r.X + 12, r.Y + 44, 500, 18), Look.Dim, flags);
                 TextRenderer.DrawText(g, players + " / " + slots + (full ? "  " + T.Get("party.full") : ""), f, new Rectangle(r.Right - 170, r.Y + 6, 158, 18), main, flags | TextFormatFlags.Right);
             }
             using (var f = new Font("Consolas", 10f, FontStyle.Bold))
-                TextRenderer.DrawText(g, PStr(p, "code"), f, new Rectangle(r.Right - 170, r.Y + 24, 158, 18), other || full ? Look.Dim : Look.Blue, flags | TextFormatFlags.Right);
+                TextRenderer.DrawText(g, PStr(p, "code"), f, new Rectangle(r.Right - 170, r.Y + 23, 158, 18), other || full ? Look.Dim : Look.Blue, flags | TextFormatFlags.Right);
+            if (!PartyCanJoin(p)) return;
+            var jr = PartyJoinRect(r);
+            using (var br = new SolidBrush(Look.Accent)) g.FillRectangle(br, jr);
+            using (var f = Look.F(8.75f, FontStyle.Bold))
+                TextRenderer.DrawText(g, T.Get("party.join"), f, jr, Color.White, TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPrefix | TextFormatFlags.EndEllipsis);
+        }
+        static Rectangle PartyJoinRect(Rectangle row) { return new Rectangle(row.Right - 92, row.Y + 42, 80, 20); }
+        // The same game version and a seat left: the row gets its own Join button (others stay greyed, as before).
+        bool PartyCanJoin(Dictionary<string, object> p)
+        {
+            string game = PStr(p, "game");
+            int players = PNum(p, "players", 0), slots = PNum(p, "slots", 0);
+            return !(game != "" && myGame != "" && game != myGame) && !(slots > 0 && players >= slots) && !PBool(p, "full");
         }
 
         static Color PingColor(int ms)
@@ -5150,6 +5939,17 @@ namespace Gt5Launcher
             return "#" + slot;
         }
 
+        // How a member is reached, from GT5Link's route (link_status.json, API v2): direct, through a member, through the
+        // lobby relay, or can't be reached yet. An older link has no route: its lobby-relayed member shows as connected.
+        string MemberRoute(Dictionary<string, object> m)
+        {
+            string state = PStr(m, "state");
+            int via = PNum(m, "via", 0);
+            if (state == "direct" || state == "relayed")
+                return PStr(m, "route") == "lobby" ? T.Get("party.st.lobby") : via > 0 ? string.Format(T.Get("party.st.via"), MemberName(via)) : T.Get("party.st.direct");
+            return T.Get(state == "unreachable" ? "party.st.unreach" : state == "reconnecting" ? "party.st.reconnecting" : "party.st.connecting");
+        }
+
         void DrawMemberRow(object sender, DrawItemEventArgs e)
         {
             var g = e.Graphics; var r = e.Bounds;
@@ -5159,9 +5959,9 @@ namespace Gt5Launcher
             var m = partyMembers.Items[e.Index] as Dictionary<string, object>;
             if (m == null) return;
             string state = PStr(m, "state");
-            int rtt = PNum(m, "rtt_ms", -1), via = PNum(m, "via", 0);
+            int rtt = PNum(m, "rtt_ms", -1);
             bool up = state == "you" || state == "direct" || state == "relayed";
-            Color dot = up ? Color.FromArgb(61, 220, 151) : state == "reconnecting" ? Color.FromArgb(255, 200, 90) : Look.Dim;
+            Color dot = up ? Color.FromArgb(61, 220, 151) : state == "reconnecting" || state == "unreachable" ? Color.FromArgb(255, 200, 90) : Look.Dim;
             g.SmoothingMode = SmoothingMode.AntiAlias;
             using (var br = new SolidBrush(dot)) g.FillEllipse(br, r.X + 12, r.Y + 12, 10, 10);
             g.SmoothingMode = SmoothingMode.Default;
@@ -5183,9 +5983,7 @@ namespace Gt5Launcher
                     TextRenderer.DrawText(g, tag, f, box, Color.FromArgb(255, 205, 110), TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPrefix);
                 }
             if (state == "you") return;
-            string what = state == "direct" || state == "relayed"
-                ? (via > 0 ? string.Format(T.Get("party.st.via"), MemberName(via)) : T.Get("party.st.direct"))
-                : T.Get(state == "reconnecting" ? "party.st.reconnecting" : "party.st.connecting");
+            string what = MemberRoute(m);
             using (var f = Look.F(9.5f, FontStyle.Regular))
             {
                 TextRenderer.DrawText(g, what, f, new Rectangle(r.X + 340, r.Y, 250, r.Height), Look.Dim, flags | TextFormatFlags.Right);
@@ -5290,6 +6088,9 @@ namespace Gt5Launcher
                 return PNum(b, "since", 0).CompareTo(PNum(a, "since", 0));
             });
             partyListText = partyRows.Count == 0 ? T.Get("party.none") : "";
+            int players = 0;
+            foreach (var p in partyRows) players += PNum(p, "players", 0);
+            if (partyTotals != null) partyTotals.Text = partyRows.Count == 0 ? "" : string.Format(T.Get("party.totals"), partyRows.Count, players);
             PartyShowList();
         }
 
@@ -5299,11 +6100,13 @@ namespace Gt5Launcher
             partyQuiet = true;
             try
             {
+                int top = partyList.TopIndex;   // refreshed every 5 s: keep the place the player scrolled to
                 partyList.BeginUpdate();
                 partyList.Items.Clear();
                 foreach (var p in partyRows) partyList.Items.Add(PStr(p, "code"));
                 int i = partyRows.FindIndex(p => PStr(p, "code") == partySel && partySel != "");
                 if (i >= 0) partyList.SelectedIndex = i;
+                if (top > 0 && top < partyList.Items.Count) partyList.TopIndex = top;
                 partyList.EndUpdate();
             }
             finally { partyQuiet = false; }
@@ -5318,6 +6121,7 @@ namespace Gt5Launcher
             if (code.Length != 6) { partyErr.Text = T.Get("party.err.code"); return; }
             var args = new List<string> { "--join", code, "--name", PartyPlayer(), "--game", myGame };
             if (partyJoinPw.Text.Trim() != "") { args.Add("--password"); args.Add(partyJoinPw.Text.Trim()); }
+            if (!partyShowName.Checked) args.Add("--hide-name");
             PartyStart(args);
         }
 
@@ -5329,6 +6133,8 @@ namespace Gt5Launcher
                                           "--slots", ((int)partySlots.Value).ToString(CultureInfo.InvariantCulture) };
             if (partyPwBox.Text.Trim() != "") { args.Add("--password"); args.Add(partyPwBox.Text.Trim()); }
             if (partyNoteBox.Text.Trim() != "") { args.Add("--note"); args.Add(partyNoteBox.Text.Trim()); }
+            if (partyPrivate.Checked) args.Add("--private");
+            if (!partyShowName.Checked) args.Add("--hide-name");
             PartyStart(args);
         }
 
@@ -5390,7 +6196,12 @@ namespace Gt5Launcher
 
         void PartyTick()
         {
-            if (partyLink == null) { if (page == "nav.party" && !partyFetching && (DateTime.Now - partyListAt).TotalSeconds >= 10) PartyFetch(); return; }
+            // The list, live: every 5 s while the page is in view (not minimized, not another page, not in a party).
+            if (partyLink == null)
+            {
+                if (page == "nav.party" && Visible && WindowState != FormWindowState.Minimized && !partyFetching && (DateTime.Now - partyListAt).TotalSeconds >= 5) PartyFetch();
+                return;
+            }
             Dictionary<string, object> st = null;
             try { st = new JavaScriptSerializer().DeserializeObject(File.ReadAllText(PartyFile("link_status.json"))) as Dictionary<string, object>; } catch { }
             if (st != null) partyStatus = st;
@@ -5419,22 +6230,51 @@ namespace Gt5Launcher
             if (partyBrowse == null || partyBrowse.IsDisposed) return;
             bool inParty = PartyIn();
             partyBrowse.Visible = !inParty; partyIn.Visible = inParty;
-            if (!inParty) { partyErr.Text = partyError; partyShown = ""; return; }
+            if (!inParty) { partyErr.Text = partyError; partyShown = ""; partyWaitSince.Clear(); return; }
             var st = partyStatus;
             bool starting = PStr(st, "state") == "starting";
             var members = st.ContainsKey("members") ? st["members"] as object[] : null;
             var adv = st.ContainsKey("advice") ? st["advice"] as Dictionary<string, object> : null;
+            var relay = st.ContainsKey("relay") ? st["relay"] as Dictionary<string, object> : null;
+            // Never "connecting" for ever: GT5Link says unreachable by itself after about 30 s; past 45 s it shows so here too.
+            var waiting = new HashSet<int>();
+            if (members != null) foreach (object o in members)
+            {
+                var m = o as Dictionary<string, object>;
+                string ms = PStr(m, "state");
+                if (m == null || (ms != "connecting" && ms != "reconnecting")) continue;
+                int slot = PNum(m, "slot", 0);
+                DateTime since;
+                waiting.Add(slot);
+                if (!partyWaitSince.TryGetValue(slot, out since)) partyWaitSince[slot] = since = DateTime.Now;
+                if ((DateTime.Now - since).TotalSeconds > 45) m["state"] = "unreachable";
+            }
+            foreach (int k in new List<int>(partyWaitSince.Keys)) if (!waiting.Contains(k)) partyWaitSince.Remove(k);
             var js = new JavaScriptSerializer();
-            string sig = PStr(st, "state") + PStr(st, "party") + PStr(st, "code") + js.Serialize(members) + js.Serialize(adv);
+            string sig = PStr(st, "state") + PStr(st, "party") + PStr(st, "code") + PStr(st, "visibility") + PStr(st, "show_name") +
+                         js.Serialize(members) + js.Serialize(adv) + js.Serialize(relay);
             if (sig == partyShown) return;   // the file is written every second; draw only what changed
             partyShown = sig;
             partyTitle.Text = starting ? T.Get("party.starting") : PStr(st, "party");
-            partyInfo.Text = starting ? "" : string.Format(T.Get("party.info"), PStr(st, "code"), PNum(st, "slot", 0));
+            string info = string.Format(T.Get("party.info"), PStr(st, "code"), PNum(st, "slot", 0));
+            if (PStr(st, "visibility") != "") info += "  ·  " + T.Get(PStr(st, "visibility") == "private" ? "party.private" : "party.public");
+            if (st.ContainsKey("show_name") && st["show_name"] is bool && !(bool)st["show_name"]) info += "  ·  " + T.Get("party.info.hidden");
+            partyInfo.Text = starting ? "" : info;
             partyMembers.BeginUpdate();
             partyMembers.Items.Clear();
             if (members != null) foreach (object o in members) partyMembers.Items.Add(o);
             partyMembers.EndUpdate();
             var sb = new StringBuilder();
+            // Who can't be reached, and why, in one plain sentence each (GT5Link's own in English, else the launcher's).
+            if (members != null) foreach (object o in members)
+            {
+                var m = o as Dictionary<string, object>;
+                if (PStr(m, "state") != "unreachable") continue;
+                string err = PStr(m, "error");
+                sb.AppendLine(T.Lang == "en" && err != "" ? err
+                              : string.Format(T.Get(PStr(relay, "state") == "refused" ? "party.unreach.relay" : "party.unreach"), PStr(m, "name")));
+            }
+            if (sb.Length > 0) sb.AppendLine();
             if (adv != null)
             {
                 int me = PNum(st, "slot", 0), host = PNum(adv, "host", 0), ping = PNum(adv, "your_ping_to_host_ms", -1), best = PNum(adv, "best", 0);
@@ -5560,6 +6400,14 @@ namespace Gt5Launcher
             cs.Click += delegate { OpenCarStats(); };
             y = AddHelp(p, T.Get("mods.rpcs3.help"), y + 44, 0);
 
+            // Course Maker tracks high on the page, so both buttons show without scrolling.
+            y = AddSubHeading(p, T.Get("mods.tracks"), y + 8);
+            var tk = PageButton(p, T.Get("mods.tracks.open"), 0, y, 260);
+            tk.Click += delegate { OpenTracks(); };
+            var cmb = PageButton(p, T.Get("mods.coursemaker"), 270, y, 220);
+            cmb.Click += delegate { OpenCourseMaker(); };
+            y = AddHelp(p, T.Get("mods.tracks.help"), y + 42, 0);
+
             y = AddSubHeading(p, T.Get("help.mm"), y + 8);
             string inst = GameFileModName();
             y = AddHelp(p, inst != "" ? string.Format(T.Get("mods.mm.on"), inst) : T.Get("mods.mm.off"), y - 6, 0);
@@ -5568,6 +6416,34 @@ namespace Gt5Launcher
             var gz = PageButton(p, T.Get(inst != "" ? "mods.file.remove" : "mods.file.add"), 270, y, 300);
             gz.Click += delegate { OpenGameFileMod(); };
             y = AddHelp(p, T.Get("mods.file.help"), y + 42, 0);
+            // The Master Mod's Debug Cam add-on: only when the Master Mod is installed and the add-on's files are here.
+            string dcZip, dc = DebugCamState(out dcZip);
+            if (dc != "")
+            {
+                var dcBox = new CheckBox { Text = T.Get("mods.dcam"), AutoSize = true, Location = new Point(0, y + 2), ForeColor = Look.Text, Checked = dc == "on" };
+                dcBox.CheckedChanged += delegate { if (comboQuiet) return; SetDebugCam(dcBox.Checked, dcZip, dcBox); };
+                p.Controls.Add(dcBox);
+                y = AddHelp(p, T.Get("mods.dcam.help"), y + 26, 22);
+            }
+
+            // Ghost laps: off unless ticked (GT5_GHOSTS); ticked, the Ghosts window's button shows.
+            y = AddSubHeading(p, T.Get("mods.ghosts"), y + 8);
+            bool ghostsOn = S.Get("GT5_GHOSTS") == "1";
+            var ghBox = new CheckBox { Text = T.Get("ghost.share"), AutoSize = true, Location = new Point(0, y), ForeColor = Look.Text, Checked = ghostsOn };
+            ghBox.CheckedChanged += delegate
+            {
+                if (comboQuiet) return;
+                S.Set("GT5_GHOSTS", ghBox.Checked ? "1" : ""); SaveQuiet();
+                BeginInvoke((MethodInvoker)RebuildModsPage);
+            };
+            p.Controls.Add(ghBox);
+            y = AddHelp(p, T.Get("ghost.share.help"), y + 26, 22);
+            if (ghostsOn)
+            {
+                var gh = PageButton(p, T.Get("ghost.open"), 22, y, 220);
+                gh.Click += delegate { OpenGhosts(); };
+                y += 42;
+            }
 
             y = AddSubHeading(p, T.Get("mods.tex"), y + 8);
             var packs = TexturePacks();
@@ -5695,6 +6571,92 @@ namespace Gt5Launcher
             status.Text = T.Get("mods.val.done");
         }
 
+        void OpenTracks()
+        {
+            using (var f = new TracksForm(P, GameRunning)) f.ShowDialog(this);
+        }
+
+        void OpenGhosts()
+        {
+            using (var f = new GhostsForm(P, GameRunning)) f.ShowDialog(this);
+        }
+
+        // GT5 Course Maker, with this install's GT5 folder (where the game's save and track helper are).
+        void OpenCourseMaker()
+        {
+            string exe = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "GT5CourseMaker.exe");
+            if (!File.Exists(exe)) { MessageBox.Show(this, T.Get("mods.coursemaker.none"), "GT5"); return; }
+            try
+            {
+                var psi = new ProcessStartInfo(exe, "--game \"" + P.Gt5.TrimEnd('\\') + "\"") { UseShellExecute = false, WorkingDirectory = P.Root };
+                Process.Start(psi);
+            }
+            catch (Exception e) { MessageBox.Show(this, e.Message, "GT5"); }
+        }
+
+        // The Master Mod's Debug Cam add-on (its zip has it beside the mod, as Debug_Cam_Addon; the mod's own guide puts it
+        // on after the mod). install_mod.ps1 -Addon puts it on and keeps the mod's files it replaces; -Off puts them back.
+        // "" when it isn't offered (no Master Mod, or its files aren't here), else "on" / "off". zip: the Master Mod's own
+        // zip in downloads\mods (master_mod.ps1 keeps it there), for a mod installed before install_mod.ps1 kept add-ons.
+        const string DebugCam = "Debug_Cam_Addon";
+        string dcamZipChecked; bool dcamZipHas;
+        string DebugCamState(out string zip)
+        {
+            zip = null;
+            try
+            {
+                string games = Path.Combine(P.Gt5, "hdd0", "game");
+                if (!Directory.Exists(games)) return "";
+                foreach (string g in Directory.GetDirectories(games))
+                {
+                    string usr = Path.Combine(g, "USRDIR"), f = Path.Combine(usr, "mod_installed.txt");
+                    if (!File.Exists(f)) continue;
+                    string mod = "";
+                    foreach (string l in File.ReadAllLines(f)) if (l.StartsWith("mod: ")) { mod = l.Substring(5).Trim(); break; }
+                    if (mod.IndexOf("Master_Mod", StringComparison.OrdinalIgnoreCase) < 0) return "";
+                    string on = Path.Combine(usr, "addon_installed.txt");
+                    if (File.Exists(on) && Array.IndexOf(File.ReadAllLines(on), "addon: " + DebugCam) >= 0) return "on";
+                    string kept = Path.Combine(usr, "mod_addons", DebugCam);
+                    if (File.Exists(Path.Combine(kept, "from.txt")) && Directory.Exists(Path.Combine(kept, "PDIPFS")) &&
+                        Directory.GetFiles(Path.Combine(kept, "PDIPFS"), "*", SearchOption.AllDirectories).Length > 0) return "off";
+                    string z = Path.Combine(P.Root ?? P.Gt5, "downloads", "mods", mod + ".zip");
+                    if (mod.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0 || !File.Exists(z)) return "";
+                    // The zip's list of files, read once per zip (it is about 400 MB; only its directory is read).
+                    string sig = z + "|" + File.GetLastWriteTimeUtc(z).Ticks;
+                    if (sig != dcamZipChecked)
+                    {
+                        dcamZipChecked = sig; dcamZipHas = false;
+                        var names = MiniZip.Names(z);
+                        if (names != null) foreach (string n in names) if (n.StartsWith(DebugCam + "/PDIPFS/") && !n.EndsWith("/")) { dcamZipHas = true; break; }
+                    }
+                    if (!dcamZipHas) return "";
+                    zip = z;
+                    return "off";
+                }
+            }
+            catch { }
+            return "";
+        }
+
+        void SetDebugCam(bool on, string zip, CheckBox c)
+        {
+            Action undo = delegate { comboQuiet = true; c.Checked = !on; comboQuiet = false; };
+            if (strip.Busy) { status.Text = T.Get("busy"); undo(); return; }
+            if (GameRunning() || running) { strip.Note("help.mm", "fail.game"); undo(); return; }
+            if (!File.Exists(ModScript())) { strip.Note("help.mm", "fail.update"); undo(); return; }
+            var j = new HelperJob { TitleKey = on ? "dcam.title" : "dcam.rtitle", StartKey = on ? "st.install" : "st.remove", Script = ModScript(),
+                                    Log = "install_mod-addon", DoneKey = on ? "dcam.on" : "dcam.off" };
+            j.Args.Add("-Addon"); j.Args.Add(DebugCam);
+            if (!on) j.Args.Add("-Off");
+            else if (zip != null) { j.Args.Add("-Zip"); j.Args.Add(zip); }
+            j.Ended = delegate (bool ok)
+            {
+                status.Text = T.Get(ok ? (on ? "dcam.on" : "dcam.off") : "dcam.fail");
+                RebuildModsPage();
+            };
+            StartJob(j);
+        }
+
         // The Mods page made again in its place (after a mod came or went), the others left as they are.
         void RebuildModsPage()
         {
@@ -5722,6 +6684,8 @@ namespace Gt5Launcher
         string ModsSignature()
         {
             var sb = new StringBuilder(GameFileModName());
+            string dcZip;
+            sb.Append("|dcam ").Append(DebugCamState(out dcZip));
             try
             {
                 if (Directory.Exists(P.Mods))
@@ -8054,8 +9018,65 @@ namespace Gt5Launcher
     }
 
     // A ZIP file (deflate) made with what .NET Framework's System.dll has: the launcher is built with no other library.
+    // And Names lists a zip's entries from its central directory only (a big zip isn't read through); no ZIP64:
+    // that reads as null.
     static class MiniZip
     {
+        static void ReadAll(Stream s, byte[] b, int n)
+        {
+            int got = 0, k;
+            while (got < n && (k = s.Read(b, got, n - got)) > 0) got += k;
+            if (got != n) throw new EndOfStreamException();
+        }
+
+        // Each entry: [method, crc, packed size, size, local header offset, flags]; its name in names.
+        static List<long[]> Central(FileStream fs, List<string> names)
+        {
+            long len = fs.Length;
+            if (len < 22) return null;
+            int tail = (int)Math.Min(len, 22 + 65535);
+            var buf = new byte[tail];
+            fs.Seek(len - tail, SeekOrigin.Begin);
+            ReadAll(fs, buf, tail);
+            int at = -1;
+            for (int i = tail - 22; i >= 0; i--) if (BitConverter.ToUInt32(buf, i) == 0x06054b50u) { at = i; break; }
+            if (at < 0) return null;
+            int count = BitConverter.ToUInt16(buf, at + 10);
+            uint size = BitConverter.ToUInt32(buf, at + 12), start = BitConverter.ToUInt32(buf, at + 16);
+            if (count == 0xFFFF || start == 0xFFFFFFFFu || (long)start + size > len || size > 32 * 1024 * 1024) return null;
+            var cd = new byte[size];
+            fs.Seek(start, SeekOrigin.Begin);
+            ReadAll(fs, cd, (int)size);
+            var r = new List<long[]>();
+            int p = 0;
+            for (int k = 0; k < count; k++)
+            {
+                if (p + 46 > cd.Length || BitConverter.ToUInt32(cd, p) != 0x02014b50u) return null;
+                int flags = BitConverter.ToUInt16(cd, p + 8), method = BitConverter.ToUInt16(cd, p + 10);
+                int n = BitConverter.ToUInt16(cd, p + 28), e = BitConverter.ToUInt16(cd, p + 30), c = BitConverter.ToUInt16(cd, p + 32);
+                if (p + 46 + n > cd.Length) return null;
+                var enc = (flags & 0x800) != 0 ? Encoding.UTF8 : Encoding.GetEncoding(437);
+                names.Add(enc.GetString(cd, p + 46, n).Replace('\\', '/'));
+                r.Add(new long[] { method, BitConverter.ToUInt32(cd, p + 16), BitConverter.ToUInt32(cd, p + 20), BitConverter.ToUInt32(cd, p + 24),
+                                   BitConverter.ToUInt32(cd, p + 42), flags });
+                p += 46 + n + e + c;
+            }
+            return r;
+        }
+
+        public static List<string> Names(string path)
+        {
+            try
+            {
+                using (var fs = File.OpenRead(path))
+                {
+                    var names = new List<string>();
+                    return Central(fs, names) == null ? null : names;
+                }
+            }
+            catch { return null; }
+        }
+
         static uint[] table;
         static uint Crc(byte[] d)
         {

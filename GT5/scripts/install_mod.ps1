@@ -1,7 +1,8 @@
 # Installs (or removes) a GT5 game mod that comes as a zip of PDIPFS files, such as the GT5 Master Mod:
 #   powershell -ExecutionPolicy Bypass -File GT5\scripts\install_mod.ps1 <mod.zip> [-Gt5 <GT5 folder>]
 #   powershell -ExecutionPolicy Bypass -File GT5\scripts\install_mod.ps1 -Remove   [-Gt5 <GT5 folder>]
-# (The launcher's Help page has a button for it.)
+#   powershell -ExecutionPolicy Bypass -File GT5\scripts\install_mod.ps1 -Addon <name> [-Zip <mod.zip>] [-Off]
+# (The launcher's Help page has a button for it; the Mods page has the add-on's tick.)
 #
 # Such a mod is a PDIPFS folder whose files go over the game's own update data, here
 # GT5\hdd0\game\<title ID>\USRDIR\PDIPFS (on a PS3 or in RPCS3: dev_hdd0\game\<title ID>\USRDIR\PDIPFS).
@@ -19,7 +20,13 @@
 #   downloads are named); the zip's originals are what Remove puts back. master_mod.ps1 downloads the newest
 #   Master Mod for the game and runs this.
 # - A save made with a mod may not load without it (cars and tracks the game doesn't have).
-param([Parameter(Position = 0)][string]$Zip = "", [switch]$Remove, [string]$Gt5 = "")
+# - Add-ons: a folder beside the mod's PDIPFS with a PDIPFS of its own (the Master Mod's Debug_Cam_Addon) goes over
+#   the installed mod when asked for, as the mod's own guide says. Installing the mod keeps the zip's add-ons in
+#   USRDIR\mod_addons\<name> (for a mod installed before that, -Zip names the mod's zip to take them from).
+#   -Addon <name> puts one on: the mod's files it replaces are kept in USRDIR\PDIPFS_before_addon, and
+#   USRDIR\addon_installed.txt lists what it added and replaced; -Addon <name> -Off puts the mod's own files back.
+#   Removing or replacing the mod takes its add-on off first.
+param([Parameter(Position = 0)][string]$Zip = "", [switch]$Remove, [string]$Gt5 = "", [string]$Addon = "", [switch]$Off)
 $ErrorActionPreference = "Stop"
 if (-not $Gt5) { $Gt5 = Split-Path $PSScriptRoot -Parent }
 
@@ -61,11 +68,38 @@ if (Test-Path -LiteralPath $gameRoot) {
         $_.Name -match '^[A-Z]{4}\d{5}$' -and (Test-Path -LiteralPath (Join-Path $_.FullName "USRDIR\PDIPFS")) })
 }
 
+# Puts back the mod's own files an add-on replaced and deletes what it added, from its list. Returns the number of
+# files handled, -1 when no add-on is on.
+function Remove-Addon([string]$usr) {
+    $list = Join-Path $usr "addon_installed.txt"
+    if (-not (Test-Path -LiteralPath $list)) { return -1 }
+    $keep = Join-Path $usr "PDIPFS_before_addon"
+    $pd = Join-Path $usr "PDIPFS"
+    $n = 0
+    foreach ($l in [IO.File]::ReadAllLines($list)) {
+        if ($l.Length -lt 3 -or ($l[0] -ne '+' -and $l[0] -ne '*')) { continue }
+        $rel = $l.Substring(2).Trim()
+        if (-not $rel -or $rel.Contains("..") -or [IO.Path]::IsPathRooted($rel)) { continue }
+        $dst = Join-Path $pd $rel
+        if ($l[0] -eq '*') {
+            $old = Join-Path $keep $rel
+            if (-not (Test-Path -LiteralPath $old)) { Fail "The mod's own copy of PDIPFS\$rel is missing from PDIPFS_before_addon: nothing more was changed. Installing the mod again puts it back." }
+            Copy-Item -LiteralPath $old -Destination $dst -Force
+        } elseif (Test-Path -LiteralPath $dst) { Remove-Item -LiteralPath $dst -Force }
+        $n++
+    }
+    Remove-Item -LiteralPath $keep -Recurse -Force -ErrorAction SilentlyContinue
+    Remove-Item -LiteralPath $list -Force
+    return $n
+}
+
 # Puts back what a mod replaced and deletes what it added, from its list. Returns the number of files handled.
 function Remove-Mod([string]$usr) {
     $list = Join-Path $usr "mod_installed.txt"
     $keep = Join-Path $usr "PDIPFS_before_mod"
     $pd = Join-Path $usr "PDIPFS"
+    # Its add-on first, so the files below are the mod's own again.
+    $null = Remove-Addon $usr
     $n = 0
     foreach ($l in [IO.File]::ReadAllLines($list)) {
         if ($l.Length -lt 3 -or ($l[0] -ne '+' -and $l[0] -ne '*')) { continue }
@@ -80,8 +114,41 @@ function Remove-Mod([string]$usr) {
         $n++
     }
     Remove-Item -LiteralPath $keep -Recurse -Force -ErrorAction SilentlyContinue
+    Remove-Item -LiteralPath (Join-Path $usr "mod_addons") -Recurse -Force -ErrorAction SilentlyContinue
     Remove-Item -LiteralPath $list -Force
     return $n
+}
+
+# The add-ons in a mod's zip: { name = { rel = entry } }, from the folders beside the mod's PDIPFS ($parent: the path
+# above it in the zip, "" at the top) that have a PDIPFS of their own.
+function Zip-Addons($entries, [string]$parent) {
+    $r = @{}; $bad = @{}
+    foreach ($e in $entries) {
+        $n = $e.FullName.Replace('\', '/')
+        if (-not $e.Name -or -not $n.StartsWith($parent)) { continue }
+        $parts = $n.Substring($parent.Length).Split('/')
+        if ($parts.Length -lt 3 -or $parts[1] -ne "PDIPFS" -or $parts[0] -eq "PDIPFS" -or $parts[0] -eq "PDIPFS_ORIGINAL") { continue }
+        if ($parts[0] -notmatch '^[A-Za-z0-9_.\-]+$') { continue }
+        $rel = ($parts[2..($parts.Length - 1)]) -join '/'
+        # a file name this won't write: the whole add-on is left out
+        if ($rel -notmatch '^[A-Za-z0-9_.\-]+(/[A-Za-z0-9_.\-]+)*$' -or $rel.Contains("..")) { $bad[$parts[0]] = $true; continue }
+        if (-not $r.ContainsKey($parts[0])) { $r[$parts[0]] = @{} }
+        $r[$parts[0]][$rel] = $e
+    }
+    foreach ($k in @($bad.Keys)) { $r.Remove($k) }
+    return $r
+}
+
+# Writes a zip's add-on into USRDIR\mod_addons\<name>: its PDIPFS files, and from.txt naming the mod it belongs to.
+function Keep-Addon([string]$usr, [string]$name, $files, [string]$modLine) {
+    $dir = Join-Path $usr "mod_addons\$name"
+    Remove-Item -LiteralPath $dir -Recurse -Force -ErrorAction SilentlyContinue
+    foreach ($rel in $files.Keys) {
+        $dst = Join-Path $dir ("PDIPFS\" + $rel.Replace('/', '\'))
+        New-Item -ItemType Directory -Force (Split-Path $dst -Parent) | Out-Null
+        [IO.Compression.ZipFileExtensions]::ExtractToFile($files[$rel], $dst, $true)
+    }
+    [IO.File]::WriteAllLines((Join-Path $dir "from.txt"), [string[]]@($modLine))
 }
 
 if ($Remove) {
@@ -95,6 +162,98 @@ if ($Remove) {
         $done++
     }
     if (-not $done) { Say "No mod is installed here." White }
+    exit 0
+}
+
+# ---- An add-on of the installed mod, on or off ----------------------------------------------------------------
+if ($Addon) {
+    if ($Addon -notmatch '^[A-Za-z0-9_.\-]+$' -or $Addon -like "PDIPFS*") { Fail "`"$Addon`" isn't an add-on name this knows." }
+    $g = $games | Where-Object { Test-Path -LiteralPath (Join-Path $_.FullName "USRDIR\mod_installed.txt") } | Select-Object -First 1
+    if (-not $g) {
+        if ($Off) { Say "No game mod is installed here, so no add-on is on." White; exit 0 }
+        Fail "No game mod is installed here. Install the mod first, then its add-on."
+    }
+    $usr = Join-Path $g.FullName "USRDIR"
+    $modLine = [IO.File]::ReadAllLines((Join-Path $usr "mod_installed.txt")) | Where-Object { $_ -like "mod: *" } | Select-Object -First 1
+    $onList = Join-Path $usr "addon_installed.txt"
+    $onName = if (Test-Path -LiteralPath $onList) { ([IO.File]::ReadAllLines($onList) | Where-Object { $_ -like "addon: *" } | Select-Object -First 1) -replace '^addon: ', '' } else { "" }
+    if ($Off) {
+        if ($onName -ne $Addon) { Say "The add-on $Addon isn't on: nothing to change." White; exit 0 }
+        $n = Remove-Addon $usr
+        Say "Turned the add-on $Addon off: the mod's own files are back ($n files)." Green
+        exit 0
+    }
+    if ($onName -eq $Addon) { Say "The add-on $Addon is on already." Green; exit 0 }
+
+    Add-Type -AssemblyName System.IO.Compression, System.IO.Compression.FileSystem
+    $kept = Join-Path $usr "mod_addons\$Addon"
+    $from = Join-Path $kept "from.txt"
+    if (-not ((Test-Path -LiteralPath $from) -and ([IO.File]::ReadAllLines($from) | Select-Object -First 1) -eq $modLine)) {
+        # A mod installed before its add-ons were kept: they come from the mod's own zip, which has to be the one installed.
+        if (-not $Zip) { Fail "The add-on's files aren't here. Installing the mod again keeps them." }
+        $Zip = $Zip.Trim('"')
+        if (-not (Test-Path -LiteralPath $Zip -PathType Leaf)) { Fail "Not found: $Zip" }
+        if ("mod: " + [IO.Path]::GetFileNameWithoutExtension($Zip) -ne $modLine) { Fail "That zip isn't the mod that is installed ($($modLine -replace '^mod: ', '')): nothing was changed." }
+        try { $z = [IO.Compression.ZipFile]::OpenRead((Resolve-Path -LiteralPath $Zip).Path) } catch { Fail "That file isn't a zip that can be read." }
+        try {
+            $parent = $null
+            foreach ($e in @($z.Entries | Where-Object { $_.Name })) {
+                $parts = $e.FullName.Replace('\', '/').Split('/')
+                $i = [Array]::IndexOf($parts, "PDIPFS")
+                if ($i -ge 0 -and $i -lt $parts.Length - 1 -and ($null -eq $parent -or $i -lt $parent.Count)) { $parent = @(if ($i -gt 0) { $parts[0..($i - 1)] }) }
+            }
+            if ($null -eq $parent) { Fail "That zip has no PDIPFS folder in it, so it isn't a mod this can install." }
+            $pfx = if ($parent.Count) { ($parent -join "/") + "/" } else { "" }
+            $all = Zip-Addons $z.Entries $pfx
+            if (-not $all.ContainsKey($Addon)) { Fail "The mod's zip has no add-on named $Addon." }
+            # The installed mod's files the add-on replaces must still be exactly the zip's.
+            foreach ($rel in $all[$Addon].Keys) {
+                $me = $z.GetEntry($pfx + "PDIPFS/" + $rel)
+                if (-not $me) { continue }
+                $have = Join-Path $usr ("PDIPFS\" + $rel.Replace('/', '\'))
+                if (-not (Test-Path -LiteralPath $have)) { Fail "The installed mod's PDIPFS\$rel is missing: install the mod again, then its add-on." }
+                $s = $me.Open(); $m = New-Object IO.MemoryStream
+                try { $s.CopyTo($m) } finally { $s.Close() }
+                if (-not (Same ([IO.File]::ReadAllBytes($have)) $m.ToArray())) { Fail "The installed mod's files aren't the ones in that zip: install the mod again, then its add-on." }
+            }
+            Keep-Addon $usr $Addon $all[$Addon] $modLine
+        } finally { $z.Dispose() }
+    }
+    $src = Join-Path $kept "PDIPFS"
+    $files = @(Get-ChildItem -LiteralPath $src -Recurse -File -ErrorAction SilentlyContinue)
+    if (-not $files) { Fail "The add-on's files aren't here. Installing the mod again keeps them." }
+    # Another add-on is on: off first, so what gets kept below is the mod's own files.
+    if ($onName) { $null = Remove-Addon $usr; Say "  turned the add-on $onName off first" }
+    $pd = Join-Path $usr "PDIPFS"
+    $keep = Join-Path $usr "PDIPFS_before_addon"
+    $lines = New-Object Collections.Generic.List[string]
+    $lines.Add("# Written by install_mod.ps1: the add-on that is on, and what it added (+) and replaced (*) in PDIPFS. -Addon <name> -Off reads this.")
+    $lines.Add("addon: $Addon")
+    $lines.Add("installed: " + (Get-Date).ToString("yyyy-MM-dd HH:mm"))
+    $rels = @()
+    foreach ($f in $files) {
+        $rel = $f.FullName.Substring($src.Length + 1).Replace('\', '/')
+        if ($rel -notmatch '^[A-Za-z0-9_.\-]+(/[A-Za-z0-9_.\-]+)*$') { Fail "The add-on has a file name this won't write ($rel): nothing was changed." }
+        $rels += $rel
+    }
+    $added = 0; $replaced = 0
+    foreach ($rel in ($rels | Sort-Object)) {
+        $dst = Join-Path $pd $rel.Replace('/', '\')
+        if (Test-Path -LiteralPath $dst) {
+            $old = Join-Path $keep $rel.Replace('/', '\')
+            New-Item -ItemType Directory -Force (Split-Path $old -Parent) | Out-Null
+            Copy-Item -LiteralPath $dst -Destination $old -Force
+            $lines.Add("* $rel"); $replaced++
+        } else { $lines.Add("+ $rel"); $added++ }
+    }
+    # The list before the first file, as for the mod: a copy cut short can still be taken off.
+    [IO.File]::WriteAllLines($onList, $lines)
+    foreach ($rel in $rels) {
+        $dst = Join-Path $pd $rel.Replace('/', '\')
+        New-Item -ItemType Directory -Force (Split-Path $dst -Parent) | Out-Null
+        Copy-Item -LiteralPath (Join-Path $src $rel.Replace('/', '\')) -Destination $dst -Force
+    }
+    Say "Turned the add-on $Addon on: $added files added, $replaced replaced (the mod's own kept in PDIPFS_before_addon)." Green
     exit 0
 }
 
@@ -232,6 +391,12 @@ try {
         $dst = Join-Path $pd $rel.Replace('/', '\')
         New-Item -ItemType Directory -Force (Split-Path $dst -Parent) | Out-Null
         [IO.Compression.ZipFileExtensions]::ExtractToFile($mod[$rel], $dst, $true)
+    }
+    # The zip's add-ons (the Master Mod's Debug_Cam_Addon), kept for -Addon; none is put on here.
+    $all = Zip-Addons $z.Entries $prefix.Substring(0, $prefix.Length - "PDIPFS/".Length)
+    foreach ($a in $all.Keys) {
+        Keep-Addon $usr $a $all[$a] "mod: $modName"
+        Say "  kept its add-on $a ($($all[$a].Count) files): off until it is turned on"
     }
     Say "Installed the mod: $added files added, $replaced replaced (kept in PDIPFS_before_mod)." Green
     Say "The first start after this can take a while: the game rebuilds its lists."

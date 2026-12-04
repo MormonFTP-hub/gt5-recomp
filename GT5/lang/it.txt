@@ -673,7 +673,7 @@ Remove this mod?	Rimuovere questa mod?
 Its folder in GT5\\mods is deleted.	La sua cartella in GT5\\mods viene eliminata.
 The mod was removed.	La mod è stata rimossa.
 The mod couldn't be removed: {0}	Impossibile rimuovere la mod: {0}
-Get RPCS3's list first: Add patches from RPCS3, then Get the newest list.	Prima scarica l'elenco di RPCS3: Aggiungi patch da RPCS3, poi Scarica l'elenco più recente.
+Get RPCS3's list first: Add patches from RPCS3, then Get RPCS3's GT5 patches.	Prima scarica l'elenco di RPCS3: Aggiungi patch da RPCS3, poi Scarica le patch GT5 di RPCS3.
 Changing the mod...	Modifica della mod...
 Done. It takes effect the next time you start the game.	Fatto. Ha effetto al prossimo avvio del gioco.
 The mod couldn't be changed: {0}	Impossibile modificare la mod: {0}
@@ -686,9 +686,9 @@ This zip has no texture files (.dds or .png) in it.	Questo zip non contiene file
 A pack with that name is already there. Remove it first.	Esiste già un pacchetto con quel nome. Rimuovilo prima.
 Patches from RPCS3	Patch da RPCS3
 RPCS3's community patches for this copy of the game, made by the people named with each. Tick the ones you want and press Apply. Greyed ones can't work in this port (it says why). A patch that changes the game's code needs the game built again.	Le patch della comunità di RPCS3 per questa copia del gioco, create dalle persone indicate accanto a ciascuna. Spunta quelle che vuoi e premi Applica. Quelle in grigio non possono funzionare in questo port (è indicato il motivo). Una patch che modifica il codice del gioco richiede di ricompilare il gioco.
-Get the newest list	Scarica l'elenco più recente
+Get RPCS3's GT5 patches	Scarica le patch GT5 di RPCS3
 Apply	Applica
-Press Get the newest list to fetch RPCS3's patches from rpcs3.net.	Premi Scarica l'elenco più recente per scaricare le patch di RPCS3 da rpcs3.net.
+Press Get RPCS3's GT5 patches: it downloads the patch list RPCS3 itself uses (from rpcs3.net) and shows which patches fit your game. Nothing is downloaded until you press it.	Premi Scarica le patch GT5 di RPCS3: scarica l'elenco di patch che usa RPCS3 stesso (da rpcs3.net) e mostra quali patch vanno bene per il tuo gioco. Non si scarica nulla finché non lo premi.
 Getting the list from rpcs3.net...	Download dell'elenco da rpcs3.net...
 Reading the list...	Lettura dell'elenco...
 Applying...	Applicazione...
@@ -720,3 +720,75 @@ Fill in at least one of weight, power and torque.	Compila almeno uno tra peso, p
 {0} is in the list. Save to keep it.	{0} è nell'elenco. Salva per tenerlo.
 Saved. The changes take effect the next time you start the game.	Salvato. Le modifiche valgono dal prossimo avvio del gioco.
 Saved with no cars. Start the game once and the list of cars shows here.	Salvato senza auto. Avvia il gioco una volta e l'elenco delle auto comparirà qui.
+Debug Cam add-on	Add-on Debug Cam
+Part of the Master Mod, off unless ticked: in Photo Mode during a replay, a free debug camera takes the place of the walking camera. Takes effect the next time you start the game; untick to put the Master Mod's own files back.	Fa parte della Master Mod, spento se non lo spunti: in Modalità Foto durante un replay, una telecamera di debug libera prende il posto della telecamera a piedi. Vale dal prossimo avvio del gioco; togli la spunta per rimettere i file della Master Mod.
+Turning on the Debug Cam add-on	Attivazione dell'add-on Debug Cam
+Turning off the Debug Cam add-on	Disattivazione dell'add-on Debug Cam
+The Debug Cam add-on is on from the next start of the game.	L'add-on Debug Cam è attivo dal prossimo avvio del gioco.
+The Debug Cam add-on is off: the Master Mod's own files are back.	L'add-on Debug Cam è spento: i file della Master Mod sono tornati.
+The Debug Cam add-on wasn't changed. The log says why.	L'add-on Debug Cam non è stato cambiato. Il registro dice perché.
+Course Maker tracks	Circuiti del Course Maker
+Tracks...	Circuiti...
+Course Maker...	Course Maker...
+GT5CourseMaker.exe isn't there yet: run Update.bat once.	GT5CourseMaker.exe non c'è ancora: avvia Update.bat una volta.
+Tracks made in the game's Course Maker: export one as a .zip to share it, or import one someone sent you.	Circuiti creati nel Course Maker del gioco: esportane uno come .zip per condividerlo, o importane uno che ti hanno mandato.
+The tracks you made in the game's Course Maker. Export saves one as a .zip to share. Import adds a track from such a .zip as your next free track and puts it in the game's own track list (a copy of that list is kept first).	I circuiti che hai creato nel Course Maker del gioco. Esporta ne salva uno come .zip da condividere. Importa aggiunge il circuito di un .zip così come il tuo prossimo circuito libero e lo mette nell'elenco dei circuiti del gioco (prima ne viene tenuta una copia).
+Import is a test feature: it hasn't been tried in the game yet. Your own tracks stay as they are.	L'importazione è una funzione di prova: non è ancora stata provata nel gioco. I tuoi circuiti restano come sono.
+No tracks yet. Tracks you make in the game's Course Maker show here.	Ancora nessun circuito. I circuiti che crei nel Course Maker del gioco compaiono qui.
+The game's data folder isn't there yet. Start the game once, then try again.	La cartella dei dati del gioco non c'è ancora. Avvia il gioco una volta, poi riprova.
+Track	Circuito
+Made by	Creato da
+Length	Lunghezza
+Corners	Curve
+Shown in game	Visibile nel gioco
+yes	sì
+no	no
+Export...	Esporta...
+Import (test)...	Importa (prova)...
+Open the folder	Apri la cartella
+Pick a track first.	Scegli prima un circuito.
+Working...	In corso...
+Saved as {0}.	Salvato come {0}.
+Added. Start the game to see it in your track list.	Aggiunto. Avvia il gioco per vederlo nel tuo elenco dei circuiti.
+This needs the course tracks tool that comes with the install (GT5\\scripts\\course_tracks.py). Update the install, then try again.	Serve lo strumento dei circuiti incluso nell'installazione (GT5\\scripts\\course_tracks.py). Aggiorna l'installazione, poi riprova.
+Close the game first: it keeps its list of tracks while it runs.	Chiudi prima il gioco: tiene il suo elenco dei circuiti mentre è aperto.
+Who can find it	Chi può trovarlo
+Public (listed)	Pubblico (in elenco)
+Private (code only)	Privato (solo con codice)
+Show my name in public lists	Mostra il mio nome negli elenchi pubblici
+Hidden driver	Pilota nascosto
+{0} open  ·  {1} players	{0} aperti  ·  {1} giocatori
+Drivers: {0}	Piloti: {0}
+This party has a password: type it next to Password, then press Join.	Questo gruppo ha una password: scrivila accanto a Password, poi premi Unisciti.
+your name is hidden in public lists	il tuo nome è nascosto negli elenchi pubblici
+through the lobby relay	tramite il relay della lobby
+can't be reached yet	non ancora raggiungibile
+Can't reach {0} yet: no direct path has worked so far. The link keeps trying by itself. If it stays like this, the help (?) on this page has what to try.	Non si riesce ancora a raggiungere {0}: finora nessun percorso diretto ha funzionato. Il collegamento continua a provare da solo. Se resta così, l'aiuto (?) di questa pagina dice cosa provare.
+Can't reach {0} yet: there is no direct path, and the lobby relay isn't available right now. The link keeps trying by itself.	Non si riesce ancora a raggiungere {0}: non c'è un percorso diretto e il relay della lobby ora non è disponibile. Il collegamento continua a provare da solo.
+Public: the party is in the list for everyone. Private: it isn't in any list, and players join with its code (Copy invite puts it on the clipboard).	Pubblico: il gruppo è nell'elenco per tutti. Privato: non è in nessun elenco e i giocatori si uniscono con il suo codice (Copia invito lo mette negli appunti).
+Untick to show as "Hidden driver" in public lists. The members of your party still see your name.	Togli la spunta per comparire come "Pilota nascosto" negli elenchi pubblici. I membri del tuo gruppo vedono ancora il tuo nome.
+# Ghost laps (Mods page)
+Ghost laps	Giri fantasma
+Ghost sharing	Condivisione fantasmi
+Share your Time Trial ghost laps with a short code you can post on Discord, and add other players' ghosts to race against.	Condividi i tuoi giri fantasma del Time Trial con un codice breve da pubblicare su Discord, e aggiungi i fantasmi di altri giocatori per gareggiare contro di loro.
+Ghosts...	Fantasmi...
+Your one-lap ghosts from Time Trial. Share one to get a 6-letter code for Discord; the code works for 90 days. Sharing sends the lap and the driver name the game shows, nothing else. To race someone else's ghost, type their code below and add it, then pick Load Ghost Replay in Time Trial on that course.	I tuoi fantasmi di un giro del Time Trial. Condividine uno per avere un codice di 6 lettere per Discord; il codice vale 90 giorni. La condivisione invia solo il giro e il nome del pilota che il gioco mostra, nient'altro. Per gareggiare contro il fantasma di qualcun altro, scrivi qui sotto il suo codice e aggiungilo, poi scegli Load Ghost Replay nel Time Trial su quel circuito.
+Lap time	Tempo sul giro
+No ghosts yet. In Time Trial, drive a lap, then save it as a ghost from the pause menu. It shows here after that.	Ancora nessun fantasma. Nel Time Trial fai un giro, poi salvalo come fantasma dal menu di pausa. Dopo comparirà qui.
+Share this ghost	Condividi questo fantasma
+Sending...	Invio...
+Copy for Discord	Copia per Discord
+GT5 ghost lap: {0}. Add it in the GT5 PC launcher (Mods > Ghost laps > Ghosts...) with the code {1}	Giro fantasma di GT5: {0}. Aggiungilo nel launcher di GT5 PC (Mod > Giri fantasma > Fantasmi...) con il codice {1}
+Shared. The code works until {0}. Copy it and post it on Discord.	Condiviso. Il codice vale fino al {0}. Copialo e pubblicalo su Discord.
+Shared. Copy the code and post it on Discord.	Condiviso. Copia il codice e pubblicalo su Discord.
+Copied. Paste it in Discord.	Copiato. Incollalo su Discord.
+Someone's code (6 letters):	Codice di qualcuno (6 lettere):
+Add the ghost	Aggiungi il fantasma
+A ghost code is 6 letters, such as KTRWXA.	Un codice fantasma è di 6 lettere, per esempio KTRWXA.
+Getting the ghost...	Recupero del fantasma...
+Added. In Time Trial on that course, pick Load Ghost Replay.	Aggiunto. Nel Time Trial su quel circuito, scegli Load Ghost Replay.
+Pick a ghost first.	Scegli prima un fantasma.
+Close the game first: it keeps its list of replays while it runs.	Chiudi prima il gioco: tiene il suo elenco dei replay mentre è aperto.
+This needs the ghosts tool that comes with the install (GT5\\scripts\\ghosts.py). Update the install, then try again.	Serve lo strumento dei fantasmi incluso nell'installazione (GT5\\scripts\\ghosts.py). Aggiorna l'installazione, poi riprova.
+Save as a file...	Salva come file...
+Add from a file...	Aggiungi da file...

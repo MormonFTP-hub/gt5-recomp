@@ -2,8 +2,9 @@
 
 There are four ways into the port, from no code at all to changing the PC side itself. The launcher's
 **Mods** page has the ones a player uses in one place: the mods in `GT5\mods` (a tick each, and an RPCS3
-patch's settings), RPCS3's community patches, the GT5 Master Mod and other mods for the game's files, and
-texture packs. Whatever you make, share **your own work only**: never the game's files, `gt5.exe` builds or the generated code.
+patch's settings), RPCS3's community patches, the GT5 Master Mod and other mods for the game's files (and
+the Master Mod's Debug Cam add-on, a tick), texture packs, and Course Maker tracks to export and import
+(README: [Course Maker tracks](README.md#course-maker-tracks)). Whatever you make, share **your own work only**: never the game's files, `gt5.exe` builds or the generated code.
 When you've made something, tell us with the
 [fork/mod form](https://github.com/MormonFTP-hub/gt5-recomp/issues/new?template=4-my-fork-or-mod.yml)
 or in the [Workshop Discord](https://discord.gg/9cVPS7r5Ha) (#dev-chat).
@@ -143,7 +144,8 @@ clock's speed with about 40% less CPU, and 60 frames on screen with frame genera
 menu (F1) keeps `GT5_MOD_...` lines and your own lines when it saves `settings.bat`.
 
 **RPCS3 patches.** RPCS3's game patches can become mods: on the launcher's Mods page, **Add patches
-from RPCS3** gets RPCS3's patch list from rpcs3.net (the same list RPCS3's patch manager uses), shows
+from RPCS3** > **Get RPCS3's GT5 patches** downloads RPCS3's patch list from rpcs3.net (the same list
+RPCS3's patch manager uses; nothing is downloaded until you press it) into `downloads\rpcs3\patch.yml`, shows
 the patches written for exactly your copy (release and update), greys the ones that can't work here
 with the reason, and adds the ones you tick, with their settings. By hand, with any `patch.yml`:
 

@@ -10,16 +10,25 @@
 //
 // Disconnects: every peer is pinged 4 times a second. When a path goes quiet the link punches again on both known
 // addresses, asks STUN for its own public address again (posted to the lobby at once when it changes) and meanwhile
-// sends through another member that still reaches both. The game's addresses never change, so its sockets only see
-// some loss; TCP data waits in the stream buffers (up to 30 s) and carries on where it stopped. The party (code,
-// token, slot) is kept in a session file: --resume after a crash or restart gets the same slot back.
+// sends through another member that still reaches both. When no member can (two players whose routers can't be
+// punched through), the frames go through the lobby relay after about 8 s: a WebSocket to the lobby that forwards
+// them, still encrypted, to the other member; a direct path that starts working later takes over again. A member
+// nothing reaches for about 30 s shows as "unreachable" with a plain sentence (it keeps trying). The game's
+// addresses never change, so its sockets only see some loss; TCP data waits in the stream buffers (up to 30 s) and
+// carries on where it stopped. The party (code, token, slot) is kept in a session file: --resume after a crash or
+// restart gets the same slot back.
 //
 //   GT5Link.exe --host "Party name" --name Jess --game "EU 2.11 + MM" [--slots 8] [--password x] [--note text]
+//               [--private]
 //   GT5Link.exe --join CODE --name Jess [--game ...] [--password x]
 //   GT5Link.exe --resume
 //   common: [--lobby URL] [--session file] [--status file] [--subnet 127.77.0] [--bind 0.0.0.0] [--port 0]
 //           [--no-stun] [--local-ip a.b.c.d] [--drop-file file] [--quit-file file] [--log file]
+//           [--hide-name] [--no-relay]
 //   GT5Link.exe --selftest
+// --private: the party is left out of public lists (joined by code). --hide-name: this player shows as "Hidden
+// driver" in public lists. --no-relay: never use the lobby relay. Test only: GT5_LINK_NO_DIRECT=1 in the
+// environment blocks every direct path, so only the lobby relay is left.
 // Lines for the launcher start with "@" (@code, @slot, @address, @peers, @gone). "quit" on its input, or the quit
 // file appearing (default: the session file's name with .quit), leaves the party and stops it. The status file's
 // "state" is starting, running, stopped, gone, or refused / unreachable / error with a plain "error" sentence.
@@ -29,6 +38,7 @@ using System.IO;
 using System.Net;
 using System.Net.NetworkInformation;
 using System.Net.Sockets;
+using System.Net.WebSockets;
 using System.Security.Cryptography;
 using System.Text;
 using System.Threading;
@@ -189,6 +199,10 @@ namespace GT5Link
         public ulong MaxSeq, Window; public bool AnySeq;
         public string State = "connecting"; public bool Ever; public int Via;
         public int SmartVia;   // a direct peer reached faster through another member
+        // Lobby relay: used when neither a direct path nor a member works for a while.
+        public bool Lobby, OnRelay;   // we send through the lobby relay / the lobby says this peer is on it
+        public long LastLobbyRecv = -100000, LastLobbyPing, DownSince = Util.Ms, LastUp = Util.Ms;
+        public string Route = "none", Error = "";
         public bool Direct(long now) { return Active != null && now - LastRecv < 1500; }
         public bool Accept(ulong seq)
         {
@@ -249,6 +263,17 @@ namespace GT5Link
         long dropUntil;
         volatile bool stopping, gone;
         int exitCode;
+        string visibility = "public";
+        // Lobby relay (under L): one WebSocket to the lobby, frames for each member batched for about one game frame.
+        const int RELAY_BATCH = 8192, RELAY_MAX = 32 * 1024 - 3, RELAY_QUEUE_MAX = 1 << 20;
+        const long RELAY_AFTER_MS = 8000, UNREACHABLE_MS = 30000, RELAY_KEEP_MS = 60000;
+        ClientWebSocket relayWs;
+        string relayState = "off", relayError = "";
+        bool relayWanted; long relayLastNeeded = -100000, relayRetryAt;
+        readonly Dictionary<int, List<byte[]>> relayOut = new Dictionary<int, List<byte[]>>();
+        int relayOutBytes; long relayFirstAt, relaySentMsgs, relaySentFrames, relayLastFlush = -100000;
+        const int RELAY_COALESCE_MS = 2;
+        readonly AutoResetEvent relayKick = new AutoResetEvent(false);
 
         public Link(Options opts) { o = opts; }
         IPAddress VAddr(int s) { return IPAddress.Parse(o.Subnet + "." + s); }
@@ -285,7 +310,9 @@ namespace GT5Link
             new Thread(TickThread) { IsBackground = true, Name = "tick" }.Start();
             new Thread(PortsThread) { IsBackground = true, Name = "ports" }.Start();
             new Thread(LobbyThread) { IsBackground = true, Name = "lobby" }.Start();
+            new Thread(RelayThread) { IsBackground = true, Name = "relay" }.Start();
             new Thread(InputThread) { IsBackground = true, Name = "input" }.Start();
+            if (o.NoDirect) Util.Log("test: GT5_LINK_NO_DIRECT is set, so no direct path is used");
             Console.CancelKeyPress += delegate (object sender, ConsoleCancelEventArgs e) { e.Cancel = true; Stop(0); };
             done.WaitOne();
             Util.Flush();
@@ -320,6 +347,8 @@ namespace GT5Link
                     var sess = (Dictionary<string, object>)js.DeserializeObject(File.ReadAllText(o.Session));
                     code = (string)sess["code"]; token = (string)sess["token"];
                     if (sess.ContainsKey("lobby") && o.LobbyGiven == false) o.Lobby = (string)sess["lobby"];
+                    if (sess.ContainsKey("hide_name") && sess["hide_name"] is bool && (bool)sess["hide_name"]) o.HideName = true;
+                    if (sess.ContainsKey("no_relay") && sess["no_relay"] is bool && (bool)sess["no_relay"]) o.NoRelay = true;
                     r = Http.Post(o.Lobby + "/api/beat", BeatBody(), out status);
                     if (status == 404)
                     {
@@ -335,13 +364,15 @@ namespace GT5Link
                 else if (o.Host != null)
                 {
                     var b = new Dictionary<string, object> { { "name", o.Host }, { "host", o.Name }, { "game", o.Game }, { "region", o.Region },
-                                                             { "slots", o.Slots }, { "password", o.Password }, { "note", o.Note } };
+                                                             { "slots", o.Slots }, { "password", o.Password }, { "note", o.Note },
+                                                             { "visibility", o.Private ? "private" : "public" }, { "show_name", !o.HideName } };
                     AddEndpoints(b);
                     r = Http.Post(o.Lobby + "/api/host", b, out status);
                 }
                 else
                 {
-                    var b = new Dictionary<string, object> { { "code", o.Join }, { "name", o.Name }, { "game", o.Game }, { "password", o.Password } };
+                    var b = new Dictionary<string, object> { { "code", o.Join }, { "name", o.Name }, { "game", o.Game }, { "password", o.Password },
+                                                             { "show_name", !o.HideName } };
                     AddEndpoints(b);
                     r = Http.Post(o.Lobby + "/api/join", b, out status);
                 }
@@ -373,7 +404,8 @@ namespace GT5Link
                 Apply(r);
             }
             var js2 = new JavaScriptSerializer();
-            File.WriteAllText(o.Session, js2.Serialize(new Dictionary<string, object> { { "lobby", o.Lobby }, { "code", code }, { "token", token }, { "slot", slot } }));
+            File.WriteAllText(o.Session, js2.Serialize(new Dictionary<string, object> { { "lobby", o.Lobby }, { "code", code }, { "token", token }, { "slot", slot },
+                                                                                        { "hide_name", o.HideName }, { "no_relay", o.NoRelay } }));
             Util.Log("in party {0} \"{1}\" as slot {2} ({3})", code, partyName, slot, self);
             return true;
         }
@@ -388,7 +420,7 @@ namespace GT5Link
         }
         Dictionary<string, object> BeatBody()
         {
-            var b = new Dictionary<string, object> { { "code", code }, { "token", token } };
+            var b = new Dictionary<string, object> { { "code", code }, { "token", token }, { "show_name", !o.HideName } };
             AddEndpoints(b);
             lock (L)
             {
@@ -405,6 +437,7 @@ namespace GT5Link
         {
             var party = r.ContainsKey("party") ? r["party"] as Dictionary<string, object> : null;
             if (party != null && party.ContainsKey("name")) partyName = (string)party["name"];
+            if (r.ContainsKey("visibility") && r["visibility"] is string) visibility = (string)r["visibility"];
             var seen = new HashSet<int>();
             var list = r.ContainsKey("members") ? r["members"] as object[] : null;
             if (list == null) return;
@@ -428,6 +461,7 @@ namespace GT5Link
                 Peer p;
                 if (!peers.TryGetValue(s, out p)) { p = new Peer { Slot = s }; peers[s] = p; Util.Log("slot {0} joined", s); }
                 p.Name = m.ContainsKey("name") ? (string)m["name"] : "";
+                p.OnRelay = m.ContainsKey("relay") && m["relay"] is bool && (bool)m["relay"];
                 var pub = Util.ParseEp(m.ContainsKey("endpoint") ? m["endpoint"] : null);
                 var loc = Util.ParseEp(m.ContainsKey("local") ? m["local"] : null);
                 if (pub != null && !pub.Equals(p.Pub)) { p.Pub = pub; p.LastPunch = 0; }
@@ -491,9 +525,10 @@ namespace GT5Link
                 catch (Exception e) { Util.Log("couldn't tell the lobby we left ({0}): the slot frees itself in 2 minutes", e.Message); }
                 try { File.Delete(o.Session); } catch { }
             }
+            RelayClose("leaving");
             string json;
             lock (L) { json = StatusJson(gone ? "gone" : "stopped"); foreach (var st in new List<Stream>(streams.Values)) Abort(st, true); }
-            WriteStatus(json);
+            WriteStatus(json, true);
             done.Set();
         }
 
@@ -571,7 +606,7 @@ namespace GT5Link
         // ---- The tunnel socket --------------------------------------------------------------------------------------
         void RawSend(byte[] b, IPEndPoint to)
         {
-            if (to == null || Util.Ms < dropUntil) return;
+            if (to == null || Util.Ms < dropUntil || o.NoDirect) return;
             int ms;
             if (o.TestDelay.TryGetValue(to.Port, out ms))
             {   // test only: a slow line to that tunnel port
@@ -605,7 +640,7 @@ namespace GT5Link
                 try { n = tun.ReceiveFrom(buf, ref from); }
                 catch (ObjectDisposedException) { return; }
                 catch (SocketException) { Thread.Sleep(50); continue; }
-                if (Util.Ms < dropUntil) continue;
+                if (Util.Ms < dropUntil || o.NoDirect) continue;
                 var x = (IPEndPoint)from;
                 if (n >= 20 && buf[0] == 0x01 && buf[1] == 0x01)
                 {
@@ -623,12 +658,13 @@ namespace GT5Link
             }
         }
 
-        // Under L.
-        void Frame(byte[] buf, int n, IPEndPoint from)
+        // Under L. lobbySrc: the slot the lobby relay says it came from (0 for the tunnel socket).
+        void Frame(byte[] buf, int n, IPEndPoint from, int lobbySrc = 0)
         {
             if (crypt == null || !Crypt.Looks(buf, n) || !crypt.Verify(buf, n)) return;
-            byte type = buf[4]; int src = buf[5], dst = buf[6]; bool relayed = buf[7] != 0;
+            byte type = buf[4]; int src = buf[5], dst = buf[6]; bool relayed = buf[7] != 0 || lobbySrc != 0;
             if (src == slot || src < 1 || src > MAX_SLOT) return;
+            if (lobbySrc != 0 && (src != lobbySrc || dst != slot)) return;
             long now = Util.Ms;
             Peer p;
             if (!peers.TryGetValue(src, out p)) { p = new Peer { Slot = src }; peers[src] = p; beatNow.Set(); }   // a check-in now fills in the name
@@ -646,7 +682,8 @@ namespace GT5Link
                 return;
             }
             if (!p.Accept(Util.R64(buf, 8))) return;   // a copy, or replayed
-            if (relayed) p.LastRelayRecv = now;
+            if (lobbySrc != 0) { p.LastLobbyRecv = now; if (!o.NoRelay) p.Lobby = true; }   // answer the same way
+            else if (relayed) p.LastRelayRecv = now;
             byte[] pl = crypt.Open(buf, n);
             switch (type)
             {
@@ -723,6 +760,7 @@ namespace GT5Link
             }
             var rr = RelayFor(p, now);
             if (rr != null) RawSend(f, rr.Active);
+            else if (p.Lobby) RelayQueue(p.Slot, f);
         }
 
         // Under L: the ping between two members in ms, or -1 when nobody has measured it yet.
@@ -799,11 +837,27 @@ namespace GT5Link
         // ---- Health: punching, pings, state ------------------------------------------------------------------------
         void TickThread()
         {
-            long lastStatus = 0, lastLocal = Util.Ms, lastDrop = 0, lastAdvice = 0;
+            long lastStatus = 0, lastLocal = Util.Ms, lastDrop = 0, lastAdvice = 0, lastTick = Util.Ms;
             while (!stopping)
             {
                 Thread.Sleep(50);
                 long now = Util.Ms;
+                long paused = now - lastTick - 50;
+                lastTick = now;
+                if (paused > 1000)
+                {   // the whole PC stood still (sleep, a freeze): that time doesn't count as trying, or every member
+                    // would flash "unreachable" on the first tick after it
+                    lock (L)
+                    {
+                        foreach (var p in peers.Values)
+                        {
+                            p.LastRecv += paused; p.LastRelayRecv += paused; p.LastLobbyRecv += paused; p.LastUp += paused;
+                            if (p.DownSince >= 0) p.DownSince += paused;
+                        }
+                        foreach (var st in streams.Values) st.LastProgress += paused;
+                    }
+                    Util.Log("this PC paused for {0:0.0} s: the members' timers carry on from where they were", paused / 1000.0);
+                }
                 if (now - lastDrop > 200)
                 {
                     lastDrop = now;
@@ -841,12 +895,17 @@ namespace GT5Link
                 lock (L)
                 {
                     uint mine = MyBitmap(now);
+                    bool wantRelay = false;
                     foreach (var p in peers.Values)
                     {
                         bool direct = p.Direct(now);
+                        bool member = !direct && now - p.LastRelayRecv < 1500;
+                        if (direct || member) p.DownSince = -1;
+                        else if (p.DownSince < 0) p.DownSince = now;
+                        long down = p.DownSince < 0 ? 0 : now - p.DownSince;
                         if (!direct)
                         {
-                            if (now - p.LastPunch >= 200)
+                            if (now - p.LastPunch >= (down > UNREACHABLE_MS ? 1000 : 200))
                             {
                                 p.LastPunch = now;
                                 var tried = new List<IPEndPoint>();
@@ -857,20 +916,39 @@ namespace GT5Link
                             if (r != null && now - p.LastRelayPing >= 250) { p.LastRelayPing = now; RawSend(Ping(p, mine), r.Active); }
                         }
                         else if (now - p.LastPing >= 250) { p.LastPing = now; RawSend(Ping(p, mine), p.Active); }
-                        string state = direct ? "direct" : now - p.LastRelayRecv < 1500 ? "relayed" : p.Ever ? "reconnecting" : "connecting";
-                        if (state == "relayed") { var r = RelayFor(p, now); p.Via = r == null ? 0 : r.Slot; }
-                        if (state != p.State)
+                        // The lobby relay: for a peer that no direct path or member has reached for a while (sooner when
+                        // that peer is already on the relay, at once when it already reaches us that way).
+                        p.Lobby = !o.NoRelay && !direct && !member &&
+                                  (down >= RELAY_AFTER_MS || (p.OnRelay && down >= 2000) || now - p.LastLobbyRecv < 3000);
+                        if (p.Lobby)
+                        {
+                            wantRelay = true;
+                            if (relayState == "on" && now - p.LastLobbyPing >= 1000) { p.LastLobbyPing = now; RelayQueue(p.Slot, Ping(p, mine)); }
+                        }
+                        bool lobby = !direct && !member && now - p.LastLobbyRecv < 3000;
+                        string route = direct ? "direct" : member ? "member" : lobby ? "lobby" : "none";
+                        string state = direct ? "direct" : member || lobby ? "relayed" : p.Ever ? "reconnecting" : "connecting";
+                        if (route != "none") p.LastUp = now;
+                        else if (now - p.LastUp >= UNREACHABLE_MS) state = "unreachable";
+                        if (member) { var r = RelayFor(p, now); p.Via = r == null ? 0 : r.Slot; }
+                        else if (lobby) p.Via = 0;
+                        p.Error = state == "unreachable" ? Unreachable(p) : "";
+                        if (state != p.State || route != p.Route)
                         {
                             Util.Log("slot {0} ({1}): {2}{3}", p.Slot, p.Name, state,
-                                     state == "direct" ? " at " + Util.Str(p.Active) : state == "relayed" ? " through slot " + p.Via : "");
+                                     state == "direct" ? " at " + Util.Str(p.Active) : route == "member" ? " through slot " + p.Via
+                                     : route == "lobby" ? " through the lobby relay" : state == "unreachable" ? " (" + p.Error + ")" : "");
                             if ((state == "direct" || state == "relayed") && p.State != "direct" && p.State != "relayed")
                                 foreach (var st in streams.Values)   // back: resend what waited at once, not at the end of a long back-off
                                     if (st.Peer == p.Slot) foreach (var g in st.Unacked) { g.SentAt = 0; g.Tries = 1; }
                             p.State = state;
+                            p.Route = route;
                             if (state == "direct" || state == "relayed") p.Ever = true;
                         }
-                        if (state == "reconnecting" || (state == "connecting" && now - p.LastPunch < 60000)) anyDown = true;
+                        if (state == "reconnecting" || ((state == "connecting" || state == "unreachable") && down < 60000)) anyDown = true;
                     }
+                    if (wantRelay) relayLastNeeded = now;
+                    relayWanted = wantRelay;
                     Retransmit(now);
                     if (now - lastAdvice >= 2000) { lastAdvice = now; Advise(); }
                     if (now - lastStatus >= 1000) { lastStatus = now; status = StatusJson(null); }
@@ -902,24 +980,263 @@ namespace GT5Link
             foreach (var p in peers.Values)
                 members.Add(new Dictionary<string, object> { { "slot", p.Slot }, { "name", p.Name }, { "state", p.State }, { "host", p.Slot == hostSlot },
                                                              { "rtt_ms", p.Rtt < 0 ? -1 : (int)Math.Round(p.Rtt) },
-                                                             { "via", p.State == "relayed" ? p.Via : p.State == "direct" ? p.SmartVia : 0 } });
+                                                             { "via", p.State == "relayed" ? p.Via : p.State == "direct" ? p.SmartVia : 0 },
+                                                             { "route", p.Route }, { "route_text", RouteText(p) }, { "error", p.Error } });
             members.Sort((a, b) => ((int)((Dictionary<string, object>)a)["slot"]).CompareTo((int)((Dictionary<string, object>)b)["slot"]));
             var st = new Dictionary<string, object> { { "time", DateTime.UtcNow.ToString("o") }, { "state", over ?? "running" }, { "code", code },
                                                       { "party", partyName }, { "slot", slot }, { "address", self == null ? "" : self.ToString() },
-                                                      { "lobby", lobbyState }, { "streams", streams.Count }, { "members", members }, { "advice", advice } };
+                                                      { "lobby", lobbyState }, { "streams", streams.Count }, { "members", members }, { "advice", advice },
+                                                      { "api", 2 }, { "visibility", visibility }, { "show_name", !o.HideName },
+                                                      { "relay", new Dictionary<string, object> { { "state", relayState }, { "error", relayError },
+                                                                                                  { "sent_msgs", relaySentMsgs }, { "sent_frames", relaySentFrames } } } };
             return new JavaScriptSerializer().Serialize(st);
         }
-        void WriteStatus(string json)
+        string RouteText(Peer p)
         {
-            if (json == null) return;
+            if (p.State == "direct") return p.SmartVia != 0 ? "through " + NameOf(p.SmartVia) : "direct";
+            if (p.Route == "member") return "through " + NameOf(p.Via);
+            if (p.Route == "lobby") return "through the lobby relay";
+            return p.State == "unreachable" ? "can't be reached" : p.State;
+        }
+        // Under L: why peer p can't be reached, in one plain sentence.
+        string Unreachable(Peer p)
+        {
+            string n = p.Name != "" ? p.Name : "slot " + p.Slot;
+            string why = o.NoRelay ? "the lobby relay is turned off on this PC"
+                       : relayState == "refused" ? "the lobby relay isn't available (" + relayError.TrimEnd('.') + ")"
+                       : relayState == "on" && !p.OnRelay ? n + " isn't on the lobby relay"
+                       : relayState == "on" ? "nothing has come through the lobby relay"
+                       : "the lobby relay can't be reached right now";
+            return "Can't reach " + n + " yet: no direct path, and " + why + ". Still trying.";
+        }
+
+        // ---- Lobby relay -------------------------------------------------------------------------------------------
+        // Under L: a frame for member dst through the lobby relay. Frames of a burst go in one WebSocket message (the
+        // lobby's free plan counts incoming messages); a lone frame is not held back.
+        void RelayQueue(int dst, byte[] f)
+        {
+            if (relayWs == null || relayState != "on" || f.Length > RELAY_MAX || relayOutBytes + f.Length > RELAY_QUEUE_MAX) return;
+            List<byte[]> q;
+            if (!relayOut.TryGetValue(dst, out q)) { q = new List<byte[]>(); relayOut[dst] = q; }
+            if (relayOutBytes == 0) relayFirstAt = Util.Ms;
+            q.Add(f);
+            relayOutBytes += f.Length + 2;
+            relayKick.Set();   // a lone frame goes at once; the relay thread holds it back only inside a burst
+        }
+
+        // Under L: what waits, as messages [dst][u16 length][frame]... of up to 8 KB (a bigger frame goes alone).
+        List<byte[]> RelayTake()
+        {
+            var msgs = new List<byte[]>();
+            foreach (var kv in relayOut)
+            {
+                var cur = new List<byte>(RELAY_BATCH);
+                foreach (var f in kv.Value)
+                {
+                    if (cur.Count > 1 && cur.Count + 2 + f.Length > RELAY_BATCH) { msgs.Add(cur.ToArray()); cur = new List<byte>(RELAY_BATCH); }
+                    if (cur.Count == 0) cur.Add((byte)kv.Key);
+                    Util.U16(cur, f.Length);
+                    cur.AddRange(f);
+                    relaySentFrames++;
+                }
+                if (cur.Count > 1) msgs.Add(cur.ToArray());
+            }
+            relayOut.Clear();
+            relayOutBytes = 0;
+            return msgs;
+        }
+
+        [System.Runtime.InteropServices.DllImport("winmm.dll")] static extern uint timeBeginPeriod(uint ms);
+        [System.Runtime.InteropServices.DllImport("winmm.dll")] static extern uint timeEndPeriod(uint ms);
+
+        // Connects when a peer needs the relay, sends, and closes a minute after nobody needs it. A frame goes out at
+        // once when nothing was sent in the last 2 ms; inside a burst the frames for the next 2 ms (up to 8 KB) go
+        // together. While the relay is on, Windows' timer runs at 1 ms so that wait is 2 ms, not 15.6.
+        void RelayThread()
+        {
+            int backoff = 2000;
+            bool fineTimer = false;
+            while (!stopping)
+            {
+                bool on; int wait;
+                lock (L)
+                {
+                    on = relayState == "on";
+                    wait = !on ? 200 : relayOutBytes == 0 ? 100 : (int)Math.Max(0, relayLastFlush + RELAY_COALESCE_MS - Util.Ms);
+                }
+                if (on != fineTimer) { try { if (on) timeBeginPeriod(1); else timeEndPeriod(1); } catch { } fineTimer = on; }
+                if (wait > 0) relayKick.WaitOne(wait);
+                if (stopping) break;
+                long now = Util.Ms;
+                bool want, busy; long retryAt; ClientWebSocket c; List<byte[]> msgs = null;
+                lock (L)
+                {
+                    want = relayWanted; busy = relayWs != null; retryAt = relayRetryAt;
+                    c = relayState == "on" ? relayWs : null;
+                    if (c != null && relayOutBytes > 0 && (now - relayLastFlush >= RELAY_COALESCE_MS || relayOutBytes >= RELAY_BATCH))
+                    {
+                        msgs = RelayTake();
+                        relayLastFlush = now;
+                    }
+                }
+                if (c == null)
+                {
+                    if (want && !busy && !o.NoRelay && now >= retryAt)
+                    {
+                        if (RelayConnect()) backoff = 2000;
+                        else { lock (L) relayRetryAt = Math.Max(relayRetryAt, Util.Ms + backoff); backoff = Math.Min(backoff * 2, 30000); }
+                    }
+                    continue;
+                }
+                if (!want && now - relayLastNeeded > RELAY_KEEP_MS) { RelayClose("not needed any more"); continue; }
+                if (msgs == null) continue;
+                try
+                {
+                    foreach (var m in msgs)
+                        if (!c.SendAsync(new ArraySegment<byte>(m), WebSocketMessageType.Binary, true, CancellationToken.None).Wait(10000))
+                            throw new TimeoutException("sending took more than 10 s");
+                    lock (L) relaySentMsgs += msgs.Count;
+                }
+                catch (Exception e) { RelayLost(c, "the connection to the lobby relay was lost (" + Msg(e) + ")", 0); }
+            }
+            RelayClose("leaving");
+        }
+
+        bool RelayConnect()
+        {
+            string url = o.Lobby.Replace("https://", "wss://").Replace("http://", "ws://") + "/api/relay";
+            lock (L) relayState = "connecting";
+            ClientWebSocket c = null;
             try
             {
-                string tmp = o.Status + ".tmp";
-                File.WriteAllText(tmp, json);
-                if (File.Exists(o.Status)) File.Delete(o.Status);
-                File.Move(tmp, o.Status);
+                c = new ClientWebSocket();
+                c.Options.SetRequestHeader("X-Party-Code", code);
+                c.Options.SetRequestHeader("X-Party-Token", token);
+                c.Options.KeepAliveInterval = TimeSpan.FromSeconds(30);
+                if (!c.ConnectAsync(new Uri(url), CancellationToken.None).Wait(10000)) throw new TimeoutException("no answer in 10 s");
             }
-            catch { }
+            catch (Exception e)
+            {
+                if (c != null) try { c.Abort(); c.Dispose(); } catch { }
+                string m = Msg(e);
+                var sm = System.Text.RegularExpressions.Regex.Match(m, "[('](\\d{3})[)']");
+                int status = sm.Success ? int.Parse(sm.Groups[1].Value) : 0;
+                bool old = e is PlatformNotSupportedException || e.InnerException is PlatformNotSupportedException;
+                string why = status == 503 ? "The lobby relay has reached today's limit. It opens again at 00:00 UTC."
+                           : status == 404 ? "The lobby relay doesn't know this party member."
+                           : old ? "The lobby relay needs Windows 8 or newer."
+                           : "The lobby relay can't be reached right now.";
+                lock (L)
+                {
+                    relayState = status == 503 || status == 404 || old ? "refused" : "off";
+                    relayError = why;
+                    if (status == 503) relayRetryAt = Util.Ms + 600000;
+                    if (old) relayRetryAt = long.MaxValue;
+                }
+                Util.Log("lobby relay: {0} ({1})", why, m);
+                return false;
+            }
+            lock (L) { relayWs = c; relayState = "on"; relayError = ""; relayOut.Clear(); relayOutBytes = 0; }
+            Util.Log("lobby relay: connected");
+            new Thread(() => RelayReceive(c)) { IsBackground = true, Name = "relay in" }.Start();
+            return true;
+        }
+
+        void RelayReceive(ClientWebSocket c)
+        {
+            var buf = new byte[65536];
+            var msg = new MemoryStream();
+            string why = "the lobby relay closed the connection";
+            int closeCode = 0;
+            try
+            {
+                while (!stopping)
+                {
+                    var r = c.ReceiveAsync(new ArraySegment<byte>(buf), CancellationToken.None).Result;
+                    if (r.MessageType == WebSocketMessageType.Close)
+                    {
+                        closeCode = r.CloseStatus.HasValue ? (int)r.CloseStatus.Value : 0;
+                        if (!string.IsNullOrEmpty(r.CloseStatusDescription)) why = "the lobby relay closed the connection: " + r.CloseStatusDescription;
+                        break;
+                    }
+                    if (msg.Length + r.Count <= 65536) msg.Write(buf, 0, r.Count);
+                    if (!r.EndOfMessage) continue;
+                    byte[] m = msg.ToArray();
+                    msg.SetLength(0);
+                    if (r.MessageType != WebSocketMessageType.Binary || m.Length < 3) continue;
+                    int src = m[0];
+                    lock (L)
+                    {
+                        for (int at = 1; at + 2 <= m.Length; )
+                        {
+                            int len = Util.R16(m, at); at += 2;
+                            if (len < 32 || at + len > m.Length) break;
+                            var f = new byte[len];
+                            Buffer.BlockCopy(m, at, f, 0, len);
+                            at += len;
+                            try { Frame(f, len, null, src); } catch (Exception e) { Util.Log("bad relayed frame from slot {0}: {1}", src, e.Message); }
+                        }
+                    }
+                }
+            }
+            catch (Exception e) { why = "the connection to the lobby relay was lost (" + Msg(e) + ")"; }
+            RelayLost(c, why, closeCode);
+        }
+
+        void RelayLost(ClientWebSocket c, string why, int closeCode)
+        {
+            bool mine;
+            lock (L)
+            {
+                mine = relayWs == c;
+                if (mine)
+                {
+                    relayWs = null; relayOut.Clear(); relayOutBytes = 0;
+                    if (closeCode == 4003) { relayState = "refused"; relayError = "The lobby relay has reached today's limit. It opens again at 00:00 UTC."; relayRetryAt = Util.Ms + 600000; }
+                    else { relayState = "off"; relayError = ""; relayRetryAt = Util.Ms + 1000; }
+                }
+            }
+            try { c.Abort(); c.Dispose(); } catch { }
+            if (mine && !stopping) Util.Log("lobby relay: {0}", why);
+        }
+
+        void RelayClose(string why)
+        {
+            ClientWebSocket c;
+            lock (L) { c = relayWs; relayWs = null; relayState = "off"; relayError = ""; relayOut.Clear(); relayOutBytes = 0; }
+            if (c == null) return;
+            try { c.CloseOutputAsync(WebSocketCloseStatus.NormalClosure, why, CancellationToken.None).Wait(2000); } catch { }
+            try { c.Abort(); c.Dispose(); } catch { }
+            Util.Log("lobby relay: closed ({0})", why);
+        }
+
+        static string Msg(Exception e)
+        {
+            var parts = new List<string>();
+            for (; e != null && parts.Count < 4; e = e.InnerException) if (!(e is AggregateException)) parts.Add(e.Message);
+            return parts.Count == 0 ? "unknown" : string.Join(" / ", parts.ToArray());
+        }
+        // One writer at a time (they share the .tmp name), and nothing after the final "gone"/"stopped" status: a tick
+        // that was already under way could otherwise delete the final file or write an older state over it.
+        readonly object statusLock = new object();
+        bool statusFinal;
+        void WriteStatus(string json) { WriteStatus(json, false); }
+        void WriteStatus(string json, bool final)
+        {
+            if (json == null) return;
+            lock (statusLock)
+            {
+                if (statusFinal) return;
+                if (final) statusFinal = true;
+                try
+                {
+                    string tmp = o.Status + ".tmp";
+                    File.WriteAllText(tmp, json);
+                    if (File.Exists(o.Status)) File.Delete(o.Status);
+                    File.Move(tmp, o.Status);
+                }
+                catch { }
+            }
         }
 
         // ---- What this PC's game listens on, and stand-ins for the others ------------------------------------------
@@ -956,7 +1273,8 @@ namespace GT5Link
                 myUdp = udp; myTcp = tcp;
                 foreach (var p in peers.Values)
                 {
-                    if (!changed && now - p.LastPortsSent < 3000) continue;
+                    // repeated every 3 s (every 10 s through the lobby relay, where each message counts)
+                    if (!changed && now - p.LastPortsSent < (p.Route == "lobby" ? 10000 : 3000)) continue;
                     p.LastPortsSent = now;
                     var b = new List<byte>();
                     Util.U16(b, udp.Count + tcp.Count);
@@ -1384,7 +1702,8 @@ namespace GT5Link
         public string Lobby = "https://gt5-lobby.lack-age-im.workers.dev"; public bool LobbyGiven;
         public string Host, Join, Name = "", Game = "", Region = "", Password = "", Note = "";
         public int Slots = 8, Port;
-        public bool Resume, NoStun, SelfTest;
+        public bool Resume, NoStun, SelfTest, Private, HideName, NoRelay;
+        public bool NoDirect = Environment.GetEnvironmentVariable("GT5_LINK_NO_DIRECT") == "1";   // tests: the lobby relay only
         public string Session, Status, Subnet = "127.77.0", Bind = "0.0.0.0", LocalIp, DropFile, QuitFile, Log;
         public Dictionary<int, int> TestDelay = new Dictionary<int, int>();   // tunnel port -> ms, tests only
 
@@ -1417,6 +1736,9 @@ namespace GT5Link
                     case "--drop-file": o.DropFile = v(); break;
                     case "--quit-file": o.QuitFile = v(); break;
                     case "--log": o.Log = v(); break;
+                    case "--private": o.Private = true; break;
+                    case "--hide-name": o.HideName = true; break;
+                    case "--no-relay": o.NoRelay = true; break;
                     case "--test-delay":
                         foreach (string pair in v().Split(','))
                         {
@@ -1443,6 +1765,10 @@ namespace GT5Link
         static int Main(string[] args)
         {
             ServicePointManager.SecurityProtocol = (SecurityProtocolType)3072;   // TLS 1.2
+            // Small writes go out at once (the lobby relay's WebSocket rides on these connections), and a check-in
+            // doesn't wait a round trip for "100 Continue".
+            ServicePointManager.UseNagleAlgorithm = false;
+            ServicePointManager.Expect100Continue = false;
             Options o;
             try { o = Options.Parse(args); }
             catch (Exception e) { Console.WriteLine(e.Message); return 64; }

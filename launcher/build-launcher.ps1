@@ -60,6 +60,11 @@ if ((Test-Path $png) -and -not (Test-Path $icon)) {
     } catch {}
 }
 
+# GT5CourseMaker.exe: the track editor (the Mods page's Course Maker button starts it). Its own script builds it
+# from coursemaker\*.cs the same way: an open one is set aside, and set-aside files go at the next build.
+$cmBuild = Join-Path $root "coursemaker\build-coursemaker.ps1"
+if (Test-Path -LiteralPath $cmBuild) { & $cmBuild }
+
 # Launchers an earlier build set aside because they were open (below): gone once nothing runs them.
 Get-ChildItem -LiteralPath $root -Filter "GT5Launcher.exe.old*" -File -ErrorAction SilentlyContinue |
     ForEach-Object { Remove-Item -LiteralPath $_.FullName -Force -ErrorAction SilentlyContinue }

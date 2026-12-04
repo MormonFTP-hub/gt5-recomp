@@ -40,7 +40,7 @@ releases run, on the disc version 1.00 or with game updates up to 2.17. See
 
 ## Contents
 
-- **Getting started:** [Install](#install) · [The launcher](#launcher) · [Updating](#updating) · [Controls](#controls) · [LAN play](#lan-play) · [Linux](#linux)
+- **Getting started:** [Install](#install) · [The launcher](#launcher) · [Updating](#updating) · [Controls](#controls) · [LAN play](#lan-play) · [Ghost laps](#ghost-laps) · [Linux](#linux)
 - **Help:** [Current state](#current-state) · [Feedback](#feedback) · [FAQ](#faq)
 - **By hand:** [Requirements](#requirements) · [Which copy of GT5](#which-copy-of-gt5) · [Game updates](#game-updates) · [Setup](#setup) · [Switches](#switches)
 - **About:** [What this repository contains](#repo-contents) · [Modding](#modding) · [Credits](#credits) · [License](#license)
@@ -84,8 +84,9 @@ window, then **Play**.
   [keyboard keys](#keyboard-keys).
 - **Game:** [cockpit and outside camera](#cockpit-view), [player name](#player-name), language, volume.
 - **Mods:** the mods in `GT5\mods` with their settings, [RPCS3's community patches](#rpcs3-patches), the
-  [Master Mod](#game-mods) and other mods for the game's files, texture packs, and **Car stats** (a car's
-  weight, power and torque; [MODDING.md](MODDING.md) has the details).
+  [Master Mod](#game-mods) and other mods for the game's files (with the Master Mod's Debug Cam add-on as a
+  tick), texture packs, **Car stats** (a car's weight, power and torque; [MODDING.md](MODDING.md) has the
+  details), and [Course Maker tracks](#course-maker-tracks) to export and import.
 - **LAN play:** [racing other PCs on your network](#lan-play).
 - **Updates:** your version, the newest one and what changed. **Update now** installs it.
 - **Help:** **Save logs for a report** (one `.zip` on the desktop, with your Windows user name, PC name and
@@ -269,11 +270,47 @@ making the room. The page shows each player's ping and which player would make t
 only brings players together; GT5Link.exe sends the game's traffic straight between the party's PCs,
 encrypted. Not yet tried between two real PCs: say on Discord how it went.
 
+The list of open parties updates by itself every 5 seconds while the page is open: name, host, the drivers in
+it, players, game version (other versions greyed), region, note, a lock for a password, and **Join**. When you
+open a party, pick **Public (listed)** or **Private (code only)** (a private party is in no list; others join
+with its code). **Show my name in public lists** (for joining too) can be unticked: you then show as "Hidden
+driver" in public lists, while the party's own members still see your name. In a party, each player shows how
+it is reached: direct, through another member, or through the lobby relay when there is no direct way (the
+relay only passes the encrypted traffic on), or a plain sentence when it can't be reached yet.
+
 Without the launcher, in `settings.bat`: `set "GT5_LAN=1"`, `set "GT5_LAN_IP=<this PC's address>"`,
 `set "GT5_LAN_ID=Jess-23"` (your name in the room; without it, `Player-` and the address's last number)
 and, if needed, `set "GT5_LAN_PEERS=<other addresses>"` and `set "GT5_LAN_PASSWORD=<the password>"`. On
 Linux the same as `export` lines in `GT5/settings.sh`; there, without `GT5_LAN_ID`, the name comes from
 `PS3_USER_NAME`.
+
+<a id="ghost-laps"></a>
+
+## Ghost laps
+
+Share a Time Trial ghost lap with a short code, and race other players' ghosts. Off unless you turn it on.
+
+1. In the game, save a ghost: drive a lap in **Arcade** > **Time Trial**, then **Start** > **Exit** opens the
+   Time Trial menu, where the ghost of your best lap can be saved.
+2. Launcher > **Mods** > **Ghost laps**: tick **Ghost sharing**, then **Ghosts...**. The window lists the
+   ghosts in your save (track, car, lap time).
+3. **Share this ghost** gives a 6-letter code; **Copy for Discord** copies a ready line to paste.
+4. To add someone's ghost, type or paste their code and press **Add the ghost**. In the game, **Time Trial** on
+   that track, **Start** > **Exit**, then **Load Ghost Replay**.
+
+Things to know:
+
+- A ghost only loads in the same game version it was driven on: 1.xx ghosts in 1.xx games, 2.xx in 2.xx.
+  The car must be in your game too (DLC cars need the DLC).
+- Close the game before adding a ghost: the game keeps its replay list in memory and would write over it.
+  The launcher keeps a copy of the old list next to it (`system.db.backup-<date>`).
+- What a code sends: the lap (the game's replay file) with the track, car and time, and the driver name
+  shown in the game. Codes work for 90 days after the last share. Nothing else about you is kept.
+- **Save as a file...** and **Add from a file...** do the same with a `.gt5ghost` file, no code needed.
+
+Without the launcher, from the `GT5` folder: `..\venv\Scripts\python.exe scripts\ghosts.py list`, then
+`export <slot> <file>`, `import <file>`, `upload <slot>` and `download <code>` (`--help` for the rest).
+On Linux, `../venv/bin/python scripts/ghosts.py list` and the same commands after it.
 
 <a id="current-state"></a>
 
@@ -699,12 +736,19 @@ Replaced files are kept in `USRDIR\PDIPFS_before_mod`, and nothing in the zip is
 afterwards takes longer. A save made with the mod may not load without it, so back up `GT5\gamedata`
 first. Without the launcher: `GT5\scripts\master_mod.ps1 -Get` (game at 2.11) or `-Remove`.
 
+**Debug Cam add-on.** The Master Mod's zip also has an optional add-on: in Photo Mode during a replay, a
+free debug camera takes the place of the walking camera. With the Master Mod installed, the **Mods** page
+shows a **Debug Cam add-on** tick (off until you tick it). Ticking it puts the add-on's files over the
+mod and keeps the mod's own in `USRDIR\PDIPFS_before_addon`; unticking puts them back. Removing or
+updating the Master Mod takes the add-on off first. Without the launcher:
+`GT5\scripts\install_mod.ps1 -Addon Debug_Cam_Addon` (add `-Off` to take it off).
+
 <a id="rpcs3-patches"></a>
 ### RPCS3 patches
 
-Launcher > **Mods** > **Add patches from RPCS3...** > **Get the newest list**. It fetches RPCS3's
-community patch list from rpcs3.net and shows the patches made for your exact copy of the game (release
-and update). The ones that can work in this port can be ticked; the rest are greyed with the reason (a
+Launcher > **Mods** > **Add patches from RPCS3...** > **Get RPCS3's GT5 patches**. Only then does it
+download the patch list RPCS3 itself uses (from rpcs3.net, the address RPCS3's own patch manager asks),
+and it shows the patches made for your exact copy of the game (release and update). The ones that can work in this port can be ticked; the rest are greyed with the reason (a
 patch that adds code of its own can't be brought over to code that was converted ahead of time). Tick the
 ones you want, pick their settings (Aspect Ratio's screen shape, for one) and press **Apply**.
 
@@ -712,6 +756,17 @@ A patch that changes data takes effect the next time you start the game. One tha
 code is built into it: the launcher offers **Build the game again** (about 10 minutes). The patches are
 their authors' work, named with each; they stay on your PC. [MODDING.md](MODDING.md#3-game-code-mods-gt5mods)
 has the details.
+
+<a id="course-maker-tracks"></a>
+### Course Maker tracks
+
+Launcher > **Mods** > **Tracks...** lists the tracks you made in the game's Course Maker
+(`GT5\hdd0\game\<title ID>\USRDIR\course`), with their pictures, length, corners and whether the game's own
+track list has them. **Export...** saves one as a `.zip` to share. **Import (test)...** adds a track from such
+a `.zip` as your next free track and puts it in the game's track list (`db\system.db`; a copy of it is kept
+first as `system.db.backup-<date>-<time>`); anything else is refused, and your own tracks are never written
+over. Close the game first. The window uses `GT5\scripts\course_tracks.py` (it can also be run by hand; its
+first lines say how). Import is a test feature: it hasn't been tried in the game yet.
 
 <a id="dlc"></a>
 
