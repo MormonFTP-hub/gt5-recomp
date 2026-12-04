@@ -1107,6 +1107,135 @@ DWORD WINAPI starter(LPVOID)
     return 0;
 }
 
+// ---- the car database, for gt5_carstats.cpp (play; only when a mod changes car stats) ------------------------------
+// Every table (.dbt) and its row labels (.idi) under /specdb, read with the game's own file code on a guest thread of
+// its own and handed to the caller as the game would read them (unpacked). The game itself reads a table's labels
+// only when it looks a row up by name, which a race may never do; gt5_carstats.cpp asks for this the first time the
+// game reads a row, and waits (at most wait_ms) so the first car read already has its changes. Reads that do not
+// install, as above; buffers of 4 MB (the biggest file is under 1 MB); once a session.
+void (*s_db_got)(const char*, const unsigned char*, unsigned);
+HANDLE s_db_done;
+
+bool db_load(const std::string& path, const Ent& e, uint32_t cap, uint32_t* data, uint32_t* size)
+{
+    if (e.stored > cap || e.unpacked > cap) return false;
+    put_path(path);
+    memset(vm_base + s_result, 0, 0x80);
+    wr32(s_bufdesc, s_buf);
+    wr32(s_bufdesc + 4, cap);
+    memset(vm_base + s_range, 0, 16);
+    wr32(s_buf, 0);
+    call(kLoad, s_result, s_path, 0, s_bufdesc, s_range, 0);
+    if (rd32(s_result) != 0) return false;
+    *data = s_buf;
+    *size = e.stored;
+    if (rd32(s_buf) == 0xC5EEF7FFu) {   // packed (see read_file)
+        const uint32_t usize = 0u - __builtin_bswap32(rd32(s_buf + 4));
+        if (usize == 0 || usize > cap) return false;
+        memset(vm_base + s_state, 0, 0x2000);
+        call(kUnpack, s_state, s_ubuf, s_buf, 1);
+        call(kUnpackEnd, s_state);
+        *data = s_ubuf;
+        *size = usize;
+    }
+    return true;
+}
+
+void specdb_thread(ppu_context* ctx)
+{
+    s_self = ctx;
+    s_reader_tid = ctx->thread_id;
+    s_stack_hi = (uint32_t)((ctx->gpr[1] - 0x2000) & ~0xFull);   // call()'s frames are below this
+    s_stack_lo = s_stack_hi - 0x40000u;
+    const uint32_t cap = 4u << 20;
+    s_path = galloc(1024); s_obj = galloc(0x200); s_result = galloc(0x80); s_bufdesc = galloc(16);
+    s_range = galloc(16); s_state = galloc(0x2000); s_ent_cap = 512; s_ent = galloc(s_ent_cap * 0x40);
+    s_buf = galloc(cap); s_ubuf = galloc(cap);
+    const double t0 = now_s();
+    const char* why = nullptr;
+    int files = 0, failed = 0, dirs = 0;
+    uint64_t bytes = 0;
+    if (!s_path || !s_obj || !s_result || !s_bufdesc || !s_range || !s_state || !s_ent || !s_buf || !s_ubuf)
+        why = "no guest memory for it";
+    std::vector<Ent> top;
+    if (!why) {
+        int st = -1;
+        for (int i = 0; i < 240; i++) {   // the volume's index: listing answers 4 until the game has read it
+            st = list_dir("/specdb", top);
+            if (st != 4 && st != -1) break;
+            Sleep(250);
+        }
+        if (st != 0) why = "the game's volume did not answer";
+    }
+    if (!why) {
+        wrap_install_hooks();   // the reader's own opens do not install
+        for (const Ent& d : top) {
+            if (d.type != 3 || d.name == "." || d.name == "..") continue;
+            const std::string dir = "/specdb/" + d.name;
+            std::vector<Ent> es;
+            if (list_dir(dir, es) != 0) continue;
+            dirs++;
+            for (const Ent& e : es) {
+                if (e.type != 1 || !(ends_with(e.name, ".idi") || ends_with(e.name, ".dbt"))) continue;
+                const std::string p = dir + "/" + e.name;
+                uint32_t data = 0, size = 0;
+                if (!db_load(p, e, cap, &data, &size)) { failed++; continue; }
+                files++;
+                bytes += size;
+                s_db_got(p.c_str(), vm_base + data, size);
+            }
+        }
+    }
+    if (why) fprintf(stderr, "[carstats] the car database was not read: %s\n", why);
+    else
+        fprintf(stderr, "[carstats] the car database: %d files read from %d folder(s) (%.0f KB), %d not read, %.0f ms\n",
+                files, dirs, bytes / 1024.0, failed, (now_s() - t0) * 1000.0);
+    s_db_got(nullptr, nullptr, 0);   // the end
+    gfree(s_buf); gfree(s_ubuf); gfree(s_ent); gfree(s_state); gfree(s_range); gfree(s_bufdesc); gfree(s_result);
+    gfree(s_obj); gfree(s_path);
+    s_buf = s_ubuf = s_ent = s_state = s_range = s_bufdesc = s_result = s_obj = s_path = 0;
+    s_ent_cap = 0;
+    s_stack_lo = s_stack_hi = 0;   // no object is the reader's any more: every open installs as the game decides
+    SetEvent(s_db_done);
+}
+
+// 0: read (or still being read after wait_ms: the rest arrives as it is read); below 0: not read this session.
+int specdb_read(void (*got)(const char*, const unsigned char*, unsigned), unsigned wait_ms)
+{
+    const char* v = getenv("GT5_VOLREAD");
+    if (s_collect || (v && atoi(v) != 0)) {   // the shader reader has this state
+        fprintf(stderr, "[carstats] the car database is not read in this session (the shader reader runs)\n");
+        return -1;
+    }
+    if (!find_functions()) return -2;   // says why
+    if (!find_install_hooks()) {
+        fprintf(stderr, "[carstats] the car database is not read: the game's install check was not found in this "
+                        "executable\n");
+        return -3;
+    }
+    s_db_got = got;
+    s_db_done = CreateEventA(nullptr, TRUE, FALSE, nullptr);
+    const uint32_t opd = galloc(16), name = galloc(16), tid = galloc(8);
+    if (!s_db_done || !opd || !name || !tid) return -4;
+    wr32(opd, opd);   // the descriptor's own address stands in for the function (registered below)
+    wr32(opd + 4, kToc);
+    wr32(opd + 8, 0);
+    memcpy(vm_base + name, "specdb", 7);
+    ppu_register_function(opd, specdb_thread);
+    ppu_context c;
+    memset(&c, 0, sizeof c);
+    c.gpr[2] = kToc;
+    c.gpr[3] = tid; c.gpr[4] = opd; c.gpr[5] = 0; c.gpr[6] = 1500; c.gpr[7] = 0x100000; c.gpr[8] = 0;
+    c.gpr[9] = name;
+    if (sys_ppu_thread_create(&c) != 0) {
+        fprintf(stderr, "[carstats] the car database is not read: its thread was not created\n");
+        return -5;
+    }
+    if (WaitForSingleObject(s_db_done, wait_ms) != WAIT_OBJECT_0)
+        fprintf(stderr, "[carstats] the car database is still being read after %u ms: the game goes on\n", wait_ms);
+    return 0;
+}
+
 // The collect pass's clock: whatever happens in the game, the pass ends.
 DWORD WINAPI collect_watchdog(LPVOID)
 {
@@ -1184,5 +1313,11 @@ void volread_loaded()
 const int s_registered = (ps3_on_loaded(volread_loaded), 0);
 
 }  // namespace
+
+// gt5_carstats.cpp: the car database's files (see specdb_read).
+extern "C" int gt5_volread_specdb(void (*got)(const char*, const unsigned char*, unsigned), unsigned wait_ms)
+{
+    return specdb_read(got, wait_ms);
+}
 
 #endif  // _WIN32

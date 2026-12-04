@@ -111,6 +111,7 @@ add_executable(gt5
     src/gt5_volread.cpp
     src/gt5_glyphs.cpp
     src/gt5_moddata.cpp
+    src/gt5_carstats.cpp
     src/gt5_glyph_art.c
     ${PS3RECOMP_SCAFFOLD}
     ${HLE_NID_TABLE}

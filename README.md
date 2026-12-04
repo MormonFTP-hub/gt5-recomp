@@ -847,7 +847,7 @@ endorsed by or connected to Sony Interactive Entertainment or Polyphony Digital.
 Forks are welcome (MIT license). If you make something good, open a pull request or
 [show it here](https://github.com/MormonFTP-hub/gt5-recomp/issues/new?template=4-my-fork-or-mod.yml).
 [MODDING.md](MODDING.md) covers texture dumps and HD texture packs, game-code and data mods in `GT5\mods`,
-RPCS3 patches, and the graphics, controller and sound code. [CONTRIBUTING.md](CONTRIBUTING.md) has the rules.
+car-stats mods, RPCS3 patches, and the graphics, controller and sound code. [CONTRIBUTING.md](CONTRIBUTING.md) has the rules.
 
 <a id="credits"></a>
 

@@ -158,6 +158,33 @@ patches while the game runs, but here the code was turned into PC code ahead of 
 adds code of its own (most long ones), points a branch somewhere new, or changes code the port didn't
 convert is left out whole. The patches are their authors' work: keep the generated mods on your PC.
 
+**Car stats.** A mod can change a car's numbers with a `"cars"` part, by the game's car labels:
+
+```json
+{
+  "name": "light-fiat",
+  "description": "A lighter, stronger Fiat 500.",
+  "default": false,
+  "cars": {
+    "_500_f_68": {"weight": 450, "power": "x1.5"}
+  }
+}
+```
+
+- `weight` in kg, `power` in PS (the metric horsepower the game keeps; 1 PS is 0.986 hp) and `torque`
+  in kgfm. A number sets the value, `"x1.5"` multiplies it, `"+20"` or `"-20"` adds to it. Power and
+  torque scale the engine's whole torque curve, so the car really is faster, and its spec sheet shows
+  the new figures.
+- The car labels: after a start with a car-stats mod on, `GT5\mods\car_labels.txt` lists every car
+  label of your game (`_500_f_68` is the Fiat 500 F '68).
+- Any other column, by table and byte offset in the row: `"CHASSIS+22:u16": 1400` (the tables of the
+  game's car database, such as CHASSIS and ENGINE; types u8, s8, u16, s16, u32, s32, f32). With
+  `set "GT5_CARSTATS_LOG=1"` the log lists every row the game reads, to work columns out.
+- The game's files don't change and nothing is built: the numbers change as the game reads them, from
+  the next start, and with the mod off the car is as it always was (`logs\play.err`: `[carstats] ...`).
+- In LAN play and online parties, a player with a car-stats mod on has `-mod` at the end of their name.
+- It works on the Windows build, on the releases whose code it knows (Europe 1.00 and 2.11 so far).
+
 To try a data change without making a mod, use `set "PS3_POKE32=<address>=<value>"` (hex, big-endian
 32-bit words, comma separated; `logs\play.err` shows the old values). A change that has to work out
 its values while the game loads does as `GT5\src\gt5_widescreen.cpp` does for ultrawide: a function

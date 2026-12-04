@@ -701,3 +701,4 @@ Changes data	Modifica dati
 Building the game with your mods	Ricompilazione del gioco con le tue mod
 Built with your mods	Ricompilato con le tue mod
 Save the game's textures	Salva le texture del gioco
+Changes car stats. In LAN play and online parties your name ends in -mod, so other players can see it.	Cambia i dati delle auto. Nel gioco in LAN e nelle partite online il tuo nome finisce con -mod, così gli altri giocatori lo vedono.

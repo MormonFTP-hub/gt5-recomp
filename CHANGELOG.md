@@ -9,6 +9,15 @@ release on the tested rig in [STATUS.md](STATUS.md) unless a day says otherwise.
 
 ## 3 Dec 2026
 
+🏷️ Released as **v0.1.158**
+
+🏎️ **Car-stats mods: a car's weight, power and torque**
+- A mod in `GT5\mods` can change cars' numbers with a `"cars"` part, by the game's car label: `weight` (kg), `power` (PS) and `torque` (kgfm), set to a number, multiplied (`"x1.5"`) or added to (`"+20"`). Power and torque scale the engine's whole torque curve. Any other column of the game's car database can be named by its table and place in the row. [MODDING.md](MODDING.md) has an example.
+- The game's files don't change and nothing is built: the numbers change as the game reads them, from the next start. With the mod off the car is as it always was.
+- After a start with such a mod on, `GT5\mods\car_labels.txt` lists every car label of your game.
+- In LAN play and online parties, a player with a car-stats mod on has `-mod` at the end of their name, so the others can see it. The launcher's Mods page says so next to such a mod.
+- Checked here: on the European 1.00, the game's car database read when the game first reads a car (63 tables, a third of a second), and a test mod's changes to the Fiat 500 F '68 written as the game read it (520 to 777 kg, 18 to 36 PS), and the car screen showing 35 BHP, 6.20 kgfm and 777 kg; with no mod on, a race looks as before (picture check). Not tried yet: the European 2.11.
+
 🏷️ Released as **v0.1.157**
 
 🧩 **A Mods page in the launcher, with RPCS3's community patches**

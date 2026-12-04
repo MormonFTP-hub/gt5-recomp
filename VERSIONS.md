@@ -6,6 +6,7 @@ the launcher's Updates page shows the newest one's notes.
 
 | Version | Date | What changed |
 |---|---|---|
+| [v0.1.158](https://github.com/MormonFTP-hub/gt5-recomp/releases/tag/v0.1.158) | 3 Dec 2026 | Car-stats mods: a mod can change a car's weight, power and torque; -mod name tag in LAN and parties |
 | [v0.1.157](https://github.com/MormonFTP-hub/gt5-recomp/releases/tag/v0.1.157) | 3 Dec 2026 | A Mods page in the launcher: mods, RPCS3's community patches, the Master Mod and texture packs; data mods |
 | [v0.1.156](https://github.com/MormonFTP-hub/gt5-recomp/releases/tag/v0.1.156) | 3 Dec 2026 | Launcher and F1 menu in Spanish, Portuguese (Brazil), French, Italian and German |
 | [v0.1.155](https://github.com/MormonFTP-hub/gt5-recomp/releases/tag/v0.1.155) | 2 Dec 2026 | Online parties: Help button with tips, hover tips, party log in reports |

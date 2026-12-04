@@ -629,6 +629,8 @@ namespace Gt5Launcher
             { "mods.by", new[] { "RPCS3 patch by {0}.", "RPCS3 补丁，作者 {0}。" } },
             { "mods.code", new[] { "Changes the game's code.", "修改游戏代码。" } },
             { "mods.data", new[] { "Changes the game's data.", "修改游戏数据。" } },
+            { "mods.cars", new[] { "Changes car stats. In LAN play and online parties your name ends in -mod, so other players can see it.",
+                                   "修改车辆性能数据。在局域网对战和在线派对中，你的名字会以 -mod 结尾，其他玩家都能看到。" } },
             { "mods.remove", new[] { "Remove", "移除" } },
             { "mods.rpcs3", new[] { "Add patches from RPCS3...", "从 RPCS3 添加补丁..." } },
             { "mods.rebuild", new[] { "Build the game again", "重新构建游戏" } },
@@ -1207,6 +1209,7 @@ namespace Gt5Launcher
         // whether it changes the game's code (built in) or data (written at start-up), and an RPCS3 patch's settings.
         public string Dir = "", Source = "", Title = "", Author = "";
         public bool Code, Data;
+        public bool Cars;   // "cars": changes car stats (src/gt5_carstats.cpp); shown to other players in LAN play
         public List<ModValue> Values = new List<ModValue>();
     }
 
@@ -4973,7 +4976,26 @@ namespace Gt5Launcher
             return "";
         }
 
-        string PartyPlayer() { string n = S.Get("PS3_USER_NAME").Trim(); return n == "" ? "Player" : n; }
+        string PartyPlayer() { string n = S.Get("PS3_USER_NAME").Trim(); return CarTag(n == "" ? "Player" : n); }
+
+        // A mod that changes car stats is on: in LAN play and online parties the name ends in "-mod", the same name
+        // the game shows (src/gt5_carstats.cpp), at most 16 characters.
+        bool CarStatsOn()
+        {
+            foreach (var m in LoadMods())
+            {
+                if (!m.Cars) continue;
+                string cur = S.Get(m.Switch);
+                if (cur == "" ? m.Default : cur == "1") return true;
+            }
+            return false;
+        }
+        string CarTag(string n)
+        {
+            if (!CarStatsOn() || n.EndsWith("-mod")) return n;
+            if (n.Length > 12) n = n.Substring(0, char.IsHighSurrogate(n[11]) ? 11 : 12);
+            return n.TrimEnd() + "-mod";
+        }
         bool PartyAlive() { try { return partyLink != null && !partyLink.HasExited; } catch { return false; } }
         bool PartyIn()
         {
@@ -5351,7 +5373,7 @@ namespace Gt5Launcher
             p.Controls.Add(rm);
             y += 30;
             string what = mod.Source == "rpcs3" ? string.Format(T.Get("mods.by"), mod.Author != "" ? mod.Author : "RPCS3") + " " : "";
-            y = AddHelp(p, what + T.Get(mod.Code ? "mods.code" : "mods.data"), y - 6, 22);
+            y = AddHelp(p, what + T.Get(mod.Cars ? "mods.cars" : mod.Code ? "mods.code" : "mods.data"), y - 6, 22);
             if (mod.Source != "rpcs3") return y;
             foreach (var v in mod.Values)
             {
@@ -5571,7 +5593,7 @@ namespace Gt5Launcher
                         m.Switch = "GT5_MOD_" + name.Replace("-", "_").ToUpperInvariant();
                         m.Dir = dir;
                         m.Source = ModTools.Str(d, "source"); m.Title = ModTools.Str(d, "title"); m.Author = ModTools.Str(d, "author");
-                        m.Code = ModTools.Has(d, "patches"); m.Data = ModTools.Has(d, "data");
+                        m.Code = ModTools.Has(d, "patches"); m.Data = ModTools.Has(d, "data"); m.Cars = ModTools.Has(d, "cars");
                         if (m.Source == "rpcs3" && m.Title != "") m.Name = m.Title;
                         m.Values = ModValue.ListFrom(d);
                         list.Add(m);

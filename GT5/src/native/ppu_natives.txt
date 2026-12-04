@@ -46,3 +46,13 @@
 00E1D4E4 leaf d40ea074b0735cf6c71af7f0c2241456d081a252
 00E2D038 leaf 8bff7dd02313cde82edc04cf0dff2d3b09b2e87f
 00F09FC0 leaf 512d6db2b6c4f3dbf60f6fe30ac01944c61f03e9
+
+# Hooks (scripts/ppu_native_patch.py, kind hook:<name>): the lifted function runs as it is, then gt5_hook_<name>
+# (src/gt5_*.cpp) sees its arguments and result. Car stats (src/gt5_carstats.cpp): the car database's (SpecDB)
+# functions that hand out a row (by row ID, by index).
+# Europe 1.00 (BCES00569):
+00536F60 hook:specdb_row_id a3dff3eb0aa1767b8dcfdd7b5936b6f281ceb287
+005370D8 hook:specdb_row_index 65f9d7eaf7dec6974a04f9af88e803e55f26934d
+# Europe 2.11 (BCES00569 with update 2.11; pinned on the installer-test lift, not yet run here):
+00494BAC hook:specdb_row_id f239615ce589571e9656a7bac0d38d352c6e1ff4
+00494A4C hook:specdb_row_index d0964df012f28e33dc0b508310473c1579c24db1
