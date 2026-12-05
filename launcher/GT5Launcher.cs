@@ -327,6 +327,17 @@ namespace Gt5Launcher
             { "roughest", new[] { "Simplest models", "最简模型" } },
             { "roughest.help", new[] { "On a track everything, the cars too, is drawn as its simplest model at any distance. The plainest picture, the least work.",
                                        "在赛道上，所有物体（包括车辆）在任何距离都用最简模型绘制。画面最朴素，负担最小。" } },
+            { "racecars", new[] { "Cars in a race", "比赛车辆数" } },
+            { "racecars.help", new[] { "The most cars a race starts with: fewer cars is the biggest saving on a slow processor. From the next race. Not in LAN play.",
+                                       "一场比赛起步时最多有多少辆车：车越少，对慢速处理器的帮助越大。从下一场比赛起生效。局域网对战中无效。" } },
+            { "nomirror", new[] { "No rear-view mirror", "无后视镜" } },
+            { "nomirror.help", new[] { "The mirror of the cockpit and bumper views is not drawn, so the game no longer draws the track a second time looking back.",
+                                       "不绘制座舱和保险杠视角的后视镜，游戏不必再向后把赛道绘制一遍。" } },
+            { "nocrowd", new[] { "No spectators", "无观众" } },
+            { "nocrowd.help", new[] { "The crowd at the trackside is not drawn.", "不绘制赛道边的观众。" } },
+            { "noglassfx", new[] { "No rain and dirt on the glass", "车窗无雨滴和污渍" } },
+            { "noglassfx.help", new[] { "The cockpit view's rain drops and dirt on the car windows are not run: less work for the processor in that view.",
+                                        "不运行座舱视角车窗上的雨滴和污渍效果：该视角下处理器负担更小。" } },
             { "carnoshadow", new[] { "Cars cast no shadows", "车辆不投射阴影" } },
             { "carnoshadow.help", new[] { "The cars are left out of the shadow pass: less work for the processor. The track's own shadows stay.",
                                           "车辆不参与阴影绘制：减轻处理器负担。赛道自身的阴影保留。" } },
@@ -1393,6 +1404,7 @@ namespace Gt5Launcher
             new[] { "PS3_CAR_DETAIL", "" }, new[] { "PS3_WORLD_DETAIL", "" }, new[] { "PS3_CAR_NO_SHADOW", "" }, new[] { "PS3_CAR_NO_REFLECT", "" },
             new[] { "LD_TEX_DETAIL", "" }, new[] { "LD_TEX_FILTER", "" }, new[] { "GT5_DETAIL", "" },
             new[] { "PS3_SHADOW_DIST", "" }, new[] { "PS3_SHADOW_CASCADES", "" }, new[] { "PS3_LIGHT_SHADOWS", "" }, new[] { "PS3_WORLD_ROUGHEST", "" },
+            new[] { "PS3_RACE_CARS", "" }, new[] { "PS3_NO_MIRROR", "" }, new[] { "PS3_NO_CROWD", "" }, new[] { "PS3_NO_WINDOW_FX", "" },
             // LAN play (BuildLanPage; play.bat turns them into the game's network settings).
             new[] { "GT5_LAN", "" }, new[] { "GT5_LAN_IP", "" }, new[] { "GT5_LAN_PEERS", "" }, new[] { "GT5_LAN_ID", "" }, new[] { "GT5_LAN_PASSWORD", "" },
         };
@@ -6311,6 +6323,9 @@ namespace Gt5Launcher
             new[] { "PS3_SHADOW_CASCADES", "", "",         "",         "2",        "1" },
             new[] { "PS3_LIGHT_SHADOWS",  "",  "",         "",         "1",        "0" },
             new[] { "PS3_WORLD_ROUGHEST", "",  "",         "",         "",         "1" },
+            new[] { "PS3_NO_CROWD",       "",  "",         "1",        "1",        "1" },
+            new[] { "PS3_NO_WINDOW_FX",   "",  "",         "",         "1",        "1" },
+            new[] { "PS3_NO_MIRROR",      "",  "",         "",         "",         "1" },
             new[] { "LD_SHADOWS",         "^", "standard", "standard", "standard", "standard" },
             new[] { "PS3_CAR_NO_REFLECT", "",  "",         "1",        "1",        "1" },
             new[] { "PS3_CAR_NO_SHADOW",  "",  "",         "",         "1",        "1" },
@@ -6379,6 +6394,8 @@ namespace Gt5Launcher
                 return new[] { new Choice("", T.Get("cockpit.game")), new Choice("200", T.Get("det.200")), new Choice("140", "140 %"), new Choice("70", "70 %"),
                                new Choice("50", T.Get("det.50")), new Choice("35", "35 %"), new Choice("20", "20 %"), new Choice("10", T.Get("det.10")) };
             };
+            y = AddCombo(p, "racecars", "racecars.help", "PS3_RACE_CARS", new[] { new Choice("", T.Get("cockpit.game")), new Choice("12", "12"),
+                new Choice("8", "8"), new Choice("6", "6"), new Choice("4", "4") }, y);
             y = AddCombo(p, "cardetail", "cardetail.help", "PS3_CAR_DETAIL", percent("car"), y);
             y = AddCombo(p, "worlddetail", "worlddetail.help", "PS3_WORLD_DETAIL", percent("world"), y);
             y = AddCombo(p, "shadowdist", "shadowdist.help", "PS3_SHADOW_DIST", new[] { new Choice("", T.Get("cockpit.game")), new Choice("75", "75 %"),
@@ -6387,6 +6404,9 @@ namespace Gt5Launcher
             y = AddCombo(p, "lampshadows", "lampshadows.help", "PS3_LIGHT_SHADOWS", new[] { new Choice("", T.Get("cockpit.game")), new Choice("1", T.Get("lampshadows.one")),
                 new Choice("0", T.Get("chead.none")) }, y);
             y = AddCheck(p, "roughest", "roughest.help", "PS3_WORLD_ROUGHEST", "1", y + 4);
+            y = AddCheck(p, "nomirror", "nomirror.help", "PS3_NO_MIRROR", "1", y);
+            y = AddCheck(p, "nocrowd", "nocrowd.help", "PS3_NO_CROWD", "1", y);
+            y = AddCheck(p, "noglassfx", "noglassfx.help", "PS3_NO_WINDOW_FX", "1", y);
             y = AddCheck(p, "carnoshadow", "carnoshadow.help", "PS3_CAR_NO_SHADOW", "1", y);
             y = AddCheck(p, "carnoreflect", "carnoreflect.help", "PS3_CAR_NO_REFLECT", "1", y);
             y = AddCombo(p, "texdetail", "texdetail.help", "LD_TEX_DETAIL", new[] { new Choice("", T.Get("texdetail.full")), new Choice("half", T.Get("texdetail.half")),

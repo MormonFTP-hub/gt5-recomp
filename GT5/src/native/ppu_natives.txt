@@ -68,3 +68,14 @@
 # The file layer's path lookup (its alias resolver), for the files the game streams (GT5_MODS_STREAM=1). 1.00, 2.11:
 00BC9B58 hook:modfile_alias f7cfa377cf83a86a4a4c1a9a039b32b135661dc0
 00A6ED64 hook:modfile_alias 53f055ba45c17aabbd3daf2f0dd2f7e93283c7b8
+
+# Race size (src/gt5_racecars.cpp, PS3_RACE_CARS): after the race parameter's setters, its defaults and the
+# course database's max-entry getter ran, the count is capped; two log-only hooks (GT5_RACE_PROBE=1) on
+# getEntryMax and on a car entering the race. Europe 1.00 (BCES00569); other releases keep the game's count
+# outside career events until their functions are pinned.
+003EEC14 hook:race_racers_set 73550b6878388e7376e61eedd2c191364b6ccfba
+003EEC38 hook:race_entry_set 99de6246246e11ed8b71fdb3f49b825e6c7dc3ab
+003EF630 hook:race_defaults 41140f9ed756a38aa5a6d022ef8143ec11687e42
+00538AF0 hook:race_course_max 6096700b09dadde10bc0f9e3aad52e42be81114b
+003EEC50 hook:race_entry_max_probe e1e3b71d6cc0ae206a0b6a6960ff94568e936a70
+00168FA8 hook:race_enter_probe 4958c723079983d7bf77d2edc04fc24d3959c52c

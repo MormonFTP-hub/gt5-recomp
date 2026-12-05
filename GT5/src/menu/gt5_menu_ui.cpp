@@ -37,6 +37,8 @@ extern "C" int gt5_car_detail_found(void);
 extern "C" int gt5_car_passes_found(void);
 extern "C" int gt5_world_detail_found(void);
 extern "C" int gt5_world_shadow_found(void);
+extern "C" int gt5_skip_found(void);
+extern "C" int gt5_mirror_found(void);
 
 namespace gt5m {
 
@@ -214,6 +216,9 @@ const struct { const char* key; const char* v[kDetailSteps]; } k_detail_keys[] =
     { "PS3_SHADOW_CASCADES", { "", "",         "",         "2",        "1" } },
     { "PS3_LIGHT_SHADOWS",  { "",  "",         "",         "1",        "0" } },
     { "PS3_WORLD_ROUGHEST", { "",  "",         "",         "",         "1" } },
+    { "PS3_NO_CROWD",       { "",  "",         "1",        "1",        "1" } },
+    { "PS3_NO_WINDOW_FX",   { "",  "",         "",         "1",        "1" } },
+    { "PS3_NO_MIRROR",      { "",  "",         "",         "",         "1" } },
     { "LD_SHADOWS",         { "^", "standard", "standard", "standard", "standard" } },
     { "PS3_CAR_NO_REFLECT", { "",  "",         "1",        "1",        "1" } },
     { "PS3_CAR_NO_SHADOW",  { "",  "",         "",         "1",        "1" } },
@@ -345,6 +350,36 @@ const gt5_setting_def k_world_rows[] = {
       "How many of a track's own lamps cast shadows (night tracks). Fewer: less work for the processor.",
       "赛道自身的灯有多少盏投射阴影（夜间赛道）。越少：处理器负担越小。",
       NULL, NULL, 0, 0, 0, 0, NULL, k_ch_light_shadows, (int)(sizeof k_ch_light_shadows / sizeof k_ch_light_shadows[0]) },
+};
+
+// [race] Fewer cars a race (PS3_RACE_CARS, gt5_racecars.cpp: from the next race), the mirror pass
+// (PS3_NO_MIRROR, gt5_mirror.cpp), the spectators and the car windows' effect (PS3_NO_CROWD, PS3_NO_WINDOW_FX,
+// gt5_carlod.cpp): at once. The last three are shown only when the executable has the call they switch.
+const gt5_choice k_ch_race_cars[] = {
+    { "",   "As in the game", "游戏原样", 0 },
+    { "12", "12", NULL, 0 }, { "8", "8", NULL, 0 }, { "6", "6", NULL, 0 }, { "4", "4", NULL, 0 },
+};
+const gt5_setting_def k_race_rows[] = {
+    { "PS3_RACE_CARS", GT5_SET_CHOICE, GT5_APPLY_LIVE, GT5_PAGE_PERFORMANCE, 0, "",
+      "Cars in a race", "比赛车辆数",
+      "The most cars a race starts with: fewer cars is the biggest saving on a slow processor. From the next race. Not in LAN play.",
+      "一场比赛起步时最多有多少辆车：车越少，对慢速处理器的帮助越大。从下一场比赛起生效。局域网对战中无效。",
+      NULL, NULL, 0, 0, 0, 0, NULL, k_ch_race_cars, (int)(sizeof k_ch_race_cars / sizeof k_ch_race_cars[0]) },
+    { "PS3_NO_MIRROR", GT5_SET_BOOL, GT5_APPLY_LIVE, GT5_PAGE_PERFORMANCE, 0, "",
+      "No rear-view mirror", "无后视镜",
+      "The mirror of the cockpit and bumper views is not drawn, so the game no longer draws the track a second time looking back.",
+      "不绘制座舱和保险杠视角的后视镜，游戏不必再向后把赛道绘制一遍。",
+      "1", "", 0, 0, 0, 0, NULL, NULL, 0 },
+    { "PS3_NO_CROWD", GT5_SET_BOOL, GT5_APPLY_LIVE, GT5_PAGE_PERFORMANCE, 0, "",
+      "No spectators", "无观众",
+      "The crowd at the trackside is not drawn.",
+      "不绘制赛道边的观众。",
+      "1", "", 0, 0, 0, 0, NULL, NULL, 0 },
+    { "PS3_NO_WINDOW_FX", GT5_SET_BOOL, GT5_APPLY_LIVE, GT5_PAGE_PERFORMANCE, 0, "",
+      "No rain and dirt on the glass", "车窗无雨滴和污渍",
+      "The cockpit view's rain drops and dirt on the car windows are not run: less work for the processor in that view.",
+      "不运行座舱视角车窗上的雨滴和污渍效果：该视角下处理器负担更小。",
+      "1", "", 0, 0, 0, 0, NULL, NULL, 0 },
 };
 
 // [carpass] The cars left out of the shadow and the reflection pass, under Car detail. PS3_CAR_NO_SHADOW and
@@ -1175,6 +1210,12 @@ void settings_page(int page, const PadEdges& pad)
     if (page == GT5_PAGE_PERFORMANCE && (gt5_world_shadow_found() & 1))   // [world]
         for (int i = 0; i < 4; i++)
             if (i < 3 || (gt5_world_shadow_found() & 2)) setting_row(&k_world_rows[i], pad);
+    if (page == GT5_PAGE_PERFORMANCE) {                           // [race]
+        setting_row(&k_race_rows[0], pad);
+        if (gt5_mirror_found()) setting_row(&k_race_rows[1], pad);
+        if (gt5_skip_found() & 1) setting_row(&k_race_rows[2], pad);
+        if (gt5_skip_found() & 2) setting_row(&k_race_rows[3], pad);
+    }
     if (page == GT5_PAGE_PERFORMANCE)                             // [carpass]
         for (int i = 0; i < 2; i++)
             if (gt5_car_passes_found() & (1 << i)) setting_row(&k_car_pass_rows[i], pad);

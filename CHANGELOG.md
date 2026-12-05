@@ -9,6 +9,17 @@ release on the tested rig in [STATUS.md](STATUS.md) unless a day says otherwise.
 
 ## 4 Dec 2026
 
+🏷️ Released as **v0.1.186**
+
+🐢 **For slow PCs, part 5: fewer cars in a race, no mirror, no spectators, no rain and dirt on the glass**
+- Four new rows on the launcher's **Detail** page and in the F1 menu > Performance. All are off until you pick them.
+  - **Cars in a race** (`PS3_RACE_CARS`, 12, 8, 6 or 4; any number from 2 to 16 in `settings.bat`): the most cars a race starts with, from the next race. Every car is simulated and drawn, so this is the biggest saving a slow processor can get. In career events the event's own numbers are lowered as the game loads them (cars, grid size, and your start place scaled to the smaller grid), on every release of the game. Outside career events (Arcade and the like) the count is capped inside the game's race set-up, and that part exists for Europe 1.00 only so far. It stays off in LAN play and online parties, where every PC has to agree on the grid.
+  - **No rear-view mirror** (`PS3_NO_MIRROR=1`): the mirror of the cockpit and bumper views is not drawn, so the game stops drawing the track a second time looking back. It uses the game's own no-mirror path. `PS3_MIRROR_RATE=2` (to 8) in `settings.bat` instead redraws the mirror only every 2nd (to 8th) frame.
+  - **No spectators** (`PS3_NO_CROWD=1`): the crowd at the trackside is not drawn.
+  - **No rain and dirt on the glass** (`PS3_NO_WINDOW_FX=1`): the cockpit view's rain drops and dirt on the car windows are not run.
+- The **Detail** steps use three of them: Light and below leave out the spectators, Very light and 1999 the glass effect, 1999 the mirror. **Cars in a race** is in no step: it changes the race itself, so it is yours to pick.
+- Checked here: the game starts and reaches its menus with each switch alone and with all of them; on Europe 1.00 every call the switches use is found at start-up and all six race set-up hooks are in the build; the rows show in the launcher and the F1 menu in every language. Not tried: a race. None of the four has been seen acting in a race, and nothing is measured. If a race with fewer cars fails to start or the grid looks wrong, set **Cars in a race** back to "As in the game" and say so in a report: the game's own log names what it changed (`[race-cars]` lines).
+
 🏷️ Released as **v0.1.185**
 
 🐢 **For slow PCs, part 4: Track detail fixed, and the track's shadows and simplest models as settings**

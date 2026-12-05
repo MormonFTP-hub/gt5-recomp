@@ -35,6 +35,13 @@
 //                     T / m. The thunk's descriptor is wrapped and, to be safe, the primary vtable's entry for the
 //                     same body (slot 9 / 10; v0.1.183 wrapped only that one, which the per-view call never goes
 //                     through). The cars keep their own percentage: their wrapper takes the track's factor out.
+// PS3_NO_CROWD=1      the spectators are not drawn: GTCourse::CrowdRenderObject's render (vtable slot 0) is not
+//                     run. Both crowd passes (the view and the mirrored one) go through it. Their animation
+//                     elsewhere keeps running.
+// PS3_NO_WINDOW_FX=1  the car windows' particle effect (rain drops and dirt on the glass, seen from the cockpit) is
+//                     not run: GTRender::CarGraphics::Impl::WindowTextureRender (vtable slot 0) is skipped. That
+//                     call starts the "window" jobs the cockpit view adds and binds their textures to the glass.
+//                     Research for both: wip_v0102\detail\race\NOTES_cockpit_fx.md. Both follow the menu.
 // GT5_CARLOD_PROBE=1  test only: wraps from the start and logs, every 600 car draws, the game's two level-of-detail
 //                     numbers and the small-car factor as the game set them, the draws of each kind and the thread
 //                     that drew them.
@@ -277,6 +284,23 @@ volatile float s_world_k;                  // what the last wrapped push left in
 volatile float s_world_used = 1.0f;        // and the factor it used
 bool s_wrapped;
 bool s_probe;
+// [skip] Whole render calls that can be left out (slot 0 of the class, returning nothing).
+enum { kSkips = 2 };
+struct SkipCall {
+    const char* type;
+    const char* key;
+    const char* what;
+    uint32_t opd;
+    void (*fn)(ppu_context*);
+    volatile bool skip;
+    bool wrapped;
+    unsigned runs, skips;
+};
+SkipCall s_sk[kSkips] = {
+    {"N8GTCourse17CrowdRenderObjectE", "PS3_NO_CROWD", "the spectators", 0, nullptr, false, false, 0, 0},
+    {"N8GTRender11CarGraphics4Impl19WindowTextureRenderE", "PS3_NO_WINDOW_FX", "the car windows' effect", 0, nullptr, false,
+     false, 0, 0},
+};
 thread_local int t_depth;                  // render calls inside render calls are left to the outer one
 
 // The two LOD words, by the pickers' code. False when they aren't found exactly once.
@@ -754,6 +778,79 @@ void world_refresh()
     }
 }
 
+// [skip]
+void skip_call(int i, ppu_context* ctx)
+{
+    SkipCall& s = s_sk[i];
+    if (s_probe && (s.runs + s.skips) % 600 == 599)
+        fprintf(stderr, "[carlod-probe] %s: %u run, %u left out\n", s.what, s.runs + (s.skip ? 0 : 1), s.skips + (s.skip ? 1 : 0));
+    if (s.skip) {
+        s.skips++;
+        return;                                // the call returns nothing: not running it is all there is to do
+    }
+    s.runs++;
+    s.fn(ctx);
+    while (g_trampoline_fn) {
+        void (*tf)(void*) = g_trampoline_fn;
+        g_trampoline_fn = nullptr;
+        tf(ctx);
+    }
+}
+template <int I>
+void skip_call_n(ppu_context* ctx) { skip_call(I, ctx); }
+void (*const kSkipWrap[kSkips])(ppu_context*) = {skip_call_n<0>, skip_call_n<1>};
+
+void find_skip_calls()
+{
+    for (int i = 0; i < kSkips; i++) {
+        uint32_t vts[4];
+        if (find_vtables(s_sk[i].type, vts, 4) != 1) continue;
+        const uint32_t opd = rd32(vts[0] + 8);
+        if (!in_image(opd) || !in_image(rd32(opd)) || count_words(opd) != 1) continue;   // only this vtable uses it
+        const uint32_t code = rd32(opd);
+        bool ok = false;
+        if (i == 0) {
+            // The crowd's render tests its pass flags first: li r0,0x89; and r0,r3,r0 in its first 40 instructions.
+            bool li = false, an = false;
+            for (int k = 0; k < 40; k++) {
+                const uint32_t w = rd32(code + 4 * k);
+                li |= w == 0x38000089u;
+                an |= w == 0x7C600038u;
+            }
+            ok = li && an;
+        } else {
+            for (int k = 0; k < 4; k++)
+                if ((rd32(code + 4 * k) & 0xFFFF0000u) == 0xF8210000u) ok = true;   // stdu r1,-N(r1)
+        }
+        void (*fn)(ppu_context*) = ok ? lifted(code) : nullptr;
+        if (!fn) continue;
+        s_sk[i].opd = opd;
+        s_sk[i].fn = fn;
+        ppu_register_function(opd, kSkipWrap[i]);   // nothing calls it until skip_refresh points the descriptor here
+    }
+}
+
+void skip_refresh()
+{
+    for (int i = 0; i < kSkips; i++) {
+        SkipCall& s = s_sk[i];
+        const bool want = gt5_setting_float(s.key, 0.0) > 0.5;
+        if (!s.opd) {
+            if (want && !s.wrapped) {
+                s.wrapped = true;              // said once
+                fprintf(stderr, "[carlod] %s: the call isn't found in this executable: %s ignored\n", s.what, s.key);
+            }
+            continue;
+        }
+        if ((want || s_probe) && !s.wrapped) {
+            wr32(s.opd, s.opd);                // the descriptor's own address stands in for the function
+            s.wrapped = true;
+        }
+        if (want != s.skip) fprintf(stderr, "[carlod] %s: %s\n", s.what, want ? "left out" : "drawn");
+        s.skip = want;
+    }
+}
+
 void (*const kWrap[kCalls])(ppu_context*) = {car_render_n<0>, car_render_n<1>, car_render_n<2>, car_render_n<3>};
 
 // Reads PS3_CAR_DETAIL and, the first time it isn't 100, points the descriptors at the wrappers (one aligned word
@@ -768,6 +865,7 @@ void carlod_refresh()
     const bool no_shadow = gt5_setting_float("PS3_CAR_NO_SHADOW", 0.0) > 0.5 && s_opd[2];
     const bool no_reflect = gt5_setting_float("PS3_CAR_NO_REFLECT", 0.0) > 0.5 && s_opd[3];
     world_refresh();   // [world]
+    skip_refresh();    // [skip]
     static bool said_none;
     if (m == 1.0f && !no_shadow && !no_reflect && !s_wrapped && !s_probe && !s_world_wrapped) return;   // the game as it is
     if (!s_calls_found || (!s_k && !no_shadow && !no_reflect)) {
@@ -829,6 +927,7 @@ void gt5_carlod_loaded()
     }
     if (!find_lod_words()) s_k = s_t = 0;
     find_small_factor(normal_opd);
+    find_skip_calls();   // [skip]
     {   // [world]
         const char* wprobe = getenv("GT5_WORLD_PROBE");
         s_world_probe = wprobe && wprobe[0] == '1';
@@ -850,6 +949,7 @@ void gt5_carlod_loaded()
     gt5_settings_on_change("PS3_CAR_DETAIL", carlod_setting_changed, nullptr);
     gt5_settings_on_change("PS3_CAR_NO_SHADOW", carlod_setting_changed, nullptr);
     gt5_settings_on_change("PS3_CAR_NO_REFLECT", carlod_setting_changed, nullptr);
+    for (const SkipCall& sc : s_sk) gt5_settings_on_change(sc.key, carlod_setting_changed, nullptr);   // [skip]
     const char* const world_keys[] = {"PS3_WORLD_DETAIL", "PS3_WORLD_ROUGHEST", "PS3_SHADOW_DIST", "PS3_SHADOW_CASCADES",
                                       "PS3_LIGHT_SHADOWS", "PS3_WORLD_STAGES"};
     for (const char* key : world_keys) gt5_settings_on_change(key, carlod_setting_changed, nullptr);
@@ -869,3 +969,5 @@ extern "C" int gt5_world_detail_found(void) { return world_has_track() && s_lod 
 // Bit 0: the track's shadow distance / layers and the roughest-models switch can be changed here; bit 1: the
 // extra lights' shadow count too.
 extern "C" int gt5_world_shadow_found(void) { return world_has_track() && s_lod ? (s_light_sc ? 3 : 1) : 0; }
+// Bit 0: the spectators can be left out here; bit 1: the car windows' effect.
+extern "C" int gt5_skip_found(void) { return (s_sk[0].opd ? 1 : 0) | (s_sk[1].opd ? 2 : 0); }

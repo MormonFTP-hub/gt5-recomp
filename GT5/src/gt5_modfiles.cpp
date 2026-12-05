@@ -59,6 +59,8 @@ struct gt5_func_entry {
 };
 extern "C" int gt5_modevents_apply(const char* key, unsigned char* buf, uint64_t size);   // gt5_modevents.cpp
 extern "C" int gt5_modevents_count(void);
+extern "C" int race_cars_events_apply(const char* key, unsigned char* buf, uint64_t size);   // gt5_racecars.cpp
+extern "C" int race_cars_wanted(void);
 extern "C" const gt5_func_entry function_table[];
 extern "C" const uint64_t function_table_count;
 
@@ -499,8 +501,9 @@ extern "C" void gt5_hook_modfile_load(ppu_context* ctx, uint64_t r3, uint64_t r4
     std::call_once(g_once, collect);
     static int events = -1;
     if (events < 0) events = gt5_modevents_count() > 0;
+    const bool cars = race_cars_wanted() != 0;                          // PS3_RACE_CARS (the menu can change it)
     if (g_dump && g_rel && !g_fetched.exchange(true)) fetch_all(ctx);   // its own loads come back here: the flag is set
-    if ((!g_dump && !events) || r5 != 0) return;
+    if ((!g_dump && !events && !cars) || r5 != 0) return;
     const uint32_t result = (uint32_t)r3;
     if (result < kLo || result >= kHi) return;
     const uint32_t buf = rd32(result + 0x20);
@@ -510,6 +513,7 @@ extern "C" void gt5_hook_modfile_load(ppu_context* ctx, uint64_t r3, uint64_t r4
     if (key.empty()) return;
     if (g_dump) dump(key, r4, buf, size);              // the game's own bytes, before a mod's numbers go in
     if (events) gt5_modevents_apply(key.c_str(), vm_base + buf, size);
+    if (cars) race_cars_events_apply(key.c_str(), vm_base + buf, size);   // after a mod's own numbers
 }
 
 // After the game's path lookup (r3 the path, r4 a buffer of r5 bytes; it answers the buffer when one of the game's

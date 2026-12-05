@@ -113,6 +113,8 @@ extern "C" int gt5_headtrack_pose(float* out);
 extern "C" void gt5_telemetry_start(void);
 // The game on the player's Discord profile (gt5_discord.cpp): started here as well, after the car's data.
 extern "C" void gt5_discord_start(void);
+extern "C" int race_mirror_onboard_enter(uint32_t self);               // gt5_mirror.cpp
+extern "C" void race_mirror_onboard_leave(uint32_t self, int token);
 
 float player_steer()
 {
@@ -694,6 +696,7 @@ void outside_probe(uint32_t self)
 void onboard_update(ppu_context* ctx)
 {
     const uint32_t self = (uint32_t)ctx->gpr[3];   // the CameraOnboard
+    const int mirror = self ? race_mirror_onboard_enter(self) : -1;   // [mirror] PS3_NO_MIRROR (gt5_mirror.cpp)
     s_ob_update(ctx);
     while (g_trampoline_fn) {
         void (*tf)(void*) = g_trampoline_fn;
@@ -701,6 +704,7 @@ void onboard_update(ppu_context* ctx)
         tf(ctx);
     }
     if (!self) return;
+    race_mirror_onboard_leave(self, mirror);
     const float extra = s_out_extra;   // the menu can change it on another thread
     outside_fix(self + s_ob_out[0], extra);
     outside_fix(self + s_ob_out[1], extra);
@@ -713,7 +717,8 @@ void outside_refresh()
 {
     const float fov = setting_number("PS3_OUTSIDE_FOV", -30.0f, 60.0f);
     static bool said_none;
-    if (fov == 0.0f && !s_ob_wrapped && !s_ob_probe) return;   // the game as it is
+    const bool no_mirror = gt5_setting_float("PS3_NO_MIRROR", 0.0) > 0.5;   // [mirror] its switch sits in this update
+    if (fov == 0.0f && !no_mirror && !s_ob_wrapped && !s_ob_probe) return;   // the game as it is
     if (!s_ob_opd || !s_ob_update) {
         if (!said_none) {
             said_none = true;
@@ -778,6 +783,7 @@ void gt5_cockpit_apply()
     outside_find();
     outside_refresh();
     gt5_settings_on_change("PS3_OUTSIDE_FOV", outside_setting_changed, nullptr);
+    gt5_settings_on_change("PS3_NO_MIRROR", outside_setting_changed, nullptr);   // [mirror]
 
     gt5_telemetry_start();
     gt5_discord_start();

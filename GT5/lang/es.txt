@@ -1023,3 +1023,11 @@ How many of a track's own lamps cast shadows (night tracks). Fewer: less work fo
 One lamp	Una farola
 Simplest models	Modelos más simples
 On a track everything, the cars too, is drawn as its simplest model at any distance. The plainest picture, the least work.	En un circuito todo, también los coches, se dibuja con su modelo más simple a cualquier distancia. La imagen más sencilla, el menor trabajo.
+Cars in a race	Coches en carrera
+The most cars a race starts with: fewer cars is the biggest saving on a slow processor. From the next race. Not in LAN play.	El máximo de coches con que empieza una carrera: menos coches es el mayor ahorro para un procesador lento. Desde la próxima carrera. No en el juego en LAN.
+No rear-view mirror	Sin retrovisor
+The mirror of the cockpit and bumper views is not drawn, so the game no longer draws the track a second time looking back.	No se dibuja el retrovisor de las vistas de cabina y de parachoques, así el juego deja de dibujar el circuito una segunda vez mirando atrás.
+No spectators	Sin espectadores
+The crowd at the trackside is not drawn.	No se dibuja el público junto a la pista.
+No rain and dirt on the glass	Sin lluvia ni suciedad en el cristal
+The cockpit view's rain drops and dirt on the car windows are not run: less work for the processor in that view.	No se ejecutan las gotas de lluvia y la suciedad de las ventanillas en la vista de cabina: menos trabajo para el procesador en esa vista.
