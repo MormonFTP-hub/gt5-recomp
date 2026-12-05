@@ -1041,3 +1041,6 @@ Every frame	Cada fotograma
 8 times a second	8 veces por segundo
 No car interiors	Sin interiores de coche
 The cars of a race are loaded without their cockpit interior, the game's own lighter setting. From the next race. Experimental: the cockpit view may look empty.	Los coches de una carrera se cargan sin el interior de la cabina, el ajuste ligero del propio juego. Desde la próxima carrera. Experimental: la vista de cabina puede verse vacía.
+Monitor	Monitor
+Where the mouse is	Donde esté el ratón
+(main)	(principal)

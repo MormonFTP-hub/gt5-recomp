@@ -5090,9 +5090,10 @@ index c67a6eaa..58dd9030 100644
  }
 diff --git a/libs/video/display_aspect.c b/libs/video/display_aspect.c
 new file mode 100644
+index 0000000..e3cac87
 --- /dev/null
 +++ b/libs/video/display_aspect.c
-@@ -0,0 +1,147 @@
+@@ -0,0 +1,186 @@
 +/*
 + * ps3recomp - display aspect for screens wider than 16:9 (see display_aspect.h)
 + */
@@ -5139,6 +5140,44 @@ new file mode 100644
 +    return *a == *b;
 +}
 +
++#ifdef _WIN32
++/* [mon] PS3_MONITOR=<n>: \\.\DISPLAY<n>, found by its device name (Screen.DeviceName in the launcher). */
++typedef struct { int want; HMONITOR found; } chosen_mon_t;
++static BOOL CALLBACK chosen_mon_cb(HMONITOR m, HDC dc, LPRECT r, LPARAM lp)
++{
++    (void)dc; (void)r;
++    chosen_mon_t* c = (chosen_mon_t*)lp;
++    MONITORINFOEXA mi;
++    memset(&mi, 0, sizeof mi);
++    mi.cbSize = sizeof mi;
++    if (GetMonitorInfoA(m, (MONITORINFO*)&mi)) {
++        const char* d = strstr(mi.szDevice, "DISPLAY");
++        if (d && atoi(d + 7) == c->want) { c->found = m; return FALSE; }
++    }
++    return TRUE;
++}
++#endif
++
++void* ps3_display_chosen_monitor(void)
++{
++#ifdef _WIN32
++    static int s_said = 0;
++    const char* e = getenv("PS3_MONITOR");
++    const int n = e ? atoi(e) : 0;
++    if (n <= 0) return NULL;
++    chosen_mon_t c = { n, NULL };
++    EnumDisplayMonitors(NULL, NULL, chosen_mon_cb, (LPARAM)&c);
++    if (!s_said) {
++        s_said = 1;
++        fprintf(stderr, "[mon] PS3_MONITOR=%d: %s\n", n,
++                c.found ? "the game opens on that monitor" : "no such monitor connected, the usual one is used");
++    }
++    return (void*)c.found;
++#else
++    return NULL;
++#endif
++}
++
 +static float monitor_shape(void)
 +{
 +#ifdef _WIN32
@@ -5146,7 +5185,8 @@ new file mode 100644
 +    MONITORINFO mi;
 +    memset(&mi, 0, sizeof mi);
 +    mi.cbSize = sizeof mi;
-+    if (GetMonitorInfoA(MonitorFromPoint(pt, MONITOR_DEFAULTTOPRIMARY), &mi)) {
++    HMONITOR chosen = (HMONITOR)ps3_display_chosen_monitor();
++    if (GetMonitorInfoA(chosen ? chosen : MonitorFromPoint(pt, MONITOR_DEFAULTTOPRIMARY), &mi)) {
 +        const LONG w = mi.rcMonitor.right - mi.rcMonitor.left;
 +        const LONG h = mi.rcMonitor.bottom - mi.rcMonitor.top;
 +        if (w > 0 && h > 0) return (float)w / (float)h;
@@ -5242,9 +5282,10 @@ new file mode 100644
 +}
 diff --git a/libs/video/display_aspect.h b/libs/video/display_aspect.h
 new file mode 100644
+index 0000000..c0252fe
 --- /dev/null
 +++ b/libs/video/display_aspect.h
-@@ -0,0 +1,61 @@
+@@ -0,0 +1,66 @@
 +/*
 + * ps3recomp - display aspect for screens wider than 16:9 (ultrawide)
 + *
@@ -5300,6 +5341,11 @@ new file mode 100644
 +/* The window's drawing area for a title rendering render_w x render_h: that size unless
 + * PS3_WINDOW_SIZE says otherwise or the picture is wide (then render_h lines at the wide shape). */
 +void ps3_display_window_size(u32 render_w, u32 render_h, u32* client_w, u32* client_h);
++
++/* [mon] (#89) PS3_MONITOR=<n>: the monitor Windows calls \\.\DISPLAY<n> (the launcher's Display > Monitor list)
++ * as an HMONITOR, or NULL when it isn't set or that monitor isn't connected (then the window opens as before: on
++ * the mouse's monitor, or where it was last). PS3_ASPECT=auto takes its shape from it too. Windows only. */
++void* ps3_display_chosen_monitor(void);
 +
 +#ifdef __cplusplus
 +}
@@ -59737,6 +59783,7 @@ diff --git a/runtime/syscalls/sys_event.c b/runtime/syscalls/sys_event.c
      if (event_queue_push(q, &evt) < 0) {
          fprintf(stderr, "[evt] port_send(port=%u): queue %d FULL -> EBUSY%c",
 diff --git a/libs/video/rsx_null_backend.c b/libs/video/rsx_null_backend.c
+index 32e8a95..c9ecb26 100644
 --- a/libs/video/rsx_null_backend.c
 +++ b/libs/video/rsx_null_backend.c
 @@ -7,7 +7,11 @@
@@ -59751,7 +59798,7 @@ diff --git a/libs/video/rsx_null_backend.c b/libs/video/rsx_null_backend.c
  #include <string.h>
  #include "../../runtime/ps3_log.h"
  
-@@ -42,9 +46,383 @@
+@@ -42,10 +46,389 @@ typedef struct {
      char     title[128];
      u64      title_frames;
      ULONGLONG title_time;
@@ -59762,7 +59809,7 @@ diff --git a/libs/video/rsx_null_backend.c b/libs/video/rsx_null_backend.c
  } NullBackendState;
  
  static NullBackendState s_state;
-+
+ 
 +/* ---------------------------------------------------------------------------
 + * [win] The game window behaves like a finished PC game's. Each behaviour has its own switch for one
 + * release (default on; 0 = as before):
@@ -59951,6 +59998,9 @@ diff --git a/libs/video/rsx_null_backend.c b/libs/video/rsx_null_backend.c
 +    POINT pt = { 0, 0 };
 +    GetCursorPos(&pt);
 +    HMONITOR mon = MonitorFromPoint(pt, MONITOR_DEFAULTTOPRIMARY);   /* where the player is: the launcher's Play */
++    /* [mon] (#89) PS3_MONITOR: the monitor the player picked in the launcher, when it is connected. */
++    HMONITOR chosen = (HMONITOR)ps3_display_chosen_monitor();
++    if (chosen) mon = chosen;
 +    MONITORINFO mi;
 +    memset(&mi, 0, sizeof mi);
 +    mi.cbSize = sizeof mi;
@@ -59969,7 +60019,9 @@ diff --git a/libs/video/rsx_null_backend.c b/libs/video/rsx_null_backend.c
 +     * mouse's monitor; PS3_WINDOW_SIZE, else its last size, else the 1280x720 it had at 100 % scaling
 +     * at this monitor's scaling (what it looked like before the game was DPI aware). */
 +    RECT last;
-+    const int have_last = null_place_load(&last);
++    int have_last = null_place_load(&last);
++    /* [mon] A last place on another monitor than the chosen one is dropped: the window is centred on the chosen one. */
++    if (have_last && chosen && MonitorFromRect(&last, MONITOR_DEFAULTTONEAREST) != chosen) have_last = 0;
 +    if (have_last) mon = MonitorFromRect(&last, MONITOR_DEFAULTTONEAREST);
 +    GetMonitorInfoA(mon, &mi);
 +    const UINT dpi = null_monitor_dpi(mon);
@@ -60132,10 +60184,11 @@ diff --git a/libs/video/rsx_null_backend.c b/libs/video/rsx_null_backend.c
 +    /* exit codes 20 / 21: the player has been told (3 is abort()'s, boot_main.cpp) */
 +    rsx_null_backend_quit_now(what == 1 ? 20 : 21, 3000);
 +}
- 
++
  /* ---------------------------------------------------------------------------
   * Win32 window procedure
-@@ -54,24 +432,84 @@
+  * -----------------------------------------------------------------------*/
+@@ -54,24 +437,84 @@ static int s_present_suppressed = 0;
  
  static LRESULT CALLBACK null_wndproc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
  {
@@ -60148,7 +60201,7 @@ diff --git a/libs/video/rsx_null_backend.c b/libs/video/rsx_null_backend.c
 +        if (!s_state.quitting && null_quit_ask(hwnd)) return 0;
 +        null_quit_go(hwnd);              /* PS3_QUIT_OVERLAY=0 and PS3_EXIT_CLEAN=0: closes the window, as before */
          return 0;
-+
+ 
 +    case GT5_MENU_QUIT_MSG:              /* [win] the overlay's Yes */
 +        null_quit_go(hwnd);
 +        return 0;
@@ -60196,7 +60249,7 @@ diff --git a/libs/video/rsx_null_backend.c b/libs/video/rsx_null_backend.c
 +            }
 +        }
 +        break;
- 
++
      case WM_DESTROY:
          PostQuitMessage(0);
          return 0;
@@ -60224,7 +60277,7 @@ diff --git a/libs/video/rsx_null_backend.c b/libs/video/rsx_null_backend.c
          FillRect(hdc, &rc, brush);
          DeleteObject(brush);
  
-@@ -93,9 +531,22 @@
+@@ -93,9 +536,22 @@ static LRESULT CALLBACK null_wndproc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
      }
  
      case WM_KEYDOWN:
@@ -60250,7 +60303,7 @@ diff --git a/libs/video/rsx_null_backend.c b/libs/video/rsx_null_backend.c
          }
          return 0;
      }
-@@ -236,6 +687,14 @@
+@@ -236,6 +692,14 @@ int rsx_null_backend_init(u32 width, u32 height, const char* title)
      s_state.height = height;
      s_state.clear_color = RGB(0, 0, 64); /* dark blue default */
  
@@ -60265,7 +60318,7 @@ diff --git a/libs/video/rsx_null_backend.c b/libs/video/rsx_null_backend.c
      /* Register window class */
      WNDCLASSEXA wc = {0};
      wc.cbSize = sizeof(wc);
-@@ -243,18 +702,27 @@
+@@ -243,18 +707,27 @@ int rsx_null_backend_init(u32 width, u32 height, const char* title)
      wc.lpfnWndProc = null_wndproc;
      wc.hInstance = GetModuleHandle(NULL);
      wc.hCursor = LoadCursor(NULL, IDC_ARROW);
@@ -60298,11 +60351,10 @@ diff --git a/libs/video/rsx_null_backend.c b/libs/video/rsx_null_backend.c
          CW_USEDEFAULT, CW_USEDEFAULT,
          wr.right - wr.left, wr.bottom - wr.top,
          NULL, NULL, GetModuleHandle(NULL), NULL);
-@@ -262,6 +730,14 @@
-     if (!s_state.hwnd) {
+@@ -263,6 +736,14 @@ int rsx_null_backend_init(u32 width, u32 height, const char* title)
          printf("[RSX null] ERROR: CreateWindow failed (%lu)\n", GetLastError());
          return -1;
-+    }
+     }
 +    if (none) {
 +        fprintf(stderr, "[win] no window shown (PS3_WINDOW_NONE)\n");
 +    } else if (behind) {
@@ -60310,10 +60362,11 @@ diff --git a/libs/video/rsx_null_backend.c b/libs/video/rsx_null_backend.c
 +        SetWindowPos(s_state.hwnd, HWND_BOTTOM, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
 +    } else if (start) {
 +        null_window_place(s_state.hwnd, width, height);
-     }
++    }
  
      s_state.hdc = GetDC(s_state.hwnd);
-@@ -315,10 +791,63 @@
+     s_state.last_fps_time = GetTickCount64();
+@@ -315,10 +796,63 @@ int rsx_null_backend_pump_messages(void)
          if (fps <= 0.0)
              fps = (s_state.frame_count - s_state.title_frames) * 1000.0 /
                    (double)(now - s_state.title_time);

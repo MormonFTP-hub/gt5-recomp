@@ -454,6 +454,10 @@ namespace Gt5Launcher
             { "window.windowed", new[] { "Window", "窗口模式" } },
             { "window.max", new[] { "Maximized window", "最大化窗口" } },
             { "window.borderless", new[] { "Borderless full screen", "无边框全屏" } },
+            { "monitor", new[] { "Monitor", "显示器" } },
+            { "monitor.help", new[] { "", "" } },
+            { "monitor.mouse", new[] { "Where the mouse is", "鼠标所在的显示器" } },
+            { "monitor.main", new[] { "(main)", "（主）" } },
             { "size", new[] { "Window size", "窗口大小" } },
             { "size.help", new[] { "", "" } },
             { "size.default", new[] { "Default", "默认" } },
@@ -1396,7 +1400,7 @@ namespace Gt5Launcher
         // starts borderless full screen, as the game's own table has it (gt5_settings_table.h).
         public static readonly string[][] Defaults = new[]
         {
-            new[] { "PS3_VIDEO_MODE", "1080" }, new[] { "PS3_ASPECT", "auto" }, new[] { "PS3_WINDOW_SIZE", "" },
+            new[] { "PS3_VIDEO_MODE", "1080" }, new[] { "PS3_ASPECT", "auto" }, new[] { "PS3_WINDOW_SIZE", "" }, new[] { "PS3_MONITOR", "" },
             new[] { "LD_WATCH", "" }, new[] { "SPURS_EXTRA_SPUS", "2" }, new[] { "PAD_BACKGROUND", "1" },
             new[] { "PAD_CURSOR_CLIP", "" }, new[] { "PS3_WHEEL", "" }, new[] { "PS3_WHEEL_RANGE", "" },
             new[] { "PS3_WHEEL_FFB", "" }, new[] { "PS3_WHEEL_FFB_INVERT", "" }, new[] { "PS3_LANG", "" },
@@ -5770,6 +5774,8 @@ namespace Gt5Launcher
                 case "GT5_SPEED": return !File.Exists(Path.Combine(P.Mods, "half-rate", "mod.json"));
                 case "LD_FG_METHOD": return !FgOn();
                 case "LD_FRAMEGEN_MULT": return !FgOn() || FgOneFrame();
+                // [mon] One monitor: nothing to choose (a number set before stays shown).
+                case "PS3_MONITOR": return Screen.AllScreens.Length < 2 && S.Get("PS3_MONITOR") == "";
                 case "PS3_WINDOW_SIZE":
                     {
                         string w = S.Get("GT5_LAUNCH_WINDOW");
@@ -6300,6 +6306,8 @@ namespace Gt5Launcher
             // screen follow uneven frames (it tears on a fixed-refresh one).
             y = AddCombo(p, "vsync", null, "LD_PRESENT_SYNC", new[] { new Choice("", T.Get("vsync.on")), new Choice("0", T.Get("vsync.off")) }, y);
             y = AddCombo(p, "window", "window.help", "GT5_LAUNCH_WINDOW", new[] { new Choice("windowed", T.Get("window.windowed")), new Choice("max", T.Get("window.max")), new Choice("borderless", T.Get("window.borderless")) }, y);
+            // [mon] (#89) The monitor the game opens on (libs\video\display_aspect.c, PS3_MONITOR: the n of \\.\DISPLAYn).
+            y = AddCombo(p, "monitor", "monitor.help", "PS3_MONITOR", MonitorChoices(), y);
             y = AddCombo(p, "size", "size.help", "PS3_WINDOW_SIZE", WindowSizes(), y);
             y = AddCombo(p, "shape", "shape.help", "PS3_ASPECT", new[] { new Choice("auto", T.Get("shape.auto")), new Choice("16:9", "16:9"), new Choice("21:9", "21:9"), new Choice("32:9", "32:9") }, y);
             // Frame rate: 30 fps is the game's own 30 frames a second, at real speed (its half rate: the game's menu,
@@ -6433,6 +6441,23 @@ namespace Gt5Launcher
             y = AddCombo(p, "texfilter", "texfilter.help", "LD_TEX_FILTER", new[] { new Choice("", T.Get("texfilter.smooth")), new Choice("sharp", T.Get("texfilter.sharp")) }, y);
             y = AddHelp(p, T.Get("detail.more"), y + 6, 0);
             return p;
+        }
+
+        // [mon] Each monitor as Windows numbers it (Screen.DeviceName \\.\DISPLAYn, the n the game looks for), "" = the one
+        // the mouse is on when the game opens (where Play was pressed), as before there was a choice.
+        static Choice[] MonitorChoices()
+        {
+            var l = new List<Choice> { new Choice("", T.Get("monitor.mouse")) };
+            var mons = new List<KeyValuePair<int, Screen>>();
+            foreach (var s in Screen.AllScreens)
+            {
+                int i = s.DeviceName.IndexOf("DISPLAY", StringComparison.OrdinalIgnoreCase), n;
+                if (i >= 0 && int.TryParse(s.DeviceName.Substring(i + 7), out n) && n > 0) mons.Add(new KeyValuePair<int, Screen>(n, s));
+            }
+            mons.Sort((a, b) => a.Key.CompareTo(b.Key));
+            foreach (var m in mons)
+                l.Add(new Choice(m.Key.ToString(), m.Key + ":  " + m.Value.Bounds.Width + " x " + m.Value.Bounds.Height + (m.Value.Primary ? "  " + T.Get("monitor.main") : "")));
+            return l.ToArray();
         }
 
         // The game's window sizes that fit on one of this PC's screens (a size larger than every screen can't be shown).

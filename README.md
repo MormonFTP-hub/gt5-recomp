@@ -420,6 +420,14 @@ The launcher's Screen shape (or `PS3_ASPECT`) picks the shape:
 
 If a release isn't supported, the picture stays 16:9 and `logs\play.err` says so in a `[widescreen]` line.
 
+**Q: More than one monitor?**
+
+The game opens on the monitor the mouse is on when Play is pressed, and a window opens where it was last.
+To always use one monitor, pick it in the launcher's **Display** page, **Monitor**: the list shows each
+monitor's number and size, the main one marked (`set "PS3_MONITOR=2"` is the one Windows calls `DISPLAY2`;
+this number can differ from the one Settings > System > Display shows). If that monitor isn't connected, the
+game opens as before and `logs\play.err` says so in a `[mon]` line.
+
 <a id="cockpit-view"></a>
 **Q: Can I change the cockpit view?**
 
@@ -1121,6 +1129,7 @@ the launcher.
 | `PS3_MOUSE_STEER=1` | [Mouse steering](#mouse-steering). |
 | `PS3_COCKPIT_*`, `PS3_OUTSIDE_FOV` | Camera settings, see [Cockpit view](#cockpit-view). |
 | `PS3_ASPECT`, `PS3_WINDOW_SIZE` | Screen shape and window size, see the [FAQ](#faq). |
+| `PS3_MONITOR=2` | The monitor the game opens on (`DISPLAY2`, as the launcher's Display > Monitor list numbers them); empty = the one the mouse is on. |
 | `PS3_USER_NAME=Jess` | Player name instead of "User". |
 | `GT5_LAN=1`, `GT5_LAN_IP`, `GT5_LAN_PEERS`, `GT5_LAN_ID`, `GT5_LAN_PASSWORD` | [LAN play](#lan-play): on, this PC's address, other PCs' addresses, your name in the room, the shared password. |
 | `PS3_MUTE=1` | No sound. |

@@ -9,6 +9,14 @@ release on the tested rig in [STATUS.md](STATUS.md) unless a day says otherwise.
 
 ## 4 Dec 2026
 
+🏷️ Released as **v0.1.189**
+
+🖥️ **Choose the monitor the game opens on** ([#89](https://github.com/MormonFTP-hub/gt5-recomp/discussions/89))
+- A new **Monitor** row on the launcher's **Display** page lists this PC's monitors by number and size, the main one marked. The game opens on the one picked, borderless or as a window (a window is centred on it; a window last closed on another monitor is moved over). **Where the mouse is**, the default, keeps the old behaviour: the monitor the mouse is on when Play is pressed, and a window opens where it was last. The row only shows when the PC has two or more monitors.
+- In `settings.bat` it is `set "PS3_MONITOR=2"`, the monitor Windows calls `DISPLAY2`. A monitor that isn't connected is skipped and the game opens as before; `logs\play.err` says which in a `[mon]` line. **Screen shape: Auto** takes its shape from the chosen monitor too.
+- Both renderers (DirectX 12 and Vulkan) use it.
+- Checked here, on a PC with a 16:9 main monitor and a 21:9 second one: with `PS3_MONITOR=2` the game finds the second monitor (the log says so, and **Auto** screen shape comes out 21:9); the launcher lists both. Not seen: the game's window actually opening there, since test runs here start hidden. If it opens on the wrong monitor, say so in a report with `logs\play.err`.
+
 🏷️ Released as **v0.1.188**
 
 🐢 **For slow PCs, part 7: a shorter draw distance, as a line in settings.bat**
