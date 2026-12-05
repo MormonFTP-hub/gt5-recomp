@@ -1014,3 +1014,12 @@ Lighter	Mais leve
 Light	Leve
 Very light	Muito leve
 Custom	Personalizado
+Shadow distance	Distância das sombras
+How far from the camera a track's sun shadows reach. Lower: fewer things in the shadow pass, less work for the processor.	Até que distância da câmera chegam as sombras do sol em uma pista. Mais baixo: menos objetos na passada de sombras, menos trabalho para o processador.
+Shadow layers	Camadas de sombra
+A track's sun shadow is drawn in several layers, near to far. Fewer layers: less work, rougher shadows further away.	A sombra do sol de uma pista é desenhada em várias camadas, de perto para longe. Menos camadas: menos trabalho, sombras mais grosseiras ao longe.
+Shadows from lamps	Sombras das lâmpadas
+How many of a track's own lamps cast shadows (night tracks). Fewer: less work for the processor.	Quantas das lâmpadas da própria pista projetam sombras (pistas noturnas). Menos: menos trabalho para o processador.
+One lamp	Uma lâmpada
+Simplest models	Modelos mais simples
+On a track everything, the cars too, is drawn as its simplest model at any distance. The plainest picture, the least work.	Em uma pista tudo, inclusive os carros, é desenhado com o modelo mais simples a qualquer distância. A imagem mais simples, o menor trabalho.

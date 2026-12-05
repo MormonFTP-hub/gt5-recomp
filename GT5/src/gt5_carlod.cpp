@@ -12,14 +12,29 @@
 //                     Both are for slow processors: every car left out of a pass is draw set-up and cull jobs
 //                     that aren't done. Unset: untouched. Both follow the menu too.
 // PS3_WORLD_DETAIL    the same percentage for everything else a race track draws through the level picker (the
-//                     track's own objects): 50 = simpler models at half the distance. 10..400, unset or 100 = the
-//                     game. The track pushes its level-of-detail numbers once per view (the push: K = 1 / f,
-//                     T = f * base); the call that does it is one slot of GTCourse::EnvironmentParameterInterface's
-//                     vtable (slot 9 on 1.00 and Asia 2.01, slot 10 on 2.11 / 2.17: found by the push's code, not
-//                     by number). Its wrapper runs the game's call and then scales the two words, which stay
-//                     until the next view's push. The cars keep their own percentage: their wrapper takes the
-//                     track's factor out again. Menu and photo stages (GTStage's interface, which reaches the
-//                     push through another module) are left as the game has them.
+//                     track's own objects and, through lodEnv, the environment-map pass): 50 = simpler models at
+//                     half the distance. 10..400, unset or 100 = the game.
+// PS3_WORLD_ROUGHEST=1  every model at its roughest level (the track's own forceRoughestLOD switch). The flag is
+//                     one for the whole picture, so the cars are roughest too. For the weakest machines.
+// PS3_SHADOW_DIST     percent of the sun shadow's far distance (shadowMap / OnBoard / Interior .far), 10..100.
+// PS3_SHADOW_CASCADES at most this many layers (cascades) for the sun shadow (.splitCount), 0..8; 0 = the game's
+//                     single-map path; unset = the game.
+// PS3_LIGHT_SHADOWS   at most this many of the extra lights cast a shadow (light.addLight.enableShadowCount);
+//                     0 = none; unset = the game.
+// PS3_WORLD_STAGES=1  test only: all of the above for the menu and photo stages too (GTStage's interface).
+// GT5_WORLD_PROBE=1   test only: wraps from the start, logs what was found and, every 600 wrapped calls, the
+//                     game's numbers.
+//                     How these work (wip_v0102\detail\env\NOTES.md): once per view the scene's environment list
+//                     calls slot [2] of every PDIScene::GlobalEnvironment on it. The track's
+//                     GTCourse::EnvironmentParameterInterface has that base at +4, so the call comes through its
+//                     secondary vtable: a thunk (addi r3,r3,-4; b body), then the push, which reads the track's
+//                     parameter object live on every call: lod / lodEnv (K = h / discreteBase,
+//                     T = base * discreteBase / h, the roughest flag), the sun shadow (near, far, splitCount into
+//                     the view), the extra lights. The wrapper changes those fields, runs the game's call and puts
+//                     each field back if it still holds what was written. discreteBase / m gives exactly K * m and
+//                     T / m. The thunk's descriptor is wrapped and, to be safe, the primary vtable's entry for the
+//                     same body (slot 9 / 10; v0.1.183 wrapped only that one, which the per-view call never goes
+//                     through). The cars keep their own percentage: their wrapper takes the track's factor out.
 // GT5_CARLOD_PROBE=1  test only: wraps from the start and logs, every 600 car draws, the game's two level-of-detail
 //                     numbers and the small-car factor as the game set them, the draws of each kind and the thread
 //                     that drew them.
@@ -104,6 +119,10 @@ void wrf(uint32_t ea, float f)
 }
 
 int32_t s16(uint32_t w) { return (int16_t)(w & 0xFFFF); }
+uint8_t rd8(uint32_t ea) { return vm_base[ea]; }
+void wr8(uint32_t ea, uint8_t v) { vm_base[ea] = v; }
+uint32_t fbits(float f) { uint32_t u; memcpy(&u, &f, 4); return u; }
+bool plausible(float f) { return f > 0.0f && f < 1e7f; }
 
 bool in_image(uint32_t ea) { return ea >= kImageLo && ea < kImageHi && !(ea & 3); }
 
@@ -228,14 +247,34 @@ uint32_t s_small;                          // the small-car factor (CarGraphics 
 const char* s_how = "";                    // "toc" / "absolute"
 float s_mult = 1.0f;                       // PS3_CAR_DETAIL / 100
 bool s_skip[4];                            // per render call: left out (PS3_CAR_NO_SHADOW, PS3_CAR_NO_REFLECT)
-// [world] PS3_WORLD_DETAIL
-uint32_t s_world_opd;                      // the descriptor of the slot that pushes a view's numbers, 0 = not found
-int s_world_slot = -1;
-void (*s_world_fn)(ppu_context*);
+// [world] The track's parameters, changed around the per-view call.
+uint32_t s_push_tail;                      // the end of the push (its code signature), 0 = not found
+uint32_t s_lod;                            // offset of "lod" in the parameter object (0x16C4 / 0x16D0 / 0x16D8)
+uint32_t s_light_sc;                       // offset of light.addLight.enableShadowCount, 0 = not found
+// Relative to lod, the same in every release: shadowMap = lod - 0xCC, shadowMapOnBoard = lod - 0x88,
+// shadowMapInterior = lod - 0x44 (far +0x14, splitCount +0x20); lodEnv = lod + 0x1C; discreteBase +0,
+// forceRoughestLOD +0x18.
+const uint32_t kShadowRel[3] = {0xCC, 0x88, 0x44};
+enum { kCourse = 0, kStage = 1, kIfaces = 2, kSlots = 4 };
+const char* const kIfaceName[kIfaces] = {"N8GTCourse29EnvironmentParameterInterfaceE",
+                                          "N7GTStage18EnvironmentSetting18ParameterInterfaceE"};
+struct Slot {
+    uint32_t opd;                          // the wrapped descriptor
+    int iface;
+    uint32_t this_adj;                     // the whole object = r3 - this_adj (4 at the thunk, 0 at the primary slot)
+    bool thunk_here;                       // the thunk has no translated function: its one instruction is done here
+    void (*fn)(ppu_context*);
+};
+Slot s_slot[kSlots];
+int s_slots;
 bool s_world_wrapped;
-float s_world_mult = 1.0f;                 // PS3_WORLD_DETAIL / 100
-volatile float s_world_k, s_world_t;       // what the wrapper last wrote (0 = nothing), and the factor it used
-volatile float s_world_used = 1.0f;
+bool s_world_probe;
+// Read once per call (the menu can change them on another thread).
+volatile float s_world_mult = 1.0f;        // PS3_WORLD_DETAIL / 100
+volatile float s_shadow_mult = 1.0f;       // PS3_SHADOW_DIST / 100
+volatile int s_roughest, s_cascades = -1, s_light_shadows = -1, s_stages;
+volatile float s_world_k;                  // what the last wrapped push left in the K word (0 = the game's own)
+volatile float s_world_used = 1.0f;        // and the factor it used
 bool s_wrapped;
 bool s_probe;
 thread_local int t_depth;                  // render calls inside render calls are left to the outer one
@@ -354,42 +393,193 @@ void car_render(int i, ppu_context* ctx)
 template <int I>
 void car_render_n(ppu_context* ctx) { car_render(I, ctx); }
 
-// [world] The slot that pushes a view's level-of-detail numbers: the game's call, then the two words scaled.
-// Only fresh numbers are scaled (the words differ from what was written last), so a path through the call
-// that pushes nothing leaves them as they are.
-void world_push(ppu_context* ctx)
+// [world] One field changed around the call: put back only if it still holds what was written.
+struct Saved {
+    uint32_t ea[16];
+    uint32_t old[16], now[16];
+    uint8_t size[16];
+    int n;
+};
+void set32(Saved& sv, uint32_t ea, uint32_t v)
 {
-    s_world_fn(ctx);
+    if (sv.n >= 16) return;
+    sv.ea[sv.n] = ea; sv.old[sv.n] = rd32(ea); sv.now[sv.n] = v; sv.size[sv.n] = 4; sv.n++;
+    wr32(ea, v);
+}
+void set8(Saved& sv, uint32_t ea, uint8_t v)
+{
+    if (sv.n >= 16) return;
+    sv.ea[sv.n] = ea; sv.old[sv.n] = rd8(ea); sv.now[sv.n] = v; sv.size[sv.n] = 1; sv.n++;
+    wr8(ea, v);
+}
+void restore(const Saved& sv)
+{
+    for (int i = sv.n - 1; i >= 0; i--) {
+        if (sv.size[i] == 4 && rd32(sv.ea[i]) == sv.now[i]) wr32(sv.ea[i], sv.old[i]);
+        if (sv.size[i] == 1 && rd8(sv.ea[i]) == sv.now[i]) wr8(sv.ea[i], (uint8_t)sv.old[i]);
+    }
+}
+
+// The parameter object the push will read: the track's is inside the interface (+0x10), the stage's is a
+// pointer (*(interface + 0x14)).
+uint32_t param_of(const Slot& s, uint32_t r3)
+{
+    const uint32_t whole = r3 - s.this_adj;
+    if (s.iface == kCourse) return whole + 0x10;
+    const uint32_t p = rd32(whole + 0x14);
+    return p && !(p & 3) && p < 0xF0000000u ? p : 0;
+}
+
+// GT5_WORLD_PROBE: a line every 600 wrapped calls of a kind (at most 100 lines).
+void world_probe_note(const Slot& s, uint32_t param, float k_after)
+{
+    static int s_n[kSlots], s_lines;
+    const int i = (int)(&s - s_slot);
+    if (++s_n[i] < 600 || s_lines >= 100) return;
+    s_n[i] = 0;
+    s_lines++;
+    if (!param) {
+        fprintf(stderr, "[world-probe] %s %s: 600 calls, parameters not touched\n", s.iface ? "stage" : "track",
+                s.this_adj ? "thunk" : "primary slot");
+        return;
+    }
+    fprintf(stderr, "[world-probe] %s %s: 600 calls | param 0x%08X discreteBase %.4g lodEnv %.4g roughest %d | sun shadow"
+                    " far %.4g layers %d (on board %.4g/%d, interior %.4g/%d) | light shadows %d | K after %.5g\n",
+            s.iface ? "stage" : "track", s.this_adj ? "thunk" : "primary slot", param, rdf(param + s_lod),
+            rdf(param + s_lod + 0x1C), (int)rd8(param + s_lod + 0x18), rdf(param + s_lod - 0xCC + 0x14),
+            (int)rd32(param + s_lod - 0xCC + 0x20), rdf(param + s_lod - 0x88 + 0x14), (int)rd32(param + s_lod - 0x88 + 0x20),
+            rdf(param + s_lod - 0x44 + 0x14), (int)rd32(param + s_lod - 0x44 + 0x20),
+            s_light_sc ? (int)rd32(param + s_light_sc) : -1, k_after);
+}
+
+void env_push(int i, ppu_context* ctx)
+{
+    const Slot& s = s_slot[i];
+    const float m = s_world_mult, sm = s_shadow_mult;
+    const int rough = s_roughest, casc = s_cascades, lsh = s_light_shadows;
+    Saved sv;
+    sv.n = 0;
+    uint32_t param = 0;
+    if (s.iface == kCourse || s_stages) param = param_of(s, (uint32_t)ctx->gpr[3]);
+    // Only an object that looks like one is touched: both level-of-detail blocks hold sensible numbers.
+    if (param && !(param + s_lod + 0x40 < 0xF0000000u && plausible(rdf(param + s_lod)) && plausible(rdf(param + s_lod + 0x1C))))
+        param = 0;
+    if (s_world_probe) world_probe_note(s, param, s_k ? rdf(s_k) : 0.0f);
+    if (param) {
+        if (m != 1.0f) {
+            set32(sv, param + s_lod, fbits(rdf(param + s_lod) / m));
+            set32(sv, param + s_lod + 0x1C, fbits(rdf(param + s_lod + 0x1C) / m));
+        }
+        if (rough) {
+            set8(sv, param + s_lod + 0x18, 1);
+            set8(sv, param + s_lod + 0x1C + 0x18, 1);
+        }
+        for (int j = 0; j < 3; j++) {
+            const uint32_t sh = param + s_lod - kShadowRel[j];
+            if (casc >= 0) {
+                const int32_t n = (int32_t)rd32(sh + 0x20);
+                if (n > casc && n <= 8) set32(sv, sh + 0x20, (uint32_t)casc);
+            }
+            if (sm != 1.0f && plausible(rdf(sh + 0x14))) set32(sv, sh + 0x14, fbits(rdf(sh + 0x14) * sm));
+        }
+        if (lsh >= 0 && s_light_sc) {
+            const int32_t n = (int32_t)rd32(param + s_light_sc);
+            if (n > lsh && n <= 64) set32(sv, param + s_light_sc, (uint32_t)lsh);
+        }
+    }
+    if (s.thunk_here) ctx->gpr[3] = (uint32_t)((uint32_t)ctx->gpr[3] - s.this_adj);   // addi r3,r3,-adj; b body
+    s.fn(ctx);
     while (g_trampoline_fn) {
         void (*tf)(void*) = g_trampoline_fn;
         g_trampoline_fn = nullptr;
         tf(ctx);
     }
-    const float m = s_world_mult;
-    if (!s_k) return;
-    const float k = rdf(s_k), t = rdf(s_t);
-    if (m == 1.0f) {
-        if (k != s_world_k) s_world_k = 0.0f;   // the game's own numbers are in force again
-        return;
+    if (sv.n) restore(sv);
+    // For the cars: what the K word holds now, and the track's factor that is in it.
+    if (s_k) {
+        if (param && m != 1.0f) { s_world_used = m; s_world_k = rdf(s_k); }
+        else s_world_k = 0.0f;
     }
-    if (k == s_world_k && t == s_world_t) return;          // nothing new was pushed
-    if (!(k > 0.0f && k < 1e30f && t > 0.0f && t < 1e30f)) { s_world_k = 0.0f; return; }
-    const float kw = k * m, tw = t / m;
-    wrf(s_k, kw);
-    wrf(s_t, tw);
-    s_world_used = m;
-    s_world_t = tw;
-    s_world_k = kw;
+}
+template <int I>
+void env_push_n(ppu_context* ctx) { env_push(I, ctx); }
+void (*const kEnvWrap[kSlots])(ppu_context*) = {env_push_n<0>, env_push_n<1>, env_push_n<2>, env_push_n<3>};
+
+// The type information object of the class with this C++ type name (exactly one), or 0.
+uint32_t find_typeinfo(const char* name)
+{
+    const size_t len = strlen(name) + 1;
+    const unsigned char* lo = vm_base + kImageLo;
+    const unsigned char* hi = vm_base + kImageHi;
+    uint32_t found = 0;
+    int n = 0;
+    for (const unsigned char* p = lo; p + len <= hi; p++) {
+        p = (const unsigned char*)memchr(p, name[0], (size_t)(hi - p));
+        if (!p || p + len > hi) break;
+        if (memcmp(p, name, len) != 0) continue;
+        const uint32_t name_ea = (uint32_t)(p - vm_base);
+        for (uint32_t h = find_word(name_ea, kImageLo); h; h = find_word(name_ea, h + 4))
+            if (rd32(h - 4)) { found = h - 4; n++; }
+    }
+    return n == 1 ? found : 0;
 }
 
-// Does the code at `code` reach (bl, `depth` levels, each body up to its first blr or 1024 instructions) a
-// function that holds `inside`?
+// The address point of the vtable group of `ti` whose offset-to-top is -off (a secondary vtable), or 0.
+uint32_t find_group(uint32_t ti, uint32_t off)
+{
+    uint32_t found = 0;
+    int n = 0;
+    for (uint32_t v = find_word(ti, kImageLo); v; v = find_word(ti, v + 4))
+        if (rd32(v - 4) == (uint32_t)(0u - off) && in_image(rd32(v + 4))) { found = v + 4; n++; }
+    return n == 1 ? found : 0;
+}
+
+// The offset of base class `base_ti` in a __vmi_class_type_info {vptr, name, flags, count, {base, off<<8|fl}...};
+// -1 when it isn't a direct base.
+int vmi_base_offset(uint32_t ti, uint32_t base_ti)
+{
+    const uint32_t n = rd32(ti + 0xC);
+    if (n == 0 || n > 16) return -1;
+    for (uint32_t i = 0; i < n; i++)
+        if (rd32(ti + 0x10 + 8 * i) == base_ti) return (int)(rd32(ti + 0x14 + 8 * i) >> 8);
+    return -1;
+}
+
+uint32_t branch_target(uint32_t ea)      // b / bl (not absolute)
+{
+    const uint32_t w = rd32(ea);
+    if ((w >> 26) != 18 || (w & 2)) return 0;
+    int32_t off = (int32_t)(w & 0x03FFFFFCu);
+    if (off & 0x02000000) off -= 0x04000000;
+    return ea + off;
+}
+// Through a TOC-switching stub (std r2,40(r1); addis r2,r2,X; addi r2,r2,Y; b target) if there is one.
+uint32_t through_stub(uint32_t t)
+{
+    if (in_image(t) && rd32(t) == 0xF8410028u && (rd32(t + 4) >> 16) == 0x3C42u && (rd32(t + 8) >> 16) == 0x3842u)
+        return branch_target(t + 12);
+    return t;
+}
+
+// Does code at `code` reach the function holding `inside` (bl, tail b, stubs; `depth` levels; a target holds
+// `inside` when it starts at most 0x200 bytes before it with no blr between)? A body ends after 512 instructions,
+// at a blr followed by a prologue, or at a branch out of it; "b" inside it is a jump.
 bool reaches(uint32_t code, int depth, uint32_t inside)
 {
-    for (int i = 0; i < 1024; i++) {
+    for (int i = 0; i < 512; i++) {
         const uint32_t ea = code + 4 * i;
-        if (!in_image(ea) || rd32(ea) == 0x4E800020u) break;
-        const uint32_t t = bl_target(ea);
+        if (!in_image(ea)) break;
+        const uint32_t w = rd32(ea);
+        if (w == 0x4E800020u) {
+            const uint32_t nx = rd32(ea + 4);
+            if ((nx >> 16) == 0xF821u || nx == 0x7C0802A6u) break;
+            continue;
+        }
+        if ((w >> 26) != 18) continue;
+        const bool link = (w & 1) != 0;
+        const uint32_t raw = branch_target(ea);
+        if (!link && raw > code && raw < code + 4 * 512) continue;   // a jump inside this body
+        const uint32_t t = through_stub(raw);
         if (!t || !in_image(t)) continue;
         if (t <= inside && inside - t < 0x200) {
             bool blr = false;
@@ -397,37 +587,173 @@ bool reaches(uint32_t code, int depth, uint32_t inside)
             if (!blr) return true;
         }
         if (depth > 1 && reaches(t, depth - 1, inside)) return true;
+        if (!link) break;                       // a tail branch ends this body
     }
     return false;
 }
 
-// The push, by its code (T = f * base: lfs f1,4(r31); fmuls f1,f31,f1; bl), and the one slot of the track's
-// environment interface that reaches it.
-void find_world_push()
+void (*lifted(uint32_t code))(ppu_context*)
 {
-    const Pat sig[] = {{0xC03F0004u, F}, {0xEC3F0072u, F}, {0x48000001u, 0xFC000003u}};
-    uint32_t at = 0, vts[4];
-    if (find_code(sig, 3, &at) != 1) return;
-    if (find_vtables("N8GTCourse29EnvironmentParameterInterfaceE", vts, 4) != 1) return;
-    int hits = 0, slot = -1;
-    uint32_t opd_hit = 0;
-    for (int i = 0; i < 24; i++) {
-        const uint32_t opd = rd32(vts[0] + 8 + 4 * i);
-        if (!in_image(opd) || !in_image(rd32(opd))) break;
-        if (!reaches(rd32(opd), 2, at)) continue;
-        hits++;
-        slot = i;
-        opd_hit = opd;
-    }
-    if (hits != 1 || count_words(opd_hit) != 1) return;
-    const uint32_t code = rd32(opd_hit);
     for (uint64_t f = 0; f < function_table_count; f++)
-        if (function_table[f].addr == code) s_world_fn = function_table[f].func;
-    if (!s_world_fn) return;
-    s_world_opd = opd_hit;
-    s_world_slot = slot;
-    ppu_register_function(opd_hit, world_push);   // nothing calls it until carlod_refresh points the descriptor here
+        if (function_table[f].addr == code) return function_table[f].func;
+    return nullptr;
 }
+
+// The end of the push (Europe 1.00 0x004C24F4): lfs f3,0x10(r31); lfs f4,0x14(r31); bl mesh; [ld r2,0x28(r1)];
+// lbz r3,0x18(r31); bl forceRoughest, with, up to 0x80 bytes before it, "addi r31,rX,lodEnv" and
+// "addi r31,rX,lod" (lodEnv = lod + 0x1C). Gives the lod offset and, from the call of the extra lights' push
+// after it, the light offset.
+bool find_push()
+{
+    int n = 0;
+    uint32_t hit = 0;
+    for (uint32_t ea = kImageLo; ea + 24 <= kImageHi; ea += 4) {
+        if (rd32(ea) != 0xC07F0010u || rd32(ea + 4) != 0xC09F0014u || (rd32(ea + 8) & 0xFC000003u) != 0x48000001u)
+            continue;
+        uint32_t b = ea + 12;
+        if (rd32(b) == 0xE8410028u) b += 4;
+        if (rd32(b) != 0x887F0018u || (rd32(b + 4) & 0xFC000003u) != 0x48000001u) continue;
+        hit = ea;
+        n++;
+    }
+    if (n != 1) return false;
+    int32_t imm[2];
+    int k = 0;
+    for (uint32_t ea = hit - 4; ea > hit - 0x80 && k < 2; ea -= 4) {
+        const uint32_t w = rd32(ea);
+        if ((w & 0xFFE00000u) == 0x3BE00000u && ((w >> 16) & 31) > 2) imm[k++] = s16(w);   // addi r31,rX,imm
+    }
+    if (k != 2) return false;
+    const int32_t lo = imm[0] < imm[1] ? imm[0] : imm[1], hi = imm[0] < imm[1] ? imm[1] : imm[0];
+    if (hi - lo != 0x1C || lo < 0x1000 || lo > 0x2000) return false;
+    s_push_tail = hit;
+    s_lod = (uint32_t)lo;
+    // The extra lights: after the tail, "addi r3,rX,light" (0x90 / 0x9C / 0xA4) and within 4 instructions a bl
+    // to their push, which holds "lwz r4,0x1B0(r31)" (addLight.enableShadowCount).
+    for (uint32_t ea = hit; ea < hit + 0x400 && !s_light_sc; ea += 4) {
+        const uint32_t w = rd32(ea);
+        if ((w >> 26) != 14 || ((w >> 21) & 31) != 3 || s16(w) < 0x80 || s16(w) >= 0x100) continue;
+        for (int q = 1; q <= 4; q++) {
+            const uint32_t b = ea + 4 * q;
+            if ((rd32(b) & 0xFC000003u) != 0x48000001u) continue;
+            const uint32_t t = through_stub(branch_target(b));
+            for (int j = 0; j < 32 && in_image(t); j++)
+                if (rd32(t + 4 * j) == 0x809F01B0u) { s_light_sc = (uint32_t)s16(w) + 0x1B0; break; }
+            break;
+        }
+    }
+    return true;
+}
+
+// Each interface: the GlobalEnvironment group's slot [2] (the thunk) and the primary vtable's entry for the
+// same body. A call passes through exactly one of the two.
+void find_slots()
+{
+    const uint32_t ge = find_typeinfo("N8PDIScene17GlobalEnvironmentE");
+    if (!ge) return;
+    for (int f = 0; f < kIfaces; f++) {
+        const uint32_t ti = find_typeinfo(kIfaceName[f]);
+        if (!ti) continue;
+        const int off = vmi_base_offset(ti, ge);
+        if (off <= 0 || off > 0x100) continue;
+        const uint32_t ap = find_group(ti, (uint32_t)off);
+        if (!ap) continue;
+        const uint32_t opd = rd32(ap + 8);                  // slot [2]
+        if (!in_image(opd) || !in_image(rd32(opd)) || count_words(opd) != 1) continue;
+        const uint32_t code = rd32(opd);
+        // addi r3,r3,-off; b body
+        if (rd32(code) != (0x38630000u | ((uint32_t)(-off) & 0xFFFF)) || (rd32(code + 4) & 0xFC000003u) != 0x48000000u)
+            continue;
+        const uint32_t body = branch_target(code + 4);
+        if (!body || !in_image(body) || !reaches(body, 4, s_push_tail)) continue;
+        void (*const body_fn)(ppu_context*) = lifted(body);
+        void (*fn)(ppu_context*) = lifted(code);
+        const bool here = !fn;
+        if (here) fn = body_fn;
+        if (!fn || s_slots >= kSlots) continue;
+        s_slot[s_slots] = Slot{opd, f, (uint32_t)off, here, fn};
+        ppu_register_function(opd, kEnvWrap[s_slots]);     // nothing calls it until the descriptor points here
+        s_slots++;
+        for (uint32_t v = find_word(ti, kImageLo); v; v = find_word(ti, v + 4)) {
+            if (rd32(v - 4) != 0) continue;
+            for (int i = 0; i < 32; i++) {
+                const uint32_t q = rd32(v + 4 + 4 * i);
+                if (!in_image(q) || !in_image(rd32(q))) break;
+                if (rd32(q) == body && count_words(q) == 1 && s_slots < kSlots && body_fn) {
+                    s_slot[s_slots] = Slot{q, f, 0, false, body_fn};
+                    ppu_register_function(q, kEnvWrap[s_slots]);
+                    s_slots++;
+                }
+            }
+        }
+    }
+}
+
+bool world_has_track()
+{
+    for (int i = 0; i < s_slots; i++)
+        if (s_slot[i].iface == kCourse && s_slot[i].this_adj) return true;
+    return false;
+}
+
+// Reads the track's settings and, the first time one of them is set, points the descriptors at the wrapper.
+void world_refresh()
+{
+    double wp = gt5_setting_float("PS3_WORLD_DETAIL", 100.0);
+    if (!(wp == wp) || wp == 0.0) wp = 100.0;
+    wp = wp < 10.0 ? 10.0 : (wp > 400.0 ? 400.0 : wp);
+    double sp = gt5_setting_float("PS3_SHADOW_DIST", 100.0);
+    if (!(sp == sp) || sp == 0.0) sp = 100.0;
+    sp = sp < 10.0 ? 10.0 : (sp > 100.0 ? 100.0 : sp);
+    const int rough = gt5_setting_float("PS3_WORLD_ROUGHEST", 0.0) > 0.5;
+    const double c = gt5_setting_float("PS3_SHADOW_CASCADES", -1.0);
+    const int casc = c >= 0.0 && c <= 8.0 ? (int)c : -1;      // 0 = the game's single-map path
+    const double l = gt5_setting_float("PS3_LIGHT_SHADOWS", -1.0);
+    const int lsh = l >= 0.0 && l <= 64.0 ? (int)l : -1;
+    const int stages = gt5_setting_float("PS3_WORLD_STAGES", 0.0) > 0.5;
+    const bool any = wp != 100.0 || sp != 100.0 || rough || casc >= 0 || lsh >= 0;
+    static bool said_none;
+    if (!world_has_track() || !s_lod) {
+        if (any && !said_none) {
+            said_none = true;
+            fprintf(stderr, "[carlod] the track's detail settings aren't found in this executable: PS3_WORLD_DETAIL,"
+                            " PS3_WORLD_ROUGHEST, PS3_SHADOW_DIST, PS3_SHADOW_CASCADES and PS3_LIGHT_SHADOWS ignored\n");
+        }
+        return;
+    }
+    // The cars take the track's factor out again, which needs their render calls and the K word.
+    if (wp != 100.0 && !(s_k && s_calls_found == kCalls)) {
+        static bool said_cars;
+        if (!said_cars) {
+            said_cars = true;
+            fprintf(stderr, "[carlod] the cars' render calls aren't all found here: PS3_WORLD_DETAIL ignored\n");
+        }
+        wp = 100.0;
+    }
+    const float wm = (float)(wp / 100.0), smu = (float)(sp / 100.0);
+    const bool changed = wm != s_world_mult || smu != s_shadow_mult || rough != s_roughest || casc != s_cascades ||
+                         lsh != s_light_shadows || stages != s_stages;
+    s_world_mult = wm;
+    s_shadow_mult = smu;
+    s_roughest = rough;
+    s_cascades = casc;
+    s_light_shadows = lsh;
+    s_stages = stages;
+    if ((any || s_world_probe) && !s_world_wrapped) {
+        for (int i = 0; i < s_slots; i++) wr32(s_slot[i].opd, s_slot[i].opd);   // the descriptor's own address stands in
+        s_world_wrapped = true;
+    }
+    if (changed && s_world_wrapped) {
+        char cs[24] = "the game's", ls[24] = "the game's";
+        if (casc >= 0) snprintf(cs, sizeof cs, "at most %d", casc);
+        if (lsh >= 0) snprintf(ls, sizeof ls, "at most %d", lsh);
+        fprintf(stderr, "[carlod] track detail %.0f %%%s; sun shadow: %.0f %% of the distance, layers %s; shadows from extra"
+                        " lights: %s%s (%d calls wrapped, the track's by its per-view call 0x%08X, lod at +0x%X)\n",
+                wp, rough ? ", every model at its roughest" : "", sp, cs, ls, stages ? "; menu stages too" : "", s_slots,
+                s_slot[0].opd, s_lod);
+    }
+}
+
 void (*const kWrap[kCalls])(ppu_context*) = {car_render_n<0>, car_render_n<1>, car_render_n<2>, car_render_n<3>};
 
 // Reads PS3_CAR_DETAIL and, the first time it isn't 100, points the descriptors at the wrappers (one aligned word
@@ -441,28 +767,7 @@ void carlod_refresh()
     float m = (float)(pc / 100.0);
     const bool no_shadow = gt5_setting_float("PS3_CAR_NO_SHADOW", 0.0) > 0.5 && s_opd[2];
     const bool no_reflect = gt5_setting_float("PS3_CAR_NO_REFLECT", 0.0) > 0.5 && s_opd[3];
-    {   // [world]
-        double wp = gt5_setting_float("PS3_WORLD_DETAIL", 100.0);
-        if (!(wp == wp) || wp == 0.0) wp = 100.0;
-        wp = wp < 10.0 ? 10.0 : (wp > 400.0 ? 400.0 : wp);
-        const float wm = (float)(wp / 100.0);
-        static bool said_no_world;
-        if (wm != 1.0f && !(s_world_opd && s_k && s_calls_found == kCalls)) {
-            if (!said_no_world) {
-                said_no_world = true;
-                fprintf(stderr, "[carlod] the track's level of detail isn't found in this executable: PS3_WORLD_DETAIL ignored\n");
-            }
-        } else if (wm != s_world_mult) {
-            s_world_mult = wm;
-            if (!s_world_wrapped && wm != 1.0f) {
-                wr32(s_world_opd, s_world_opd);   // the descriptor's own address stands in for the function
-                s_world_wrapped = true;
-            }
-            fprintf(stderr, "[carlod] track detail %.0f %%: the track's objects switch to simpler models at %.2fx the game's"
-                            " distance (slot %d of the track's environment interface, descriptor 0x%08X)\n", wp, wm,
-                    s_world_slot, s_world_opd);
-        }
-    }
+    world_refresh();   // [world]
     static bool said_none;
     if (m == 1.0f && !no_shadow && !no_reflect && !s_wrapped && !s_probe && !s_world_wrapped) return;   // the game as it is
     if (!s_calls_found || (!s_k && !no_shadow && !no_reflect)) {
@@ -524,7 +829,19 @@ void gt5_carlod_loaded()
     }
     if (!find_lod_words()) s_k = s_t = 0;
     find_small_factor(normal_opd);
-    find_world_push();
+    {   // [world]
+        const char* wprobe = getenv("GT5_WORLD_PROBE");
+        s_world_probe = wprobe && wprobe[0] == '1';
+        if (find_push()) find_slots();
+        if (s_world_probe) {
+            fprintf(stderr, "[world-probe] push tail 0x%08X, lod +0x%X, light shadow count +0x%X, %d calls:", s_push_tail,
+                    s_lod, s_light_sc, s_slots);
+            for (int i = 0; i < s_slots; i++)
+                fprintf(stderr, " %s 0x%08X (%s%s)", s_slot[i].iface ? "stage" : "track", s_slot[i].opd,
+                        s_slot[i].this_adj ? "thunk" : "primary slot", s_slot[i].thunk_here ? ", done here" : "");
+            fprintf(stderr, "\n");
+        }
+    }
     if (s_probe)
         fprintf(stderr, "[carlod-probe] render calls %s 0x%08X, %s 0x%08X, %s 0x%08X, %s 0x%08X; level words 0x%08X/0x%08X"
                         " (%s); small-car factor 0x%08X\n", kCallShort[0], s_code[0], kCallShort[1], s_code[1],
@@ -533,7 +850,9 @@ void gt5_carlod_loaded()
     gt5_settings_on_change("PS3_CAR_DETAIL", carlod_setting_changed, nullptr);
     gt5_settings_on_change("PS3_CAR_NO_SHADOW", carlod_setting_changed, nullptr);
     gt5_settings_on_change("PS3_CAR_NO_REFLECT", carlod_setting_changed, nullptr);
-    gt5_settings_on_change("PS3_WORLD_DETAIL", carlod_setting_changed, nullptr);
+    const char* const world_keys[] = {"PS3_WORLD_DETAIL", "PS3_WORLD_ROUGHEST", "PS3_SHADOW_DIST", "PS3_SHADOW_CASCADES",
+                                      "PS3_LIGHT_SHADOWS", "PS3_WORLD_STAGES"};
+    for (const char* key : world_keys) gt5_settings_on_change(key, carlod_setting_changed, nullptr);
 }
 
 const int s_registered = (ps3_on_loaded(gt5_carlod_loaded), 0);
@@ -546,4 +865,7 @@ extern "C" int gt5_car_detail_found(void) { return s_calls_found && s_k ? 1 : 0;
 extern "C" int gt5_car_passes_found(void) { return (s_opd[2] ? 1 : 0) | (s_opd[3] ? 2 : 0); }
 // Whether the track's level of detail can be changed here (the cars' render calls are needed with it: they
 // take the track's factor out again).
-extern "C" int gt5_world_detail_found(void) { return s_world_opd && s_k && s_calls_found == kCalls ? 1 : 0; }
+extern "C" int gt5_world_detail_found(void) { return world_has_track() && s_lod && s_k && s_calls_found == kCalls ? 1 : 0; }
+// Bit 0: the track's shadow distance / layers and the roughest-models switch can be changed here; bit 1: the
+// extra lights' shadow count too.
+extern "C" int gt5_world_shadow_found(void) { return world_has_track() && s_lod ? (s_light_sc ? 3 : 1) : 0; }

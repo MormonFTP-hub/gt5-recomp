@@ -665,8 +665,9 @@ others in one step: Lighter, Light, Very light and 1999 each give up more of the
 puts everything back. In races with many cars,
 **Car detail** at 50 % does most: on one 6-core processor a
 16-car race went from 19 to 39 fps; it goes down to 10 %. **Track detail** does the same for the track's
-own objects, and **Cars cast no shadows** and **No cars in reflections** leave the cars out of two of the
-game's passes. **Texture detail** and the lower **Resolution** steps (down to 240p, on the Display page)
+own objects, **Shadow distance**, **Shadow layers** and **Shadows from lamps** shrink the track's shadow
+passes, **Simplest models** draws everything in its simplest form, and **Cars cast no shadows** and
+**No cars in reflections** leave the cars out of two of the game's passes. **Texture detail** and the lower **Resolution** steps (down to 240p, on the Display page)
 help a slow graphics chip. The launcher's **Speed: 30 fps**
 helps only when the graphics card is the limit. On a laptop, plug it in and set Windows' power mode to
 *Best performance* (and the maker's performance mode): a tester's laptop CPU was held at 2.9 GHz instead of
@@ -1121,6 +1122,8 @@ the launcher.
 | `PS3_MUTE=1` | No sound. |
 | `PS3_CAR_DETAIL=50` | Cars switch to their simpler models at half the game's distance: less work for the processor in races with many cars. `200` = at twice the distance (more detail); 10-400. Also in the F1 menu, Performance page. |
 | `PS3_WORLD_DETAIL=50` | The same for the track's own objects (launcher > Detail > Track detail); 10-400. |
+| `PS3_SHADOW_DIST=50`, `PS3_SHADOW_CASCADES=1`, `PS3_LIGHT_SHADOWS=0` | On a track: the sun shadow's reach in percent (10-100), at most this many shadow layers, at most this many lamps casting shadows (launcher > Detail). |
+| `PS3_WORLD_ROUGHEST=1` | On a track every model, the cars too, in its simplest form (launcher > Detail > Simplest models). |
 | `GT5_DETAIL=light` | The step picked in the launcher's Detail list (`lighter`, `light`, `vlight`, `1999`, or `custom` after a change by hand). The launcher and the F1 menu write the step's settings next to it; on its own in `settings.bat` it changes nothing. |
 | `LD_TEX_DETAIL=half`, `LD_TEX_FILTER=sharp` | Textures of cars and tracks read one (`half`), two (`quarter`) or three (`eighth`) sizes down, and unsmoothed. From the next start. |
 | `PS3_CAR_NO_SHADOW=1`, `PS3_CAR_NO_REFLECT=1` | For slow processors: the cars are left out of the shadow pass (they cast no shadow) and out of the reflection pass (other cars don't show in a car's paint and glass). Also in the F1 menu, Performance page. |

@@ -1014,3 +1014,12 @@ Lighter	Más ligero
 Light	Ligero
 Very light	Muy ligero
 Custom	Personalizado
+Shadow distance	Distancia de las sombras
+How far from the camera a track's sun shadows reach. Lower: fewer things in the shadow pass, less work for the processor.	Hasta qué distancia de la cámara llegan las sombras del sol en un circuito. Más bajo: menos objetos en la pasada de sombras, menos trabajo para el procesador.
+Shadow layers	Capas de sombra
+A track's sun shadow is drawn in several layers, near to far. Fewer layers: less work, rougher shadows further away.	La sombra del sol de un circuito se dibuja en varias capas, de cerca a lejos. Menos capas: menos trabajo, sombras más toscas a lo lejos.
+Shadows from lamps	Sombras de las farolas
+How many of a track's own lamps cast shadows (night tracks). Fewer: less work for the processor.	Cuántas de las farolas propias de un circuito proyectan sombras (circuitos nocturnos). Menos: menos trabajo para el procesador.
+One lamp	Una farola
+Simplest models	Modelos más simples
+On a track everything, the cars too, is drawn as its simplest model at any distance. The plainest picture, the least work.	En un circuito todo, también los coches, se dibuja con su modelo más simple a cualquier distancia. La imagen más sencilla, el menor trabajo.

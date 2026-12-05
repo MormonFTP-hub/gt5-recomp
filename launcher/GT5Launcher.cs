@@ -314,6 +314,19 @@ namespace Gt5Launcher
             { "worlddetail", new[] { "Track detail", "赛道细节" } },
             { "worlddetail.help", new[] { "How far away the track's objects switch to simpler models. Lower: simpler scenery sooner, less work for the processor.",
                                           "赛道物体切换为简化模型的距离。越低：景物越早简化，处理器负担越小。" } },
+            { "shadowdist", new[] { "Shadow distance", "阴影距离" } },
+            { "shadowdist.help", new[] { "How far from the camera a track's sun shadows reach. Lower: fewer things in the shadow pass, less work for the processor.",
+                                         "赛道上太阳阴影离镜头多远为止。越低：阴影绘制的物体越少，处理器负担越小。" } },
+            { "shadowlayers", new[] { "Shadow layers", "阴影层数" } },
+            { "shadowlayers.help", new[] { "A track's sun shadow is drawn in several layers, near to far. Fewer layers: less work, rougher shadows further away.",
+                                           "赛道的太阳阴影由近到远分几层绘制。层数越少：负担越小，远处阴影越粗糙。" } },
+            { "lampshadows", new[] { "Shadows from lamps", "灯光阴影" } },
+            { "lampshadows.help", new[] { "How many of a track's own lamps cast shadows (night tracks). Fewer: less work for the processor.",
+                                          "赛道自身的灯有多少盏投射阴影（夜间赛道）。越少：处理器负担越小。" } },
+            { "lampshadows.one", new[] { "One lamp", "一盏灯" } },
+            { "roughest", new[] { "Simplest models", "最简模型" } },
+            { "roughest.help", new[] { "On a track everything, the cars too, is drawn as its simplest model at any distance. The plainest picture, the least work.",
+                                       "在赛道上，所有物体（包括车辆）在任何距离都用最简模型绘制。画面最朴素，负担最小。" } },
             { "carnoshadow", new[] { "Cars cast no shadows", "车辆不投射阴影" } },
             { "carnoshadow.help", new[] { "The cars are left out of the shadow pass: less work for the processor. The track's own shadows stay.",
                                           "车辆不参与阴影绘制：减轻处理器负担。赛道自身的阴影保留。" } },
@@ -1379,6 +1392,7 @@ namespace Gt5Launcher
             // The Detail page (BuildDetailPage): for slow PCs. "" = the game's own.
             new[] { "PS3_CAR_DETAIL", "" }, new[] { "PS3_WORLD_DETAIL", "" }, new[] { "PS3_CAR_NO_SHADOW", "" }, new[] { "PS3_CAR_NO_REFLECT", "" },
             new[] { "LD_TEX_DETAIL", "" }, new[] { "LD_TEX_FILTER", "" }, new[] { "GT5_DETAIL", "" },
+            new[] { "PS3_SHADOW_DIST", "" }, new[] { "PS3_SHADOW_CASCADES", "" }, new[] { "PS3_LIGHT_SHADOWS", "" }, new[] { "PS3_WORLD_ROUGHEST", "" },
             // LAN play (BuildLanPage; play.bat turns them into the game's network settings).
             new[] { "GT5_LAN", "" }, new[] { "GT5_LAN_IP", "" }, new[] { "GT5_LAN_PEERS", "" }, new[] { "GT5_LAN_ID", "" }, new[] { "GT5_LAN_PASSWORD", "" },
         };
@@ -6293,6 +6307,10 @@ namespace Gt5Launcher
         {
             new[] { "PS3_CAR_DETAIL",     "",  "50",       "50",       "35",       "10" },
             new[] { "PS3_WORLD_DETAIL",   "",  "",         "50",       "35",       "10" },
+            new[] { "PS3_SHADOW_DIST",    "",  "",         "75",       "50",       "25" },
+            new[] { "PS3_SHADOW_CASCADES", "", "",         "",         "2",        "1" },
+            new[] { "PS3_LIGHT_SHADOWS",  "",  "",         "",         "1",        "0" },
+            new[] { "PS3_WORLD_ROUGHEST", "",  "",         "",         "",         "1" },
             new[] { "LD_SHADOWS",         "^", "standard", "standard", "standard", "standard" },
             new[] { "PS3_CAR_NO_REFLECT", "",  "",         "1",        "1",        "1" },
             new[] { "PS3_CAR_NO_SHADOW",  "",  "",         "",         "1",        "1" },
@@ -6363,7 +6381,13 @@ namespace Gt5Launcher
             };
             y = AddCombo(p, "cardetail", "cardetail.help", "PS3_CAR_DETAIL", percent("car"), y);
             y = AddCombo(p, "worlddetail", "worlddetail.help", "PS3_WORLD_DETAIL", percent("world"), y);
-            y = AddCheck(p, "carnoshadow", "carnoshadow.help", "PS3_CAR_NO_SHADOW", "1", y + 4);
+            y = AddCombo(p, "shadowdist", "shadowdist.help", "PS3_SHADOW_DIST", new[] { new Choice("", T.Get("cockpit.game")), new Choice("75", "75 %"),
+                new Choice("50", "50 %"), new Choice("25", "25 %"), new Choice("10", "10 %") }, y);
+            y = AddCombo(p, "shadowlayers", "shadowlayers.help", "PS3_SHADOW_CASCADES", new[] { new Choice("", T.Get("cockpit.game")), new Choice("2", "2"), new Choice("1", "1") }, y);
+            y = AddCombo(p, "lampshadows", "lampshadows.help", "PS3_LIGHT_SHADOWS", new[] { new Choice("", T.Get("cockpit.game")), new Choice("1", T.Get("lampshadows.one")),
+                new Choice("0", T.Get("chead.none")) }, y);
+            y = AddCheck(p, "roughest", "roughest.help", "PS3_WORLD_ROUGHEST", "1", y + 4);
+            y = AddCheck(p, "carnoshadow", "carnoshadow.help", "PS3_CAR_NO_SHADOW", "1", y);
             y = AddCheck(p, "carnoreflect", "carnoreflect.help", "PS3_CAR_NO_REFLECT", "1", y);
             y = AddCombo(p, "texdetail", "texdetail.help", "LD_TEX_DETAIL", new[] { new Choice("", T.Get("texdetail.full")), new Choice("half", T.Get("texdetail.half")),
                 new Choice("quarter", T.Get("texdetail.quarter")), new Choice("eighth", T.Get("texdetail.eighth")) }, y + 4);

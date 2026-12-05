@@ -6,6 +6,7 @@ the launcher's Updates page shows the newest one's notes.
 
 | Version | Date | What changed |
 |---|---|---|
+| [v0.1.185](https://github.com/MormonFTP-hub/gt5-recomp/releases/tag/v0.1.185) | 4 Dec 2026 | For slow PCs, part 4: Track detail fixed (it did nothing in v0.1.183-184); shadow distance, shadow layers, lamp shadows and simplest models for tracks |
 | [v0.1.184](https://github.com/MormonFTP-hub/gt5-recomp/releases/tag/v0.1.184) | 4 Dec 2026 | For slow PCs, part 3: one Detail setting (GT5_DETAIL) from Original down to 1999 that sets the other rows in one step |
 | [v0.1.183](https://github.com/MormonFTP-hub/gt5-recomp/releases/tag/v0.1.183) | 4 Dec 2026 | For slow PCs, part 2: a Detail page in the launcher, track detail (PS3_WORLD_DETAIL), resolutions down to 240p, smaller and unfiltered textures (LD_TEX_DETAIL, LD_TEX_FILTER) |
 | [v0.1.182](https://github.com/MormonFTP-hub/gt5-recomp/releases/tag/v0.1.182) | 4 Dec 2026 | For slow PCs: cars out of the shadow and reflection passes, car detail down to 10 %, and an old-console picture (PS3_CAR_NO_SHADOW, PS3_CAR_NO_REFLECT, GT5_LOOK_PIXELS) |

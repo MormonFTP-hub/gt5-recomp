@@ -135,7 +135,8 @@ performance matters more than the graphics card.
 
 The last few days; the full history since 1 November is in [CHANGELOG.md](CHANGELOG.md).
 
-- **4 Dec 2026 (latest):** For slow PCs, part 3: one **Detail** setting (Original, Lighter, Light, Very light, 1999) that sets the other rows in one step. Not yet tried in a race.
+- **4 Dec 2026 (latest):** For slow PCs, part 4: **Track detail** fixed (it did nothing in v0.1.183-184), and **Shadow distance**, **Shadow layers**, **Shadows from lamps** and **Simplest models** for tracks. Not yet tried in a race.
+- **4 Dec 2026 (v0.1.184):** For slow PCs, part 3: one **Detail** setting (Original, Lighter, Light, Very light, 1999) that sets the other rows in one step. Not yet tried in a race.
 - **4 Dec 2026 (v0.1.183):** For slow PCs, part 2: a **Detail** page in the launcher, **Track detail**, Resolution down to 240p, **Texture detail** and sharp-pixel textures. Not yet tried in a race.
 - **4 Dec 2026 (v0.1.182):** For slow PCs: **Cars cast no shadows** and **No cars in reflections** on the F1 menu's Performance page, Car detail down to 10 %, and an **Old-console picture** (big pixels, fewer colours; only a look). Not yet tried in a race.
 - **4 Dec 2026 (v0.1.181):** The game on your Discord profile (Rich Presence), as an option with an application ID of your own: launcher > Game > **Discord application ID**. Not yet tried with the real Discord.

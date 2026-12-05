@@ -9,6 +9,19 @@ release on the tested rig in [STATUS.md](STATUS.md) unless a day says otherwise.
 
 ## 4 Dec 2026
 
+🏷️ Released as **v0.1.185**
+
+🐢 **For slow PCs, part 4: Track detail fixed, and the track's shadows and simplest models as settings**
+- **Track detail did nothing in v0.1.183 and v0.1.184.** It was put on a call the game does not make while it draws: the track sends its numbers through another entry of the same object, once for every view of every frame. It now sits on that entry (and on the old one too). If you set Track detail before, this is the first version where it can act.
+- New rows on the launcher's **Detail** page and in the F1 menu > Performance, all for race tracks, all working at once:
+  - **Shadow distance** (`PS3_SHADOW_DIST`, 10 to 100): how far from the camera the sun's shadows reach.
+  - **Shadow layers** (`PS3_SHADOW_CASCADES`, 2 or 1; 0 in `settings.bat` = the game's single-map way): the sun's shadow is drawn once per layer, so fewer layers are fewer passes over the scenery.
+  - **Shadows from lamps** (`PS3_LIGHT_SHADOWS`, 1 or 0): how many of a track's own lamps cast shadows.
+  - **Simplest models** (`PS3_WORLD_ROUGHEST=1`): the game's own switch that draws every model, the cars too, as its simplest form at any distance.
+- The **Detail** steps use them: Light sets Shadow distance 75 %; Very light 50 %, two shadow layers, one lamp; 1999 sets 25 %, one layer, no lamp shadows and Simplest models.
+- How it works: the game reads the track's settings (level of detail, shadow distance and layers, lamps) afresh for every view. The new code changes those numbers just before the game reads them and puts them back afterwards, so the game does the rest itself. Found by the shape of the code on Europe 1.00, Asia 1.00 and 2.01, Europe 2.11 and 2.17.
+- Checked here: on the menu's car screen and at a Photo Travel location the game makes this call for every frame (logged 600 at a time), never the one v0.1.183 used, and the level-of-detail number it leaves is the game's times the setting (0.5 at 50 %, 0.1 at 10 %); with every new switch on, both scenes draw as before. Not tried: a race. Those two scenes have no models with simpler forms and no sun shadow, so none of these rows has been seen changing a picture, and nothing is measured.
+
 🏷️ Released as **v0.1.184**
 
 🐢 **For slow PCs, part 3: one Detail setting, from Original down to 1999**

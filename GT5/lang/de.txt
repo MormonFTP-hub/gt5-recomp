@@ -1014,3 +1014,12 @@ Lighter	Leichter
 Light	Leicht
 Very light	Sehr leicht
 Custom	Eigene
+Shadow distance	Schattenweite
+How far from the camera a track's sun shadows reach. Lower: fewer things in the shadow pass, less work for the processor.	Wie weit von der Kamera die Sonnenschatten einer Strecke reichen. Niedriger: weniger Objekte im Schattendurchgang, weniger Arbeit für den Prozessor.
+Shadow layers	Schattenebenen
+A track's sun shadow is drawn in several layers, near to far. Fewer layers: less work, rougher shadows further away.	Der Sonnenschatten einer Strecke wird in mehreren Ebenen gezeichnet, von nah bis fern. Weniger Ebenen: weniger Arbeit, gröbere Schatten in der Ferne.
+Shadows from lamps	Schatten von Lampen
+How many of a track's own lamps cast shadows (night tracks). Fewer: less work for the processor.	Wie viele der streckeneigenen Lampen Schatten werfen (Nachtstrecken). Weniger: weniger Arbeit für den Prozessor.
+One lamp	Eine Lampe
+Simplest models	Einfachste Modelle
+On a track everything, the cars too, is drawn as its simplest model at any distance. The plainest picture, the least work.	Auf einer Strecke wird alles, auch die Autos, in jeder Entfernung als einfachstes Modell gezeichnet. Das schlichteste Bild, die wenigste Arbeit.

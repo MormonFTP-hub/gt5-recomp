@@ -36,6 +36,7 @@ extern "C" int gt5_cockpit_steady_found(void);
 extern "C" int gt5_car_detail_found(void);
 extern "C" int gt5_car_passes_found(void);
 extern "C" int gt5_world_detail_found(void);
+extern "C" int gt5_world_shadow_found(void);
 
 namespace gt5m {
 
@@ -209,6 +210,10 @@ const char* const k_detail_step[kDetailSteps] = { "", "lighter", "light", "vligh
 const struct { const char* key; const char* v[kDetailSteps]; } k_detail_keys[] = {
     { "PS3_CAR_DETAIL",     { "",  "50",       "50",       "35",       "10" } },
     { "PS3_WORLD_DETAIL",   { "",  "",         "50",       "35",       "10" } },
+    { "PS3_SHADOW_DIST",    { "",  "",         "75",       "50",       "25" } },
+    { "PS3_SHADOW_CASCADES", { "", "",         "",         "2",        "1" } },
+    { "PS3_LIGHT_SHADOWS",  { "",  "",         "",         "1",        "0" } },
+    { "PS3_WORLD_ROUGHEST", { "",  "",         "",         "",         "1" } },
     { "LD_SHADOWS",         { "^", "standard", "standard", "standard", "standard" } },
     { "PS3_CAR_NO_REFLECT", { "",  "",         "1",        "1",        "1" } },
     { "PS3_CAR_NO_SHADOW",  { "",  "",         "",         "1",        "1" } },
@@ -303,6 +308,44 @@ const gt5_setting_def k_world_detail_row = {
     "How far away the track's objects switch to simpler models. Lower: simpler scenery sooner, less work for the processor.",
     "赛道物体切换为简化模型的距离。越低：景物越早简化，处理器负担越小。",
     NULL, NULL, 0, 0, 0, 0, NULL, k_ch_world_detail, (int)(sizeof k_ch_world_detail / sizeof k_ch_world_detail[0]) };
+
+// [world] The track's shadows and the simplest-models switch, under Track detail (PS3_SHADOW_DIST,
+// PS3_SHADOW_CASCADES, PS3_LIGHT_SHADOWS, PS3_WORLD_ROUGHEST; gt5_carlod.cpp, at once). Shown only when the
+// executable has the track's per-view call.
+const gt5_choice k_ch_shadow_dist[] = {
+    { "",   "As in the game", "游戏原样", 0 },
+    { "75", "75 %", NULL, 0 }, { "50", "50 %", NULL, 0 }, { "25", "25 %", NULL, 0 }, { "10", "10 %", NULL, 0 },
+};
+const gt5_choice k_ch_shadow_layers[] = {
+    { "",  "As in the game", "游戏原样", 0 },
+    { "2", "2", NULL, 0 }, { "1", "1", NULL, 0 },
+};
+const gt5_choice k_ch_light_shadows[] = {
+    { "",  "As in the game", "游戏原样", 0 },
+    { "1", "One lamp", "一盏灯", 0 }, { "0", "None", "无", 0 },
+};
+const gt5_setting_def k_world_rows[] = {
+    { "PS3_SHADOW_DIST", GT5_SET_CHOICE, GT5_APPLY_LIVE, GT5_PAGE_PERFORMANCE, 0, "",
+      "Shadow distance", "阴影距离",
+      "How far from the camera a track's sun shadows reach. Lower: fewer things in the shadow pass, less work for the processor.",
+      "赛道上太阳阴影离镜头多远为止。越低：阴影绘制的物体越少，处理器负担越小。",
+      NULL, NULL, 0, 0, 0, 0, NULL, k_ch_shadow_dist, (int)(sizeof k_ch_shadow_dist / sizeof k_ch_shadow_dist[0]) },
+    { "PS3_SHADOW_CASCADES", GT5_SET_CHOICE, GT5_APPLY_LIVE, GT5_PAGE_PERFORMANCE, 0, "",
+      "Shadow layers", "阴影层数",
+      "A track's sun shadow is drawn in several layers, near to far. Fewer layers: less work, rougher shadows further away.",
+      "赛道的太阳阴影由近到远分几层绘制。层数越少：负担越小，远处阴影越粗糙。",
+      NULL, NULL, 0, 0, 0, 0, NULL, k_ch_shadow_layers, (int)(sizeof k_ch_shadow_layers / sizeof k_ch_shadow_layers[0]) },
+    { "PS3_WORLD_ROUGHEST", GT5_SET_BOOL, GT5_APPLY_LIVE, GT5_PAGE_PERFORMANCE, 0, "",
+      "Simplest models", "最简模型",
+      "On a track everything, the cars too, is drawn as its simplest model at any distance. The plainest picture, the least work.",
+      "在赛道上，所有物体（包括车辆）在任何距离都用最简模型绘制。画面最朴素，负担最小。",
+      "1", "", 0, 0, 0, 0, NULL, NULL, 0 },
+    { "PS3_LIGHT_SHADOWS", GT5_SET_CHOICE, GT5_APPLY_LIVE, GT5_PAGE_PERFORMANCE, 0, "",
+      "Shadows from lamps", "灯光阴影",
+      "How many of a track's own lamps cast shadows (night tracks). Fewer: less work for the processor.",
+      "赛道自身的灯有多少盏投射阴影（夜间赛道）。越少：处理器负担越小。",
+      NULL, NULL, 0, 0, 0, 0, NULL, k_ch_light_shadows, (int)(sizeof k_ch_light_shadows / sizeof k_ch_light_shadows[0]) },
+};
 
 // [carpass] The cars left out of the shadow and the reflection pass, under Car detail. PS3_CAR_NO_SHADOW and
 // PS3_CAR_NO_REFLECT in settings.bat, read by gt5_carlod.cpp at once. Each is shown only when the executable has
@@ -1129,6 +1172,9 @@ void settings_page(int page, const PadEdges& pad)
         setting_row(&k_car_detail_row, pad);
     if (page == GT5_PAGE_PERFORMANCE && gt5_world_detail_found()) // [world]
         setting_row(&k_world_detail_row, pad);
+    if (page == GT5_PAGE_PERFORMANCE && (gt5_world_shadow_found() & 1))   // [world]
+        for (int i = 0; i < 4; i++)
+            if (i < 3 || (gt5_world_shadow_found() & 2)) setting_row(&k_world_rows[i], pad);
     if (page == GT5_PAGE_PERFORMANCE)                             // [carpass]
         for (int i = 0; i < 2; i++)
             if (gt5_car_passes_found() & (1 << i)) setting_row(&k_car_pass_rows[i], pad);
