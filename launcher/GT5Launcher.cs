@@ -297,6 +297,14 @@ namespace Gt5Launcher
                                       "在大多数电脑上，决定本游戏速度的是处理器。这里的每一项都会减轻它的负担，画面也会随之简化。在你选择之前不会有任何改变；每一项在游戏菜单（F1）中也有。" } },
             { "detail.more", new[] { "Resolution (down to 240p), anti-aliasing, shadows and the 30 fps game are on the Display page; the old-console picture is under Colours there.",
                                      "分辨率（最低 240p）、抗锯齿、阴影和 30 帧模式在“画面”页；老主机画面在该页的“色彩”下。" } },
+            { "detail", new[] { "Detail", "细节" } },
+            { "detail.help", new[] { "How much of the picture to give up for speed, in one step. Lighter: simpler cars sooner, plain shadows. Light: also a simpler track, no cars in reflections. Very light: also no car shadows, 720p, half-size textures, the 30 fps game. 1999: the lowest of everything, 240p, big pixels. Each step sets the other rows; change one of them and this says Custom.",
+                                     "一步决定为速度放弃多少画面。较轻：车辆更早简化，普通阴影。轻：赛道也简化，反射中不显示车辆。很轻：车辆不投射阴影，720p，贴图减半，30 帧模式。1999：一切最低，240p，大像素。每一档都会设置其他各项；改动其中任何一项后，这里显示“自定义”。" } },
+            { "detail.orig", new[] { "Original", "原始" } },
+            { "detail.lighter", new[] { "Lighter", "较轻" } },
+            { "detail.light", new[] { "Light", "轻" } },
+            { "detail.vlight", new[] { "Very light", "很轻" } },
+            { "detail.custom", new[] { "Custom", "自定义" } },
             { "det.200", new[] { "200 % (more detail)", "200 %（更多细节）" } },
             { "det.50", new[] { "50 % (faster)", "50 %（更快）" } },
             { "det.10", new[] { "10 % (simplest)", "10 %（最简）" } },
@@ -1370,7 +1378,7 @@ namespace Gt5Launcher
             new[] { "PS3_OUTSIDE_FOV", "" }, new[] { "PS3_USER_NAME", "" }, new[] { "GT5_DISCORD_APP", "" },
             // The Detail page (BuildDetailPage): for slow PCs. "" = the game's own.
             new[] { "PS3_CAR_DETAIL", "" }, new[] { "PS3_WORLD_DETAIL", "" }, new[] { "PS3_CAR_NO_SHADOW", "" }, new[] { "PS3_CAR_NO_REFLECT", "" },
-            new[] { "LD_TEX_DETAIL", "" }, new[] { "LD_TEX_FILTER", "" },
+            new[] { "LD_TEX_DETAIL", "" }, new[] { "LD_TEX_FILTER", "" }, new[] { "GT5_DETAIL", "" },
             // LAN play (BuildLanPage; play.bat turns them into the game's network settings).
             new[] { "GT5_LAN", "" }, new[] { "GT5_LAN_IP", "" }, new[] { "GT5_LAN_PEERS", "" }, new[] { "GT5_LAN_ID", "" }, new[] { "GT5_LAN_PASSWORD", "" },
         };
@@ -6277,11 +6285,77 @@ namespace Gt5Launcher
         // game's menu (F1: Performance and Display pages); nothing is changed until the player picks something.
         // Car and track detail and the cars' passes are game-side (GT5\src\gt5_carlod.cpp) and work with either
         // renderer; the two texture rows are the renderers' samplers (LD_TEX_DETAIL, LD_TEX_FILTER), from the next start.
+        // The one Detail setting (GT5_DETAIL): a step writes the settings in DetailTable; nothing in the game reads the
+        // key itself. The game's menu has the same table (k_detail_keys in GT5\src\menu\gt5_menu_ui.cpp): change both
+        // together. "^" = the player's own value stays, unless it is one a step puts there (then back to the game's).
+        static readonly string[] DetailSteps = { "", "lighter", "light", "vlight", "1999" };
+        static readonly string[][] DetailTable =
+        {
+            new[] { "PS3_CAR_DETAIL",     "",  "50",       "50",       "35",       "10" },
+            new[] { "PS3_WORLD_DETAIL",   "",  "",         "50",       "35",       "10" },
+            new[] { "LD_SHADOWS",         "^", "standard", "standard", "standard", "standard" },
+            new[] { "PS3_CAR_NO_REFLECT", "",  "",         "1",        "1",        "1" },
+            new[] { "PS3_CAR_NO_SHADOW",  "",  "",         "",         "1",        "1" },
+            new[] { "GT5_SPEED",          "",  "",         "",         "30",       "30" },
+            new[] { "LD_RES_TARGET",      "^", "^",        "^",        "720",      "240" },
+            new[] { "LD_TEX_DETAIL",      "",  "",         "",         "half",     "quarter" },
+            new[] { "LD_TEX_FILTER",      "^", "^",        "^",        "^",        "sharp" },
+            new[] { "GT5_LOOK_PIXELS",    "^", "^",        "^",        "^",        "240" },
+        };
+        string DetailStored(string key)
+        {
+            string v = (S.Get(key) ?? "").Trim();
+            return key == "LD_RES_TARGET" && v == "1080" ? "" : v;
+        }
+        static bool DetailLadderValue(string[] row, string cur)
+        {
+            for (int i = 1; i < row.Length; i++) if (row[i] != "" && row[i] != "^" && row[i] == cur) return true;
+            return false;
+        }
+        bool DetailHolds(int step)
+        {
+            foreach (var row in DetailTable)
+            {
+                string cur = DetailStored(row[0]), want = row[1 + step];
+                if (want == "^") { if (DetailLadderValue(row, cur)) return false; }
+                else if (cur != want) return false;
+            }
+            return true;
+        }
+        void DetailApply(int step)
+        {
+            foreach (var row in DetailTable)
+            {
+                string cur = DetailStored(row[0]), want = row[1 + step];
+                if (want == "^") { if (DetailLadderValue(row, cur)) S.Set(row[0], ""); }
+                else if (cur != want) S.Set(row[0], want);
+            }
+        }
+        // A step whose settings no longer hold (a row changed by hand, here or in the game's menu) becomes Custom.
+        void DetailSync()
+        {
+            int i = Array.IndexOf(DetailSteps, S.Get("GT5_DETAIL"));
+            if (i >= 0 && !DetailHolds(i)) { S.Set("GT5_DETAIL", "custom"); SaveQuiet(); }
+        }
+
         Panel BuildDetailPage()
         {
             var p = NewPage(); int y = 0;
             y = AddHeading(p, T.Get("detail.title"), y);
             y = AddHelp(p, T.Get("detail.intro"), y, 0) + 6;
+            refreshers.Add(DetailSync);   // before the list's own refresher, which then shows what this left
+            DetailSync();
+            y = AddCombo(p, "detail", "detail.help", "GT5_DETAIL", new[] { new Choice("", T.Get("detail.orig")), new Choice("lighter", T.Get("detail.lighter")),
+                new Choice("light", T.Get("detail.light")), new Choice("vlight", T.Get("detail.vlight")), new Choice("1999", "1999"), new Choice("custom", T.Get("detail.custom")) }, y);
+            combos["GT5_DETAIL"].SelectedIndexChanged += delegate
+            {
+                if (comboQuiet) return;
+                int i = Array.IndexOf(DetailSteps, S.Get("GT5_DETAIL"));
+                if (i < 0) return;
+                DetailApply(i); SaveQuiet();
+                BeginInvoke((MethodInvoker)RefreshControls);
+            };
+            y += 6;
             Func<string, Choice[]> percent = delegate (string key)
             {
                 return new[] { new Choice("", T.Get("cockpit.game")), new Choice("200", T.Get("det.200")), new Choice("140", "140 %"), new Choice("70", "70 %"),

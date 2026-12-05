@@ -9,6 +9,22 @@ release on the tested rig in [STATUS.md](STATUS.md) unless a day says otherwise.
 
 ## 4 Dec 2026
 
+🏷️ Released as **v0.1.184**
+
+🐢 **For slow PCs, part 3: one Detail setting, from Original down to 1999**
+- **Detail** (launcher > Detail, F1 menu > Performance, `GT5_DETAIL`) is one list that sets the other rows for you: **Original**, **Lighter**, **Light**, **Very light**, **1999**. Each step gives up more of the picture for speed. Change any of its rows by hand and the list says **Custom**; pick **Original** and they all go back.
+
+  | Step | Car detail | Track detail | Shadows | Cars in reflections | Car shadows | Speed | Resolution | Textures | Old-console picture |
+  |---|---|---|---|---|---|---|---|---|---|
+  | Lighter (`lighter`) | 50 % | | Standard | | | | | | |
+  | Light (`light`) | 50 % | 50 % | Standard | off | | | | | |
+  | Very light (`vlight`) | 35 % | 35 % | Standard | off | off | 30 fps game | 720p | half size | |
+  | 1999 (`1999`) | 10 % | 10 % | Standard | off | off | 30 fps game | 240p | quarter size, sharp pixels | 240 lines |
+
+- An empty box means the step leaves that row as you had it: a 4K Resolution or your own anti-aliasing stays through Lighter and Light. The parts that need a new start (Resolution, textures, the 30 fps game) say so in the F1 menu.
+- The list only writes the same settings you can set one by one; in `settings.bat` a step is the rows above plus `GT5_DETAIL` naming it.
+- Checked here: every step, a change by hand and the way back to Original in the launcher's own window off screen (the settings each step left were read back and match the table); a hidden start with the Light step's settings, where the game reported car detail, track detail and the reflection pass as set. Not tried: a race at any step, so how each step looks on a track and how much it saves are not measured; the F1 menu's Detail row was built but not operated.
+
 🏷️ Released as **v0.1.183**
 
 🐢 **For slow PCs, part 2: a Detail page in the launcher, track detail, resolutions down to 240p, smaller and unfiltered textures**

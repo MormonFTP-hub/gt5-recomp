@@ -660,7 +660,9 @@ Please don't ask for builds or share them. The [installer](#install) builds it f
 **Q: It's slow on my PC or laptop.**
 
 On most PCs the CPU sets the pace, so lower graphics settings rarely help. The launcher's **Detail** page
-has what takes work off the CPU (the same rows are in the F1 menu). In races with many cars,
+has what takes work off the CPU (the same rows are in the F1 menu). Its first row, **Detail**, sets the
+others in one step: Lighter, Light, Very light and 1999 each give up more of the picture, and Original
+puts everything back. In races with many cars,
 **Car detail** at 50 % does most: on one 6-core processor a
 16-car race went from 19 to 39 fps; it goes down to 10 %. **Track detail** does the same for the track's
 own objects, and **Cars cast no shadows** and **No cars in reflections** leave the cars out of two of the
@@ -1119,6 +1121,7 @@ the launcher.
 | `PS3_MUTE=1` | No sound. |
 | `PS3_CAR_DETAIL=50` | Cars switch to their simpler models at half the game's distance: less work for the processor in races with many cars. `200` = at twice the distance (more detail); 10-400. Also in the F1 menu, Performance page. |
 | `PS3_WORLD_DETAIL=50` | The same for the track's own objects (launcher > Detail > Track detail); 10-400. |
+| `GT5_DETAIL=light` | The step picked in the launcher's Detail list (`lighter`, `light`, `vlight`, `1999`, or `custom` after a change by hand). The launcher and the F1 menu write the step's settings next to it; on its own in `settings.bat` it changes nothing. |
 | `LD_TEX_DETAIL=half`, `LD_TEX_FILTER=sharp` | Textures of cars and tracks read one (`half`), two (`quarter`) or three (`eighth`) sizes down, and unsmoothed. From the next start. |
 | `PS3_CAR_NO_SHADOW=1`, `PS3_CAR_NO_REFLECT=1` | For slow processors: the cars are left out of the shadow pass (they cast no shadow) and out of the reflection pass (other cars don't show in a car's paint and glass). Also in the F1 menu, Performance page. |
 | `GT5_LOOK_PIXELS=240` | [Old-console picture](#colour-look): big square pixels and fewer colours; `480`, `360`, `240` or `144` lines. Only a look. DirectX 12. |

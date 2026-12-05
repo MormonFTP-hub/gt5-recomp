@@ -1008,3 +1008,9 @@ Texture filtering	Texturfilterung
 Sharp pixels: the textures on cars and tracks are not smoothed, as on a 1990s console. Only a look.	Scharfe Pixel: Die Texturen auf Autos und Strecken werden nicht geglättet, wie auf einer Konsole der 1990er. Nur ein Stil.
 Smooth	Weich
 Sharp pixels	Scharfe Pixel
+How much of the picture to give up for speed, in one step. Lighter: simpler cars sooner, plain shadows. Light: also a simpler track, no cars in reflections. Very light: also no car shadows, 720p, half-size textures, the 30 fps game. 1999: the lowest of everything, 240p, big pixels. Each step sets the other rows; change one of them and this says Custom.	Wie viel vom Bild für Tempo aufgegeben wird, in einem Schritt. Leichter: früher einfachere Autos, einfache Schatten. Leicht: dazu eine einfachere Strecke, keine Autos in Spiegelungen. Sehr leicht: dazu keine Autoschatten, 720p, halb so große Texturen, das 30-fps-Spiel. 1999: von allem das Niedrigste, 240p, große Pixel. Jede Stufe stellt die anderen Zeilen ein; ändere eine davon, und hier steht Eigene.
+Original	Original
+Lighter	Leichter
+Light	Leicht
+Very light	Sehr leicht
+Custom	Eigene

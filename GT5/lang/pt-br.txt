@@ -1008,3 +1008,9 @@ Texture filtering	Filtragem de texturas
 Sharp pixels: the textures on cars and tracks are not smoothed, as on a 1990s console. Only a look.	Pixels nítidos: as texturas de carros e pistas não são suavizadas, como em um console dos anos 90. É só um visual.
 Smooth	Suave
 Sharp pixels	Pixels nítidos
+How much of the picture to give up for speed, in one step. Lighter: simpler cars sooner, plain shadows. Light: also a simpler track, no cars in reflections. Very light: also no car shadows, 720p, half-size textures, the 30 fps game. 1999: the lowest of everything, 240p, big pixels. Each step sets the other rows; change one of them and this says Custom.	Quanto da imagem abrir mão em troca de velocidade, em um só passo. Mais leve: carros mais simples antes, sombras simples. Leve: também uma pista mais simples, sem carros nos reflexos. Muito leve: também sem sombras dos carros, 720p, texturas pela metade, o jogo a 30 fps. 1999: o mais baixo de tudo, 240p, pixels grandes. Cada passo ajusta as outras linhas; mude uma delas e aqui aparecerá Personalizado.
+Original	Original
+Lighter	Mais leve
+Light	Leve
+Very light	Muito leve
+Custom	Personalizado

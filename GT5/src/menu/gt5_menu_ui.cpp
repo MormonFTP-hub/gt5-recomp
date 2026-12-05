@@ -200,6 +200,95 @@ const gt5_setting_def k_car_detail_row = {
     "车辆切换为简化模型的距离。越低：车辆越早简化，处理器负担越小。",
     NULL, NULL, 0, 0, 0, 0, NULL, k_ch_car_detail, (int)(sizeof k_ch_car_detail / sizeof k_ch_car_detail[0]) };
 
+// [detail] One setting for how light the game should be: GT5_DETAIL. Nothing in the game reads it: picking a step
+// writes the settings in k_detail_keys (the launcher's Detail page does the same from its own copy of the table,
+// DetailTable in GT5Launcher.cs: change both together). "^" = the player's own value stays, unless it is one a
+// step puts there (then it goes back to the game's). A step whose settings no longer hold turns into Custom.
+const int kDetailSteps = 5;
+const char* const k_detail_step[kDetailSteps] = { "", "lighter", "light", "vlight", "1999" };
+const struct { const char* key; const char* v[kDetailSteps]; } k_detail_keys[] = {
+    { "PS3_CAR_DETAIL",     { "",  "50",       "50",       "35",       "10" } },
+    { "PS3_WORLD_DETAIL",   { "",  "",         "50",       "35",       "10" } },
+    { "LD_SHADOWS",         { "^", "standard", "standard", "standard", "standard" } },
+    { "PS3_CAR_NO_REFLECT", { "",  "",         "1",        "1",        "1" } },
+    { "PS3_CAR_NO_SHADOW",  { "",  "",         "",         "1",        "1" } },
+    { "GT5_SPEED",          { "",  "",         "",         "30",       "30" } },
+    { "LD_RES_TARGET",      { "^", "^",        "^",        "720",      "240" } },
+    { "LD_TEX_DETAIL",      { "",  "",         "",         "half",     "quarter" } },
+    { "LD_TEX_FILTER",      { "^", "^",        "^",        "^",        "sharp" } },
+    { "GT5_LOOK_PIXELS",    { "^", "^",        "^",        "^",        "240" } },
+};
+const gt5_choice k_ch_detail[] = {
+    { "",        "Original", "原始", 0 },
+    { "lighter", "Lighter", "较轻", 0 },
+    { "light",   "Light", "轻", 0 },
+    { "vlight",  "Very light", "很轻", 0 },
+    { "1999",    "1999", NULL, 0 },
+    { "custom",  "Custom", "自定义", 0 },
+};
+const gt5_setting_def k_detail_row = {
+    "GT5_DETAIL", GT5_SET_CHOICE, GT5_APPLY_LIVE, GT5_PAGE_PERFORMANCE, 0, "",
+    "Detail", "细节",
+    "How much of the picture to give up for speed, in one step. Lighter: simpler cars sooner, plain shadows. Light: also a simpler track, no cars in reflections. Very light: also no car shadows, 720p, half-size textures, the 30 fps game. 1999: the lowest of everything, 240p, big pixels. Each step sets the other rows; change one of them and this says Custom.",
+    "一步决定为速度放弃多少画面。较轻：车辆更早简化，普通阴影。轻：赛道也简化，反射中不显示车辆。很轻：车辆不投射阴影，720p，贴图减半，30 帧模式。1999：一切最低，240p，大像素。每一档都会设置其他各项；改动其中任何一项后，这里显示“自定义”。",
+    NULL, NULL, 0, 0, 0, 0, NULL, k_ch_detail, (int)(sizeof k_ch_detail / sizeof k_ch_detail[0]) };
+
+int detail_step_of(const char* v)
+{
+    for (int i = 0; i < kDetailSteps; i++) if (!strcmp(v, k_detail_step[i])) return i;
+    return -1;
+}
+// A key's stored value as the table writes it ("1080" is the Resolution's own "").
+void detail_stored(const char* key, char* out, size_t n)
+{
+    gt5_setting_stored(key, out, n);
+    if (!strcmp(key, "LD_RES_TARGET") && !strcmp(out, "1080")) out[0] = 0;
+}
+// Is `cur` a value some step puts into this key?
+template <typename Row>
+bool detail_ladder_value(const Row& r, const char* cur)
+{
+    for (int i = 0; i < kDetailSteps; i++)
+        if (r.v[i][0] && strcmp(r.v[i], "^") && !strcmp(r.v[i], cur)) return true;
+    return false;
+}
+bool detail_holds(int step)
+{
+    for (const auto& r : k_detail_keys) {
+        char cur[32];
+        detail_stored(r.key, cur, sizeof cur);
+        if (!strcmp(r.v[step], "^")) { if (detail_ladder_value(r, cur)) return false; }
+        else if (strcmp(cur, r.v[step])) return false;
+    }
+    return true;
+}
+void detail_apply(int step)
+{
+    for (const auto& r : k_detail_keys) {
+        char cur[32];
+        detail_stored(r.key, cur, sizeof cur);
+        if (!strcmp(r.v[step], "^")) { if (detail_ladder_value(r, cur)) gt5_setting_set(r.key, ""); }
+        else if (strcmp(cur, r.v[step])) gt5_setting_set(r.key, r.v[step]);
+    }
+}
+// On the Performance page, before its rows: a step just picked is written out; a step that no longer holds
+// (a row was changed by hand, here or in the launcher) becomes Custom.
+void detail_follow()
+{
+    static char seen[16];
+    static bool have;
+    char cur[16];
+    gt5_setting_stored("GT5_DETAIL", cur, sizeof cur);
+    if (have && strcmp(cur, seen)) {
+        const int st = detail_step_of(cur);
+        if (st >= 0) detail_apply(st);
+    }
+    const int st = detail_step_of(cur);
+    if (st >= 0 && !detail_holds(st)) { gt5_setting_set("GT5_DETAIL", "custom"); snprintf(cur, sizeof cur, "custom"); }
+    snprintf(seen, sizeof seen, "%s", cur);
+    have = true;
+}
+
 // [world] Track detail, under Car detail: the same percentage for the track's own objects (PS3_WORLD_DETAIL,
 // gt5_carlod.cpp, at once). Shown only when the executable has the call it wraps.
 const gt5_choice k_ch_world_detail[] = {
@@ -1015,6 +1104,7 @@ void settings_page(int page, const PadEdges& pad)
 {
     if (g_show_heading) heading(page_name(page));     // in a low window the page list says which page it is
     if (page == GT5_PAGE_PERFORMANCE) readout_block();
+    if (page == GT5_PAGE_PERFORMANCE) detail_follow();            // [detail]
     plan_rows();
     for (int i = 0; i < gt5_settings_count(); i++) {
         const gt5_setting_def* d = gt5_settings_at(i);
@@ -1034,6 +1124,7 @@ void settings_page(int page, const PadEdges& pad)
         for (const gt5_setting_def& d : k_look_rows) setting_row(&d, pad);
     if (page == GT5_PAGE_DISPLAY)                                 // [texlow]
         for (const gt5_setting_def& d : k_tex_rows) setting_row(&d, pad);
+    if (page == GT5_PAGE_PERFORMANCE) setting_row(&k_detail_row, pad);   // [detail]
     if (page == GT5_PAGE_PERFORMANCE && gt5_car_detail_found())   // [carlod]
         setting_row(&k_car_detail_row, pad);
     if (page == GT5_PAGE_PERFORMANCE && gt5_world_detail_found()) // [world]
