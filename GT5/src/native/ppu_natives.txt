@@ -92,3 +92,12 @@
 00934D50 wrap:env_render 0e1b85bfc84c403478c44e79d7a0dd597385f459
 # Europe 2.11 (pinned on the installer-test lift, not yet run here):
 008B585C wrap:env_render fcaf7c9c236e124178df10378b91645671532546
+
+# v0.1.190, after a player's report on Europe 2.11. The four race_* hooks above no longer change the race
+# parameter (they log with GT5_RACE_PROBE=1; race_course_max caps only what the script native is told). The mirror
+# pass itself (src/gt5_mirror.cpp, PS3_NO_MIRROR / PS3_MIRROR_RATE): gt5_pre_mirror_pass leaves it out. And the
+# car entry of Europe 2.11 for PS3_NO_INTERIOR (its word is at +0xA2C there). Europe 1.00:
+004AA4FC wrap:mirror_pass fb34654f2def9dc80a9717d7c604f30c50f28ab2
+# Europe 2.11 (pinned on the installer-test lift, not yet run here):
+0042891C wrap:mirror_pass 975b3ed3baf79937c5fdb7b90d68c2d3818ffb51
+0016FAF4 wrap:race_enter 8ca92a853950e2770a33878ea74013dbfb4af47f

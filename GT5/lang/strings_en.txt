@@ -84,7 +84,7 @@
 # launcher racecars
 41	Cars in a race
 # launcher racecars.help
-42	The most cars a race starts with: fewer cars is the biggest saving on a slow processor. From the next race. Not in LAN play.
+42	The most cars a race starts with: fewer cars is the biggest saving on a slow processor. From the next race. Licence tests, missions and other events that name their own cars keep them. Not in LAN play.
 # launcher nomirror
 43	No rear-view mirror
 # launcher nomirror.help

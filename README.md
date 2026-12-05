@@ -679,7 +679,7 @@ puts everything back. In races with many cars,
 own objects, **Shadow distance**, **Shadow layers** and **Shadows from lamps** shrink the track's shadow
 passes, **Simplest models** draws everything in its simplest form, and **Cars cast no shadows** and
 **No cars in reflections** leave the cars out of two of the game's passes. **Cars in a race** starts races
-with fewer cars (12, 8, 6 or 4), **No rear-view mirror** stops the second drawing of the track for the
+with fewer cars (12, 8, 6 or 4; licence tests and missions keep their own), **No rear-view mirror** stops the second drawing of the track for the
 mirror, and **No spectators** and **No rain and dirt on the glass** leave those out. **Sun shadows
 redrawn** and **Reflections redrawn** make the game redraw those two extra pictures of the scene less often
 (30, 15 or 8 times a second), and **No car interiors** loads the cars without their cockpits. **Texture detail** and the lower **Resolution** steps (down to 240p, on the Display page)
@@ -1120,7 +1120,7 @@ the launcher.
 | `LD_A2C=0.5` | Hard edges on fences and tree leaves, as before v0.1.140 (`0`: drawn solid). |
 | `PAD_BACKGROUND=1` | Pads keep working when another window has focus. |
 | `PAD_TRIGGERS=drive` | Triggers as analog throttle and brake while driving (launcher: Triggers). `PAD_TRACE=2` logs what the game reads. |
-| `PAD_STICK_DEADZONE=8` | Round stick dead zone in percent (0-30). Try 12-15 for a drifting stick. |
+| `PAD_STICK_DEADZONE=8` | Round stick dead zone in percent (0-30). Try 12-15 for a drifting stick. Below 0 (to -30): no dead zone, and the stick starts at that much as soon as it moves, for a wheel seen as a pad (like the Xbox 360 Wireless Speed Wheel) that turns a long way before the car does. |
 | `PAD_MENU_ALL_PADS=0` | The F1 menu reads only the first controller. |
 | `PAD_RUMBLE_GUARD=0` | Don't stop rumble while the F1 menu is open or the game pauses. `PAD_DS_RUMBLE=0`: no rumble on DualSense / DualShock 4. |
 | `PAD_CURSOR_CLIP=1` | Keep the mouse in the window while a controller is used. |
@@ -1140,11 +1140,11 @@ the launcher.
 | `PS3_WORLD_DETAIL=50` | The same for the track's own objects (launcher > Detail > Track detail); 10-400. |
 | `PS3_SHADOW_DIST=50`, `PS3_SHADOW_CASCADES=1`, `PS3_LIGHT_SHADOWS=0` | On a track: the sun shadow's reach in percent (10-100), at most this many shadow layers, at most this many lamps casting shadows (launcher > Detail). |
 | `PS3_WORLD_ROUGHEST=1` | On a track every model, the cars too, in its simplest form (launcher > Detail > Simplest models). |
-| `PS3_RACE_CARS=8` | At most this many cars in a race (2-16), from the next race; not in LAN play (launcher > Detail > Cars in a race). Outside career events on Europe 1.00 and 2.11 only. |
-| `PS3_NO_MIRROR=1`, `PS3_MIRROR_RATE=2` | No rear-view mirror in the cockpit and bumper views, or the mirror redrawn only every Nth frame (2-8). |
+| `PS3_RACE_CARS=8` | At most this many cars in a race where the game makes up the opponents (2-16), from the next race; licence tests, missions and other events that name their own cars keep them; not in LAN play (launcher > Detail > Cars in a race). Outside career events on Europe 1.00 and 2.11 only. |
+| `PS3_NO_MIRROR=1`, `PS3_MIRROR_RATE=2` | No rear-view mirror in the cockpit and bumper views, or the mirror redrawn only every Nth frame (2-8). The log says `[mirror] the mirror pass is left out` once it is. |
 | `PS3_NO_CROWD=1`, `PS3_NO_WINDOW_FX=1` | No spectators; no rain drops and dirt on the car windows in the cockpit view. |
 | `PS3_SHADOW_RATE=4`, `PS3_ENVMAP_RATE=4` | The sun's shadows / the reflections in the cars' paint redrawn at most 60/N times a second (2-8). Reflections: Europe 1.00 and 2.11. |
-| `PS3_NO_INTERIOR=1` | Cars enter a race without their cockpit interior (the game's own lighter setting; Europe 1.00, experimental). |
+| `PS3_NO_INTERIOR=1` | Cars enter a race without their cockpit interior (the game's own lighter setting; Europe 1.00 and 2.11, experimental). |
 | `PS3_DRAW_DIST=50` | On a track that sets its own far distance: only this percentage of it is drawn (10-100). Experimental; no launcher row. The log's `[carlod] draw distance` line says whether the track has one. |
 | `GT5_DETAIL=light` | The step picked in the launcher's Detail list (`lighter`, `light`, `vlight`, `1999`, or `custom` after a change by hand). The launcher and the F1 menu write the step's settings next to it; on its own in `settings.bat` it changes nothing. |
 | `LD_TEX_DETAIL=half`, `LD_TEX_FILTER=sharp` | Textures of cars and tracks read one (`half`), two (`quarter`) or three (`eighth`) sizes down, and unsmoothed. From the next start. |

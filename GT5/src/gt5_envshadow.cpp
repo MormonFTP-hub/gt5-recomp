@@ -307,6 +307,11 @@ extern "C" int gt5_envshadow_found(void)
 // early return (no scene) leaves everything as it was too.
 extern "C" int gt5_pre_env_render(ppu_context*)
 {
+    static bool said;                // proof in a player's log that the build-time wrap is in their build
+    if (!said && s_env_rate > 1) {
+        said = true;
+        fprintf(stderr, "[envshadow] the reflection pass is wrapped in this build\n");
+    }
     if (!due(&s_env_last, s_env_rate)) { s_n_env_skip++; return 1; }
     s_n_env_run++;
     return 0;

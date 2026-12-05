@@ -7,6 +7,26 @@ release on the tested rig in [STATUS.md](STATUS.md) unless a day says otherwise.
 > or repeated frames (fixed on 4 Nov and 9 Nov), so treat them as rough before-and-after comparisons.
 > From 9 Nov on, numbers are the game's own frames.
 
+## 5 Dec 2026
+
+🏷️ Released as **v0.1.190**
+
+🐢 **Slow-PC rows: three fixes from a player's report on Europe 2.11**
+- **Cars in a race** no longer keeps licence tests, missions and other events that name their own cars from loading. With the row set below such an event's number of cars, the loading screen never ended: the race was capped below the event's own list, and the game waited for cars it would not load. Those events now keep their cars. The row changes only races where the game makes up the opponents: career events on every version, and Arcade where the game's own script asks for the course's limit (Europe 1.00 and 2.11).
+- **No rear-view mirror** left the mirror on, on Europe 2.11. The switch was set on the view and the mirror was drawn all the same. The mirror's own drawing step is now left out directly, on Europe 1.00 and 2.11, and `PS3_MIRROR_RATE` (the mirror redrawn every Nth frame) goes the same way.
+- **No car interiors** now also works on Europe 2.11. It was made for Europe 1.00 only, and on other versions the log said the row was ignored.
+- The game's log now says when each of these is really at work, so a report shows it: `[mirror] the mirror pass is left out`, `[race-cars] car interiors: left out as the cars enter the race`, `[envshadow] the reflection pass is wrapped in this build`.
+- Checked here: the game starts on Europe 1.00 with the rows set, the new hooks are in the build, and the 2.11 lines fit the 2.11 code. Not tried: a race, on either version, so the player who reported it will say how it goes.
+
+🎮 **A negative stick dead zone, for wheels seen as a pad** ([#86](https://github.com/MormonFTP-hub/gt5-recomp/issues/86))
+- `set "PAD_STICK_DEADZONE=-15"` in `GT5\settings.bat` (down to `-30`): no dead zone, and a stick that leaves the centre starts at that much, the rest of its travel spread over what is left. It is meant for the Xbox 360 Wireless Speed Wheel, which Windows sees as a pad with the wheel as its left stick; a player found the car only started turning after about a fifth of the wheel's travel. It works like Durazno's negative dead zone. A stick within 1 % of the centre still reads as centred.
+- `0` to `30` work as before (the default is still an 8 % round dead zone). The **Show pedals and steering** display (F1 menu, Game) shows the result.
+- Not tried on the wheel here: the player who asked will say which value suits it.
+
+🐧 **Linux: no crash when a controller drops and comes back** ([#82](https://github.com/MormonFTP-hub/gt5-recomp/issues/82))
+- An Xbox controller that lost its wireless link and reconnected could end the game a few seconds later with "double free or corruption". The window's thread reads SDL's events while the game's controller code opens and closes controllers on another thread, and with sdl2-compat (SDL2 running on SDL3, as Arch and others ship it) both update one list of controllers the library keeps. The two now take turns.
+- Windows uses XInput for controllers and isn't affected.
+
 ## 4 Dec 2026
 
 🏷️ Released as **v0.1.189**
@@ -15,7 +35,7 @@ release on the tested rig in [STATUS.md](STATUS.md) unless a day says otherwise.
 - A new **Monitor** row on the launcher's **Display** page lists this PC's monitors by number and size, the main one marked. The game opens on the one picked, borderless or as a window (a window is centred on it; a window last closed on another monitor is moved over). **Where the mouse is**, the default, keeps the old behaviour: the monitor the mouse is on when Play is pressed, and a window opens where it was last. The row only shows when the PC has two or more monitors.
 - In `settings.bat` it is `set "PS3_MONITOR=2"`, the monitor Windows calls `DISPLAY2`. A monitor that isn't connected is skipped and the game opens as before; `logs\play.err` says which in a `[mon]` line. **Screen shape: Auto** takes its shape from the chosen monitor too.
 - Both renderers (DirectX 12 and Vulkan) use it.
-- Checked here, on a PC with a 16:9 main monitor and a 21:9 second one: with `PS3_MONITOR=2` the game finds the second monitor (the log says so, and **Auto** screen shape comes out 21:9); the launcher lists both. Not seen: the game's window actually opening there, since test runs here start hidden. If it opens on the wrong monitor, say so in a report with `logs\play.err`.
+- Checked here, on a PC with a 16:9 main monitor and a 21:9 second one: with `PS3_MONITOR=2` the game finds the second monitor (the log says so, and **Auto** screen shape comes out 21:9); the launcher lists both. A player confirmed on 5 Dec that it opens on their second monitor ([#89](https://github.com/MormonFTP-hub/gt5-recomp/discussions/89)).
 
 🏷️ Released as **v0.1.188**
 

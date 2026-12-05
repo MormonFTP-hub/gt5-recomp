@@ -31,6 +31,15 @@
 //   CameraOnboard slot itself; gt5_cockpit's onboard_update calls race_mirror_onboard_enter/leave (two lines to add
 //   there).
 //
+// v0.1.190, after a player's report (5 Dec, Europe 2.11: the mirror stayed on with PS3_NO_MIRROR=1 although the
+// log named the gate): the pass itself is wrapped at build time where its lifted text is pinned
+// (src/native/ppu_natives.txt, wrap:mirror_pass: Europe 1.00 0x004AA4FC, Europe 2.11 0x0042891C; on 2.11 the pass
+// sits between two helper calls, 0x0085C108 / 0x0085C110, and the old log named the first helper as the pass).
+// gt5_pre_mirror_pass at the end of this file leaves the pass out and, for "off", makes the call the game makes
+// itself when the byte is zero (`mr r3,r31; li r4,0; bl 0x0095A8C0`, 0x004AB788; 0x008D7494 on 2.11). A direct call
+// cannot miss, whichever way the organizer is reached. Once the wrap has been seen running, the organizer
+// wrappers below leave the byte alone; in a build without the pinned line they take over after 180 mirror frames.
+//
 // Settings: PS3_NO_MIRROR (0/1), PS3_MIRROR_RATE (1..8). GT5_MIRROR_PROBE=1: a line per second with the render
 // view, its +0xF4 byte, the onboard +0x37C byte and how many mirror passes ran / were left out.
 
@@ -157,7 +166,10 @@ double now_s()
 // ---- found at load ---------------------------------------------------------------------------------------------
 uint32_t s_gate_off;        // RV byte the per-view render tests before the mirror pass (0xF4), 0 = not found
 uint32_t s_gate_at;         // where (0x004AB768)
-uint32_t s_mirror_pass;     // the mirror pass (0x004AA4FC), only logged
+uint32_t s_mirror_pass;     // the mirror pass (0x004AA4FC; 0x0042891C on Europe 2.11)
+uint32_t s_pass_ret;        // where its one call returns to (0x004AB784)
+void (*s_else_fn)(ppu_context*);   // what the per-view render calls instead when the byte is zero (the stub, if any)
+uint32_t s_else_ret;        // that call's return address (0x004AB794)
 uint32_t s_env_site;        // the per-view render's call of the env map (0x004AB71C)
 uint32_t s_rv_off;          // Organizer::Impl -> render view (0xA0 / 0xA4), 0 = not found
 enum { kOrg = 3 };          // slot 24, slot 20, slot 24's thunk
@@ -175,6 +187,9 @@ bool s_probe;
 double s_last_pass;          // when the last mirror pass was let through
 long s_n_run, s_n_skip;      // probe counts
 thread_local int t_depth;
+volatile bool s_pass_live;   // gt5_pre_mirror_pass has run: the pass is wrapped in this build and decides alone
+enum { kOrgWait = 180 };     // mirror frames the organizer wrappers wait to see that
+int s_org_wait;
 
 // The per-view render: the one function that calls DynamicEnvMapRender's slot 0 (0x004AB71C, through a stub on
 // 1.00, a plain bl on 2.1x). After that call: lbz r0,D(rA); (one) ; cmpwi cr7,r0,0; beq cr7; ...; bl mirror pass.
@@ -194,14 +209,33 @@ bool find_gate()
         const uint32_t x = rd32(a);
         if ((x & 0xFFE00000u) != 0x88000000u || rd32(a + 8) != 0x2F800000u || (rd32(a + 12) & 0xFFFF0000u) != 0x419E0000u)
             continue;
-        for (uint32_t b = a + 16; b < a + 16 + 4 * 6; b += 4) {
+        // The branch for a zero byte starts at z; the calls before it belong to the mirror. Europe 2.11 brackets
+        // the pass with two helper calls (the second is also the call right before the gate): the pass is the
+        // last call that is not that helper.
+        const uint32_t z = a + 12 + (uint32_t)(int32_t)(int16_t)(rd32(a + 12) & 0xFFFC);
+        const bool z_ok = z > a + 16 && z <= a + 16 + 4 * 16;
+        const uint32_t end = z_ok ? z : a + 16 + 4 * 6;
+        const uint32_t before = call_target(a - 4);
+        uint32_t pass = 0, pass_at = 0;
+        for (uint32_t b = a + 16; b < end; b += 4) {
             const uint32_t t = call_target(b);
-            if (!t) continue;
-            s_gate_off = x & 0xFFFF;
-            s_gate_at = a;
-            s_mirror_pass = t;
-            return s_gate_off >= 0x40 && s_gate_off < 0x400;
+            if (t && t != before) { pass = t; pass_at = b; }
         }
+        if (!pass) continue;
+        s_gate_off = x & 0xFFFF;
+        s_gate_at = a;
+        s_mirror_pass = pass;
+        s_pass_ret = pass_at + 4;
+        if (z_ok && rd32(z) == 0x7FE3FB78u && rd32(z + 4) == 0x38800000u) {   // mr r3,r31; li r4,0; bl X
+            const uint32_t w = rd32(z + 8);
+            if ((w & 0xFC000003u) == 0x48000001u) {
+                int32_t off = (int32_t)(w & 0x03FFFFFCu);
+                if (off & 0x02000000) off -= 0x04000000;
+                s_else_fn = lifted(z + 8 + (uint32_t)off);   // the TOC stub itself where there is one: it sets r2
+                s_else_ret = z + 12;
+            }
+        }
+        return s_gate_off >= 0x40 && s_gate_off < 0x400;
     }
     return false;
 }
@@ -301,7 +335,14 @@ void org_draw(int i, ppu_context* ctx)
             was = rd8(gate);
             if (s_probe) probe_line(self, rv);
             if (was) {
-                if (mirror_skip_now()) { wr8(gate, 0); s_n_skip++; }
+                if (s_pass_live) {
+                    // gt5_pre_mirror_pass decides (and counts)
+                } else if (s_org_wait < kOrgWait) {
+                    // The first mirror frames go through untouched: if the pass is wrapped in this build, it shows.
+                    if (++s_org_wait == kOrgWait && (s_no_mirror || s_rate > 1))
+                        fprintf(stderr, "[mirror] the mirror pass isn't wrapped in this build: using the view's own"
+                                        " switch (+0x%X)\n", s_gate_off);
+                } else if (mirror_skip_now()) { wr8(gate, 0); s_n_skip++; }
                 else s_n_run++;
             }
         }
@@ -338,8 +379,8 @@ void mirror_refresh()
     if (!off && rate == 1 && !s_wrapped && !s_probe) return;   // the game as it is
     if (off != s_no_mirror || rate != s_rate)
         fprintf(stderr, "[mirror] rear-view mirror: %s (gate +0x%X at 0x%08X, pass 0x%08X, render view at organizer"
-                        " +0x%X)\n", off ? "off" : (rate == 1 ? "every frame" : "updated less often"), s_gate_off,
-                s_gate_at, s_mirror_pass, s_rv_off);
+                        " +0x%X, camera flag +0x%X)\n", off ? "off" : (rate == 1 ? "every frame" : "updated less often"),
+                s_gate_off, s_gate_at, s_mirror_pass, s_rv_off, s_onboard_off);
     s_no_mirror = off;
     s_rate = rate;
     if (!s_wrapped) {
@@ -425,6 +466,12 @@ extern "C" int race_mirror_onboard_enter(uint32_t self)
     if (!s_no_mirror || !s_onboard_off || !data_ptr(self)) return -1;
     const int was = rd8(self + s_onboard_off);
     if (!was) wr8(self + s_onboard_off, 1);
+    static bool said;                // proof in a player's log that the camera's update is reached
+    if (!said) {
+        said = true;
+        fprintf(stderr, "[mirror] race camera 0x%08X: the game's no-mirror flag is set for its update (it was %d)\n",
+                self, was);
+    }
     return was;
 }
 extern "C" void race_mirror_onboard_leave(uint32_t self, int token)
@@ -432,5 +479,37 @@ extern "C" void race_mirror_onboard_leave(uint32_t self, int token)
     if (token != 0 || !s_onboard_off || !data_ptr(self)) return;   // -1: nothing done; 1: the game's own 1
     if (rd8(self + s_onboard_off) == 1) wr8(self + s_onboard_off, 0);
 }
+// The build-time wrap of the mirror pass (src/native/ppu_natives.txt, wrap:mirror_pass): asked before every run of
+// the lifted pass. Non-zero = the pass is left out. The caller's registers are still as at its `bl` here, so r31
+// is the object its other branch passes on.
+extern "C" int gt5_pre_mirror_pass(ppu_context* ctx)
+{
+    // Only for the one call found at load, and only when the other branch is the shape known.
+    if (!s_else_fn || (uint32_t)ctx->lr != s_pass_ret) return 0;
+    if (!s_pass_live) {
+        s_pass_live = true;
+        fprintf(stderr, "[mirror] the mirror pass (0x%08X) is wrapped in this build\n", s_mirror_pass);
+    }
+    if (!mirror_skip_now()) { s_n_run++; return 0; }
+    s_n_skip++;
+    if (!s_no_mirror) return 1;      // not due yet: the mirror keeps its last picture [I]
+    // Off: the call the game makes itself for a view without a mirror.
+    const uint64_t r2 = ctx->gpr[2], lr = ctx->lr;
+    ctx->gpr[3] = ctx->gpr[31];
+    ctx->gpr[4] = 0;
+    ctx->lr = s_else_ret;
+    s_else_fn(ctx);
+    drain(ctx);
+    ctx->gpr[2] = r2;                // `ld r2,0x28(r1)` after a stub call
+    ctx->lr = lr;
+    static bool said;
+    if (!said) {
+        said = true;
+        fprintf(stderr, "[mirror] the mirror pass is left out\n");
+    }
+    return 1;
+}
+extern "C" void gt5_hook_mirror_pass(ppu_context*, uint64_t, uint64_t, uint64_t, uint64_t) {}
+
 // For the in-game menu.
 extern "C" int gt5_mirror_found(void) { return s_gate_off && s_rv_off && s_org_opd[0] ? 1 : 0; }

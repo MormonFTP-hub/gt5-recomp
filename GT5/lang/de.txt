@@ -1023,7 +1023,6 @@ One lamp	Eine Lampe
 Simplest models	Einfachste Modelle
 On a track everything, the cars too, is drawn as its simplest model at any distance. The plainest picture, the least work.	Auf einer Strecke wird alles, auch die Autos, in jeder Entfernung als einfachstes Modell gezeichnet. Das schlichteste Bild, die wenigste Arbeit.
 Cars in a race	Autos im Rennen
-The most cars a race starts with: fewer cars is the biggest saving on a slow processor. From the next race. Not in LAN play.	Die Höchstzahl der Autos, mit denen ein Rennen startet: weniger Autos entlasten einen langsamen Prozessor am meisten. Ab dem nächsten Rennen. Nicht im LAN-Spiel.
 No rear-view mirror	Kein Rückspiegel
 The mirror of the cockpit and bumper views is not drawn, so the game no longer draws the track a second time looking back.	Der Spiegel der Cockpit- und Stoßstangenansicht wird nicht gezeichnet; das Spiel zeichnet die Strecke nicht mehr ein zweites Mal nach hinten.
 No spectators	Keine Zuschauer
@@ -1044,3 +1043,4 @@ The cars of a race are loaded without their cockpit interior, the game's own lig
 Monitor	Monitor
 Where the mouse is	Wo die Maus ist
 (main)	(Haupt)
+The most cars a race starts with: fewer cars is the biggest saving on a slow processor. From the next race. Licence tests, missions and other events that name their own cars keep them. Not in LAN play.	Die Höchstzahl der Autos, mit denen ein Rennen startet: weniger Autos entlasten einen langsamen Prozessor am meisten. Ab dem nächsten Rennen. Lizenzprüfungen, Missionen und andere Veranstaltungen mit eigenen Autos behalten sie. Nicht im LAN-Spiel.

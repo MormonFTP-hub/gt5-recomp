@@ -1023,7 +1023,6 @@ One lamp	Uma lâmpada
 Simplest models	Modelos mais simples
 On a track everything, the cars too, is drawn as its simplest model at any distance. The plainest picture, the least work.	Em uma pista tudo, inclusive os carros, é desenhado com o modelo mais simples a qualquer distância. A imagem mais simples, o menor trabalho.
 Cars in a race	Carros na corrida
-The most cars a race starts with: fewer cars is the biggest saving on a slow processor. From the next race. Not in LAN play.	O máximo de carros com que uma corrida começa: menos carros é a maior economia para um processador lento. A partir da próxima corrida. Não no jogo em LAN.
 No rear-view mirror	Sem retrovisor
 The mirror of the cockpit and bumper views is not drawn, so the game no longer draws the track a second time looking back.	O retrovisor das vistas de cabine e de para-choque não é desenhado, então o jogo deixa de desenhar a pista uma segunda vez olhando para trás.
 No spectators	Sem espectadores
@@ -1044,3 +1043,4 @@ The cars of a race are loaded without their cockpit interior, the game's own lig
 Monitor	Monitor
 Where the mouse is	Onde o mouse estiver
 (main)	(principal)
+The most cars a race starts with: fewer cars is the biggest saving on a slow processor. From the next race. Licence tests, missions and other events that name their own cars keep them. Not in LAN play.	O máximo de carros com que uma corrida começa: menos carros é a maior economia para um processador lento. A partir da próxima corrida. Testes de licença, missões e outros eventos com carros próprios continuam com eles. Não no jogo em LAN.

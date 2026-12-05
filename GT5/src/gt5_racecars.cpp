@@ -22,12 +22,17 @@
 //
 // The hooks (kind hook: in GT5\src\native\ppu_natives.txt: the lifted function runs, then gt5_hook_<name> sees the
 // entry arguments and can change the result in ctx->gpr[3]):
-//   race_racers_set / race_entry_set / race_defaults: the field just stored becomes min(field, N).
-//   race_course_max: the getter's answer becomes min(answer, N): the race cap and what scripts see.
-//   race_entry_max_probe / race_enter_probe: log only, GT5_RACE_PROBE=1.
-// The unpack is not hooked: a replay recorded with 16 cars plays with 16 (its per-car data is for 16).
-// Everything is off while GT5_LAN is set (LAN play and online parties build their race parameters through the same
-// setters, and every PC has to agree) and for a race parameter whose online byte (+0x48) is already set.
+//   race_course_max: for the script native's call only (MSpecDB.getCourseMaxEntry, told by the return address in
+//   ctx->lr: the lifted code keeps the link register), the getter's answer becomes min(answer, N). setCourseCode's
+//   call keeps the course's own number, so the engine's cap is the game's.
+//   race_racers_set / race_entry_set / race_defaults / race_entry_max_probe / race_enter: log only, GT5_RACE_PROBE=1.
+// Until v0.1.189 the three setters and both course calls capped at N. A player's report (5 Dec, Europe 2.11): a
+// licence test or mission with more cars than N never finished loading. Those events name their cars one by one
+// (a fixed <entry> list); with the race capped below the list the script waits for cars that are never entered.
+// Which event a race parameter belongs to cannot be seen at the setters, so the engine no longer caps anything:
+// the number of cars changes only where the cars are made (the event files below, and what a script is told
+// about the course).
+// Everything is off while GT5_LAN is set (LAN play and online parties: every PC has to agree).
 //
 // Career events (aspec_race / bspec_race and the generated special events) also name the number of cars in their
 // XML (<entry_num>, <player_pos> inside <entry_generate>; <entry_max>, <racers_max> in <race>). Clamping only the
@@ -113,39 +118,46 @@ void wr32(uint32_t ea, uint32_t v)
 // lwz r0,0(r9); bit 31 clear and "this car has an interior" -> the car's record +0x2D = 1 and its handle's +0x34 = 2).
 // The wrap sets the bit for the length of that call and puts the word back, so nothing else sees it. Research:
 // wip_v0102\detail\race\NOTES_cockpit_fx.md 4.3. What the cockpit view shows for such a car is NOT verified.
-const uint32_t kSceneQuality = 0xA24;
+// Europe 2.11: the same reader at 0x0016FDDC (lwz r9,0xA6C(r25); addi r9,r9,0xA2C; lwz r0,0(r9)) in the function
+// 0x0016FAF4 (r3 = Organizer::Impl, as on 1.00): the word is at +0xA2C there.
+uint32_t g_scene_quality;   // 0xA24 (Europe 1.00) / 0xA2C (Europe 2.11); 0 = the reader isn't found
 bool g_no_interior;
-bool g_interior_ok;      // the reader has the shape above (Europe 1.00)
+bool g_interior_ok;      // the reader has one of the shapes above
 thread_local uint32_t t_int_addr, t_int_word;
 
-void wr16(uint32_t ea, uint16_t v)
+// GT5_RACE_PROBE: the field a setter just stored. (Until v0.1.189 it was capped here: see the head comment.)
+void probe_field(uint64_t handle, uint32_t off)
 {
-    vm_base[ea] = (unsigned char)(v >> 8);
-    vm_base[ea + 1] = (unsigned char)v;
-}
-
-// The race parameter's data, or 0 when the hook must leave it alone.
-uint32_t rp_data(uint64_t handle)
-{
-    if (g_n <= 0 || g_lan) return 0;
+    if (!g_probe) return;
     const uint32_t h = (uint32_t)handle;
-    if (!guest_ok(h)) return 0;
+    if (!guest_ok(h) || !guest_ok(rd32(h))) return;
     const uint32_t d = rd32(h);
-    if (!guest_ok(d)) return 0;
-    if (rd8(d + kOnline)) return 0;   // an online race parameter (may not be set yet when the setters run: GT5_LAN covers that)
-    return d;
+    fprintf(stderr, "[race-probe] rp %08X +0x%X = %u\n", d, off, rd16(d + off));
 }
 
-void clamp_field(uint64_t handle, uint32_t off)
+// The target of "bl" at ea (0 if it isn't one); a TOC-switching stub (std r2,0x28(r1); addis r2; addi r2; b X)
+// is followed to X.
+uint32_t call_target(uint32_t ea)
 {
-    const uint32_t d = rp_data(handle);
-    if (!d) return;
-    const uint16_t v = rd16(d + off);
-    if (v > (uint16_t)g_n) {
-        wr16(d + off, (uint16_t)g_n);
-        if (g_probe) fprintf(stderr, "[race-cars] rp %08X +0x%X: %u -> %d\n", d, off, v, g_n);
+    const uint32_t w = rd32(ea);
+    if ((w & 0xFC000003u) != 0x48000001u) return 0;
+    int32_t off = (int32_t)(w & 0x03FFFFFCu);
+    if (off & 0x02000000) off -= 0x04000000;
+    uint32_t t = ea + off;
+    if (t >= 0x00010000u && t < 0x02000000u && rd32(t) == 0xF8410028u && (rd32(t + 4) >> 16) == 0x3C42u) {
+        const uint32_t b = rd32(t + 12);
+        if ((b & 0xFC000003u) == 0x48000000u) {
+            int32_t o2 = (int32_t)(b & 0x03FFFFFCu);
+            if (o2 & 0x02000000) o2 -= 0x04000000;
+            t = t + 12 + o2;
+        }
     }
+    return t;
 }
+
+// Where the script native MSpecDB.getCourseMaxEntry returns to after its call of the course getter (0 = this
+// release isn't one of the two known): Europe 1.00 0x000A4C64 -> 0x00538AF0, Europe 2.11 0x000A3670 -> 0x00496410.
+uint32_t g_script_ret;
 
 void read_settings()
 {
@@ -172,14 +184,22 @@ void setting_changed(const char*, const char*, const char*, void*)
 
 void race_cars_loaded()
 {
-    g_interior_ok = rd32(0x001692AC) == 0x813B0A6Cu && rd32(0x001692B0) == 0x39290A24u && rd32(0x001692B8) == 0x80090000u;
+    if (rd32(0x001692AC) == 0x813B0A6Cu && rd32(0x001692B0) == 0x39290A24u && rd32(0x001692B8) == 0x80090000u)
+        g_scene_quality = 0xA24;
+    else if (rd32(0x0016FDDC) == 0x81390A6Cu && rd32(0x0016FDE0) == 0x39290A2Cu && rd32(0x0016FDE8) == 0x80090000u)
+        g_scene_quality = 0xA2C;
+    g_interior_ok = g_scene_quality != 0;
+    if (call_target(0x000A4C64) == 0x00538AF0u) g_script_ret = 0x000A4C68;
+    else if (call_target(0x000A3670) == 0x00496410u) g_script_ret = 0x000A3674;
     read_settings();
     // 1.00 (Europe, Asia) keeps the count at R+0x988, 2.x at R+0x984: the 1.00 racers setter starts with
     // `cmplwi r4,32` at 0x003EEC14 (Europe) / 0x003EEC18 (Asia); on 2.x other code is there.
     g_count_off = (rd32(0x003EEC14) == 0x2B840020u || rd32(0x003EEC18) == 0x2B840020u) ? 0x988 : 0x984;
     gt5_settings_on_change("PS3_RACE_CARS", setting_changed, nullptr);
     gt5_settings_on_change("PS3_NO_INTERIOR", setting_changed, nullptr);
-    if (g_n) fprintf(stderr, "[race-cars] at most %d cars a race%s\n", g_n, g_lan ? " (off: LAN play)" : "");
+    if (g_n)
+        fprintf(stderr, "[race-cars] at most %d cars a race where the game makes up the opponents; events with their own"
+                        " list of cars keep it%s\n", g_n, g_lan ? " (off: LAN play)" : "");
 }
 
 const int s_registered = (ps3_on_loaded(race_cars_loaded), 0);
@@ -271,34 +291,38 @@ extern "C" int race_cars_events_apply(const char* key, unsigned char* buf, uint6
 // ---- the hooks ----------------------------------------------------------------------------------------------------
 
 // RaceParameter racers_max setter (r3 handle, r4 the value; the game has already capped it at 32 and stored it).
+// Log only since v0.1.190, as the next two.
 extern "C" void gt5_hook_race_racers_set(ppu_context*, uint64_t r3, uint64_t, uint64_t, uint64_t)
 {
-    clamp_field(r3, kRacersMax);
+    probe_field(r3, kRacersMax);
 }
 
 // RaceParameter entry_max setter.
 extern "C" void gt5_hook_race_entry_set(ppu_context*, uint64_t r3, uint64_t, uint64_t, uint64_t)
 {
-    clamp_field(r3, kEntryMax);
+    probe_field(r3, kEntryMax);
 }
 
 // RaceParameter defaults (16 / 16). Also the unpack's reset path (version mismatch at 0x003F4494) [I].
 extern "C" void gt5_hook_race_defaults(ppu_context*, uint64_t r3, uint64_t, uint64_t, uint64_t)
 {
-    clamp_field(r3, kRacersMax);
-    clamp_field(r3, kEntryMax);
+    probe_field(r3, kRacersMax);
+    probe_field(r3, kEntryMax);
 }
 
-// Course database: a course's max entry (r3 the course; result a byte in r3). Feeds setCourseCode (+0x1A) and the
-// script's MSpecDB.getCourseMaxEntry. No race parameter here: only the LAN switch applies.
+// Course database: a course's max entry (r3 the course; result a byte in r3). Two callers: setCourseCode (stores
+// it in the race parameter, +0x1A: left as the game's) and the script native MSpecDB.getCourseMaxEntry, whose
+// answer is capped. The caller is told by the link register, which the lifted getter puts back before it returns.
 extern "C" void gt5_hook_race_course_max(ppu_context* ctx, uint64_t r3, uint64_t, uint64_t, uint64_t)
 {
     if (g_n <= 0 || g_lan) return;
     const uint64_t v = ctx->gpr[3] & 0xFF;
-    if (v > (uint64_t)g_n) {
-        if (g_probe) fprintf(stderr, "[race-cars] course %08X max entry %u -> %d\n", (uint32_t)r3, (unsigned)v, g_n);
-        ctx->gpr[3] = (uint64_t)g_n;
-    }
+    const uint32_t ret = (uint32_t)ctx->lr;
+    const bool script = g_script_ret && ret == g_script_ret;
+    if (g_probe)
+        fprintf(stderr, "[race-probe] course %08X max entry %u, caller returns to %08X%s\n", (uint32_t)r3, (unsigned)v,
+                ret, script && v > (uint64_t)g_n ? ": the script is told the cap" : "");
+    if (script && v > (uint64_t)g_n) ctx->gpr[3] = (uint64_t)g_n;
 }
 
 // Probe: getEntryMax's inputs and answer, once per change.
@@ -328,11 +352,16 @@ extern "C" int gt5_pre_race_enter(ppu_context* ctx)
     if (!guest_ok(impl)) return 0;
     const uint32_t R = rd32(impl + kOrgRace);
     if (!guest_ok(R)) return 0;
-    const uint32_t w = rd32(R + kSceneQuality);
+    const uint32_t w = rd32(R + g_scene_quality);
     if (w & 0x80000000u) return 0;   // the game asked for it itself
-    wr32(R + kSceneQuality, w | 0x80000000u);
-    t_int_addr = R + kSceneQuality;
+    wr32(R + g_scene_quality, w | 0x80000000u);
+    t_int_addr = R + g_scene_quality;
     t_int_word = w;
+    static bool said;                // proof in a player's log that the build-time wrap is in their build
+    if (!said) {
+        said = true;
+        fprintf(stderr, "[race-cars] car interiors: left out as the cars enter the race (word +0x%X)\n", g_scene_quality);
+    }
     return 0;                        // the game's function runs
 }
 
