@@ -9,6 +9,17 @@ release on the tested rig in [STATUS.md](STATUS.md) unless a day says otherwise.
 
 ## 4 Dec 2026
 
+🏷️ Released as **v0.1.187**
+
+🐢 **For slow PCs, part 6: shadows and reflections redrawn less often, no car interiors**
+- Three new rows on the launcher's **Detail** page and in the F1 menu > Performance. All are off until you pick them.
+  - **Sun shadows redrawn** (`PS3_SHADOW_RATE`, 2, 4 or 8 = at most 30, 15 or 8 times a second): the game draws the scenery once more for the sun's shadows in every frame. Less often, the shadows keep their last picture in between, so the shadows of moving things lag a little. Works at once, on every release of the game.
+  - **Reflections redrawn** (`PS3_ENVMAP_RATE`, same steps): the surroundings mirrored in the cars' paint are a small extra picture of the scene the game draws in every frame. Less often, the cars keep the last one. Works at once; on Europe 1.00 and 2.11 for now.
+  - **No car interiors** (`PS3_NO_INTERIOR=1`): the cars of a race are loaded without their cockpit interior. This is a switch the game has itself (its own lighter scene setting), set here for every car that enters a race. From the next race; Europe 1.00 only for now. Experimental: nobody has looked at the cockpit view of such a car yet.
+- **Cars in a race** outside career events (Arcade and the like) now also has its hooks for Europe 2.11, the version the Master Mod uses. They are the same four functions as on 1.00, found by their shape and not yet run.
+- The **Detail** steps use the two rates: Very light redraws reflections at most 15 times a second; 1999 redraws them 8 times and the sun shadows 15 times a second. The **Detail** row's help text now names everything the steps set.
+- Checked here (Europe 1.00): on the menu's car screen both passes run 60 times a second; with a rate of 8 they run 8 or 9 times and the picture stays whole, with the car turning; with the shadow pass never run the picture stays whole too. The game starts with each switch. Not tried: a race. That screen has no sun shadow on the floor, so whether shadows drift between redraws on a track is not known: if they do, set **Sun shadows redrawn** back to "Every frame" and say so in a report. Nothing is measured.
+
 🏷️ Released as **v0.1.186**
 
 🐢 **For slow PCs, part 5: fewer cars in a race, no mirror, no spectators, no rain and dirt on the glass**

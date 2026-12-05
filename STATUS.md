@@ -135,7 +135,8 @@ performance matters more than the graphics card.
 
 The last few days; the full history since 1 November is in [CHANGELOG.md](CHANGELOG.md).
 
-- **4 Dec 2026 (latest):** For slow PCs, part 5: **Cars in a race** (12, 8, 6 or 4), **No rear-view mirror**, **No spectators**, **No rain and dirt on the glass**. Not yet tried in a race.
+- **4 Dec 2026 (latest):** For slow PCs, part 6: **Sun shadows redrawn** and **Reflections redrawn** (30, 15 or 8 times a second), **No car interiors** (experimental). Not yet tried in a race.
+- **4 Dec 2026 (v0.1.186):** For slow PCs, part 5: **Cars in a race** (12, 8, 6 or 4), **No rear-view mirror**, **No spectators**, **No rain and dirt on the glass**. Not yet tried in a race.
 - **4 Dec 2026 (v0.1.185):** For slow PCs, part 4: **Track detail** fixed (it did nothing in v0.1.183-184), and **Shadow distance**, **Shadow layers**, **Shadows from lamps** and **Simplest models** for tracks. Not yet tried in a race.
 - **4 Dec 2026 (v0.1.184):** For slow PCs, part 3: one **Detail** setting (Original, Lighter, Light, Very light, 1999) that sets the other rows in one step. Not yet tried in a race.
 - **4 Dec 2026 (v0.1.183):** For slow PCs, part 2: a **Detail** page in the launcher, **Track detail**, Resolution down to 240p, **Texture detail** and sharp-pixel textures. Not yet tried in a race.

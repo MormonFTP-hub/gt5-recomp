@@ -78,4 +78,17 @@
 003EF630 hook:race_defaults 41140f9ed756a38aa5a6d022ef8143ec11687e42
 00538AF0 hook:race_course_max 6096700b09dadde10bc0f9e3aad52e42be81114b
 003EEC50 hook:race_entry_max_probe e1e3b71d6cc0ae206a0b6a6960ff94568e936a70
-00168FA8 hook:race_enter_probe 4958c723079983d7bf77d2edc04fc24d3959c52c
+00168FA8 wrap:race_enter 4958c723079983d7bf77d2edc04fc24d3959c52c
+# Europe 2.11 (the same four functions by their shape; pinned on the installer-test lift, not yet run here):
+0037AAA0 hook:race_racers_set ee9c33f39b33653f95d3643ad3026946a3311311
+0037AAC4 hook:race_entry_set 259b581a33dd0316263f083075b187ba271d90e1
+00379A5C hook:race_defaults d9ef59df62c25217cd8c83b6b1284201a2276623
+00496410 hook:race_course_max cfb883f8954bcd85736a985ebd2b414e82063ed1
+
+# The cars' reflection cube less often (src/gt5_envshadow.cpp, PS3_ENVMAP_RATE): DynamicEnvMapRender's render,
+# which the per-view render calls directly; gt5_pre_env_render leaves a run out when it is not due. And the car
+# entry above (00168FA8) is a wrap since v0.1.187: gt5_pre_race_enter sets the game's own no-interior bit for
+# that call (PS3_NO_INTERIOR). Europe 1.00:
+00934D50 wrap:env_render 0e1b85bfc84c403478c44e79d7a0dd597385f459
+# Europe 2.11 (pinned on the installer-test lift, not yet run here):
+008B585C wrap:env_render fcaf7c9c236e124178df10378b91645671532546

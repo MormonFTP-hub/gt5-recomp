@@ -101,6 +101,23 @@ uint32_t rd32(uint32_t ea)
     return __builtin_bswap32(v);
 }
 
+void wr32(uint32_t ea, uint32_t v)
+{
+    v = __builtin_bswap32(v);
+    memcpy(vm_base + ea, &v, 4);
+}
+
+// [interior] PS3_NO_INTERIOR: the game's own scene-quality switch "no interior" (its script's
+// setSceneQualityInRaceNoInterior sets bit 31 of the word at race status + 0xA24). The only reader found is the
+// function that enters a car into the race (0x00168FA8 on Europe 1.00: 0x001692AC lwz r9,0xA6C(r27); addi r9,r9,0xA24;
+// lwz r0,0(r9); bit 31 clear and "this car has an interior" -> the car's record +0x2D = 1 and its handle's +0x34 = 2).
+// The wrap sets the bit for the length of that call and puts the word back, so nothing else sees it. Research:
+// wip_v0102\detail\race\NOTES_cockpit_fx.md 4.3. What the cockpit view shows for such a car is NOT verified.
+const uint32_t kSceneQuality = 0xA24;
+bool g_no_interior;
+bool g_interior_ok;      // the reader has the shape above (Europe 1.00)
+thread_local uint32_t t_int_addr, t_int_word;
+
 void wr16(uint32_t ea, uint16_t v)
 {
     vm_base[ea] = (unsigned char)(v >> 8);
@@ -138,6 +155,14 @@ void read_settings()
     g_lan = l && atoi(l) != 0;
     const char* p = getenv("GT5_RACE_PROBE");
     g_probe = p && atoi(p) != 0;
+    const bool ni = gt5_setting_float("PS3_NO_INTERIOR", 0.0) > 0.5;
+    if (ni != g_no_interior) {
+        if (ni && !g_interior_ok)
+            fprintf(stderr, "[race-cars] the cars' interior switch isn't found in this release of the game: PS3_NO_INTERIOR ignored\n");
+        else
+            fprintf(stderr, "[race-cars] car interiors: %s\n", ni ? "left out for the cars of the next race" : "as in the game from the next race");
+    }
+    g_no_interior = ni;
 }
 
 void setting_changed(const char*, const char*, const char*, void*)
@@ -147,11 +172,13 @@ void setting_changed(const char*, const char*, const char*, void*)
 
 void race_cars_loaded()
 {
+    g_interior_ok = rd32(0x001692AC) == 0x813B0A6Cu && rd32(0x001692B0) == 0x39290A24u && rd32(0x001692B8) == 0x80090000u;
     read_settings();
     // 1.00 (Europe, Asia) keeps the count at R+0x988, 2.x at R+0x984: the 1.00 racers setter starts with
     // `cmplwi r4,32` at 0x003EEC14 (Europe) / 0x003EEC18 (Asia); on 2.x other code is there.
     g_count_off = (rd32(0x003EEC14) == 0x2B840020u || rd32(0x003EEC18) == 0x2B840020u) ? 0x988 : 0x984;
     gt5_settings_on_change("PS3_RACE_CARS", setting_changed, nullptr);
+    gt5_settings_on_change("PS3_NO_INTERIOR", setting_changed, nullptr);
     if (g_n) fprintf(stderr, "[race-cars] at most %d cars a race%s\n", g_n, g_lan ? " (off: LAN play)" : "");
 }
 
@@ -292,10 +319,33 @@ extern "C" void gt5_hook_race_entry_max_probe(ppu_context* ctx, uint64_t r3, uin
     if (last != line) { last = line; fprintf(stderr, "%s\n", line); }
 }
 
-// Probe: each car entered into the race (Organizer::Impl r3, slot r4; result r3) and the race's entry count, to see
-// whether the Arcade enters more slots than the count allows. 1.00 only (not located on 2.11).
-extern "C" void gt5_hook_race_enter_probe(ppu_context* ctx, uint64_t r3, uint64_t r4, uint64_t r5, uint64_t r6)
+// [interior] Before a car is entered into the race (Organizer::Impl r3): the "no interior" bit for this call.
+extern "C" int gt5_pre_race_enter(ppu_context* ctx)
 {
+    t_int_addr = 0;
+    if (!g_no_interior || !g_interior_ok) return 0;
+    const uint32_t impl = (uint32_t)ctx->gpr[3];
+    if (!guest_ok(impl)) return 0;
+    const uint32_t R = rd32(impl + kOrgRace);
+    if (!guest_ok(R)) return 0;
+    const uint32_t w = rd32(R + kSceneQuality);
+    if (w & 0x80000000u) return 0;   // the game asked for it itself
+    wr32(R + kSceneQuality, w | 0x80000000u);
+    t_int_addr = R + kSceneQuality;
+    t_int_word = w;
+    return 0;                        // the game's function runs
+}
+
+// After it: the word back as it was (only when it still holds what was written). And the probe: each car entered
+// into the race (Organizer::Impl r3, slot r4; result r3) and the race's entry count, to see whether the Arcade
+// enters more slots than the count allows. 1.00 only (not located on 2.11).
+extern "C" void gt5_hook_race_enter(ppu_context* ctx, uint64_t r3, uint64_t r4, uint64_t r5, uint64_t r6)
+{
+    if (t_int_addr) {
+        if (rd32(t_int_addr) == (t_int_word | 0x80000000u)) wr32(t_int_addr, t_int_word);
+        if (g_probe) fprintf(stderr, "[race-probe] slot %d entered with the no-interior bit\n", (int)(int32_t)r4);
+        t_int_addr = 0;
+    }
     if (!g_probe) return;
     const uint32_t impl = (uint32_t)r3;
     if (!guest_ok(impl)) return;
@@ -307,3 +357,6 @@ extern "C" void gt5_hook_race_enter_probe(ppu_context* ctx, uint64_t r3, uint64_
 
 // For gt5_modfiles.cpp: whether the event files are to be looked at (PS3_RACE_CARS set, not LAN play).
 extern "C" int race_cars_wanted(void) { return g_n > 0 && !g_lan ? 1 : 0; }
+
+// For the in-game menu: whether PS3_NO_INTERIOR can act in this executable.
+extern "C" int gt5_interior_found(void) { return g_interior_ok ? 1 : 0; }

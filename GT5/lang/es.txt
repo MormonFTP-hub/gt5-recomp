@@ -1008,7 +1008,6 @@ Texture filtering	Filtrado de texturas
 Sharp pixels: the textures on cars and tracks are not smoothed, as on a 1990s console. Only a look.	Píxeles nítidos: las texturas de coches y circuitos no se suavizan, como en una consola de los 90. Solo es un estilo.
 Smooth	Suave
 Sharp pixels	Píxeles nítidos
-How much of the picture to give up for speed, in one step. Lighter: simpler cars sooner, plain shadows. Light: also a simpler track, no cars in reflections. Very light: also no car shadows, 720p, half-size textures, the 30 fps game. 1999: the lowest of everything, 240p, big pixels. Each step sets the other rows; change one of them and this says Custom.	Cuánta imagen ceder a cambio de velocidad, en un solo paso. Más ligero: coches más simples antes, sombras sencillas. Ligero: además un circuito más simple, sin coches en los reflejos. Muy ligero: además sin sombras de coches, 720p, texturas a la mitad, el juego a 30 fps. 1999: lo más bajo de todo, 240p, píxeles grandes. Cada paso ajusta las demás filas; cambia una de ellas y aquí dirá Personalizado.
 Original	Original
 Lighter	Más ligero
 Light	Ligero
@@ -1031,3 +1030,14 @@ No spectators	Sin espectadores
 The crowd at the trackside is not drawn.	No se dibuja el público junto a la pista.
 No rain and dirt on the glass	Sin lluvia ni suciedad en el cristal
 The cockpit view's rain drops and dirt on the car windows are not run: less work for the processor in that view.	No se ejecutan las gotas de lluvia y la suciedad de las ventanillas en la vista de cabina: menos trabajo para el procesador en esa vista.
+How much of the picture to give up for speed, in one step. Lighter: simpler cars sooner, plain shadows. Light: also a simpler track, shorter shadows, no cars in reflections, no spectators. Very light: also no car shadows, fewer shadow layers, no rain on the glass, reflections redrawn less often, 720p, half-size textures, the 30 fps game. 1999: the lowest of everything, no mirror, 240p, big pixels. Each step sets the other rows; change one of them and this says Custom.	Cuánta imagen ceder a cambio de velocidad, en un solo paso. Más ligero: coches más simples antes, sombras sencillas. Ligero: además un circuito más simple, sombras más cortas, sin coches en los reflejos, sin espectadores. Muy ligero: además sin sombras de coches, menos capas de sombra, sin lluvia en el cristal, reflejos redibujados menos veces, 720p, texturas a la mitad, el juego a 30 fps. 1999: lo más bajo de todo, sin retrovisor, 240p, píxeles grandes. Cada paso ajusta las demás filas; cambia una de ellas y aquí dirá Personalizado.
+Sun shadows redrawn	Sombras del sol redibujadas
+How often the sun's shadows are redrawn. Less often: less work for the processor; the shadows of moving things lag a little.	Cada cuánto se redibujan las sombras del sol. Menos veces: menos trabajo para el procesador; las sombras de lo que se mueve van un poco retrasadas.
+Reflections redrawn	Reflejos redibujados
+How often the surroundings mirrored in the cars' paint are redrawn. Less often: less work for the processor; the reflections lag a little.	Cada cuánto se redibuja el entorno reflejado en la pintura de los coches. Menos veces: menos trabajo para el procesador; los reflejos van un poco retrasados.
+Every frame	Cada fotograma
+30 times a second	30 veces por segundo
+15 times a second	15 veces por segundo
+8 times a second	8 veces por segundo
+No car interiors	Sin interiores de coche
+The cars of a race are loaded without their cockpit interior, the game's own lighter setting. From the next race. Experimental: the cockpit view may look empty.	Los coches de una carrera se cargan sin el interior de la cabina, el ajuste ligero del propio juego. Desde la próxima carrera. Experimental: la vista de cabina puede verse vacía.

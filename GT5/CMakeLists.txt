@@ -108,6 +108,7 @@ add_executable(gt5
     src/gt5_ticks.cpp
     src/gt5_carlod.cpp
     src/gt5_mirror.cpp
+    src/gt5_envshadow.cpp
     src/gt5_racecars.cpp
     src/gt5_freecam.cpp
     src/gt5_padmap.cpp

@@ -6,6 +6,7 @@ the launcher's Updates page shows the newest one's notes.
 
 | Version | Date | What changed |
 |---|---|---|
+| [v0.1.187](https://github.com/MormonFTP-hub/gt5-recomp/releases/tag/v0.1.187) | 4 Dec 2026 | For slow PCs, part 6: sun shadows and reflections redrawn less often, no car interiors |
 | [v0.1.186](https://github.com/MormonFTP-hub/gt5-recomp/releases/tag/v0.1.186) | 4 Dec 2026 | For slow PCs, part 5: fewer cars in a race, no rear-view mirror, no spectators, no rain and dirt on the glass |
 | [v0.1.185](https://github.com/MormonFTP-hub/gt5-recomp/releases/tag/v0.1.185) | 4 Dec 2026 | For slow PCs, part 4: Track detail fixed (it did nothing in v0.1.183-184); shadow distance, shadow layers, lamp shadows and simplest models for tracks |
 | [v0.1.184](https://github.com/MormonFTP-hub/gt5-recomp/releases/tag/v0.1.184) | 4 Dec 2026 | For slow PCs, part 3: one Detail setting (GT5_DETAIL) from Original down to 1999 that sets the other rows in one step |

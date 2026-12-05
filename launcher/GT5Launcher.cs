@@ -298,8 +298,8 @@ namespace Gt5Launcher
             { "detail.more", new[] { "Resolution (down to 240p), anti-aliasing, shadows and the 30 fps game are on the Display page; the old-console picture is under Colours there.",
                                      "分辨率（最低 240p）、抗锯齿、阴影和 30 帧模式在“画面”页；老主机画面在该页的“色彩”下。" } },
             { "detail", new[] { "Detail", "细节" } },
-            { "detail.help", new[] { "How much of the picture to give up for speed, in one step. Lighter: simpler cars sooner, plain shadows. Light: also a simpler track, no cars in reflections. Very light: also no car shadows, 720p, half-size textures, the 30 fps game. 1999: the lowest of everything, 240p, big pixels. Each step sets the other rows; change one of them and this says Custom.",
-                                     "一步决定为速度放弃多少画面。较轻：车辆更早简化，普通阴影。轻：赛道也简化，反射中不显示车辆。很轻：车辆不投射阴影，720p，贴图减半，30 帧模式。1999：一切最低，240p，大像素。每一档都会设置其他各项；改动其中任何一项后，这里显示“自定义”。" } },
+            { "detail.help", new[] { "How much of the picture to give up for speed, in one step. Lighter: simpler cars sooner, plain shadows. Light: also a simpler track, shorter shadows, no cars in reflections, no spectators. Very light: also no car shadows, fewer shadow layers, no rain on the glass, reflections redrawn less often, 720p, half-size textures, the 30 fps game. 1999: the lowest of everything, no mirror, 240p, big pixels. Each step sets the other rows; change one of them and this says Custom.",
+                                     "一步决定为速度放弃多少画面。较轻：车辆更早简化，普通阴影。轻：赛道也简化，阴影更短，反射中不显示车辆，无观众。很轻：车辆不投射阴影，阴影层更少，车窗无雨滴，反射重绘更少，720p，贴图减半，30 帧模式。1999：一切最低，无后视镜，240p，大像素。每一档都会设置其他各项；改动其中任何一项后，这里显示“自定义”。" } },
             { "detail.orig", new[] { "Original", "原始" } },
             { "detail.lighter", new[] { "Lighter", "较轻" } },
             { "detail.light", new[] { "Light", "轻" } },
@@ -327,6 +327,19 @@ namespace Gt5Launcher
             { "roughest", new[] { "Simplest models", "最简模型" } },
             { "roughest.help", new[] { "On a track everything, the cars too, is drawn as its simplest model at any distance. The plainest picture, the least work.",
                                        "在赛道上，所有物体（包括车辆）在任何距离都用最简模型绘制。画面最朴素，负担最小。" } },
+            { "shadowrate", new[] { "Sun shadows redrawn", "太阳阴影重绘" } },
+            { "shadowrate.help", new[] { "How often the sun's shadows are redrawn. Less often: less work for the processor; the shadows of moving things lag a little.",
+                                         "太阳阴影多久重绘一次。次数越少，处理器负担越小；移动物体的阴影会略有滞后。" } },
+            { "envrate", new[] { "Reflections redrawn", "反射重绘" } },
+            { "envrate.help", new[] { "How often the surroundings mirrored in the cars' paint are redrawn. Less often: less work for the processor; the reflections lag a little.",
+                                      "车漆上映出的周围环境多久重绘一次。次数越少，处理器负担越小；反射会略有滞后。" } },
+            { "redraw.every", new[] { "Every frame", "每帧" } },
+            { "redraw.30", new[] { "30 times a second", "每秒 30 次" } },
+            { "redraw.15", new[] { "15 times a second", "每秒 15 次" } },
+            { "redraw.8", new[] { "8 times a second", "每秒 8 次" } },
+            { "nointerior", new[] { "No car interiors", "不加载车内饰" } },
+            { "nointerior.help", new[] { "The cars of a race are loaded without their cockpit interior, the game's own lighter setting. From the next race. Experimental: the cockpit view may look empty.",
+                                         "比赛中的车辆不加载座舱内饰，这是游戏自带的轻量设置。从下一场比赛起生效。实验性：座舱视角可能显得空荡。" } },
             { "racecars", new[] { "Cars in a race", "比赛车辆数" } },
             { "racecars.help", new[] { "The most cars a race starts with: fewer cars is the biggest saving on a slow processor. From the next race. Not in LAN play.",
                                        "一场比赛起步时最多有多少辆车：车越少，对慢速处理器的帮助越大。从下一场比赛起生效。局域网对战中无效。" } },
@@ -1405,6 +1418,7 @@ namespace Gt5Launcher
             new[] { "LD_TEX_DETAIL", "" }, new[] { "LD_TEX_FILTER", "" }, new[] { "GT5_DETAIL", "" },
             new[] { "PS3_SHADOW_DIST", "" }, new[] { "PS3_SHADOW_CASCADES", "" }, new[] { "PS3_LIGHT_SHADOWS", "" }, new[] { "PS3_WORLD_ROUGHEST", "" },
             new[] { "PS3_RACE_CARS", "" }, new[] { "PS3_NO_MIRROR", "" }, new[] { "PS3_NO_CROWD", "" }, new[] { "PS3_NO_WINDOW_FX", "" },
+            new[] { "PS3_SHADOW_RATE", "" }, new[] { "PS3_ENVMAP_RATE", "" }, new[] { "PS3_NO_INTERIOR", "" },
             // LAN play (BuildLanPage; play.bat turns them into the game's network settings).
             new[] { "GT5_LAN", "" }, new[] { "GT5_LAN_IP", "" }, new[] { "GT5_LAN_PEERS", "" }, new[] { "GT5_LAN_ID", "" }, new[] { "GT5_LAN_PASSWORD", "" },
         };
@@ -6326,6 +6340,8 @@ namespace Gt5Launcher
             new[] { "PS3_NO_CROWD",       "",  "",         "1",        "1",        "1" },
             new[] { "PS3_NO_WINDOW_FX",   "",  "",         "",         "1",        "1" },
             new[] { "PS3_NO_MIRROR",      "",  "",         "",         "",         "1" },
+            new[] { "PS3_SHADOW_RATE",    "",  "",         "",         "",         "4" },
+            new[] { "PS3_ENVMAP_RATE",    "",  "",         "",         "4",        "8" },
             new[] { "LD_SHADOWS",         "^", "standard", "standard", "standard", "standard" },
             new[] { "PS3_CAR_NO_REFLECT", "",  "",         "1",        "1",        "1" },
             new[] { "PS3_CAR_NO_SHADOW",  "",  "",         "",         "1",        "1" },
@@ -6403,10 +6419,13 @@ namespace Gt5Launcher
             y = AddCombo(p, "shadowlayers", "shadowlayers.help", "PS3_SHADOW_CASCADES", new[] { new Choice("", T.Get("cockpit.game")), new Choice("2", "2"), new Choice("1", "1") }, y);
             y = AddCombo(p, "lampshadows", "lampshadows.help", "PS3_LIGHT_SHADOWS", new[] { new Choice("", T.Get("cockpit.game")), new Choice("1", T.Get("lampshadows.one")),
                 new Choice("0", T.Get("chead.none")) }, y);
+            y = AddCombo(p, "shadowrate", "shadowrate.help", "PS3_SHADOW_RATE", new[] { new Choice("", T.Get("redraw.every")), new Choice("2", T.Get("redraw.30")), new Choice("4", T.Get("redraw.15")), new Choice("8", T.Get("redraw.8")) }, y);
+            y = AddCombo(p, "envrate", "envrate.help", "PS3_ENVMAP_RATE", new[] { new Choice("", T.Get("redraw.every")), new Choice("2", T.Get("redraw.30")), new Choice("4", T.Get("redraw.15")), new Choice("8", T.Get("redraw.8")) }, y);
             y = AddCheck(p, "roughest", "roughest.help", "PS3_WORLD_ROUGHEST", "1", y + 4);
             y = AddCheck(p, "nomirror", "nomirror.help", "PS3_NO_MIRROR", "1", y);
             y = AddCheck(p, "nocrowd", "nocrowd.help", "PS3_NO_CROWD", "1", y);
             y = AddCheck(p, "noglassfx", "noglassfx.help", "PS3_NO_WINDOW_FX", "1", y);
+            y = AddCheck(p, "nointerior", "nointerior.help", "PS3_NO_INTERIOR", "1", y);
             y = AddCheck(p, "carnoshadow", "carnoshadow.help", "PS3_CAR_NO_SHADOW", "1", y);
             y = AddCheck(p, "carnoreflect", "carnoreflect.help", "PS3_CAR_NO_REFLECT", "1", y);
             y = AddCombo(p, "texdetail", "texdetail.help", "LD_TEX_DETAIL", new[] { new Choice("", T.Get("texdetail.full")), new Choice("half", T.Get("texdetail.half")),

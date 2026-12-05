@@ -39,6 +39,8 @@ extern "C" int gt5_world_detail_found(void);
 extern "C" int gt5_world_shadow_found(void);
 extern "C" int gt5_skip_found(void);
 extern "C" int gt5_mirror_found(void);
+extern "C" int gt5_envshadow_found(void);
+extern "C" int gt5_interior_found(void);
 
 namespace gt5m {
 
@@ -219,6 +221,8 @@ const struct { const char* key; const char* v[kDetailSteps]; } k_detail_keys[] =
     { "PS3_NO_CROWD",       { "",  "",         "1",        "1",        "1" } },
     { "PS3_NO_WINDOW_FX",   { "",  "",         "",         "1",        "1" } },
     { "PS3_NO_MIRROR",      { "",  "",         "",         "",         "1" } },
+    { "PS3_SHADOW_RATE",    { "",  "",         "",         "",         "4" } },
+    { "PS3_ENVMAP_RATE",    { "",  "",         "",         "4",        "8" } },
     { "LD_SHADOWS",         { "^", "standard", "standard", "standard", "standard" } },
     { "PS3_CAR_NO_REFLECT", { "",  "",         "1",        "1",        "1" } },
     { "PS3_CAR_NO_SHADOW",  { "",  "",         "",         "1",        "1" } },
@@ -239,8 +243,8 @@ const gt5_choice k_ch_detail[] = {
 const gt5_setting_def k_detail_row = {
     "GT5_DETAIL", GT5_SET_CHOICE, GT5_APPLY_LIVE, GT5_PAGE_PERFORMANCE, 0, "",
     "Detail", "细节",
-    "How much of the picture to give up for speed, in one step. Lighter: simpler cars sooner, plain shadows. Light: also a simpler track, no cars in reflections. Very light: also no car shadows, 720p, half-size textures, the 30 fps game. 1999: the lowest of everything, 240p, big pixels. Each step sets the other rows; change one of them and this says Custom.",
-    "一步决定为速度放弃多少画面。较轻：车辆更早简化，普通阴影。轻：赛道也简化，反射中不显示车辆。很轻：车辆不投射阴影，720p，贴图减半，30 帧模式。1999：一切最低，240p，大像素。每一档都会设置其他各项；改动其中任何一项后，这里显示“自定义”。",
+    "How much of the picture to give up for speed, in one step. Lighter: simpler cars sooner, plain shadows. Light: also a simpler track, shorter shadows, no cars in reflections, no spectators. Very light: also no car shadows, fewer shadow layers, no rain on the glass, reflections redrawn less often, 720p, half-size textures, the 30 fps game. 1999: the lowest of everything, no mirror, 240p, big pixels. Each step sets the other rows; change one of them and this says Custom.",
+    "一步决定为速度放弃多少画面。较轻：车辆更早简化，普通阴影。轻：赛道也简化，阴影更短，反射中不显示车辆，无观众。很轻：车辆不投射阴影，阴影层更少，车窗无雨滴，反射重绘更少，720p，贴图减半，30 帧模式。1999：一切最低，无后视镜，240p，大像素。每一档都会设置其他各项；改动其中任何一项后，这里显示“自定义”。",
     NULL, NULL, 0, 0, 0, 0, NULL, k_ch_detail, (int)(sizeof k_ch_detail / sizeof k_ch_detail[0]) };
 
 int detail_step_of(const char* v)
@@ -379,6 +383,33 @@ const gt5_setting_def k_race_rows[] = {
       "No rain and dirt on the glass", "车窗无雨滴和污渍",
       "The cockpit view's rain drops and dirt on the car windows are not run: less work for the processor in that view.",
       "不运行座舱视角车窗上的雨滴和污渍效果：该视角下处理器负担更小。",
+      "1", "", 0, 0, 0, 0, NULL, NULL, 0 },
+};
+
+// [rates] The sun shadow map and the cars' reflection cube at most 60/N times a second (PS3_SHADOW_RATE,
+// PS3_ENVMAP_RATE, gt5_envshadow.cpp: at once), and car interiors not loaded (PS3_NO_INTERIOR, gt5_racecars.cpp:
+// from the next race). Each is shown only when the executable has what it switches.
+const gt5_choice k_ch_redraw[] = {
+    { "",  "Every frame", "每帧", 0 },
+    { "2", "30 times a second", "每秒 30 次", 0 },
+    { "4", "15 times a second", "每秒 15 次", 0 },
+    { "8", "8 times a second", "每秒 8 次", 0 },
+};
+const gt5_setting_def k_rate_rows[] = {
+    { "PS3_SHADOW_RATE", GT5_SET_CHOICE, GT5_APPLY_LIVE, GT5_PAGE_PERFORMANCE, 0, "",
+      "Sun shadows redrawn", "太阳阴影重绘",
+      "How often the sun's shadows are redrawn. Less often: less work for the processor; the shadows of moving things lag a little.",
+      "太阳阴影多久重绘一次。次数越少，处理器负担越小；移动物体的阴影会略有滞后。",
+      NULL, NULL, 0, 0, 0, 0, NULL, k_ch_redraw, (int)(sizeof k_ch_redraw / sizeof k_ch_redraw[0]) },
+    { "PS3_ENVMAP_RATE", GT5_SET_CHOICE, GT5_APPLY_LIVE, GT5_PAGE_PERFORMANCE, 0, "",
+      "Reflections redrawn", "反射重绘",
+      "How often the surroundings mirrored in the cars' paint are redrawn. Less often: less work for the processor; the reflections lag a little.",
+      "车漆上映出的周围环境多久重绘一次。次数越少，处理器负担越小；反射会略有滞后。",
+      NULL, NULL, 0, 0, 0, 0, NULL, k_ch_redraw, (int)(sizeof k_ch_redraw / sizeof k_ch_redraw[0]) },
+    { "PS3_NO_INTERIOR", GT5_SET_BOOL, GT5_APPLY_LIVE, GT5_PAGE_PERFORMANCE, 0, "",
+      "No car interiors", "不加载车内饰",
+      "The cars of a race are loaded without their cockpit interior, the game's own lighter setting. From the next race. Experimental: the cockpit view may look empty.",
+      "比赛中的车辆不加载座舱内饰，这是游戏自带的轻量设置。从下一场比赛起生效。实验性：座舱视角可能显得空荡。",
       "1", "", 0, 0, 0, 0, NULL, NULL, 0 },
 };
 
@@ -1215,6 +1246,9 @@ void settings_page(int page, const PadEdges& pad)
         if (gt5_mirror_found()) setting_row(&k_race_rows[1], pad);
         if (gt5_skip_found() & 1) setting_row(&k_race_rows[2], pad);
         if (gt5_skip_found() & 2) setting_row(&k_race_rows[3], pad);
+        if (gt5_envshadow_found() & 1) setting_row(&k_rate_rows[0], pad);   // [rates]
+        if (gt5_envshadow_found() & 4) setting_row(&k_rate_rows[1], pad);
+        if (gt5_interior_found()) setting_row(&k_rate_rows[2], pad);
     }
     if (page == GT5_PAGE_PERFORMANCE)                             // [carpass]
         for (int i = 0; i < 2; i++)
