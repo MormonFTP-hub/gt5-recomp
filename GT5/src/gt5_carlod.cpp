@@ -21,6 +21,12 @@
 //                     single-map path; unset = the game.
 // PS3_LIGHT_SHADOWS   at most this many of the extra lights cast a shadow (light.addLight.enableShadowCount);
 //                     0 = none; unset = the game.
+// PS3_DRAW_DIST=N     N percent (10..100) of the track's own far distances, on tracks that set them: the push takes
+//                     near and far for the view (and for the reflection pass) from the parameter object's first
+//                     block only when its useNearFar byte is set (Europe 1.00 0x004C2550 lbz r0,0x10(r29); far +0,
+//                     envFar +0xC; 2.01: byte +0x24, extra far +8, envFar +0x10; 2.1x: byte +0x2C). Those floats are
+//                     scaled around the call like the others. What lies beyond is cut off. The 2.xx far pass
+//                     (farPass*) and the mirror and reflect distances are left alone. Experimental.
 // PS3_WORLD_STAGES=1  test only: all of the above for the menu and photo stages too (GTStage's interface).
 // GT5_WORLD_PROBE=1   test only: wraps from the start, logs what was found and, every 600 wrapped calls, the
 //                     game's numbers.
@@ -279,6 +285,8 @@ bool s_world_probe;
 // Read once per call (the menu can change them on another thread).
 volatile float s_world_mult = 1.0f;        // PS3_WORLD_DETAIL / 100
 volatile float s_shadow_mult = 1.0f;       // PS3_SHADOW_DIST / 100
+volatile float s_far_mult = 1.0f;          // PS3_DRAW_DIST / 100
+uint32_t s_use_off, s_envfar_off, s_xfar_off;   // useNearFar byte, envFar, extra far (0 = none) in the parameter object
 volatile int s_roughest, s_cascades = -1, s_light_shadows = -1, s_stages;
 volatile float s_world_k;                  // what the last wrapped push left in the K word (0 = the game's own)
 volatile float s_world_used = 1.0f;        // and the factor it used
@@ -467,6 +475,10 @@ void world_probe_note(const Slot& s, uint32_t param, float k_after)
                 s.this_adj ? "thunk" : "primary slot");
         return;
     }
+    if (s_use_off)
+        fprintf(stderr, "[world-probe] %s: far %.5g envFar %.5g extra far %.5g, the track sets near and far: %d\n",
+                s.iface ? "stage" : "track", rdf(param), rdf(param + s_envfar_off), s_xfar_off ? rdf(param + s_xfar_off) : 0.0f,
+                (int)rd8(param + s_use_off));
     fprintf(stderr, "[world-probe] %s %s: 600 calls | param 0x%08X discreteBase %.4g lodEnv %.4g roughest %d | sun shadow"
                     " far %.4g layers %d (on board %.4g/%d, interior %.4g/%d) | light shadows %d | K after %.5g\n",
             s.iface ? "stage" : "track", s.this_adj ? "thunk" : "primary slot", param, rdf(param + s_lod),
@@ -479,7 +491,7 @@ void world_probe_note(const Slot& s, uint32_t param, float k_after)
 void env_push(int i, ppu_context* ctx)
 {
     const Slot& s = s_slot[i];
-    const float m = s_world_mult, sm = s_shadow_mult;
+    const float m = s_world_mult, sm = s_shadow_mult, fm = s_far_mult;
     const int rough = s_roughest, casc = s_cascades, lsh = s_light_shadows;
     Saved sv;
     sv.n = 0;
@@ -509,6 +521,26 @@ void env_push(int i, ppu_context* ctx)
         if (lsh >= 0 && s_light_sc) {
             const int32_t n = (int32_t)rd32(param + s_light_sc);
             if (n > lsh && n <= 64) set32(sv, param + s_light_sc, (uint32_t)lsh);
+        }
+        // [draw] Only where the track sets its own near and far (the push reads them only then).
+        if (fm != 1.0f && s_use_off && s.iface == kCourse && rd8(param + s_use_off) != 1) {
+            static bool said_none;
+            if (!said_none) {
+                said_none = true;
+                fprintf(stderr, "[carlod] draw distance: this track sets no far distance of its own (far %.5g unused): nothing"
+                                " to shorten here\n", rdf(param));
+            }
+        }
+        if (fm != 1.0f && s_use_off && rd8(param + s_use_off) == 1) {
+            static bool said_far;
+            if (!said_far && plausible(rdf(param))) {
+                said_far = true;
+                fprintf(stderr, "[carlod] draw distance: the track's far distance %.5g is drawn as %.5g\n", rdf(param),
+                        rdf(param) * fm);
+            }
+            if (plausible(rdf(param))) set32(sv, param, fbits(rdf(param) * fm));
+            if (plausible(rdf(param + s_envfar_off))) set32(sv, param + s_envfar_off, fbits(rdf(param + s_envfar_off) * fm));
+            if (s_xfar_off && plausible(rdf(param + s_xfar_off))) set32(sv, param + s_xfar_off, fbits(rdf(param + s_xfar_off) * fm));
         }
     }
     if (s.thunk_here) ctx->gpr[3] = (uint32_t)((uint32_t)ctx->gpr[3] - s.this_adj);   // addi r3,r3,-adj; b body
@@ -652,6 +684,20 @@ bool find_push()
     if (hi - lo != 0x1C || lo < 0x1000 || lo > 0x2000) return false;
     s_push_tail = hit;
     s_lod = (uint32_t)lo;
+    // [draw] The near/far block by release (the parameter object's first block grew in 2.xx); used only when the
+    // push really reads that byte after its tail: lbz r0,use(rX).
+    {
+        uint32_t use = 0, env = 0, xf = 0;
+        if (lo == 0x16C4) { use = 0x10; env = 0x0C; }
+        else if (lo == 0x16D0) { use = 0x24; env = 0x10; xf = 8; }
+        else if (lo == 0x16D8) { use = 0x2C; env = 0x10; xf = 8; }
+        bool read = false;
+        for (uint32_t ea = hit; use && ea < hit + 0x200 && !read; ea += 4) {
+            const uint32_t w = rd32(ea);
+            read = (w >> 26) == 34 && ((w >> 21) & 31) == 0 && (uint32_t)s16(w) == use;
+        }
+        if (read) { s_use_off = use; s_envfar_off = env; s_xfar_off = xf; }
+    }
     // The extra lights: after the tail, "addi r3,rX,light" (0x90 / 0x9C / 0xA4) and within 4 instructions a bl
     // to their push, which holds "lwz r4,0x1B0(r31)" (addLight.enableShadowCount).
     for (uint32_t ea = hit; ea < hit + 0x400 && !s_light_sc; ea += 4) {
@@ -735,7 +781,10 @@ void world_refresh()
     const double l = gt5_setting_float("PS3_LIGHT_SHADOWS", -1.0);
     const int lsh = l >= 0.0 && l <= 64.0 ? (int)l : -1;
     const int stages = gt5_setting_float("PS3_WORLD_STAGES", 0.0) > 0.5;
-    const bool any = wp != 100.0 || sp != 100.0 || rough || casc >= 0 || lsh >= 0;
+    double dp = gt5_setting_float("PS3_DRAW_DIST", 100.0);
+    if (!(dp == dp) || dp == 0.0 || !s_use_off) dp = 100.0;
+    dp = dp < 10.0 ? 10.0 : (dp > 100.0 ? 100.0 : dp);
+    const bool any = wp != 100.0 || sp != 100.0 || rough || casc >= 0 || lsh >= 0 || dp != 100.0;
     static bool said_none;
     if (!world_has_track() || !s_lod) {
         if (any && !said_none) {
@@ -754,9 +803,10 @@ void world_refresh()
         }
         wp = 100.0;
     }
-    const float wm = (float)(wp / 100.0), smu = (float)(sp / 100.0);
+    const float wm = (float)(wp / 100.0), smu = (float)(sp / 100.0), fmu = (float)(dp / 100.0);
     const bool changed = wm != s_world_mult || smu != s_shadow_mult || rough != s_roughest || casc != s_cascades ||
-                         lsh != s_light_shadows || stages != s_stages;
+                         lsh != s_light_shadows || stages != s_stages || fmu != s_far_mult;
+    s_far_mult = fmu;
     s_world_mult = wm;
     s_shadow_mult = smu;
     s_roughest = rough;
@@ -772,8 +822,9 @@ void world_refresh()
         if (casc >= 0) snprintf(cs, sizeof cs, "at most %d", casc);
         if (lsh >= 0) snprintf(ls, sizeof ls, "at most %d", lsh);
         fprintf(stderr, "[carlod] track detail %.0f %%%s; sun shadow: %.0f %% of the distance, layers %s; shadows from extra"
-                        " lights: %s%s (%d calls wrapped, the track's by its per-view call 0x%08X, lod at +0x%X)\n",
-                wp, rough ? ", every model at its roughest" : "", sp, cs, ls, stages ? "; menu stages too" : "", s_slots,
+                        " lights: %s; draw distance %.0f %%%s (%d calls wrapped, the track's by its per-view call 0x%08X, lod at"
+                        " +0x%X)\n",
+                wp, rough ? ", every model at its roughest" : "", sp, cs, ls, dp, stages ? "; menu stages too" : "", s_slots,
                 s_slot[0].opd, s_lod);
     }
 }
@@ -951,7 +1002,7 @@ void gt5_carlod_loaded()
     gt5_settings_on_change("PS3_CAR_NO_REFLECT", carlod_setting_changed, nullptr);
     for (const SkipCall& sc : s_sk) gt5_settings_on_change(sc.key, carlod_setting_changed, nullptr);   // [skip]
     const char* const world_keys[] = {"PS3_WORLD_DETAIL", "PS3_WORLD_ROUGHEST", "PS3_SHADOW_DIST", "PS3_SHADOW_CASCADES",
-                                      "PS3_LIGHT_SHADOWS", "PS3_WORLD_STAGES"};
+                                      "PS3_LIGHT_SHADOWS", "PS3_WORLD_STAGES", "PS3_DRAW_DIST"};
     for (const char* key : world_keys) gt5_settings_on_change(key, carlod_setting_changed, nullptr);
 }
 
@@ -968,6 +1019,9 @@ extern "C" int gt5_car_passes_found(void) { return (s_opd[2] ? 1 : 0) | (s_opd[3
 extern "C" int gt5_world_detail_found(void) { return world_has_track() && s_lod && s_k && s_calls_found == kCalls ? 1 : 0; }
 // Bit 0: the track's shadow distance / layers and the roughest-models switch can be changed here; bit 1: the
 // extra lights' shadow count too.
-extern "C" int gt5_world_shadow_found(void) { return world_has_track() && s_lod ? (s_light_sc ? 3 : 1) : 0; }
+extern "C" int gt5_world_shadow_found(void)
+{
+    return world_has_track() && s_lod ? (s_light_sc ? 3 : 1) | (s_use_off ? 4 : 0) : 0;   // bit 2: the draw distance
+}
 // Bit 0: the spectators can be left out here; bit 1: the car windows' effect.
 extern "C" int gt5_skip_found(void) { return (s_sk[0].opd ? 1 : 0) | (s_sk[1].opd ? 2 : 0); }

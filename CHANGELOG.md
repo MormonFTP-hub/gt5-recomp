@@ -9,6 +9,14 @@ release on the tested rig in [STATUS.md](STATUS.md) unless a day says otherwise.
 
 ## 4 Dec 2026
 
+🏷️ Released as **v0.1.188**
+
+🐢 **For slow PCs, part 7: a shorter draw distance, as a line in settings.bat**
+- `set "PS3_DRAW_DIST=50"` in `GT5\settings.bat` (10 to 100): on a track that sets its own far distance, the game draws only that percentage of it, for the view and for the reflections in the cars' paint. What lies beyond is cut off, so it can look harsh. It follows a change in the settings at once.
+- It is not a row in the launcher or the F1 menu, and no **Detail** step sets it: only tracks whose data switch their own near and far distances on have a number to shorten, and which tracks do is not known yet. The game's log says which case it met: `[carlod] draw distance: the track's far distance ... is drawn as ...` or `this track sets no far distance of its own`.
+- With this, the list for slow PCs is as far as the game's code lets it go. Not built, because no switch for them was found: smoke, dust and sparks, the blur, glare and exposure effects, shadows off altogether, and trackside objects on their own (**Track detail** reaches those).
+- Checked here: the game starts with the line set; at a Photo Travel location the place has no far distance of its own (the log says so) and the picture is unchanged. Not tried: a race, so this has not been seen shortening anything.
+
 🏷️ Released as **v0.1.187**
 
 🐢 **For slow PCs, part 6: shadows and reflections redrawn less often, no car interiors**
