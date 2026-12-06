@@ -1044,3 +1044,48 @@ Monitor	Monitor
 Where the mouse is	Donde esté el ratón
 (main)	(principal)
 The most cars a race starts with: fewer cars is the biggest saving on a slow processor. From the next race. Licence tests, missions and other events that name their own cars keep them. Not in LAN play.	El máximo de coches con que empieza una carrera: menos coches es el mayor ahorro para un procesador lento. Desde la próxima carrera. Las pruebas de licencia, las misiones y otros eventos con sus propios coches los conservan. No en el juego en LAN.
+Fill the screen	Llenar la pantalla
+On (no black border)	Activado (sin borde negro)
+Off (sharper, black border)	Desactivado (más nítido, borde negro)
+Pedal dead zone	Zona muerta de los pedales
+Raise it if a pedal reads a little pressed with your foot off.	Súbela si un pedal aparece algo pisado sin el pie encima.
+Steer with the stick, without delay	Conducir con el joystick, sin retraso
+In races the left stick turns an emulated wheel, which the game follows at once.	En las carreras, el joystick izquierdo gira un volante emulado, que el juego sigue al instante.
+Stick steering lock	Giro máximo con el joystick
+How far the wheel turns with the stick pushed all the way. Lower is gentler.	Cuánto gira el volante con el joystick a fondo. Menos es más suave.
+Stick steering	Dirección con joystick
+turn "Steer with the stick, without delay" on first	activa primero "Conducir con el joystick, sin retraso"
+not used while the stick steers the wheel	no se usa mientras el joystick dirige el volante
+Xbox button (PS button)	Botón Xbox (botón PS)
+Chase view distance	Distancia de la cámara de persecución
+Against each car's own. Lower is closer.	Respecto a la de cada coche. Menos es más cerca.
+Chase view height	Altura de la cámara de persecución
+Against each car's own. Lower is nearer the road.	Respecto a la de cada coche. Menos es más cerca del suelo.
+Chase view: distance	Cámara de persecución: distancia
+Chase view: height	Cámara de persecución: altura
+How far behind the car the chase camera sits, against each car's own. Lower is closer.	A qué distancia detrás del coche va la cámara de persecución, respecto a la de cada coche. Menos es más cerca.
+How high above the car the chase camera sits, against each car's own. Lower is nearer the road.	A qué altura sobre el coche va la cámara de persecución, respecto a la de cada coche. Menos es más cerca del suelo.
+Radar	Radar
+In a race, a small view from above: your car red in the middle, the cars around it blue (amber when beside you), rings at half the range and at the range.	En carrera, una pequeña vista desde arriba: tu coche en rojo en el centro, los coches de alrededor en azul (ámbar cuando están a tu lado), con anillos a la mitad del alcance y en el alcance.
+While driving	Al conducir
+Only with a car close by	Solo con un coche cerca
+Radar range	Alcance del radar
+How far the radar looks around your car. Cars farther away are left out.	Hasta dónde mira el radar alrededor de tu coche. Los coches más lejanos no se muestran.
+Radar position	Posición del radar
+Left	Izquierda
+Right	Derecha
+Bottom middle	Abajo en el centro
+Radar size	Tamaño del radar
+20 m	20 m
+30 m	30 m
+50 m	50 m
+80 m	80 m
+Menu music folder	Carpeta de música de los menús
+Race music folder	Carpeta de música de las carreras
+Slideshow music folder	Carpeta de música de las presentaciones
+Music before a race	Música antes de una carrera
+Music after a race	Música después de una carrera
+Music when a race is finished	Música al terminar una carrera
+Empty: the music folder above. Plays where the game's own options use your own music for this. Europe 1.00 and 2.11.	Vacío: la carpeta de música de arriba. Suena donde las opciones del juego usan tu propia música para esto. Europa 1.00 y 2.11.
+The screens just before or after a race, where the game plays its menu music. Empty: the menu music folder. Needs your own music for menus in the game's options. Europe 1.00 and 2.11.	Las pantallas justo antes o después de una carrera, donde el juego pone su música de menús. Vacío: la carpeta de música de los menús. Necesita tu propia música para los menús en las opciones del juego. Europa 1.00 y 2.11.
+Once your car has crossed the finish line the race music fades out and this folder plays. Empty: the race music plays on. Needs your own music for races in the game's options. Europe 1.00 and 2.11.	Cuando tu coche cruza la meta, la música de carrera se desvanece y suena esta carpeta. Vacío: sigue la música de carrera. Necesita tu propia música para las carreras en las opciones del juego. Europa 1.00 y 2.11.

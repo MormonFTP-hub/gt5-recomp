@@ -10,7 +10,10 @@
 //                     usual port (20777 for dirt, 4444 for outgauge)
 // GT5_HUD_INPUTS      1 = the menu draws the pedals and the steering in a race (gt5_menu_ui.cpp)
 // GT5_HUD_DELTA       1 = the menu draws the lap time difference to the best whole lap of this drive
+// GT5_HUD_RADAR       1 / near = the menu draws the cars around the player's from above ([radar] below; the menu
+//                     reads GT5_HUD_RADAR_RANGE, _POS and _SIZE itself)
 // GT5_TELEMETRY_DEBUG 1 = a line every five seconds with why updates were turned down
+// (GT5_DISCORD_APP, gt5_discord.cpp, and GT5_MUSIC_FINISH_DIR with GT5_MUSIC=1, gt5_music.cpp, read the car too.)
 //
 // With all of them off the game runs as it is: nothing is wrapped.
 //
@@ -84,6 +87,8 @@ extern "C" size_t gt5_setting_str(const char* key, char* buf, size_t cap);
 extern "C" int gt5_setting_bool(const char* key, int if_unset);
 // gt5_discord.cpp: 1 when the game is shown on the player's Discord profile, which wants the lap and the position.
 extern "C" int gt5_discord_wanted(void);
+// gt5_music.cpp: 1 when your own music has a folder for the race finish, which wants the lap record's finished flag.
+extern "C" int gt5_music_wanted(void);
 extern "C" void gt5_settings_on_change(const char* key,
                                        void (*fn)(const char* key, const char* old_value, const char* new_value, void* user),
                                        void* user);
@@ -627,6 +632,281 @@ void derive(uint32_t vehicle, double now, Gt5CarState* st)
     st->total_distance_m = (float)t.total;
 }
 
+// ---- [radar] the other cars around the player's (GT5_HUD_RADAR) -------------------------------------------------
+// Where each car is and which way it points, read from its physics block P (Automobile+8, the block the car data
+// above comes from) for every entry of the race's car list (R, as read_race reads it), once per update of the
+// player's driver. In P, the same in all five executables:
+//   +0x10  position x, y, z in metres; z is up (the physics step takes 9.8 off the third velocity component)
+//   +0x1C  3x3 rotation, packed; its rows are the car's own axes in the world: row 0 the long axis (P+0x7C4, the
+//          speed along the car, is velocity . row 0), row 2 the car's up axis
+//   +0x7CC velocity x, y, z (the layout's velocity field)
+// The two displacements are found at load from the game's own code, each shape exactly once:
+//   (a) the copy loop: "stfs fA,D(rB)" and within 4 instructions "stfs fC,0x7cc(rB)": D = the position
+//   (b) after "addi r3,r3,0x810" (the quaternion) nine "stfs fX,D0..D0+0x20(r29)": D0 = the rotation
+// and the rotation must follow the position (D0 = D + 12). tools\radar_static_check2.py does the same on the ELFs.
+// What the code doesn't settle is checked while the player drives, each with one line in the log:
+//   * the up axis: the player's row 2 must lie along world z (else no radar)
+//   * the front: which end of the long axis the player's velocity points along, at speed (if neither, no radar)
+//   * left and right: which way the car turns while the controller steers; worked out from the code as
+//     right = front x up, swapped if the steering says the opposite
+//   * metres: the distance moved against the speed (reported only)
+
+const float kRadarLevel = 6.0f;     // metres over or under the player's road (+5 % of the distance, for crests and
+                                    // dips): a car on a bridge over the track or under it is left out
+
+bool s_radar_ok;                    // both shapes found once (gt5_radar_found)
+uint32_t s_pos_disp, s_mat_disp;    // into P
+std::atomic<bool> s_radar_want{false};
+bool s_radar_dead;                  // a check while driving failed: no radar until the next start
+
+// Under s_mx: the last read, relative to the player's car
+struct RadarRead {
+    int n = 0;
+    double time = 0.0;              // 0 = the last update gave no radar
+    Gt5RadarCar car[64];
+} s_rad;
+bool s_rad_took, s_rad_said_first, s_rad_said_none;
+int s_rad_fail_run;
+// the checks (under s_mx)
+float s_fwd = 1.0f, s_side = 1.0f;
+bool s_fwd_known, s_side_known, s_unit_said;
+int s_up_n, s_fwd_n, s_fwd_pos, s_fwd_neg, s_side_n, s_side_agree;
+double s_up_sum, s_unit_moved, s_unit_speed, s_unit_t, s_head_t;
+float s_unit_p[2], s_head;
+
+struct Pose { float pos[3], fwd[3], up[3]; };
+
+// A race entry's car -> its physics block, 0 unless every step checks out (any class whose embedded car status
+// is a DirectCarStatus, as the player's).
+uint32_t radar_phys(uint32_t car)
+{
+    if (!plausible(car) || !in_image(rd32(car)) || !rd32(car + kCarObjAuto)) return 0;
+    const uint32_t cs = car + kCarObjStatus;
+    if (rd32(cs) != s_vp_status) return 0;
+    const uint32_t a = rd32(cs + kStatusAuto);
+    if (!plausible(a)) return 0;
+    const uint32_t p = rd32(a + kAutoPhys);
+    return plausible(p) ? p : 0;
+}
+
+bool radar_pose(uint32_t p, Pose* o)
+{
+    for (int i = 0; i < 3; i++) {
+        o->pos[i] = rdf(p + s_pos_disp + 4 * i);
+        o->fwd[i] = rdf(p + s_mat_disp + 4 * i);
+        o->up[i] = rdf(p + s_mat_disp + 24 + 4 * i);
+        if (!finite_in(o->pos[i], -100000.0f, 100000.0f) || !finite_in(o->fwd[i], -1.1f, 1.1f) ||
+            !finite_in(o->up[i], -1.1f, 1.1f))
+            return false;
+    }
+    const float ff = o->fwd[0] * o->fwd[0] + o->fwd[1] * o->fwd[1] + o->fwd[2] * o->fwd[2];
+    const float uu = o->up[0] * o->up[0] + o->up[1] * o->up[1] + o->up[2] * o->up[2];
+    const float fu = o->fwd[0] * o->up[0] + o->fwd[1] * o->up[1] + o->fwd[2] * o->up[2];
+    return fabsf(ff - 1.0f) < 0.05f && fabsf(uu - 1.0f) < 0.05f && fabsf(fu) < 0.1f;   // unit and square
+}
+
+void find_radar()
+{
+    const uint32_t vel = s_L->velocity.disp;   // 0x7cc in every layout
+    int na = 0, nb = 0;
+    uint32_t pos = 0, mat = 0;
+    for (uint32_t ea = kImageLo; ea + 4 * 32 < kImageHi; ea += 4) {
+        const uint32_t w = rd32(ea);
+        if ((w >> 26) == 52) {                                   // stfs
+            const uint32_t b = (w >> 16) & 31, d = w & 0xFFFF;
+            if (b > 2 && d < 0x100 && (d & 3) == 0)
+                for (int k = 1; k <= 4; k++) {
+                    const uint32_t x = rd32(ea + 4 * k);
+                    if ((x >> 26) == 52 && ((x >> 16) & 31) == b && (x & 0xFFFF) == vel) { na++; pos = d; break; }
+                }
+        } else if (w == 0x38630810) {                            // addi r3,r3,0x810
+            uint32_t seen = 0;                                   // bit i: stfs fX,4*i(r29)
+            for (int k = 1; k <= 30; k++) {
+                const uint32_t x = rd32(ea + 4 * k), d = x & 0xFFFF;
+                if ((x >> 26) == 52 && ((x >> 16) & 31) == 29 && d < 0x80 && (d & 3) == 0) seen |= 1u << (d >> 2);
+            }
+            for (uint32_t i = 0; i + 9 <= 32; i++)
+                if (((seen >> i) & 0x1FFu) == 0x1FFu) { nb++; mat = 4 * i; break; }
+        }
+    }
+    if (na == 1 && nb == 1 && mat == pos + 12 && mat + 0x24 <= vel) {
+        s_pos_disp = pos;
+        s_mat_disp = mat;
+        s_radar_ok = true;
+        fprintf(stderr, "[radar] the cars' positions can be read (+0x%X, rotation +0x%X of each car's physics block)\n",
+                pos, mat);
+    } else {
+        fprintf(stderr, "[radar] the cars' positions aren't found in this executable (position shapes %d, rotation"
+                        " shapes %d, +0x%X/+0x%X): no radar\n", na, nb, pos, mat);
+    }
+}
+
+enum { RN_ORG = 1, RN_LIST, RN_PLAYER, RN_NOT_LISTED };
+const char* const kRadarNone[] = {"", "the race update hasn't been seen", "the race's car list doesn't read",
+                                  "the player's car doesn't read", "the player's car isn't in the race's car list"};
+
+void radar_none(int why)
+{
+    s_rad.time = 0.0;
+    if (s_rad_took || s_rad_said_none) return;
+    if (++s_rad_fail_run >= 300) {             // about five seconds of driving and never a car list
+        s_rad_said_none = true;
+        fprintf(stderr, "[radar] no radar after %d updates of driving: %s\n", s_rad_fail_run, kRadarNone[why]);
+    }
+}
+
+void radar_dead(const char* what)
+{
+    s_radar_dead = true;
+    s_rad.time = 0.0;
+    fprintf(stderr, "[radar] check failed: %s: no radar until the game is started again\n", what);
+}
+
+// The checks the code can't settle, on the player's own car (see the top of this part). F: the front as used now.
+void radar_checks(uint32_t pp, const Pose& me, const float F[2], double now, float speed)
+{
+    if (s_up_n < 120) {
+        s_up_sum += me.up[2];
+        if (++s_up_n == 120) {
+            const double avg = s_up_sum / 120.0;
+            char t[96];
+            snprintf(t, sizeof t, "the car's up axis isn't world z (%.2f on average)", avg);
+            if (fabs(avg) < 0.8) { radar_dead(t); return; }
+            fprintf(stderr, "[radar] check: the car's up axis is world z (%.2f on average over 120 updates)\n", avg);
+        }
+    }
+    float vx = 0.0f, vy = 0.0f;
+    if (s_ok_vel) {
+        vx = rdf(pp + s_L->velocity.disp);
+        vy = rdf(pp + s_L->velocity.disp + 4);
+        if (!finite_in(vx, -200.0f, 200.0f) || !finite_in(vy, -200.0f, 200.0f)) vx = vy = 0.0f;
+    }
+    const float vh = sqrtf(vx * vx + vy * vy);
+    const float fl = sqrtf(me.fwd[0] * me.fwd[0] + me.fwd[1] * me.fwd[1]);
+    if (!s_fwd_known && vh > 5.0f && fl > 0.3f) {
+        const float c = (vx * me.fwd[0] + vy * me.fwd[1]) / (vh * fl);
+        if (c > 0.8f) s_fwd_pos++;
+        else if (c < -0.8f) s_fwd_neg++;
+        if (++s_fwd_n == 240) {
+            s_fwd_known = true;
+            if (s_fwd_pos >= 180 || s_fwd_neg >= 180) {
+                s_fwd = s_fwd_pos >= 180 ? 1.0f : -1.0f;
+                fprintf(stderr, "[radar] check: the car moves along its long axis in %d of 240 updates at speed (front"
+                                " = its %s end)\n", s_fwd_pos >= 180 ? s_fwd_pos : s_fwd_neg, s_fwd > 0.0f ? "+" : "-");
+            } else {
+                char t[128];
+                snprintf(t, sizeof t, "the car's long axis doesn't follow its motion (+ %d, - %d of 240 updates)",
+                         s_fwd_pos, s_fwd_neg);
+                radar_dead(t);
+                return;
+            }
+        }
+    }
+    // Left and right: a right turn while moving forward turns the front clockwise seen from above (z up), so the
+    // heading falls; that holds if right = front x up, which is what the radar uses until told otherwise.
+    const float head = atan2f(F[1], F[0]);
+    const double dt = now - s_head_t;
+    if (!s_side_known && s_fwd_known && s_head_t > 0.0 && dt > 0.0005 && dt < 0.1) {
+        float dh = head - s_head;
+        if (dh > 3.14159265f) dh -= 6.28318531f;
+        if (dh < -3.14159265f) dh += 6.28318531f;
+        const float hint = s_hint.load(std::memory_order_relaxed);
+        const bool fresh = now_ms() - s_hint_ms.load(std::memory_order_relaxed) < 200;
+        if (fresh && fabsf(hint) > 0.35f && vx * F[0] + vy * F[1] > 8.0f && fabsf(dh) / (float)dt > 0.05f) {
+            if ((hint > 0.0f) == (dh < 0.0f)) s_side_agree++;
+            if (++s_side_n == 150) {
+                s_side_known = true;
+                if (s_side_agree >= 113) {
+                    fprintf(stderr, "[radar] check: left and right agree with the steering (%d of 150 turns)\n", s_side_agree);
+                } else if (s_side_agree <= 37) {
+                    s_side = -1.0f;
+                    fprintf(stderr, "[radar] check: the car turned against the steering in %d of 150 turns: left and"
+                                    " right swapped\n", 150 - s_side_agree);
+                } else {
+                    fprintf(stderr, "[radar] check: left and right couldn't be told from the steering (%d of 150 turns"
+                                    " agree): kept as worked out from the code\n", s_side_agree);
+                }
+            }
+        }
+    }
+    s_head = head;
+    s_head_t = now;
+    if (!s_unit_said) {
+        const double ut = now - s_unit_t;
+        if (s_unit_t > 0.0 && ut > 0.0 && ut < 0.1) {
+            const float dx = me.pos[0] - s_unit_p[0], dy = me.pos[1] - s_unit_p[1];
+            const float d = sqrtf(dx * dx + dy * dy);
+            if (d < 20.0f) {
+                s_unit_moved += d;
+                s_unit_speed += (double)speed * ut;
+            }
+        }
+        s_unit_p[0] = me.pos[0];
+        s_unit_p[1] = me.pos[1];
+        s_unit_t = now;
+        if (s_unit_speed > 500.0) {
+            s_unit_said = true;
+            fprintf(stderr, "[radar] check: the car moved %.0f m while its speed adds up to %.0f m (%.2f; 1.00 = the"
+                            " positions are metres, lower when the game runs slower than real time)\n",
+                    s_unit_moved, s_unit_speed, s_unit_moved / s_unit_speed);
+        }
+    }
+}
+
+// Under s_mx, after a good update of the player's car.
+void radar_take(uint32_t vehicle, double now, float speed)
+{
+    s_rad.time = 0.0;
+    if (!s_radar_ok || s_radar_dead) return;
+    const uint32_t org = s_org.load(std::memory_order_relaxed);
+    if (!plausible(org) || rd32(org) != s_vp_org) return radar_none(RN_ORG);
+    const uint32_t r = rd32(org + kOrgRace);
+    if (!plausible(r)) return radar_none(RN_LIST);
+    const int32_t n = (int32_t)rd32(r + s_L->count.disp);
+    const uint32_t arr = rd32(r + s_arr);
+    if (n < 1 || n > 64 || !plausible(arr)) return radar_none(RN_LIST);
+    const uint32_t pp = radar_phys(vehicle);
+    Pose me;
+    if (!pp || !radar_pose(pp, &me)) return radar_none(RN_PLAYER);
+    const float fl = sqrtf(me.fwd[0] * me.fwd[0] + me.fwd[1] * me.fwd[1]);
+    if (fl < 0.3f) return;                     // standing on its nose or its tail: no front to draw by
+    const float F[2] = {s_fwd * me.fwd[0] / fl, s_fwd * me.fwd[1] / fl};
+    const float R[2] = {s_side * F[1], -s_side * F[0]};
+    int listed = 0, empty = 0, bad = 0, out = 0;
+    for (int i = 0; i < n; i++) {
+        const uint32_t car = rd32(arr + (uint32_t)i * s_stride + kEntryVehicle);
+        if (car == vehicle) { listed++; continue; }
+        if (!car) { empty++; continue; }
+        const uint32_t p = radar_phys(car);
+        Pose o;
+        if (!p || !radar_pose(p, &o)) { bad++; continue; }
+        const float gl = sqrtf(o.fwd[0] * o.fwd[0] + o.fwd[1] * o.fwd[1]);
+        const float dx = o.pos[0] - me.pos[0], dy = o.pos[1] - me.pos[1], dz = o.pos[2] - me.pos[2];
+        // above or below the road the player's car stands on (its up axis: a hill tilts it, a bridge doesn't)
+        const float over = dx * me.up[0] + dy * me.up[1] + dz * me.up[2];
+        if (gl < 0.3f || fabsf(over) > kRadarLevel + 0.05f * sqrtf(dx * dx + dy * dy)) continue;
+        const float gx = s_fwd * o.fwd[0] / gl, gy = s_fwd * o.fwd[1] / gl;
+        Gt5RadarCar& c = s_rad.car[out++];
+        c.ahead = dx * F[0] + dy * F[1];
+        c.right = dx * R[0] + dy * R[1];
+        c.dir_ahead = gx * F[0] + gy * F[1];
+        c.dir_right = gx * R[0] + gy * R[1];
+        c.dist = sqrtf(c.ahead * c.ahead + c.right * c.right);
+    }
+    if (listed != 1) return radar_none(RN_NOT_LISTED);
+    s_rad.n = out;
+    s_rad.time = now;
+    s_rad_took = true;
+    if (!s_rad_said_first) {
+        s_rad_said_first = true;
+        fprintf(stderr, "[radar] %d cars found in the race (%d others placed, %d turned down, %d empty entries):"
+                        " positions +0x%X, rotation +0x%X of each car's physics block\n",
+                n, out, bad, empty, s_pos_disp, s_mat_disp);
+    }
+    radar_checks(pp, me, F, now, speed);
+}
+// ---- [/radar] ---------------------------------------------------------------------------------------------------
+
 void snapshot(uint32_t driver)
 {
     if (rd32(driver) != s_vp_driver) return;   // another class reaching this getter
@@ -652,6 +932,7 @@ void snapshot(uint32_t driver)
     s_pub = st;
     s_have_pub = true;
     s_pub_ms.store(now_ms(), std::memory_order_relaxed);
+    if (s_radar_want.load(std::memory_order_relaxed)) radar_take(vehicle, now, st.speed_ms);   // [radar]
 }
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -799,6 +1080,7 @@ void find_all()
     }
     fprintf(stderr, "[telemetry] %s layout: car data can be read (driver getter 0x%08X); laps and position %s%s%s\n",
             L.name, s_hook_code, s_race_ok ? "too" : "not", race_off ? ": " : "", race_off ? race_off : "");
+    if (s_race_ok) find_radar();   // [radar] the other cars come from the race's car list
 }
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -1006,13 +1288,26 @@ void refresh()
     }
     gt5_setting_str("GT5_TELEMETRY_ADDR", b, sizeof b);
     const bool hud = gt5_setting_bool("GT5_HUD_INPUTS", 0) != 0 || gt5_setting_bool("GT5_HUD_DELTA", 0) != 0;
-    const bool want = fmt != FMT_OFF || hud || gt5_discord_wanted() != 0;
+    // [radar] the radar needs the player's car (and the race's car list, which comes with it)
+    const bool radar = gt5_setting_bool("GT5_HUD_RADAR", 0) != 0;
+    if (radar && !s_radar_ok) {
+        static bool said;
+        if (!said) {
+            said = true;
+            fprintf(stderr, "[radar] GT5_HUD_RADAR is set, but the cars' positions can't be read in this executable:"
+                            " no radar\n");
+        }
+    }
+    s_radar_want.store(radar && s_radar_ok);
+    // [/radar]
+    const bool want = fmt != FMT_OFF || hud || (radar && s_radar_ok) || gt5_discord_wanted() != 0 ||   // [radar] + radar
+                      gt5_music_wanted() != 0;
     if (want && !gt5_telemetry_found()) {
         static bool said;
         if (!said) {
             said = true;
             fprintf(stderr, "[telemetry] the car's data can't be read in this executable: no data for other"
-                            " programs, no pedal display, no lap time difference\n");
+                            " programs, no pedal display, no lap time difference, no race-finish music\n");
         }
         s_want.store(false);
         return;
@@ -1052,9 +1347,38 @@ extern "C" void gt5_telemetry_start(void)
     gt5_settings_on_change("GT5_TELEMETRY_ADDR", setting_changed, nullptr);
     gt5_settings_on_change("GT5_HUD_INPUTS", setting_changed, nullptr);
     gt5_settings_on_change("GT5_HUD_DELTA", setting_changed, nullptr);
+    gt5_settings_on_change("GT5_HUD_RADAR", setting_changed, nullptr);   // [radar]
 }
 
 extern "C" int gt5_telemetry_found(void) { return s_L ? 1 : 0; }
+
+// ---- [radar] ----------------------------------------------------------------------------------------------------
+extern "C" int gt5_radar_found(void) { return s_radar_ok ? 1 : 0; }
+
+extern "C" int gt5_radar_read(Gt5Radar* out, float range_m)
+{
+    if (!s_radar_want.load(std::memory_order_relaxed)) return 0;
+    std::lock_guard<std::mutex> lk(s_mx);
+    if (s_radar_dead || s_rad.time <= 0.0 || now_seconds() - s_rad.time > kStaleSeconds) return 0;
+    out->count = 0;
+    out->others = s_rad.n;
+    out->host_time = s_rad.time;
+    for (int i = 0; i < s_rad.n; i++) {        // nearest first: into a short sorted list
+        const Gt5RadarCar& c = s_rad.car[i];
+        if (!(c.dist <= range_m)) continue;
+        int j = out->count;
+        if (j == GT5_RADAR_MAX) {
+            if (c.dist >= out->car[j - 1].dist) continue;
+            j--;                               // the farthest one makes room
+        } else {
+            out->count++;
+        }
+        while (j > 0 && out->car[j - 1].dist > c.dist) { out->car[j] = out->car[j - 1]; j--; }
+        out->car[j] = c;
+    }
+    return 1;
+}
+// ---- [/radar] ---------------------------------------------------------------------------------------------------
 
 extern "C" int gt5_car_state_fresh(void)
 {

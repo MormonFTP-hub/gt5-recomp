@@ -48,9 +48,9 @@
 //   00538AF0 hook:race_course_max 6096700b09dadde10bc0f9e3aad52e42be81114b
 //   003EEC50 hook:race_entry_max_probe e1e3b71d6cc0ae206a0b6a6960ff94568e936a70
 //   00168FA8 hook:race_enter_probe 4958c723079983d7bf77d2edc04fc24d3959c52c
-// Europe 2.11 (addresses from tools\rc_static_check.txt; SHA-1 to pin on a 2.11 lift with tools\rc_pin.py):
+// Europe 2.11 (addresses from tools\rc_static_check.txt; pinned on the installer-test lift with tools\rc_pin.py):
 //   0037AAA0 race_racers_set, 0037AAC4 race_entry_set, 00379A5C race_defaults, 00496410 race_course_max,
-//   0037AADC race_entry_max_probe; the car-entry function (1.00 0x00168FA8) was not located on 2.11.
+//   0016FAF4 race_enter (the car entry, a wrap since v0.1.190); 0037AADC race_entry_max_probe is not listed.
 // The probe hooks are defined always (a listed hook with no definition would not link); they return at once when
 // the probe is off.
 #include <stdint.h>
@@ -87,9 +87,14 @@ bool g_lan;
 bool g_probe;
 uint32_t g_count_off;    // R + this = entry count: 0x988 on 1.00, 0x984 on 2.x (probe only)
 
+// A guest pointer worth reading through. The game's own heap is at 0x60000000..0x7FFFFFFF in this port (the
+// runtime's vm.h: GT5 reserves 512 MB there), so its objects (the Organizer's race status, race parameters) are
+// above 0x40000000. Until v0.1.191 this stopped at 0x40000000 and gt5_pre_race_enter gave up silently: a player's
+// log (6 Dec, Europe 2.11) had no "[race-cars] car interiors: left out as the cars enter" line after a race. Same
+// bound as gt5_telemetry.cpp's plausible().
 bool guest_ok(uint32_t ea)
 {
-    return (ea >= 0x00010000u && ea < 0x40000000u) || (ea >= 0xD0000000u && ea < 0xE0000000u);
+    return ea >= 0x00010000u && ea < 0xF0000000u;
 }
 
 uint8_t rd8(uint32_t ea) { return vm_base[ea]; }
@@ -117,9 +122,17 @@ void wr32(uint32_t ea, uint32_t v)
 // function that enters a car into the race (0x00168FA8 on Europe 1.00: 0x001692AC lwz r9,0xA6C(r27); addi r9,r9,0xA24;
 // lwz r0,0(r9); bit 31 clear and "this car has an interior" -> the car's record +0x2D = 1 and its handle's +0x34 = 2).
 // The wrap sets the bit for the length of that call and puts the word back, so nothing else sees it. Research:
-// wip_v0102\detail\race\NOTES_cockpit_fx.md 4.3. What the cockpit view shows for such a car is NOT verified.
+// wip_v0102\detail\race\NOTES_cockpit_fx.md 4.3, wip_v0102\wants1207\mirror211\. What the cockpit view
+// shows for such a car is NOT verified.
 // Europe 2.11: the same reader at 0x0016FDDC (lwz r9,0xA6C(r25); addi r9,r9,0xA2C; lwz r0,0(r9)) in the function
-// 0x0016FAF4 (r3 = Organizer::Impl, as on 1.00): the word is at +0xA2C there.
+// 0x0016FAF4 (r3 = Organizer::Impl, as on 1.00): the word is at +0xA2C there. A scan of both executables for
+// `lwz rX,0xA6C(..)` followed within 5 instructions by an access at +0xA24 / +0xA2C finds that one reader (an
+// access through a register loaded further away would not show in that scan). Its callers:
+// the multi-car entry (2.11 0x001703AC, 0x001705A0) and the single entry of the script's entryRace (0x001726AC).
+// The car's flag afterwards: record +0x2D, and handle data +0x34 = 2 through 0x00322EA0 [2.11 0x002B27BC]; read back
+// by 0x00322E90 (data +0x34 bit 1), called by GTVehicle::CarObject slot 63 (0x00E2EAA0) and 0x003317B4 [V]. That
+// this flag is what stops the /car/interior load (0x00317A68 kind 3 at 0x0030A5A8, gated by CarGeometry slot 109)
+// is NOT tied end to end [I]; the switch is the game's own, named by its script native.
 uint32_t g_scene_quality;   // 0xA24 (Europe 1.00) / 0xA2C (Europe 2.11); 0 = the reader isn't found
 bool g_no_interior;
 bool g_interior_ok;      // the reader has one of the shapes above
@@ -344,16 +357,31 @@ extern "C" void gt5_hook_race_entry_max_probe(ppu_context* ctx, uint64_t r3, uin
 }
 
 // [interior] Before a car is entered into the race (Organizer::Impl r3): the "no interior" bit for this call.
+// Every way out says so once in the log, so a player's log after one race tells which it was.
 extern "C" int gt5_pre_race_enter(ppu_context* ctx)
 {
     t_int_addr = 0;
     if (!g_no_interior || !g_interior_ok) return 0;
     const uint32_t impl = (uint32_t)ctx->gpr[3];
-    if (!guest_ok(impl)) return 0;
-    const uint32_t R = rd32(impl + kOrgRace);
-    if (!guest_ok(R)) return 0;
+    const uint32_t R = guest_ok(impl) ? rd32(impl + kOrgRace) : 0;
+    if (!guest_ok(impl) || !guest_ok(R)) {
+        static bool said_bad;
+        if (!said_bad) {
+            said_bad = true;
+            fprintf(stderr, "[race-cars] car interiors: the race's state can't be read at the car entry (organizer"
+                            " 0x%08X, race 0x%08X): PS3_NO_INTERIOR can't act\n", impl, R);
+        }
+        return 0;
+    }
     const uint32_t w = rd32(R + g_scene_quality);
-    if (w & 0x80000000u) return 0;   // the game asked for it itself
+    if (w & 0x80000000u) {           // the game asked for it itself
+        static bool said_game;
+        if (!said_game) {
+            said_game = true;
+            fprintf(stderr, "[race-cars] car interiors: this race already leaves them out (the game's own setting)\n");
+        }
+        return 0;
+    }
     wr32(R + g_scene_quality, w | 0x80000000u);
     t_int_addr = R + g_scene_quality;
     t_int_word = w;
@@ -367,7 +395,7 @@ extern "C" int gt5_pre_race_enter(ppu_context* ctx)
 
 // After it: the word back as it was (only when it still holds what was written). And the probe: each car entered
 // into the race (Organizer::Impl r3, slot r4; result r3) and the race's entry count, to see whether the Arcade
-// enters more slots than the count allows. 1.00 only (not located on 2.11).
+// enters more slots than the count allows (the count's offset is told apart for 1.00 / 2.x at load).
 extern "C" void gt5_hook_race_enter(ppu_context* ctx, uint64_t r3, uint64_t r4, uint64_t r5, uint64_t r6)
 {
     if (t_int_addr) {

@@ -234,6 +234,23 @@ the same time.
 | Mouse steering speed, `PS3_MOUSE_STEER_SENS` | 100 | Percent (1-1000). At 100, about a 1080p screen's width of movement goes from straight to full lock. Windows' pointer speed doesn't affect it. |
 | Wheel straightens by itself, `PS3_MOUSE_STEER_CENTER` | off | When the mouse stops, the wheel returns to centre at this percent of full lock per second (the launcher's Slowly / Medium / Quickly = 50 / 100 / 200). |
 
+<a id="stick-steering"></a>
+
+### Stick steering without delay
+
+GT5 eases a controller's steering in: from straight to full lock takes it a second or more, however fast
+the stick moves. A steering wheel it follows at once. Turn on *Steer with the stick, without delay* on the
+launcher's Controls page (or `PS3_PAD_STEER=1`) and in races the first controller's left stick turns an
+emulated wheel instead, so the car steers as fast as the stick moves. The stick's dead zone and range
+(`PAD_STICK_DEADZONE`, `PAD_STICK_RANGE`) still apply, and throttle, brake and the buttons work as before
+(`PAD_TRIGGERS=drive` puts analog throttle and brake on the triggers). At the menus and on the pause screen
+the stick works as it always did. Mouse steering wins when both are on, and a real wheel isn't used at the
+same time.
+
+| Setting | Default | What it does |
+|---|---|---|
+| Stick steering lock, `PS3_PAD_STEER_LOCK` | 100 | Percent (10-100): how far the wheel turns with the stick pushed all the way. Lower is gentler, but never reaches full lock. |
+
 <a id="lan-play"></a>
 
 ## LAN play
@@ -363,7 +380,7 @@ Every report helps, good or bad, especially from laptops, integrated graphics an
 | Change my credits or level? | Yes: launcher, Mods, Credits and levels ([more](#save-edit)). |
 | Show the game on my Discord profile? | Yes, as an option, with an application ID of your own ([more](#discord)). |
 | SimHub dashboards, rev lights, bass shakers? | Yes, as an option: car data over UDP ([more](#car-data)). |
-| Pedal display, lap time difference? | Yes, as options ([more](#race-displays)). |
+| Pedal display, lap time difference, radar? | Yes, as options ([more](#race-displays)). |
 | Colour presets (vivid, warm, black and white)? | Yes, as an option with DirectX 12 ([more](#colour-look)). |
 | My own music in races and menus? | Yes, as an option: a folder of your files ([more](#own-music)). |
 | Photo Mode export? | Yes: the picture is saved as a file ([more](#photo-export)). |
@@ -396,6 +413,7 @@ on separate USB devices, per-pedal devices, a reverse button). Otherwise add a l
 | Wheel not found | `set "PS3_WHEEL=<part of its name>"` or its VID:PID (`play.err` lists every controller in `[wheel] found` lines) |
 | Forces push the wrong way | `set "PS3_WHEEL_FFB_INVERT=1"` |
 | Forces too strong or weak | `set "PS3_WHEEL_FFB=60"` (percent, 0 = off) |
+| A pedal reads a little pressed with your foot off | `set "PS3_WHEEL_PEDAL_DEADZONE=5"` (percent of each pedal's travel read as released, 0-30, default 2; also F1 > Controls > Pedal dead zone) |
 | Steering too quick or slow | Set the wheel to 900° in its software, or `set "PS3_WHEEL_RANGE=1080"` |
 | Pedals or buttons on their own USB device | `set "PS3_WHEEL_PEDAL_DEVICE=<name>"`, `set "PS3_WHEEL_BUTTON_DEVICE=<name>"`; per pedal: `PS3_WHEEL_THROTTLE_DEVICE`, `PS3_WHEEL_BRAKE_DEVICE`, `PS3_WHEEL_CLUTCH_DEVICE` |
 | A pedal does nothing or the wrong thing | `set "PS3_WHEEL_TRACE=1"`, see which axis moves in `play.err`, then e.g. `set "PS3_WHEEL_PEDALS=throttle=Y,brake=RZ,clutch=Z"` (`inv` reverses one: `brake=RZinv`) |
@@ -421,6 +439,11 @@ The launcher's Screen shape (or `PS3_ASPECT`) picks the shape:
 | `set "PS3_ASPECT=16:9"` | The PS3's picture |
 | `set "PS3_WINDOW_SIZE=2560x1080"` | Opens the window at that size |
 
+GT5 draws its picture inside a black border for TVs that cut off the edges (1728x972 of 1920x1080). The port
+scales it up to fill the window. Display > **Fill the screen** (or F1 > Display, which switches at once):
+*Off* keeps the game's picture pixel for pixel with the black border round it, a little sharper
+(`set "LD_FILL=0"`).
+
 If a release isn't supported, the picture stays 16:9 and `logs\play.err` says so in a `[widescreen]` line.
 
 **Q: More than one monitor?**
@@ -435,7 +458,7 @@ game opens as before and `logs\play.err` says so in a `[mon]` line.
 **Q: Can I change the cockpit view?**
 
 Yes: launcher, **Game**, **Camera** (or the F1 menu). Everything is off by default. Only the cockpit view
-changes, except `PS3_OUTSIDE_FOV`.
+changes, except `PS3_OUTSIDE_FOV` and the chase view's two (Europe 1.00, and 2.11).
 
 | Setting | Effect |
 |---|---|
@@ -446,6 +469,8 @@ changes, except `PS3_OUTSIDE_FOV`.
 | `set "PS3_COCKPIT_LOOK=30"` | View turns toward the steering, up to 30° at full lock; follows a wheel, mouse steering or the left stick |
 | `set "PS3_COCKPIT_HEAD=0"` | Percent of the driver's head movement kept (unset = all) |
 | `set "PS3_OUTSIDE_FOV=20"` | Bumper, roof and chase views 20° wider; negative is narrower |
+| `set "PS3_CHASE_DIST=70"` | Chase view camera 70 % as far behind the car as the game puts it (each car has its own); 25-300 |
+| `set "PS3_CHASE_HEIGHT=70"` | Chase view camera 70 % as high above the car; 25-300. `68` and `72` give the closer chase view made before by editing car files |
 
 `logs\play.err` has a `[cockpit]` line with the old and new values.
 
@@ -569,9 +594,9 @@ SimHub or a real device here yet: say in the
 [discussions](https://github.com/MormonFTP-hub/gt5-recomp/discussions) what yours shows.
 
 <a id="race-displays"></a>
-**Q: Can it show my pedals, or how this lap compares with my best?**
+**Q: Can it show my pedals, how this lap compares with my best, or the cars around me?**
 
-Yes, both off until switched on: launcher > **Game** > **In a race**, or the Game page of the F1 menu.
+Yes, all off until switched on: launcher > **Game** > **In a race**, or the Game page of the F1 menu.
 
 - **Show pedals and steering**: bottom right, two bars that grow from the middle. Above, the steering to
   the left and right; under it the brake to the left and the accelerator to the right. They show what the
@@ -579,8 +604,13 @@ Yes, both off until switched on: launcher > **Game** > **In a race**, or the Gam
 - **Show lap time difference**: top centre, this lap against your best whole lap of this drive at the same
   place on the track; green when ahead, amber when behind. It needs one whole lap first (from the line to
   the line, so not the lap of a standing start) and shows from the lap after it. A restart begins again.
+- **Radar**: a small view from above, left, right or bottom middle: your car red in the middle, the cars
+  around it blue, amber while one is beside you, with rings at half the range and at the range (20, 30, 50
+  or 80 m). *Only with a car close by* shows it only then. `GT5_HUD_RADAR=1` (or `near`),
+  `GT5_HUD_RADAR_RANGE=30`, `GT5_HUD_RADAR_POS=right` (or `bottom`), `GT5_HUD_RADAR_SIZE=140`. Not on
+  the Asian 2.01 game. Cars more than about 6 m above or below the road you're on (a bridge) are left out.
 
-Both are drawn by the port over the game's picture, like the F1 menu, and go away with the HUD
+They are drawn by the port over the game's picture, like the F1 menu, and go away with the HUD
 ([F7](#hide-hud)), in replays and in the menus. Which way is left is taken from your controller the first
 time you steer; with a wheel it starts with a guess, so tell us if the steering bar is mirrored.
 
@@ -627,6 +657,17 @@ stereo.
 | `set "GT5_MUSIC=1"` | Your own music is on (unset = the game is told there is none, as before) |
 | `set "GT5_MUSIC_DIR=<folder>"` | The folder, with its full path (unset = `music` beside the game) |
 | `set "GT5_MUSIC_SHUFFLE=1"` | Mixed order |
+| `set "GT5_MUSIC_MENU_DIR=<folder>"`, `GT5_MUSIC_RACE_DIR`, `GT5_MUSIC_SLIDESHOW_DIR` | A folder for menus, races or slideshows (unset = the music folder) |
+| `set "GT5_MUSIC_PRERACE_DIR=<folder>"`, `GT5_MUSIC_POSTRACE_DIR` | A folder for the screens just before or after a race (unset = the menu one) |
+| `set "GT5_MUSIC_FINISH_DIR=<folder>"` | Played once your car has finished a race (unset = the race music plays on) |
+
+**A folder per situation.** Below **Music folder**, menus, races and slideshows can each have a folder of
+their own, and so can the screens just before and after a race (the game plays its menu music there) and
+the moment your car has finished a race (the race music fades out, then that folder plays). An empty row
+uses the music folder; before and after a race, the menu one. Each plays only where the game's own options
+use your own music for that choice: menus for the menus and the screens around a race, races for the race
+and its finish. Europe 1.00 and 2.11; on other releases the menu folder plays everywhere. The log's
+`[music] the game starts its music for ...` lines say which folder each one took.
 
 Reading and decoding the files was tested on its own with about thirty kinds of file. The game's side was
 written from the game's code and has not been tried in the game yet: say in the
@@ -1123,7 +1164,7 @@ the launcher.
 | `PAD_BACKGROUND=1` | Pads keep working when another window has focus. |
 | `PAD_TRIGGERS=drive` | Triggers as analog throttle and brake while driving (launcher: Triggers). `PAD_TRACE=2` logs what the game reads. |
 | `PAD_STICK_DEADZONE=8` | Round stick dead zone in percent (0-30). Try 12-15 for a drifting stick. Below 0 (to -30): no dead zone, and the stick starts at that much as soon as it moves, for a wheel seen as a pad (like the Xbox 360 Wireless Speed Wheel) that turns a long way before the car does. For the Xbox 360 Wireless Speed Wheel a player found `-15` right (`-14` works too). |
-| `PAD_STICK_RANGE=100` | How much of a stick's travel reaches full, in percent (30-100). At `50`, half the travel steers to full lock (and the rest stays at full). For a wheel seen as a pad, or a stick you'd rather barely move. Works with any `PAD_STICK_DEADZONE` except `old`. |
+| `PAD_STICK_RANGE=100` | How much of a stick's travel reaches full, in percent (30-100). At `50`, half the travel steers to full lock (and the rest stays at full). For a wheel seen as a pad, or a stick you'd rather barely move. Works with any `PAD_STICK_DEADZONE` except `old`. On the Xbox 360 Wireless Speed Wheel a player uses `75`. |
 | `PAD_MENU_ALL_PADS=0` | The F1 menu reads only the first controller. |
 | `PAD_RUMBLE_GUARD=0` | Don't stop rumble while the F1 menu is open or the game pauses. `PAD_DS_RUMBLE=0`: no rumble on DualSense / DualShock 4. |
 | `PAD_CURSOR_CLIP=1` | Keep the mouse in the window while a controller is used. |
@@ -1133,7 +1174,8 @@ the launcher.
 | `PS3_ESC_CONFIRM=0` | Esc quits without asking. |
 | `PS3_WHEEL=off` | Don't look for a wheel. Other wheel settings: [wheels](#wheels). |
 | `PS3_MOUSE_STEER=1` | [Mouse steering](#mouse-steering). |
-| `PS3_COCKPIT_*`, `PS3_OUTSIDE_FOV` | Camera settings, see [Cockpit view](#cockpit-view). |
+| `PS3_PAD_STEER=1` | [Stick steering without delay](#stick-steering). `PS3_PAD_STEER_LOCK=70`: the wheel turns 70 % as far with the stick all the way over. |
+| `PS3_COCKPIT_*`, `PS3_OUTSIDE_FOV`, `PS3_CHASE_DIST`, `PS3_CHASE_HEIGHT` | Camera settings, see [Cockpit view](#cockpit-view). |
 | `PS3_ASPECT`, `PS3_WINDOW_SIZE` | Screen shape and window size, see the [FAQ](#faq). |
 | `PS3_MONITOR=2` | The monitor the game opens on (`DISPLAY2`, as the launcher's Display > Monitor list numbers them); empty = the one the mouse is on. |
 | `PS3_USER_NAME=Jess` | Player name instead of "User". |
@@ -1144,10 +1186,11 @@ the launcher.
 | `PS3_SHADOW_DIST=50`, `PS3_SHADOW_CASCADES=1`, `PS3_LIGHT_SHADOWS=0` | On a track: the sun shadow's reach in percent (10-100), at most this many shadow layers, at most this many lamps casting shadows (launcher > Detail). |
 | `PS3_WORLD_ROUGHEST=1` | On a track every model, the cars too, in its simplest form (launcher > Detail > Simplest models). |
 | `PS3_RACE_CARS=8` | At most this many cars in a race where the game makes up the opponents (2-16), from the next race; licence tests, missions and other events that name their own cars keep them; not in LAN play (launcher > Detail > Cars in a race). Outside career events on Europe 1.00 and 2.11 only. |
-| `PS3_NO_MIRROR=1`, `PS3_MIRROR_RATE=2` | No rear-view mirror in the cockpit and bumper views, or the mirror redrawn only every Nth frame (2-8). The log says `[mirror] the mirror pass is left out` once it is. |
+| `PS3_NO_MIRROR=1` | No rear-view mirrors in the cockpit and bumper views (Europe 1.00, and 2.11). The log says `[mirror] the car's rear-view mirrors are left out` once it is. |
 | `PS3_NO_CROWD=1`, `PS3_NO_WINDOW_FX=1` | No spectators; no rain drops and dirt on the car windows in the cockpit view. |
 | `PS3_SHADOW_RATE=4`, `PS3_ENVMAP_RATE=4` | The sun's shadows / the reflections in the cars' paint redrawn at most 60/N times a second (2-8). Reflections: Europe 1.00 and 2.11. |
-| `PS3_NO_INTERIOR=1` | Cars enter a race without their cockpit interior (the game's own lighter setting; Europe 1.00 and 2.11, experimental). |
+| `PS3_NO_INTERIOR=1` | Cars enter a race without their cockpit interior (the game's own lighter setting; Europe 1.00 and 2.11, experimental). The log says `[race-cars] car interiors: left out as the cars enter the race` once it is. |
+| `GT5_ARRAY_GUARD=0` | Turns off the guard against impossible script list sizes (on by default). With it, a game script that asks for a list of -1 entries (Arcade Time Trial after *One Make Race* was ticked in a Single Race, on 2.11 with the Master Mod) gets an empty list, as the PS3 carries on there; without it the game closes. The log says `[array-guard]` when it acts. Europe 1.00 and 2.11. |
 | `PS3_DRAW_DIST=50` | On a track that sets its own far distance: only this percentage of it is drawn (10-100). Experimental; no launcher row. The log's `[carlod] draw distance` line says whether the track has one. |
 | `GT5_DETAIL=light` | The step picked in the launcher's Detail list (`lighter`, `light`, `vlight`, `1999`, or `custom` after a change by hand). The launcher and the F1 menu write the step's settings next to it; on its own in `settings.bat` it changes nothing. |
 | `LD_TEX_DETAIL=half`, `LD_TEX_FILTER=sharp` | Textures of cars and tracks read one (`half`), two (`quarter`) or three (`eighth`) sizes down, and unsmoothed. From the next start. |

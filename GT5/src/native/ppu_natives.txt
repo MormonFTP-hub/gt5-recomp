@@ -94,10 +94,41 @@
 008B585C wrap:env_render fcaf7c9c236e124178df10378b91645671532546
 
 # v0.1.190, after a player's report on Europe 2.11. The four race_* hooks above no longer change the race
-# parameter (they log with GT5_RACE_PROBE=1; race_course_max caps only what the script native is told). The mirror
-# pass itself (src/gt5_mirror.cpp, PS3_NO_MIRROR / PS3_MIRROR_RATE): gt5_pre_mirror_pass leaves it out. And the
-# car entry of Europe 2.11 for PS3_NO_INTERIOR (its word is at +0xA2C there). Europe 1.00:
-004AA4FC wrap:mirror_pass fb34654f2def9dc80a9717d7c604f30c50f28ab2
-# Europe 2.11 (pinned on the installer-test lift, not yet run here):
-0042891C wrap:mirror_pass 975b3ed3baf79937c5fdb7b90d68c2d3818ffb51
+# parameter (they log with GT5_RACE_PROBE=1; race_course_max caps only what the script native is told). And the
+# car entry of Europe 2.11 for PS3_NO_INTERIOR (its word is at +0xA2C there):
 0016FAF4 wrap:race_enter 8ca92a853950e2770a33878ea74013dbfb4af47f
+
+# The car's rear-view mirrors (src/gt5_mirror.cpp, PS3_NO_MIRROR), after v0.1.191: the car's mirror drawing, which
+# draws the track again into the stencil-masked mirror glass of the cockpit view and the bumper view's mirror, once
+# per mirror (back, left, right). Called directly by the car's pre-render (CallConsolePreRender slot 0);
+# gt5_pre_car_mirrors leaves it out, as the game does itself for a car whose mirror view is unset. (v0.1.190-191
+# wrapped the planar "mirror mode" pass 004AA4FC / 0042891C instead: a floor / surface reflection, not the
+# rear-view mirror; it is drawn as in the game again.) Europe 1.00:
+00304BD8 wrap:car_mirrors 0cb5b692793039af5bd667b1b1e5ff72c7b4ebb0
+# Europe 2.11 (US 2.11 has the same code; pinned on the installer-test lift, not yet run here):
+002C5FCC wrap:car_mirrors 29ef82ea391e303857566e421a9c3bd16f26f4bb
+
+# The chase view's distance and height (src/gt5_cockpit.cpp [chasecam], PS3_CHASE_DIST / PS3_CHASE_HEIGHT, GitHub #65):
+# CameraOnboard's function that copies a car's own numbers for one view (r5 the mount) into a camera state (r4, +0x2D0);
+# gt5_hook_chase_mount scales the chase view's (mount 1) height and distance after it. Europe 1.00:
+00523DF8 hook:chase_mount a92bbb56137315a5983e2adadbb4c19eb7170232
+# Europe 2.11, the same function (US 2.11 has the same layout; pinned on the installer-test lift, not yet run here):
+0048272C hook:chase_mount 3846c6845812eacb178c66517e8dd4cae044c32b
+
+# Impossible script list sizes (src/gt5_arrayguard.cpp, on unless GT5_ARRAY_GUARD=0; Arcade Time Trial abort on 2.11 +
+# Master Mod): the script VM's list resize (this r3, n r4). A growth the game could never make (Array(-1) and the
+# like) throws std::length_error, which the PS3's VM catches and the recompiled build cannot: gt5_pre_array_resize
+# keeps the list at its size instead. Europe 1.00:
+00B7E474 wrap:array_resize f9f128b52b9963f62fc4726c27e54362e9eb8afa
+# Europe 2.11 (US 2.11 has the same code; pinned on the installer-test lift, not yet run here). Europe 2.17 has the
+# same function at 00A3F580 (not pinned: no 2.17 lift).
+00A3D43C wrap:array_resize 2e3e7cd9d915762641a897c326855c1c6ba9a8f8
+
+# Your own music per situation (src/gt5_music.cpp, GT5_MUSIC_MENU_DIR / _RACE_DIR / _SLIDESHOW_DIR / _PRERACE_DIR /
+# _POSTRACE_DIR / _FINISH_DIR): the script native MMusic::play(this r3, const char* name r4), which the sound script's
+# SystemBGMPlay calls with the group ('menu', 'racing', 'slideshow', 'quick_before', 'quick_after') right after it set
+# that choice's saved selection; gt5_pre_music_play tells the runtime's music player which folder plays (it answers 0:
+# the game's play always runs). Europe 1.00:
+00AA7A78 wrap:music_play 3e781ac216f9850c8976271be2f3a640d7e0f89a
+# Europe 2.11 (pinned on the installer-test lift, not yet run here):
+00971508 wrap:music_play 74c27fc8382a8aae90cb85efde6ff0dacb73853c

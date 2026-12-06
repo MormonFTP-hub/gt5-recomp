@@ -85,6 +85,9 @@ struct State {
     bool guide_mode = false, guide_prev = false;   // [guide] GT5_MENU_PAD=guide: the Xbox / PS button
     bool osd = false;
     bool hud_inputs = false, hud_delta = false;   // [carhud] GT5_HUD_INPUTS, GT5_HUD_DELTA: the pedals, the lap time difference
+    bool hud_radar = false, radar_near = false;   // [radar] GT5_HUD_RADAR: 1 = while driving, near = with a car in range
+    float radar_range = 30.0f, radar_size = 1.0f; // [radar] GT5_HUD_RADAR_RANGE (metres), GT5_HUD_RADAR_SIZE (percent / 100)
+    int radar_pos = 0;                            // [radar] GT5_HUD_RADAR_POS: 0 left, 1 right, 2 bottom middle
     bool look_can = false, look_on = false;       // [look] the renderer can draw a colour look; one is chosen
     gt5look::Params look = {};                    //        GT5_LOOK and the four GT5_LOOK_* numbers as the shader's
     float user_scale = 1.0f;
@@ -220,6 +223,17 @@ void refresh_settings()
     s.osd = gt5_setting_bool("GT5_OSD", 0) != 0;
     s.hud_inputs = gt5_setting_bool("GT5_HUD_INPUTS", 0) != 0;
     s.hud_delta = gt5_setting_bool("GT5_HUD_DELTA", 0) != 0;
+    {   // [radar] the radar: on, how far it looks, where, how big
+        gt5_setting_str("GT5_HUD_RADAR", b, sizeof b);
+        s.hud_radar = gt5_setting_bool("GT5_HUD_RADAR", 0) != 0;
+        s.radar_near = !_stricmp(b, "near");
+        const double r = gt5_setting_float("GT5_HUD_RADAR_RANGE", 30.0);
+        s.radar_range = r == r ? (float)(r < 10.0 ? 10.0 : r > 200.0 ? 200.0 : r) : 30.0f;
+        gt5_setting_str("GT5_HUD_RADAR_POS", b, sizeof b);
+        s.radar_pos = !_stricmp(b, "right") ? 1 : !_stricmp(b, "bottom") ? 2 : 0;
+        const double z = gt5_setting_float("GT5_HUD_RADAR_SIZE", 100.0);
+        s.radar_size = z == z ? (float)(z < 50.0 ? 50.0 : z > 200.0 ? 200.0 : z) / 100.0f : 1.0f;
+    }   // [/radar]
     {   // [look] the colour look: a named one, and the four numbers on top of it
         gt5_setting_str("GT5_LOOK", b, sizeof b);
         const bool was = s.look_on;
@@ -813,7 +827,8 @@ bool build_frame()
         gt5_telemetry_steer_hint(right);
     }
     const bool car = driving && !ui.open && !ui.quit && (s.hud_inputs || s.hud_delta) && !g_gt5_hud_hidden;
-    if (!ui.open && !ui.quit && !s.osd && !notes && !car && hint <= 0.0f) return false;
+    const bool radar = driving && !ui.open && !ui.quit && s.hud_radar && !g_gt5_hud_hidden;   // [radar] as the pedals
+    if (!ui.open && !ui.quit && !s.osd && !notes && !car && !radar && hint <= 0.0f) return false;   // [radar] + !radar
 
     ImGuiIO& io = ImGui::GetIO();
     // Text beyond Latin is on its way: the menu in Chinese, or the Game page's list of languages.
@@ -849,6 +864,7 @@ bool build_frame()
         if (s.osd) ui_build_osd();                   // top left
         if (notes) ui_build_notices();               // top right
         if (car) ui_build_car(s.hud_inputs, s.hud_delta);   // [carhud] bottom right, top centre
+        if (radar) ui_build_radar(s.radar_range, s.radar_pos, s.radar_size, s.radar_near);   // [radar] left, right or bottom
         if (hint > 0.0f) ui_build_hint(hint);        // bottom right
     }
     ImGui::Render();

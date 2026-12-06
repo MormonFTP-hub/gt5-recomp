@@ -46,6 +46,24 @@
 // after it, a copy whose mount is any other kind gets the extra degrees on its field of view (+0x70,
 // degrees top to bottom). The game builds the copies again every tick, so nothing adds up. The replay's
 // TV cameras, the menus' cameras and the free camera are other cameras and never pass through here.
+//
+// [chasecam] (GitHub #65)
+// PS3_CHASE_DIST      percent of each car's own distance of the chase view (the camera behind the car): 100 = the
+//                     game's, 70 = closer, 150 = further back. Unset (or 0) = the game's.
+// PS3_CHASE_HEIGHT    the same for its height above the car.
+// Every car has its own place for each view's camera (numbers in the car's model data; car-file camera tools
+// change them). When CameraOnboard sets up a view's camera state it copies that car's numbers for the view's
+// mount into the state, +0x2D0 (x, height, distance back; then angles, field of view), all in one function
+// (Europe 1.00 0x00523DF8, Europe and US 2.11 0x0048272C; r3 the CameraOnboard, r4 the state, r5 the mount), and
+// for the chase view (mount 1) MountOffsetCamera then moves the camera up and back by those two numbers, plus a
+// fixed 0.26 m up and 1.36 m back of the game's own. That function is hooked at build time
+// (src/native/ppu_natives.txt, hook:chase_mount -> gt5_hook_chase_mount at the end of this file): after it has
+// run for mount 1, the height and the distance are scaled. The game copies them again from the car every time it
+// sets the view up, so nothing adds up; read statically, that is every tick in a race (not yet seen running), and
+// then a change from the in-game menu counts at once, else at the next time the view is set up.
+// The fixed part is left as it is: 68 and 72 here are the same as a car file edited to 0.68 and 0.72 of its
+// numbers. GT5 has one chase view (mount 1 is the only mount of its kind in the game's table); the look-back
+// button in it turns the same camera round, and the side looks use mounts 10 and 11 (not changed).
 #include <math.h>
 #include <stdint.h>
 #include <stdio.h>
@@ -63,6 +81,7 @@ extern "C" double gt5_setting_float(const char* key, double if_unset);
 extern "C" void gt5_settings_on_change(const char* key,
                                        void (*fn)(const char* key, const char* old_value, const char* new_value, void* user),
                                        void* user);
+extern "C" volatile unsigned g_gt5_settings_gen;   // counts every change (one load to test)   [chasecam]
 
 // The lifted function table (generated/ppu_recomp_table.cpp): guest address -> lifted function.
 struct gt5_func_entry {
@@ -113,8 +132,6 @@ extern "C" int gt5_headtrack_pose(float* out);
 extern "C" void gt5_telemetry_start(void);
 // The game on the player's Discord profile (gt5_discord.cpp): started here as well, after the car's data.
 extern "C" void gt5_discord_start(void);
-extern "C" int race_mirror_onboard_enter(uint32_t self);               // gt5_mirror.cpp
-extern "C" void race_mirror_onboard_leave(uint32_t self, int token);
 
 float player_steer()
 {
@@ -696,7 +713,6 @@ void outside_probe(uint32_t self)
 void onboard_update(ppu_context* ctx)
 {
     const uint32_t self = (uint32_t)ctx->gpr[3];   // the CameraOnboard
-    const int mirror = self ? race_mirror_onboard_enter(self) : -1;   // [mirror] PS3_NO_MIRROR (gt5_mirror.cpp)
     s_ob_update(ctx);
     while (g_trampoline_fn) {
         void (*tf)(void*) = g_trampoline_fn;
@@ -704,7 +720,6 @@ void onboard_update(ppu_context* ctx)
         tf(ctx);
     }
     if (!self) return;
-    race_mirror_onboard_leave(self, mirror);
     const float extra = s_out_extra;   // the menu can change it on another thread
     outside_fix(self + s_ob_out[0], extra);
     outside_fix(self + s_ob_out[1], extra);
@@ -717,8 +732,7 @@ void outside_refresh()
 {
     const float fov = setting_number("PS3_OUTSIDE_FOV", -30.0f, 60.0f);
     static bool said_none;
-    const bool no_mirror = gt5_setting_float("PS3_NO_MIRROR", 0.0) > 0.5;   // [mirror] its switch sits in this update
-    if (fov == 0.0f && !no_mirror && !s_ob_wrapped && !s_ob_probe) return;   // the game as it is
+    if (fov == 0.0f && !s_ob_wrapped && !s_ob_probe) return;   // the game as it is
     if (!s_ob_opd || !s_ob_update) {
         if (!said_none) {
             said_none = true;
@@ -738,6 +752,96 @@ void outside_refresh()
 }
 
 void outside_setting_changed(const char*, const char*, const char*, void*) { outside_refresh(); }
+
+// ---- The chase view's distance and height (PS3_CHASE_DIST, PS3_CHASE_HEIGHT) [chasecam] -----------------------
+
+const int32_t kChaseMount = 1;            // the view behind the car: the only kind-3 mount in the game's table
+const uint32_t kStateMountUp = 0x2D4;     // a camera state: its mount's height (the car's number, metres)
+const uint32_t kStateMountBack = 0x2D8;   // and its distance back
+
+// The function the build-time hook is on (src/native/ppu_natives.txt, hook:chase_mount), where each release with a
+// pinned line has it, and its first words (word 7 is a `bl`, compared by its opcode only): the same in both.
+const uint32_t kChaseFnAt[] = {0x00523DF8, 0x0048272C};   // Europe 1.00; Europe and US 2.11
+const char* const kChaseFnName[] = {"Europe 1.00", "2.11"};
+const uint32_t kChaseFnWords[] = {0xF821FF41, 0x7C0802A6, 0xFBA100A8, 0x7C9D2378, 0x7C641B78,
+                                  0x38610070, 0xF80100D0, 0x48000001, 0x38000070, 0x3BBD02D0};
+const int kChaseFnN = (int)(sizeof kChaseFnWords / sizeof kChaseFnWords[0]);
+
+float s_chase_back = 1.0f;     // the share of each car's own distance kept
+float s_chase_up = 1.0f;       // and of its height
+unsigned s_chase_gen = ~0u;    // the settings generation they were read at
+volatile bool s_chase_live;    // gt5_hook_chase_mount has run: the hook is in this build
+int s_chase_at = -1;           // kChaseFnAt index whose words match this executable, -1 = none
+
+// A share of the car's own, from a percent setting: unset, 0 or not a number = 1 (the game's); else 25..300 %.
+float chase_share(const char* key)
+{
+    const double v = gt5_setting_float(key, 100.0);
+    if (!(v == v) || v <= 0.0) return 1.0f;
+    return (float)(v < 25.0 ? 25.0 : v > 300.0 ? 300.0 : v) / 100.0f;
+}
+
+// Reads both settings again when the registry has changed (one load of a global when it hasn't). Called from the
+// hook, on the thread that runs the race camera.
+void chase_read()
+{
+    const unsigned gen = g_gt5_settings_gen;
+    if (gen == s_chase_gen) return;
+    s_chase_gen = gen;
+    const float back = chase_share("PS3_CHASE_DIST"), up = chase_share("PS3_CHASE_HEIGHT");
+    if (back == s_chase_back && up == s_chase_up) return;
+    s_chase_back = back;
+    s_chase_up = up;
+    fprintf(stderr, "[chasecam] chase view: distance %.0f %%, height %.0f %% of each car's own\n", back * 100.0f,
+            up * 100.0f);
+}
+
+// At load: which of the hooked functions this executable has (for the menu and the log).
+void chase_start()
+{
+    for (int i = 0; i < (int)(sizeof kChaseFnAt / sizeof kChaseFnAt[0]) && s_chase_at < 0; i++) {
+        int k = 0;
+        for (; k < kChaseFnN; k++) {
+            const uint32_t w = rd32(kChaseFnAt[i] + 4 * k);
+            if (kChaseFnWords[k] == 0x48000001u ? (w & 0xFC000003u) != 0x48000001u : w != kChaseFnWords[k]) break;
+        }
+        if (k == kChaseFnN) s_chase_at = i;
+    }
+    const float back = chase_share("PS3_CHASE_DIST"), up = chase_share("PS3_CHASE_HEIGHT");
+    if (back == 1.0f && up == 1.0f) return;   // the game as it is: nothing to say
+    if (s_chase_at >= 0)
+        fprintf(stderr, "[chasecam] PS3_CHASE_DIST %.0f %%, PS3_CHASE_HEIGHT %.0f %%: for the chase view's camera"
+                        " (0x%08X, %s layout); a \"chase view of a car\" line follows when a race uses it\n",
+                back * 100.0f, up * 100.0f, kChaseFnAt[s_chase_at], kChaseFnName[s_chase_at]);
+    else
+        fprintf(stderr, "[chasecam] PS3_CHASE_DIST / PS3_CHASE_HEIGHT are set, but this executable isn't one the chase"
+                        " view's hook is made for (Europe 1.00, Europe and US 2.11): ignored\n");
+}
+
+// After the game copied a car's numbers for a view into a camera state (st): the chase view's height and distance
+// scaled. A few lines (each new pair of the game's numbers, at most 8) say it happened and what the numbers were.
+void chase_fix(uint32_t st, int32_t mount)
+{
+    if (!s_chase_live) s_chase_live = true;
+    chase_read();
+    if (mount != kChaseMount || !st) return;
+    const float kb = s_chase_back, ku = s_chase_up;   // the menu can change them on another thread
+    if (kb == 1.0f && ku == 1.0f) return;
+    const float up = rdf(st + kStateMountUp), back = rdf(st + kStateMountBack);
+    if (!(fabsf(up) < 100.0f) || !(fabsf(back) < 100.0f)) return;   // not numbers a car has
+    wrf(st + kStateMountUp, up * ku);
+    wrf(st + kStateMountBack, back * kb);
+    static float s_said[8][2];
+    static int s_n_said;
+    if (s_n_said >= 8) return;
+    for (int i = 0; i < s_n_said; i++)
+        if (s_said[i][0] == back && s_said[i][1] == up) return;
+    s_said[s_n_said][0] = back;
+    s_said[s_n_said][1] = up;
+    s_n_said++;
+    fprintf(stderr, "[chasecam] chase view of a car: distance %.2f -> %.2f m, height %.2f -> %.2f m (the game adds"
+                    " 1.36 m back and 0.26 m up of its own)\n", back, back * kb, up, up * ku);
+}
 
 void outside_find()
 {
@@ -783,7 +887,8 @@ void gt5_cockpit_apply()
     outside_find();
     outside_refresh();
     gt5_settings_on_change("PS3_OUTSIDE_FOV", outside_setting_changed, nullptr);
-    gt5_settings_on_change("PS3_NO_MIRROR", outside_setting_changed, nullptr);   // [mirror]
+
+    chase_start();   // [chasecam] only looks and logs: the settings are read by the hook itself
 
     gt5_telemetry_start();
     gt5_discord_start();
@@ -798,3 +903,15 @@ extern "C" int gt5_outside_fov_found(void) { return s_ob_opd && s_ob_update ? 1 
 
 // For the in-game menu: whether the cockpit view's head movement and level horizon can be set.
 extern "C" int gt5_cockpit_steady_found(void) { return s_opd && s_apply ? 1 : 0; }
+
+// [chasecam] The build-time hook (src/native/ppu_natives.txt, hook:chase_mount): runs after the game's function that
+// copies a car's numbers for one view into a camera state (r3 the CameraOnboard, r4 the state, r5 the mount; the
+// values they had on entry).
+extern "C" void gt5_hook_chase_mount(ppu_context*, uint64_t, uint64_t r4, uint64_t r5, uint64_t)
+{
+    chase_fix((uint32_t)r4, (int32_t)(uint32_t)r5);
+}
+
+// For the in-game menu: whether the chase view's distance and height can be set (this executable is one the hook is
+// pinned for, or the hook has already run).
+extern "C" int gt5_chasecam_found(void) { return s_chase_at >= 0 || s_chase_live ? 1 : 0; }

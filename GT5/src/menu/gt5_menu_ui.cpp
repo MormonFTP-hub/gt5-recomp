@@ -32,6 +32,8 @@ extern "C" int gt5_freecam_found(void);
 extern "C" int gt5_outside_fov_found(void);
 // [csteady] GT5/src/gt5_cockpit.cpp
 extern "C" int gt5_cockpit_steady_found(void);
+// [chasecam] GT5/src/gt5_cockpit.cpp
+extern "C" int gt5_chasecam_found(void);
 // [carlod] GT5/src/gt5_carlod.cpp
 extern "C" int gt5_car_detail_found(void);
 extern "C" int gt5_car_passes_found(void);
@@ -95,6 +97,51 @@ const gt5_setting_def k_carhud_rows[] = {
       "用于仪表盘、转速灯和震动器：驾驶时通过 UDP 发送转速、速度、挡位、踏板和圈速。默认只发到本机，除非在 settings.bat 中用 GT5_TELEMETRY_ADDR 指定其他地址。",
       NULL, NULL, 0, 0, 0, 0, NULL, k_ch_telemetry, (int)(sizeof k_ch_telemetry / sizeof k_ch_telemetry[0]) },
 };
+
+// [radar] The radar (gt5_telemetry.cpp reads where the race's cars are), under the car's rows on the Game page. Not
+// in the settings registry: in settings.bat, read at once. Shown only when the executable has what the reader needs.
+const gt5_choice k_ch_radar[] = {           /* (launcher) hradar */
+    { "",     "Off", "关", 0 },
+    { "1",    "While driving", "驾驶时", 0 },
+    { "near", "Only with a car close by", "仅在附近有车时", 0 },
+};
+const gt5_choice k_ch_radar_range[] = {     /* (launcher) hradarr */
+    { "20", "20 m", "20 米", 0 },
+    { "",   "30 m", "30 米", 0 },
+    { "50", "50 m", "50 米", 0 },
+    { "80", "80 m", "80 米", 0 },
+};
+const gt5_choice k_ch_radar_pos[] = {       /* (launcher) hradarp */
+    { "",       "Left", "左侧", 0 },
+    { "right",  "Right", "右侧", 0 },
+    { "bottom", "Bottom middle", "底部中间", 0 },
+};
+const gt5_choice k_ch_radar_size[] = {      /* (launcher) hradars */
+    { "75",  "Small", "小", 0 },
+    { "",    "Normal", "正常", 0 },
+    { "140", "Large", "大", 0 },
+};
+const gt5_setting_def k_radar_rows[] = {
+    { "GT5_HUD_RADAR", GT5_SET_CHOICE, GT5_APPLY_LIVE, GT5_PAGE_GAME, 0, "",
+      "Radar", "雷达",
+      "In a race, a small view from above: your car red in the middle, the cars around it blue (amber when beside you), rings at half the range and at the range.",
+      "比赛中显示一个小俯视图：你的车为红色位于中间，周围的车为蓝色（在你旁边时为琥珀色），圆环分别表示一半范围和完整范围。",
+      NULL, NULL, 0, 0, 0, 0, NULL, k_ch_radar, (int)(sizeof k_ch_radar / sizeof k_ch_radar[0]) },
+    { "GT5_HUD_RADAR_RANGE", GT5_SET_CHOICE, GT5_APPLY_LIVE, GT5_PAGE_GAME, 0, "",
+      "Radar range", "雷达范围",
+      "How far the radar looks around your car. Cars farther away are left out.",
+      "雷达在你的车周围探测的距离。更远的车不显示。",
+      NULL, NULL, 0, 0, 0, 0, NULL, k_ch_radar_range, (int)(sizeof k_ch_radar_range / sizeof k_ch_radar_range[0]) },
+    { "GT5_HUD_RADAR_POS", GT5_SET_CHOICE, GT5_APPLY_LIVE, GT5_PAGE_GAME, 0, "",
+      "Radar position", "雷达位置",
+      NULL, NULL,
+      NULL, NULL, 0, 0, 0, 0, NULL, k_ch_radar_pos, (int)(sizeof k_ch_radar_pos / sizeof k_ch_radar_pos[0]) },
+    { "GT5_HUD_RADAR_SIZE", GT5_SET_CHOICE, GT5_APPLY_LIVE, GT5_PAGE_GAME, 0, "",
+      "Radar size", "雷达大小",
+      NULL, NULL,
+      NULL, NULL, 0, 0, 0, 0, NULL, k_ch_radar_size, (int)(sizeof k_ch_radar_size / sizeof k_ch_radar_size[0]) },
+};
+// [/radar]
 
 // [look] The colour look (gt5_look_dx12.cpp), at the end of the Display page. Not in the settings registry:
 // in settings.bat, read at once. Shown only when the renderer in use can draw it (Direct3D 12).
@@ -162,6 +209,29 @@ const gt5_setting_def k_outside_fov_row = {
     "Bumper, roof and chase views. The cockpit view has its own row.",
     "保险杠、车顶和追尾视角。车内视角另有设置。",
     NULL, NULL, 0, 0, 0, 0, NULL, k_ch_outside_fov, (int)(sizeof k_ch_outside_fov / sizeof k_ch_outside_fov[0]) };
+
+// [chasecam] The chase view's distance and height (GitHub #65), under the outside views' field of view on the Game
+// page. Not in the settings registry: PS3_CHASE_DIST and PS3_CHASE_HEIGHT in settings.bat, percent of each car's own,
+// read by gt5_cockpit.cpp's hook the next time the game sets the chase view up (every tick in a race, as read
+// statically). Shown only in executables the hook is made for (Europe 1.00, Europe and US 2.11).
+const gt5_choice k_ch_chase_pct[] = {       /* (launcher) chdist / chhigh */
+    { "",    "As in the game", "游戏原样", 0 },
+    { "50",  "50 %", NULL, 0 }, { "60", "60 %", NULL, 0 }, { "70", "70 %", NULL, 0 }, { "80", "80 %", NULL, 0 },
+    { "90",  "90 %", NULL, 0 }, { "110", "110 %", NULL, 0 }, { "125", "125 %", NULL, 0 }, { "150", "150 %", NULL, 0 },
+    { "200", "200 %", NULL, 0 },
+};
+const gt5_setting_def k_chase_rows[] = {
+    { "PS3_CHASE_DIST", GT5_SET_CHOICE, GT5_APPLY_LIVE, GT5_PAGE_GAME, 0, "",
+      "Chase view: distance", "追尾视角：距离",
+      "How far behind the car the chase camera sits, against each car's own. Lower is closer.",
+      "追尾视角镜头离车有多远，以每辆车自己的距离为准。数值越低越近。",
+      NULL, NULL, 0, 0, 0, 0, NULL, k_ch_chase_pct, (int)(sizeof k_ch_chase_pct / sizeof k_ch_chase_pct[0]) },
+    { "PS3_CHASE_HEIGHT", GT5_SET_CHOICE, GT5_APPLY_LIVE, GT5_PAGE_GAME, 0, "",
+      "Chase view: height", "追尾视角：高度",
+      "How high above the car the chase camera sits, against each car's own. Lower is nearer the road.",
+      "追尾视角镜头在车上方多高，以每辆车自己的高度为准。数值越低越贴近路面。",
+      NULL, NULL, 0, 0, 0, 0, NULL, k_ch_chase_pct, (int)(sizeof k_ch_chase_pct / sizeof k_ch_chase_pct[0]) },
+};
 
 // [texlow] Smaller and unfiltered textures, last on the Display page. LD_TEX_DETAIL and LD_TEX_FILTER in
 // settings.bat, read by both renderers when they make their first sampler (decode_sampler in rsx_live_draw.c,
@@ -613,6 +683,16 @@ const char* help_link(bool url)
 const char* note_unavailable() { return T("Not in this version yet.", "此版本尚不可用。"); }
 const char* note_restart() { return T("A change applies after the game restarts.", "更改在重启游戏后生效。"); }
 
+// [restartmark] When a row's change takes effect. A key in the settings registry says it there (the renderer can
+// make one live at start-up); a row of the menu's own (texture detail, car detail, the cockpit...) says it in its
+// own definition. gt5_setting_apply_of() answers "after a restart" for any key it doesn't know, so asking it about
+// the menu's own rows marked live rows as restart ones and left the real restart ones (texture detail and
+// filtering) with no mark under their label (JohnnyGusta, Discord #ideas, 5 Dec 2026).
+gt5_setting_apply row_apply(const gt5_setting_def* d)
+{
+    return gt5_settings_find(d->key) ? gt5_setting_apply_of(d->key) : d->apply;
+}
+
 // The help box's height: what the longest help any row or screen can show needs at this width, so the
 // box keeps one size while the focus moves (a box that grew and shrank would move the page under it).
 // Measured again only when the width, the text size or the language changes.
@@ -829,6 +909,11 @@ const char* row_idle_reason(const char* key)
     } else if (!strcmp(key, "PS3_MOUSE_STEER_SENS") || !strcmp(key, "PS3_MOUSE_STEER_CENTER")) {
         if (!gt5_setting_bool("PS3_MOUSE_STEER", 0))
             return T("turn \"Steer with the mouse\" on first", "请先开启“用鼠标转向”");
+    } else if (!strcmp(key, "PS3_PAD_STEER_LOCK")) {   // [padsteer] #86
+        if (!gt5_setting_bool("PS3_PAD_STEER", 0))
+            return T("turn \"Steer with the stick, without delay\" on first", "请先开启“用摇杆转向，无延迟”");
+        if (gt5_setting_bool("PS3_MOUSE_STEER", 0))
+            return T("not used while the mouse steers", "鼠标转向时不使用");
     } else if (!strcmp(key, "PS3_WHEEL_RANGE") || !strcmp(key, "PS3_WHEEL_FFB") || !strcmp(key, "PS3_WHEEL_FFB_INVERT") ||
                !strcmp(key, "PS3_WHEEL_BUTTONS")) {
         gt5_setting_stored("PS3_WHEEL", v, sizeof v);
@@ -836,6 +921,8 @@ const char* row_idle_reason(const char* key)
             return T("the steering wheel is switched off above", "上方已关闭方向盘");
         if (gt5_setting_bool("PS3_MOUSE_STEER", 0))
             return T("not used while the mouse steers", "鼠标转向时不使用");
+        if (gt5_setting_bool("PS3_PAD_STEER", 0))
+            return T("not used while the stick steers the wheel", "摇杆转向时不使用");
     }
     return nullptr;
 }
@@ -844,7 +931,17 @@ const char* row_idle_reason(const char* key)
 // renderer is doing with it, or that it counts after a restart. Nothing for a row that simply works.
 void status_line(const gt5_setting_def* d, bool unavailable, const char* idle, float wrap_x)
 {
-    if (!gt5_settings_find(d->key)) return;   // [freecam] the menu's own rows apply at once: nothing to say
+    if (!gt5_settings_find(d->key)) {
+        // [freecam] the menu's own rows: nothing to say for one that applies at once; [restartmark] the ones
+        // that wait for the next start (texture detail and filtering) say so, as registry rows do.
+        if (d->apply != GT5_APPLY_RESTART) return;
+        ImGui::PushFont(nullptr, small_px());
+        ImGui::PushTextWrapPos(wrap_x);
+        ImGui::TextColored(kNext, "%s", T("applies after a restart", "重启游戏后生效"));
+        ImGui::PopTextWrapPos();
+        ImGui::PopFont();
+        return;
+    }
     gt5_menu_stats st;
     const bool have = stats_get(&st);
     // The anti-aliasing row says what the renderer says: why the upscaler picked can't be used here (no
@@ -1221,6 +1318,8 @@ void settings_page(int page, const PadEdges& pad)
         setting_row(d, pad);
         if (!strcmp(d->key, "PS3_COCKPIT_FOV") && gt5_outside_fov_found())   // [outfov] next to the cockpit's
             setting_row(&k_outside_fov_row, pad);
+        if (!strcmp(d->key, "PS3_COCKPIT_FOV") && gt5_chasecam_found())      // [chasecam] under the outside views'
+            for (const gt5_setting_def& r : k_chase_rows) setting_row(&r, pad);
         if (!strcmp(d->key, "PS3_COCKPIT_HEIGHT") && gt5_cockpit_steady_found())   // [csteady]
             for (const gt5_setting_def& r : k_cockpit_steady_rows) setting_row(&r, pad);
     }
@@ -1229,6 +1328,8 @@ void settings_page(int page, const PadEdges& pad)
     if (page == GT5_PAGE_GAME) setting_row(&k_hud_row, pad);  // [hudoff]
     if (page == GT5_PAGE_GAME && gt5_telemetry_found())       // [carhud]
         for (const gt5_setting_def& d : k_carhud_rows) setting_row(&d, pad);
+    if (page == GT5_PAGE_GAME && gt5_radar_found())           // [radar]
+        for (const gt5_setting_def& d : k_radar_rows) setting_row(&d, pad);
     if (page == GT5_PAGE_DISPLAY && core_look_ok())           // [look]
         for (const gt5_setting_def& d : k_look_rows) setting_row(&d, pad);
     if (page == GT5_PAGE_DISPLAY)                                 // [texlow]
@@ -1665,7 +1766,7 @@ void footer(float height)
         }
         if ((flags & GT5_SF_NEEDS_HOST) && !(flags & GT5_SF_ENABLED))
             ImGui::TextColored(kNext, "%s", note_unavailable());
-        else if (gt5_setting_apply_of(d->key) == GT5_APPLY_RESTART)
+        else if (row_apply(d) == GT5_APPLY_RESTART)   /* [restartmark] the menu's own rows by their own definition */
             ImGui::TextColored(kNext, "%s", note_restart());
         ImGui::PopFont();
     } else if (ui.help_text[0]) {
@@ -2030,6 +2131,56 @@ void ui_build_car(bool inputs, bool delta)
         ImGui::PopFont();
     }
 }
+
+// ---- [radar] the cars around the player's, from above: over the game while the player drives ----------------
+
+// Where the cars are comes from gt5_telemetry.cpp (gt5_radar_read: the race's car list, read with each update of
+// the player's driver). The player's car in the middle pointing up, red; the others blue (amber while one is beside
+// the player), each turned the way it points, with a light front end; rings at half the range and at the range.
+// Off unless switched on (GT5_HUD_RADAR), not drawn with the HUD hidden. "near": only while a car is in range
+// (and a moment after the last one left, so it doesn't blink).
+void ui_build_radar(float range_m, int pos, float size, bool near_only)
+{
+    Gt5Radar rd;
+    if (!gt5_radar_read(&rd, range_m)) return;
+    static double last_near;
+    const double t = now_s();
+    if (rd.count > 0) last_near = t;
+    if (near_only && rd.count == 0 && t - last_near > 1.5) return;
+    const ImGuiIO& io = ImGui::GetIO();
+    const float W = io.DisplaySize.x, H = io.DisplaySize.y;
+    ImDrawList* dl = ImGui::GetBackgroundDrawList();
+    const float R = floorf(fminf(S(84) * size, fminf(W, H) * 0.3f)), m = S(24);
+    const ImVec2 c = pos == 1 ? ImVec2(floorf(W - m - R), floorf(H * 0.56f))
+                   : pos == 2 ? ImVec2(floorf(W * 0.5f), floorf(H - m - R))
+                              : ImVec2(floorf(m + R), floorf(H * 0.56f));
+    const float k = R / range_m;                                   // pixels a metre
+    dl->AddCircleFilled(c, R, IM_COL32(8, 10, 14, 120), 64);
+    dl->AddCircle(c, R * 0.5f, IM_COL32(255, 255, 255, 45), 48, fmaxf(S(1.0f), 1.0f));
+    dl->AddCircle(c, R, IM_COL32(255, 255, 255, 70), 64, fmaxf(S(1.5f), 1.0f));
+    // A car is 4.6 x 1.9 m (half: 2.3 x 0.95), never smaller than a few pixels at a long range.
+    const float hl = fmaxf(2.3f * k, S(5.0f)), hw = fmaxf(0.95f * k, S(2.5f));
+    // ux,uy: along the car on the screen (its front), vx,vy: across it; the front 30 % lighter
+    auto car = [&](ImVec2 p, float ux, float uy, ImU32 body) {
+        const float vx = -uy, vy = ux;
+        auto at = [&](float a, float b) { return ImVec2(p.x + ux * a + vx * b, p.y + uy * a + vy * b); };
+        dl->AddQuadFilled(at(hl, -hw), at(hl, hw), at(-hl, hw), at(-hl, -hw), body);
+        dl->AddQuadFilled(at(hl, -hw), at(hl, hw), at(hl * 0.4f, hw), at(hl * 0.4f, -hw), IM_COL32(255, 255, 255, 110));
+    };
+    dl->PushClipRect(ImVec2(c.x - R, c.y - R), ImVec2(c.x + R, c.y + R), true);
+    for (int i = rd.count - 1; i >= 0; i--) {                      // the nearest drawn last, on top
+        const Gt5RadarCar& o = rd.car[i];
+        const bool beside = fabsf(o.ahead) < 4.6f && fabsf(o.right) < 3.5f;
+        const float edge = o.dist / range_m;                       // fades over the outer fifth
+        const float a = edge > 0.8f ? 1.0f - (edge - 0.8f) * 3.0f : 1.0f;
+        const ImVec4 col = beside ? kNext : kBlue;
+        car(ImVec2(c.x + o.right * k, c.y - o.ahead * k), o.dir_right, -o.dir_ahead,
+            ImGui::GetColorU32(ImVec4(col.x, col.y, col.z, fmaxf(a, 0.4f))));
+    }
+    car(c, 0.0f, -1.0f, ImGui::GetColorU32(kAccent));              // the player's, pointing up
+    dl->PopClipRect();
+}
+// ---- [/radar] -------------------------------------------------------------------------------------------------
 
 // ---- the menu -------------------------------------------------------------------------------------------
 

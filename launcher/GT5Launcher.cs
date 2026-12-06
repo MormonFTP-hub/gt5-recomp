@@ -449,6 +449,9 @@ namespace Gt5Launcher
             { "shape", new[] { "Screen shape", "画面比例" } },
             { "shape.help", new[] { "", "" } },
             { "shape.auto", new[] { "Auto (your monitor)", "自动（跟随显示器）" } },
+            { "fill", new[] { "Fill the screen", "铺满画面" } },
+            { "fill.on", new[] { "On (no black border)", "开（无黑边）" } },
+            { "fill.off", new[] { "Off (sharper, black border)", "关（更清晰，有黑边）" } },
             { "window", new[] { "Window", "窗口" } },
             { "window.help", new[] { "", "" } },
             { "window.windowed", new[] { "Window", "窗口模式" } },
@@ -675,6 +678,10 @@ namespace Gt5Launcher
             { "cfov.help", new[] { "", "" } },
             { "ofov", new[] { "Outside views' field of view", "车外视野" } },
             { "ofov.help", new[] { "Bumper, roof and chase views.", "保险杠、车顶和追尾视角。" } },
+            { "chdist", new[] { "Chase view distance", "追尾视角距离" } },
+            { "chdist.help", new[] { "Against each car's own. Lower is closer.", "以每辆车自己的距离为准。数值越低越近。" } },
+            { "chhigh", new[] { "Chase view height", "追尾视角高度" } },
+            { "chhigh.help", new[] { "Against each car's own. Lower is nearer the road.", "以每辆车自己的高度为准。数值越低越贴近路面。" } },
             { "cfov.wider", new[] { "{0}° wider", "加宽 {0}°" } },
             { "cfov.narrower", new[] { "{0}° narrower", "缩小 {0}°" } },
             { "cseat", new[] { "Seat forward / back", "座椅前后" } },
@@ -728,6 +735,21 @@ namespace Gt5Launcher
             { "hinputs", new[] { "Show pedals and steering", "显示踏板和转向" } },
             { "hinputs.help", new[] { "In a race, bottom right: the steering above, the brake to the left and the accelerator to the right.", "比赛中显示在右下角：上方为转向，左侧为刹车，右侧为油门。" } },
             { "hdelta", new[] { "Show lap time difference", "显示圈速差" } },
+            { "hradar", new[] { "Radar", "雷达" } },
+            { "hradar.help", new[] { "In a race, a small view from above: your car red in the middle, the cars around it blue (amber when beside you), rings at half the range and at the range.", "比赛中显示一个小俯视图：你的车为红色位于中间，周围的车为蓝色（在你旁边时为琥珀色），圆环分别表示一半范围和完整范围。" } },
+            { "hradar.off", new[] { "Off", "关" } },
+            { "hradar.on", new[] { "While driving", "驾驶时" } },
+            { "hradar.near", new[] { "Only with a car close by", "仅在附近有车时" } },
+            { "hradarr", new[] { "Radar range", "雷达范围" } },
+            { "hradarr.help", new[] { "How far the radar looks around your car. Cars farther away are left out.", "雷达在你的车周围探测的距离。更远的车不显示。" } },
+            { "hradarp", new[] { "Radar position", "雷达位置" } },
+            { "hradarp.left", new[] { "Left", "左侧" } },
+            { "hradarp.right", new[] { "Right", "右侧" } },
+            { "hradarp.bottom", new[] { "Bottom middle", "底部中间" } },
+            { "hradars", new[] { "Radar size", "雷达大小" } },
+            { "hradars.small", new[] { "Small", "小" } },
+            { "hradars.normal", new[] { "Normal", "正常" } },
+            { "hradars.large", new[] { "Large", "大" } },
             { "hdelta.help", new[] { "This lap against your best whole lap of this drive, at the same place on the track. It shows from the lap after your first whole lap.", "当前圈与本次驾驶中最快完整圈在赛道同一位置的时间差。跑完第一个完整圈后的下一圈开始显示。" } },
             { "tele", new[] { "Send car data to other programs", "向其他程序发送车辆数据" } },
             { "tele.help", new[] { "For dashboards, rev lights and bass shakers: revs, speed, gear, pedals and lap times go out over UDP while you drive. README: Car data for other programs.", "用于仪表盘、转速灯和震动器：驾驶时通过 UDP 发送转速、速度、挡位、踏板和圈速。详见 README：Car data for other programs。" } },
@@ -766,6 +788,7 @@ namespace Gt5Launcher
             { "range.help", new[] { "", "" } },
             { "ffb", new[] { "Force feedback strength", "力反馈强度" } },
             { "ffbinv", new[] { "Forces push the wrong way (invert)", "力反馈方向相反（反转）" } },
+            { "pedaldz", new[] { "Pedal dead zone", "踏板死区" } },
             { "mouse", new[] { "Steer with the mouse", "用鼠标转向" } },
             { "mouse.help", new[] { "", "" } },
             { "msens", new[] { "Mouse steering speed", "鼠标转向灵敏度" } },
@@ -776,6 +799,10 @@ namespace Gt5Launcher
             { "mcenter.slow", new[] { "Slowly", "慢" } },
             { "mcenter.mid", new[] { "Medium", "中" } },
             { "mcenter.fast", new[] { "Quickly", "快" } },
+            { "padsteer", new[] { "Steer with the stick, without delay", "用摇杆转向，无延迟" } },
+            { "padsteer.help", new[] { "", "" } },
+            { "padlock", new[] { "Stick steering lock", "摇杆转向幅度" } },
+            { "padsteer.short", new[] { "Stick steering", "摇杆转向" } },
             { "mouse.short", new[] { "Mouse steering", "鼠标转向" } },
             // The Play page: how to reach the game's own settings ({0}: the menu key, and the controller's buttons).
             { "menukey", new[] { "In the game, {0} opens the settings.", "游戏中按 {0} 打开设置。" } },
@@ -1083,6 +1110,15 @@ namespace Gt5Launcher
             { "mymusic.help", new[] { "Where the game offers music from the PS3's music library (its options call it your own or personal music), it gets the files in the music folder, in name order: MP3, M4A, FLAC, OGG, Opus, WAV, WMA and others. README: Your own music.", "游戏中提供 PS3 音乐库音乐的地方（游戏选项里称为自选或个人音乐）将播放音乐文件夹中的文件，按名称排序：MP3、M4A、FLAC、OGG、Opus、WAV、WMA 等。README：Your own music。" } },
             { "musicdir", new[] { "Music folder", "音乐文件夹" } },
             { "musicdir.help", new[] { "Empty: the folder named music beside the game. Folders inside it are played too.", "留空：游戏旁名为 music 的文件夹。其中的子文件夹也会播放。" } },
+            { "musicmenu", new[] { "Menu music folder", "菜单音乐文件夹" } },
+            { "musicrace", new[] { "Race music folder", "比赛音乐文件夹" } },
+            { "musicslide", new[] { "Slideshow music folder", "幻灯片音乐文件夹" } },
+            { "musicpre", new[] { "Music before a race", "赛前音乐" } },
+            { "musicpost", new[] { "Music after a race", "赛后音乐" } },
+            { "musicfinish", new[] { "Music when a race is finished", "比赛结束时的音乐" } },
+            { "musicsit.help", new[] { "Empty: the music folder above. Plays where the game's own options use your own music for this. Europe 1.00 and 2.11.", "留空：上面的音乐文件夹。仅在游戏自身选项中此项使用你自己的音乐时播放。欧版 1.00 和 2.11。" } },
+            { "musicquick.help", new[] { "The screens just before or after a race, where the game plays its menu music. Empty: the menu music folder. Needs your own music for menus in the game's options. Europe 1.00 and 2.11.", "比赛前后的画面，游戏在此播放菜单音乐。留空：菜单音乐文件夹。需要在游戏选项中将菜单音乐设为你自己的音乐。欧版 1.00 和 2.11。" } },
+            { "musicfinish.help", new[] { "Once your car has crossed the finish line the race music fades out and this folder plays. Empty: the race music plays on. Needs your own music for races in the game's options. Europe 1.00 and 2.11.", "你的车冲过终点线后，比赛音乐淡出并播放此文件夹。留空：比赛音乐继续播放。需要在游戏选项中将比赛音乐设为你自己的音乐。欧版 1.00 和 2.11。" } },
             { "mshuffle", new[] { "Shuffle the music", "随机播放音乐" } },
             { "musicopen", new[] { "Open the music folder", "打开音乐文件夹" } },
             { "photodir", new[] { "Photos folder", "照片文件夹" } },
@@ -1403,20 +1439,21 @@ namespace Gt5Launcher
             new[] { "PS3_VIDEO_MODE", "1080" }, new[] { "PS3_ASPECT", "auto" }, new[] { "PS3_WINDOW_SIZE", "" }, new[] { "PS3_MONITOR", "" },
             new[] { "LD_WATCH", "" }, new[] { "SPURS_EXTRA_SPUS", "2" }, new[] { "PAD_BACKGROUND", "1" },
             new[] { "PAD_CURSOR_CLIP", "" }, new[] { "PS3_WHEEL", "" }, new[] { "PS3_WHEEL_RANGE", "" },
-            new[] { "PS3_WHEEL_FFB", "" }, new[] { "PS3_WHEEL_FFB_INVERT", "" }, new[] { "PS3_LANG", "" },
+            new[] { "PS3_WHEEL_FFB", "" }, new[] { "PS3_WHEEL_FFB_INVERT", "" }, new[] { "PS3_WHEEL_PEDAL_DEADZONE", "" }, new[] { "PS3_LANG", "" },
             new[] { "GT5_LAUNCH_WINDOW", "borderless" }, new[] { "GT5_LAUNCHER_LANG", "" },
             new[] { "GT5_LAUNCHER_HIDE", "1" }, new[] { "GT5_LAUNCHER_AUTOCHECK", "1" },
             new[] { "GT5_SPEED", "" }, new[] { "PS3_SKIP_INTRO", "1" }, new[] { "LD_WATCH_DRAW", "" },
-            new[] { "LD_FG_METHOD", "" }, new[] { "LD_FRAMEGEN", "" }, new[] { "LD_FRAMEGEN_MULT", "" }, new[] { "LD_RES_TARGET", "" }, new[] { "LD_AA", "" }, new[] { "GT5_RENDERER", "" }, new[] { "PS3_TEX_DUMP", "" },
+            new[] { "LD_FG_METHOD", "" }, new[] { "LD_FRAMEGEN", "" }, new[] { "LD_FRAMEGEN_MULT", "" }, new[] { "LD_RES_TARGET", "" }, new[] { "LD_AA", "" }, new[] { "LD_FILL", "" }, new[] { "GT5_RENDERER", "" }, new[] { "PS3_TEX_DUMP", "" },
             new[] { "PS3_MOUSE_STEER", "" }, new[] { "PS3_MOUSE_STEER_SENS", "" }, new[] { "PS3_MOUSE_STEER_CENTER", "" },
+            new[] { "PS3_PAD_STEER", "" }, new[] { "PS3_PAD_STEER_LOCK", "" },
             new[] { "PS3_KEYS", "" },
             new[] { "PS3_COCKPIT_FOV", "" }, new[] { "PS3_COCKPIT_SEAT", "" }, new[] { "PS3_COCKPIT_HEIGHT", "" },
             new[] { "PS3_COCKPIT_HEAD", "" }, new[] { "PS3_COCKPIT_LEVEL", "" }, new[] { "PS3_COCKPIT_LOOK", "" },
             new[] { "PS3_HEADTRACK", "" }, new[] { "PS3_HEADTRACK_PORT", "" },
             new[] { "GT5_LOOK", "" }, new[] { "GT5_LOOK_COLOUR", "" }, new[] { "GT5_LOOK_CONTRAST", "" }, new[] { "GT5_LOOK_BRIGHT", "" }, new[] { "GT5_LOOK_WARM", "" }, new[] { "GT5_LOOK_PIXELS", "" },
-            new[] { "GT5_MUSIC", "" }, new[] { "GT5_MUSIC_DIR", "" }, new[] { "GT5_MUSIC_SHUFFLE", "" }, new[] { "GT5_PHOTO_DIR", "" },
-            new[] { "GT5_HUD_INPUTS", "" }, new[] { "GT5_HUD_DELTA", "" }, new[] { "GT5_TELEMETRY", "" }, new[] { "GT5_TELEMETRY_ADDR", "" },
-            new[] { "PS3_OUTSIDE_FOV", "" }, new[] { "PS3_USER_NAME", "" }, new[] { "GT5_DISCORD_APP", "" },
+            new[] { "GT5_MUSIC", "" }, new[] { "GT5_MUSIC_DIR", "" }, new[] { "GT5_MUSIC_SHUFFLE", "" }, new[] { "GT5_MUSIC_MENU_DIR", "" }, new[] { "GT5_MUSIC_RACE_DIR", "" }, new[] { "GT5_MUSIC_SLIDESHOW_DIR", "" }, new[] { "GT5_MUSIC_PRERACE_DIR", "" }, new[] { "GT5_MUSIC_POSTRACE_DIR", "" }, new[] { "GT5_MUSIC_FINISH_DIR", "" }, new[] { "GT5_PHOTO_DIR", "" },
+            new[] { "GT5_HUD_INPUTS", "" }, new[] { "GT5_HUD_DELTA", "" }, new[] { "GT5_HUD_RADAR", "" }, new[] { "GT5_HUD_RADAR_RANGE", "" }, new[] { "GT5_HUD_RADAR_POS", "" }, new[] { "GT5_HUD_RADAR_SIZE", "" }, new[] { "GT5_TELEMETRY", "" }, new[] { "GT5_TELEMETRY_ADDR", "" },
+            new[] { "PS3_OUTSIDE_FOV", "" }, new[] { "PS3_CHASE_DIST", "" }, new[] { "PS3_CHASE_HEIGHT", "" }, new[] { "PS3_USER_NAME", "" }, new[] { "GT5_DISCORD_APP", "" },
             // The Detail page (BuildDetailPage): for slow PCs. "" = the game's own.
             new[] { "PS3_CAR_DETAIL", "" }, new[] { "PS3_WORLD_DETAIL", "" }, new[] { "PS3_CAR_NO_SHADOW", "" }, new[] { "PS3_CAR_NO_REFLECT", "" },
             new[] { "LD_TEX_DETAIL", "" }, new[] { "LD_TEX_FILTER", "" }, new[] { "GT5_DETAIL", "" },
@@ -5782,10 +5819,14 @@ namespace Gt5Launcher
                         return w != "" && !w.Equals("windowed", StringComparison.OrdinalIgnoreCase);
                     }
                 case "PS3_MOUSE_STEER_SENS": case "PS3_MOUSE_STEER_CENTER": return !IsOn(S.Get("PS3_MOUSE_STEER"));
-                case "PS3_WHEEL_RANGE": case "PS3_WHEEL_FFB": case "PS3_WHEEL_FFB_INVERT":
+                // [radar] Its range, place and size with the radar off.
+                case "GT5_HUD_RADAR_RANGE": case "GT5_HUD_RADAR_POS": case "GT5_HUD_RADAR_SIZE": return S.Get("GT5_HUD_RADAR").Trim() == "";
+                // [padsteer] Mouse steering wins when both are on.
+                case "PS3_PAD_STEER_LOCK": return !IsOn(S.Get("PS3_PAD_STEER")) || IsOn(S.Get("PS3_MOUSE_STEER"));
+                case "PS3_WHEEL_RANGE": case "PS3_WHEEL_FFB": case "PS3_WHEEL_FFB_INVERT": case "PS3_WHEEL_PEDAL_DEADZONE":
                     {
                         string w = S.Get("PS3_WHEEL").Trim().ToLowerInvariant();
-                        return w == "off" || w == "0" || w == "no" || IsOn(S.Get("PS3_MOUSE_STEER"));
+                        return w == "off" || w == "0" || w == "no" || IsOn(S.Get("PS3_MOUSE_STEER")) || IsOn(S.Get("PS3_PAD_STEER"));
                     }
             }
             return false;
@@ -6213,7 +6254,7 @@ namespace Gt5Launcher
             string win = wm == "borderless" ? T.Get("window.borderless") : wm == "max" ? T.Get("window.max") : T.Get("window.windowed");
             string size = S.Get("PS3_WINDOW_SIZE");
             if (wm != "borderless" && wm != "max" && size != "") win += ", " + Unlisted("PS3_WINDOW_SIZE", size);
-            string wheel = IsOn(S.Get("PS3_MOUSE_STEER")) ? T.Get("mouse.short") : S.Get("PS3_WHEEL").ToLowerInvariant() == "off" ? T.Get("off") : T.Get("wheel.on");
+            string wheel = IsOn(S.Get("PS3_MOUSE_STEER")) ? T.Get("mouse.short") : IsOn(S.Get("PS3_PAD_STEER")) ? T.Get("padsteer.short") : S.Get("PS3_WHEEL").ToLowerInvariant() == "off" ? T.Get("off") : T.Get("wheel.on");
             var sb = new StringBuilder();
             sb.AppendLine(string.Format("{0}:  {1}", T.Get("renderer"), T.Get(vk ? "renderer.vk" : "renderer.dx12")));
             sb.AppendLine(string.Format("{0}:  {1}", T.Get("res"), res));
@@ -6310,6 +6351,9 @@ namespace Gt5Launcher
             y = AddCombo(p, "monitor", "monitor.help", "PS3_MONITOR", MonitorChoices(), y);
             y = AddCombo(p, "size", "size.help", "PS3_WINDOW_SIZE", WindowSizes(), y);
             y = AddCombo(p, "shape", "shape.help", "PS3_ASPECT", new[] { new Choice("auto", T.Get("shape.auto")), new Choice("16:9", "16:9"), new Choice("21:9", "21:9"), new Choice("32:9", "32:9") }, y);
+            // [fill] LD_FILL (on unless 0): GT5 draws inside a 90 % frame with a black border; on, the window shows only
+            // the part drawn in (enlarged by 1/0.9); off, the whole frame 1:1, border and all (JohnnyGusta, #ideas, 6 Dec).
+            y = AddCombo(p, "fill", null, "LD_FILL", new[] { new Choice("", T.Get("fill.on")), new Choice("0", T.Get("fill.off")) }, y);
             // Frame rate: 30 fps is the game's own 30 frames a second, at real speed (its half rate: the game's menu,
             // Performance page; libs\video\rsx_frame_rate.c). Frame generation, above, doubles either.
             y = AddCombo(p, "speed", null, "GT5_SPEED", new[] { new Choice("", T.Get("speed.full")), new Choice("30", T.Get("speed.30")) }, y);
@@ -6477,7 +6521,8 @@ namespace Gt5Launcher
         // kept one per line in GT5\camera_presets.txt as  name<TAB>KEY=value;KEY=value  (a key left out = as in the
         // game). Picking one writes its values to the settings; nothing else knows about presets.
         static readonly string[] CamKeys = { "PS3_COCKPIT_FOV", "PS3_OUTSIDE_FOV", "PS3_COCKPIT_SEAT", "PS3_COCKPIT_HEIGHT",
-                                             "PS3_COCKPIT_HEAD", "PS3_COCKPIT_LEVEL", "PS3_COCKPIT_LOOK" };
+                                             "PS3_COCKPIT_HEAD", "PS3_COCKPIT_LEVEL", "PS3_COCKPIT_LOOK",
+                                             "PS3_CHASE_DIST", "PS3_CHASE_HEIGHT" };
         class CamPreset
         {
             public string Name = ""; public bool Own, Custom;
@@ -6619,6 +6664,12 @@ namespace Gt5Launcher
         }
 
         // "As in the game", then each step labelled with the text for its direction.
+        Choice[] ChasePct()
+        {
+            var c = new List<Choice> { new Choice("", T.Get("cockpit.game")) };
+            foreach (int v in new[] { 50, 60, 70, 80, 90, 110, 125, 150, 200 }) c.Add(new Choice(v.ToString(), v + " %"));
+            return c.ToArray();
+        }
         Choice[] CockpitChoices(int[] steps, string plusKey, string minusKey)
         {
             var c = new List<Choice> { new Choice("", T.Get("cockpit.game")) };
@@ -6646,9 +6697,14 @@ namespace Gt5Launcher
             for (int v = 100; v >= 0; v -= 10) ffb.Add(new Choice(v.ToString(), v + "%"));
             y = AddCombo(p, "ffb", null, "PS3_WHEEL_FFB", ffb.ToArray(), y);
             y = AddCheck(p, "ffbinv", null, "PS3_WHEEL_FFB_INVERT", "1", y);
+            // [pedaldz] The first part of each pedal's travel reads as released (wheel_host_win.c pedal(); "" = 2 %).
+            y = AddNumber(p, "pedaldz", null, "PS3_WHEEL_PEDAL_DEADZONE", 0m, 30m, 1m, 2m, 0, "%", y);
             y = AddCheck(p, "mouse", "mouse.help", "PS3_MOUSE_STEER", "1", y + 10);
             y = AddNumber(p, "msens", "msens.help", "PS3_MOUSE_STEER_SENS", 1m, 1000m, 0.5m, 100m, 1, "%", y);
             y = AddCombo(p, "mcenter", "mcenter.help", "PS3_MOUSE_STEER_CENTER", new[] { new Choice("", T.Get("off")), new Choice("50", T.Get("mcenter.slow")), new Choice("100", T.Get("mcenter.mid")), new Choice("200", T.Get("mcenter.fast")) }, y);
+            // [padsteer] #86: the stick steers the emulated G27 in races, without the game's easing.
+            y = AddCheck(p, "padsteer", "padsteer.help", "PS3_PAD_STEER", "1", y + 10);
+            y = AddNumber(p, "padlock", null, "PS3_PAD_STEER_LOCK", 10m, 100m, 5m, 100m, 0, "%", y);
             y = AddKeyRows(p, y + 14);
             return p;
         }
@@ -6779,6 +6835,9 @@ namespace Gt5Launcher
             y = AddCameraPresets(p, y);
             y = AddCombo(p, "cfov", "cfov.help", "PS3_COCKPIT_FOV", CockpitChoices(new[] { -10, -5, 5, 10, 15, 20, 25, 30, 40 }, "cfov.wider", "cfov.narrower"), y);
             y = AddCombo(p, "ofov", "ofov.help", "PS3_OUTSIDE_FOV", CockpitChoices(new[] { -10, -5, 5, 10, 15, 20, 25, 30, 40 }, "cfov.wider", "cfov.narrower"), y);
+            // [chasecam] #65: the chase view's distance and height, percent of each car's own (gt5_cockpit.cpp).
+            y = AddCombo(p, "chdist", "chdist.help", "PS3_CHASE_DIST", ChasePct(), y);
+            y = AddCombo(p, "chhigh", "chhigh.help", "PS3_CHASE_HEIGHT", ChasePct(), y);
             y = AddCombo(p, "cseat", "cseat.help", "PS3_COCKPIT_SEAT", CockpitChoices(new[] { -30, -20, -10, -5, 5, 10, 20, 30 }, "cseat.fwd", "cseat.back"), y);
             y = AddCombo(p, "cheight", null, "PS3_COCKPIT_HEIGHT", CockpitChoices(new[] { -10, -5, 5, 10 }, "cheight.up", "cheight.down"), y);
             // The driver's head movement (percent kept, "" = all of the game's) and a level horizon (gt5_cockpit.cpp).
@@ -6803,6 +6862,15 @@ namespace Gt5Launcher
             y = AddHeading(p, T.Get("inrace"), y + 10);
             y = AddCheck(p, "hinputs", "hinputs.help", "GT5_HUD_INPUTS", "1", y);
             y = AddCheck(p, "hdelta", "hdelta.help", "GT5_HUD_DELTA", "1", y);
+            // [radar] The cars around yours from above (gt5_telemetry.cpp reads where they are; gt5_menu_ui.cpp draws it).
+            y = AddCombo(p, "hradar", "hradar.help", "GT5_HUD_RADAR", new[] { new Choice("", T.Get("hradar.off")), new Choice("1", T.Get("hradar.on")),
+                new Choice("near", T.Get("hradar.near")) }, y + 4);
+            y = AddCombo(p, "hradarr", "hradarr.help", "GT5_HUD_RADAR_RANGE", new[] { new Choice("20", "20 m"), new Choice("", "30 m"),
+                new Choice("50", "50 m"), new Choice("80", "80 m") }, y);
+            y = AddCombo(p, "hradarp", null, "GT5_HUD_RADAR_POS", new[] { new Choice("", T.Get("hradarp.left")), new Choice("right", T.Get("hradarp.right")),
+                new Choice("bottom", T.Get("hradarp.bottom")) }, y);
+            y = AddCombo(p, "hradars", null, "GT5_HUD_RADAR_SIZE", new[] { new Choice("75", T.Get("hradars.small")), new Choice("", T.Get("hradars.normal")),
+                new Choice("140", T.Get("hradars.large")) }, y);
             y = AddCombo(p, "tele", "tele.help", "GT5_TELEMETRY", new[] { new Choice("", T.Get("tele.off")), new Choice("dirt", T.Get("tele.dirt")),
                 new Choice("outgauge", T.Get("tele.og")) }, y + 4);
             y = AddText(p, "teleaddr", "teleaddr.help", "GT5_TELEMETRY_ADDR", 40, y);
@@ -6825,6 +6893,14 @@ namespace Gt5Launcher
                 try { if (!Path.IsPathRooted(d)) d = Path.Combine(P.Gt5, d); Directory.CreateDirectory(d); OpenFolder(d); } catch { }
             };
             y += 46;
+            // A folder per situation (GT5/src/gt5_music.cpp tells music_host.c which of the game's music starts; the race
+            // finish reads the car's lap record). "" = the music folder (before/after a race: the menu one; finish: none).
+            y = AddText(p, "musicmenu", "musicsit.help", "GT5_MUSIC_MENU_DIR", 240, y);
+            y = AddText(p, "musicrace", "musicsit.help", "GT5_MUSIC_RACE_DIR", 240, y);
+            y = AddText(p, "musicslide", "musicsit.help", "GT5_MUSIC_SLIDESHOW_DIR", 240, y);
+            y = AddText(p, "musicpre", "musicquick.help", "GT5_MUSIC_PRERACE_DIR", 240, y);
+            y = AddText(p, "musicpost", "musicquick.help", "GT5_MUSIC_POSTRACE_DIR", 240, y);
+            y = AddText(p, "musicfinish", "musicfinish.help", "GT5_MUSIC_FINISH_DIR", 240, y);
             y = AddText(p, "photodir", "photodir.help", "GT5_PHOTO_DIR", 240, y);
             // Mods: the Mods page.
             y = AddHeading(p, T.Get("launcher"), y + 10);

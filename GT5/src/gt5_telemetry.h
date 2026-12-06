@@ -74,3 +74,29 @@ void gt5_telemetry_steer_hint(float right);      // the controller's steering ri
 #ifdef __cplusplus
 }
 #endif
+
+// ---- [radar] the other cars around the player's (GT5_HUD_RADAR; drawn by gt5_menu_ui.cpp) ----------------------
+#define GT5_RADAR_MAX 32
+
+typedef struct Gt5RadarCar {
+    float ahead, right;            // metres from the middle of the player's car: + ahead of it, + to its right
+    float dir_ahead, dir_right;    // which way that car points, a unit vector in the same frame (0,1 = as the player)
+    float dist;                    // metres, sqrt(ahead^2 + right^2)
+} Gt5RadarCar;
+
+typedef struct Gt5Radar {
+    int32_t count;                 // cars in car[], nearest first (within the range asked for, the player's own left out)
+    int32_t others;                // other cars read in this update, any distance
+    double host_time;              // seconds, steady clock, when it was read
+    Gt5RadarCar car[GT5_RADAR_MAX];
+} Gt5Radar;
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+int gt5_radar_found(void);                           // 1: the cars' positions can be read in this executable
+int gt5_radar_read(Gt5Radar* out, float range_m);    // 0: not driving, the radar is off, or no race's car list yet
+#ifdef __cplusplus
+}
+#endif
+// ---- [/radar] ---------------------------------------------------------------------------------------------------

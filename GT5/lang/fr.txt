@@ -1044,3 +1044,48 @@ Monitor	Écran
 Where the mouse is	Là où est la souris
 (main)	(principal)
 The most cars a race starts with: fewer cars is the biggest saving on a slow processor. From the next race. Licence tests, missions and other events that name their own cars keep them. Not in LAN play.	Le nombre maximal de voitures au départ d'une course : moins de voitures est le plus gros gain pour un processeur lent. Dès la prochaine course. Les épreuves de permis, les missions et les autres épreuves qui ont leurs propres voitures les gardent. Pas en jeu en réseau local.
+Fill the screen	Remplir l'écran
+On (no black border)	Activé (sans bordure noire)
+Off (sharper, black border)	Désactivé (plus net, bordure noire)
+Pedal dead zone	Zone morte des pédales
+Raise it if a pedal reads a little pressed with your foot off.	Augmentez-la si une pédale semble un peu enfoncée sans le pied dessus.
+Steer with the stick, without delay	Diriger au stick, sans délai
+In races the left stick turns an emulated wheel, which the game follows at once.	En course, le stick gauche tourne un volant émulé, que le jeu suit immédiatement.
+Stick steering lock	Braquage au stick
+How far the wheel turns with the stick pushed all the way. Lower is gentler.	De combien le volant tourne avec le stick poussé à fond. Plus bas est plus doux.
+Stick steering	Direction au stick
+turn "Steer with the stick, without delay" on first	activez d'abord « Diriger au stick, sans délai »
+not used while the stick steers the wheel	inutilisé tant que le stick dirige le volant
+Xbox button (PS button)	Bouton Xbox (bouton PS)
+Chase view distance	Distance de la vue poursuite
+Against each car's own. Lower is closer.	Par rapport à celle de chaque voiture. Plus bas est plus près.
+Chase view height	Hauteur de la vue poursuite
+Against each car's own. Lower is nearer the road.	Par rapport à celle de chaque voiture. Plus bas est plus près de la route.
+Chase view: distance	Vue poursuite : distance
+Chase view: height	Vue poursuite : hauteur
+How far behind the car the chase camera sits, against each car's own. Lower is closer.	À quelle distance derrière la voiture se place la caméra de poursuite, par rapport à celle de chaque voiture. Plus bas est plus près.
+How high above the car the chase camera sits, against each car's own. Lower is nearer the road.	À quelle hauteur au-dessus de la voiture se place la caméra de poursuite, par rapport à celle de chaque voiture. Plus bas est plus près de la route.
+Radar	Radar
+In a race, a small view from above: your car red in the middle, the cars around it blue (amber when beside you), rings at half the range and at the range.	En course, une petite vue de dessus : votre voiture en rouge au centre, les voitures autour en bleu (orange quand elles sont à côté de vous), avec des cercles à la moitié de la portée et à la portée.
+While driving	En conduisant
+Only with a car close by	Seulement avec une voiture proche
+Radar range	Portée du radar
+How far the radar looks around your car. Cars farther away are left out.	Jusqu'où le radar regarde autour de votre voiture. Les voitures plus loin ne sont pas affichées.
+Radar position	Position du radar
+Left	Gauche
+Right	Droite
+Bottom middle	En bas au milieu
+Radar size	Taille du radar
+20 m	20 m
+30 m	30 m
+50 m	50 m
+80 m	80 m
+Menu music folder	Dossier de musique des menus
+Race music folder	Dossier de musique des courses
+Slideshow music folder	Dossier de musique des diaporamas
+Music before a race	Musique avant une course
+Music after a race	Musique après une course
+Music when a race is finished	Musique à la fin d'une course
+Empty: the music folder above. Plays where the game's own options use your own music for this. Europe 1.00 and 2.11.	Vide : le dossier de musique ci-dessus. Joue là où les options du jeu utilisent votre propre musique pour cela. Europe 1.00 et 2.11.
+The screens just before or after a race, where the game plays its menu music. Empty: the menu music folder. Needs your own music for menus in the game's options. Europe 1.00 and 2.11.	Les écrans juste avant ou après une course, où le jeu joue sa musique des menus. Vide : le dossier de musique des menus. Il faut votre propre musique pour les menus dans les options du jeu. Europe 1.00 et 2.11.
+Once your car has crossed the finish line the race music fades out and this folder plays. Empty: the race music plays on. Needs your own music for races in the game's options. Europe 1.00 and 2.11.	Une fois que votre voiture a franchi la ligne d'arrivée, la musique de course s'estompe et ce dossier joue. Vide : la musique de course continue. Il faut votre propre musique pour les courses dans les options du jeu. Europe 1.00 et 2.11.

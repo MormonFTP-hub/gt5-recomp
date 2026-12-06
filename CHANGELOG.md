@@ -9,6 +9,49 @@ release on the tested rig in [STATUS.md](STATUS.md) unless a day says otherwise.
 
 ## 6 Dec 2026
 
+🏷️ Released as **v0.1.193**
+
+🎵 **Your own music: a folder for menus, races, slideshows and the race finish** (Keroppi)
+- Launcher > Game > Sound, below *Music folder*: *Menu music folder*, *Race music folder*, *Slideshow music folder*, *Music before a race*, *Music after a race* and *Music when a race is finished* (`GT5_MUSIC_MENU_DIR`, `_RACE_DIR`, `_SLIDESHOW_DIR`, `_PRERACE_DIR`, `_POSTRACE_DIR`, `_FINISH_DIR`). An empty row uses the music folder as before.
+- The game keeps one music choice for menus and the screens around a race, one for races and one for slideshows; the port now hears which of them starts, so each gets its folder. The race finish is the port's own: once your car has crossed the line, the race music fades out and the finish folder plays; a restart goes back to the race music.
+- Europe 1.00 and 2.11. Not tried in the game here: the log's `[music]` lines say which folder each part of the game took. If the screens before and after a race keep the menu music, the game doesn't start its music again there; say so and it will be looked at.
+
+⏱️ **Arcade Time Trial no longer closes the game on 2.11 with the Master Mod** (JohnnyGusta and another player)
+- After OK in the Driving Options, the game closed. A game script asked for a list of -1 entries: most likely the *One Make Race* box, which only Single Race shows but which stays ticked for Time Trial, where the number of opponents is never set. The PS3 catches the error this raises and carries on; the PC version can't catch it yet, so it stopped.
+- Such an impossible list size is now kept at what the list already has (`GT5_ARRAY_GUARD=0` turns that off), so the Time Trial starts with no other cars, as a Time Trial has. Europe 1.00 and 2.11.
+- Not tried in the game here: the log's `[array-guard]` lines say when it acts and which script asked. Until it is confirmed, unticking *One Make Race* in an Arcade Single Race's Driving Options should avoid it.
+
+🪞 **No rear-view mirror and No car interiors work in a race now, on 1.00 and 2.11** (JohnnyGusta)
+- Neither did anything in a race. The mirror switch left out the wrong drawing step: a reflection pass, which is drawn as in the game again. The rear-view mirrors are drawn by the car itself, once per mirror (back, left, right), and that is what *No rear-view mirror* now leaves out, in the cockpit and bumper views.
+- Both switches also checked the game's memory against an address limit that its objects are above, so they gave up without a word. They now read it where it really is.
+- `PS3_MIRROR_RATE` is gone: a mirror is drawn or not.
+- Not raced here: the log says `[mirror] the car's rear-view mirrors are left out` and `[race-cars] car interiors: left out as the cars enter the race` once they act, and players will say how it looks.
+
+🎥 **Chase view distance and height** ([#65](https://github.com/MormonFTP-hub/gt5-recomp/issues/65))
+- Launcher > Game > Camera, and the F1 menu's Game page: *Chase view distance* and *Chase view height*, in percent of each car's own chase camera (`PS3_CHASE_DIST`, `PS3_CHASE_HEIGHT`, 25-300). `68` and `72` give the closer chase view MidnightLocke made by editing car files. The F1 menu changes it during a race.
+- Europe 1.00, and 2.11 (Europe and US). Not raced here yet: the log's `[chasecam] chase view of a car` lines show the game's numbers and the new ones.
+
+📡 **Radar** (Desturno)
+- Launcher > Game > In a race, and the F1 menu's Game page: a small view from above with your car in red and the cars around it in blue, amber while one is beside you. Range 20 to 80 m, left, right or bottom middle, three sizes; *Only with a car close by* shows it only then. Off by default (`GT5_HUD_RADAR`).
+- It reads where the race's cars are from the game, on every release but the Asian 2.01 one. Not seen in a race here yet: the log's `[radar] ... cars found in the race` line says it read them.
+
+🎮 **Stick steering without delay: `PS3_PAD_STEER`** ([#86](https://github.com/MormonFTP-hub/gt5-recomp/issues/86))
+- GT5 eases a controller's steering in: from straight to full lock takes it a second or more, however fast the stick moves, while a steering wheel it follows at once. With *Steer with the stick, without delay* (launcher > Controls, F1 > Controls, or `PS3_PAD_STEER=1`) the first controller's left stick turns an emulated wheel in races, so the car steers as fast as the stick moves. The player with the Xbox 360 Wireless Speed Wheel asked for it: a quick turn of the rim reached full lock a second or two late.
+- The stick's `PAD_STICK_DEADZONE` and `PAD_STICK_RANGE` still apply, across only. Throttle, brake and every button stay as they were. At the menus and on the pause screen the stick works as before.
+- *Stick steering lock* (`PS3_PAD_STEER_LOCK`, 10-100 %, default 100): how far the wheel turns with the stick all the way over. Lower is gentler.
+- Mouse steering wins when both are on. Not driven here yet: players will say how it feels.
+
+🖥️ **Fill the screen, as a setting** (JohnnyGusta)
+- Since v0.1.108 the port scales GT5's picture up over the black border the game keeps for TVs. Some prefer the game's own picture, pixel for pixel, with the border: it is a little sharper. **Fill the screen** on the launcher's Display page and in the F1 menu (`LD_FILL`) now turns it off and on, and the F1 menu switches it at once.
+
+⏳ **The F1 menu marks every setting that waits for a restart** (JohnnyGusta)
+- Texture detail and texture filtering, the menu's own rows, now say "applies after a restart" as the other such rows do, and the menu's own rows that apply at once no longer say so in their help.
+
+🎛️ **Pedal dead zone for wheels** (amizz)
+- `PS3_WHEEL_PEDAL_DEADZONE` (F1 > Controls > Pedal dead zone, launcher > Controls; 0-30 %, default 2): the first part of each pedal's travel reads as released. For pedals that read a little pressed with the foot off.
+
+🌍 **Translations** for the new rows, and for "Xbox button (PS button)" from v0.1.192, in Spanish, Portuguese, French, Italian and German.
+
 🏷️ Released as **v0.1.192**
 
 🖼️ **Vulkan: red tail lights and tinted lamp glass, and Photo Mode's shots** ([#99](https://github.com/MormonFTP-hub/gt5-recomp/issues/99))
