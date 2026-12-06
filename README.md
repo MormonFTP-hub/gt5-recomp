@@ -471,6 +471,7 @@ changes, except `PS3_OUTSIDE_FOV` and the chase view's two (Europe 1.00, and 2.1
 | `set "PS3_OUTSIDE_FOV=20"` | Bumper, roof and chase views 20° wider; negative is narrower |
 | `set "PS3_CHASE_DIST=70"` | Chase view camera 70 % as far behind the car as the game puts it (each car has its own); 25-300 |
 | `set "PS3_CHASE_HEIGHT=70"` | Chase view camera 70 % as high above the car; 25-300. `68` and `72` give the closer chase view made before by editing car files |
+| `set "GT5_ORBIT_CAM=1"` | In the chase view, the controller's right stick swings the camera around your car (left or right, all the way to the front); let go and it swings back. Up and down too in replays, or if GT5's own controller settings don't use them (by default they accelerate and brake). Windows |
 
 `logs\play.err` has a `[cockpit]` line with the old and new values.
 
@@ -1175,7 +1176,7 @@ the launcher.
 | `PS3_WHEEL=off` | Don't look for a wheel. Other wheel settings: [wheels](#wheels). |
 | `PS3_MOUSE_STEER=1` | [Mouse steering](#mouse-steering). |
 | `PS3_PAD_STEER=1` | [Stick steering without delay](#stick-steering). `PS3_PAD_STEER_LOCK=70`: the wheel turns 70 % as far with the stick all the way over. |
-| `PS3_COCKPIT_*`, `PS3_OUTSIDE_FOV`, `PS3_CHASE_DIST`, `PS3_CHASE_HEIGHT` | Camera settings, see [Cockpit view](#cockpit-view). |
+| `PS3_COCKPIT_*`, `PS3_OUTSIDE_FOV`, `PS3_CHASE_DIST`, `PS3_CHASE_HEIGHT`, `GT5_ORBIT_CAM` | Camera settings, see [Cockpit view](#cockpit-view). |
 | `PS3_ASPECT`, `PS3_WINDOW_SIZE` | Screen shape and window size, see the [FAQ](#faq). |
 | `PS3_MONITOR=2` | The monitor the game opens on (`DISPLAY2`, as the launcher's Display > Monitor list numbers them); empty = the one the mouse is on. |
 | `PS3_USER_NAME=Jess` | Player name instead of "User". |

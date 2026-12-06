@@ -692,3 +692,20 @@ extern "C" float gt5_pad_steer(void)
     const float s = (float)(lx - 128) / 127.0f;
     return s < -1.0f ? -1.0f : (s > 1.0f ? 1.0f : s);
 }
+// [orbit] The controller's right stick for the orbit camera (gt5_cockpit.cpp): x -1 (left) .. +1 (right), y -1 (up)
+// .. +1 (down), as a PS3 pad reports it. Returns 0 (and both 0) with no controller or while the menu has it. The feed
+// comes whether the free camera is on or not, and the game gets the stick as before.
+extern "C" int gt5_pad_right_stick(float* x, float* y)
+{
+    const uint64_t v = s_pad.load(std::memory_order_relaxed);
+    float sx = 0.0f, sy = 0.0f;
+    if (v & 1) {
+        sx = (float)((int)((v >> 40) & 0xFF) - 128) / 127.0f;
+        sy = (float)((int)((v >> 48) & 0xFF) - 128) / 127.0f;
+        sx = sx < -1.0f ? -1.0f : (sx > 1.0f ? 1.0f : sx);
+        sy = sy < -1.0f ? -1.0f : (sy > 1.0f ? 1.0f : sy);
+    }
+    if (x) *x = sx;
+    if (y) *y = sy;
+    return (v & 1) ? 1 : 0;
+}

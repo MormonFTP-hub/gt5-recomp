@@ -426,6 +426,7 @@ struct Map {
     bool analog[4];       // ... read as a pressure (else as a button)
     uint16_t jobs;        // every button the assignment gives something to do
     unsigned full[2];     // the pressure the game reads as full throttle / full brake on that button, 0 = on/off
+    uint8_t rstick;       // [orbit] the right stick's halves it reads: 1 across, 2 up and down (GT5's own: 2)
     bool operator!=(const Map& o) const { return memcmp(this, &o, sizeof *this) != 0; }
 };
 
@@ -471,6 +472,8 @@ bool parse(uint32_t cfg, uint32_t mode, uint32_t cls, Map* m)
     bool pref_a[4] = {false, false, false, false}, pref_b[4] = {false, false, false, false};
     for (uint32_t i = 0; i < an; i++) {
         const uint8_t act = rd8(ab + 2 * i), ch = rd8(ab + 2 * i + 1);
+        // [orbit] the right stick (SuperPortAnalogChannel STICK_BX2* 8-0xB across, STICK_BY2* 0xC-0xF up and down)
+        if (act && ch >= 0x08 && ch <= 0x0F) m->rstick |= ch < 0x0C ? 1 : 2;
         const uint16_t bit = press_bit(ch);
         if (!act || !bit) continue;   // the sticks and the motion sensor are no buttons
         m->jobs |= bit;
@@ -577,6 +580,12 @@ const Port* player_port(unsigned long long now)
 
 uint32_t s_player_self;   // the port the trace follows
 
+// [orbit] For gt5_pad_right_stick_used (the orbit camera, gt5_cockpit.cpp): the right stick's halves the player's
+// assignment reads in the race being driven (Map::rstick, -1 not read), when that was, and when a replay last read
+// the controller (cellPad_now_ms; 0 = never).
+volatile int s_orbit_rstick = -1;
+volatile unsigned long long s_orbit_play_ms, s_orbit_replay_ms;
+
 // Before the game's update: what it is about to read, handed to cellPad.
 void note(uint32_t self, uint32_t mode, uint32_t input)
 {
@@ -593,6 +602,7 @@ void note(uint32_t self, uint32_t mode, uint32_t input)
     static int s_view_said = -1;
     static volatile unsigned long long s_replay_ms;
     if (mode == 2) s_replay_ms = cellPad_now_ms();
+    if (mode == 2) __atomic_store_n(&s_orbit_replay_ms, s_replay_ms, __ATOMIC_RELAXED);   // [orbit]
     const long long view_age = gt5_race_view_age_ms();
     const bool view_drawn = (view_age < 0 || view_age <= kRaceViewMs) &&
                             !(s_replay_ms && cellPad_now_ms() - s_replay_ms < 500);
@@ -637,6 +647,10 @@ void note(uint32_t self, uint32_t mode, uint32_t input)
     Map m;
     if (pl) memcpy(&m, &pl->map, sizeof m); else memset(&m, 0, sizeof m);   // no pad driving (a wheel alone): PS3 layout
     s_player_self = pl ? pl->self : 0;
+    if (play) {                                                                                       // [orbit]
+        __atomic_store_n(&s_orbit_rstick, pl && pl->ok ? (int)m.rstick : -1, __ATOMIC_RELAXED);
+        __atomic_store_n(&s_orbit_play_ms, now, __ATOMIC_RELAXED);
+    }
     // One line for each real change of the buttons that drive (or of the port they come from).
     if (pl && (!s_said_any || m != s_said || pl->self != s_said_port)) {
         s_said_any = true;
@@ -808,3 +822,17 @@ void gt5_padmap_apply()
 const int s_registered = (ps3_on_loaded(gt5_padmap_apply), 0);
 
 }  // namespace
+
+// [orbit] Which halves of the controller's right stick the game reads for the player's car right now, for the orbit
+// camera (gt5_cockpit.cpp): bit 0 across, bit 1 up and down (GT5's own pad assignment: up and down, the accelerator
+// and the brake). 0 in a replay (GT5's replay mode reads only Start). -1 not known: nothing driven in the last second,
+// a wheel alone, the assignment not read, or PAD_DRIVE_HOOK=0. Any thread.
+extern "C" int gt5_pad_right_stick_used(void)
+{
+    const unsigned long long now = cellPad_now_ms();
+    const unsigned long long rp = __atomic_load_n(&s_orbit_replay_ms, __ATOMIC_RELAXED);
+    const unsigned long long pl = __atomic_load_n(&s_orbit_play_ms, __ATOMIC_RELAXED);
+    if (rp && now - rp < 500 && pl <= rp) return 0;
+    if (pl && now - pl < 1000) return __atomic_load_n(&s_orbit_rstick, __ATOMIC_RELAXED);
+    return -1;
+}

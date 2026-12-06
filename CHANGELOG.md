@@ -9,6 +9,13 @@ release on the tested rig in [STATUS.md](STATUS.md) unless a day says otherwise.
 
 ## 6 Dec 2026
 
+🏷️ Released as **v0.1.195**
+
+🎥 **Chase view: look around with the right stick** (6.2Destroyer)
+- Launcher > Game > Camera, or the F1 menu's Game page: *Chase view: look around with the right stick* (`GT5_ORBIT_CAM`, off by default). In the chase view, push the controller's right stick left or right and the camera swings around your car, up to its front, as in Forza; let go and it swings back. The car stays as far away as the chase view puts it, chase distance and height included.
+- GT5's own controls accelerate and brake with the right stick's up and down, so in a race only left and right turn the camera; up and down raise or lower it in replays, or when GT5's controller settings don't use them. The game still gets the stick as before, and the other views are not touched.
+- Windows, every release. Not tried in the game here: the log says `[orbit] the chase view turned for the first time` once it acts.
+
 🏷️ Released as **v0.1.194**
 
 📡 **Radar, lap time difference and race position on 2.11** (Desturno)

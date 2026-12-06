@@ -34,6 +34,8 @@ extern "C" int gt5_outside_fov_found(void);
 extern "C" int gt5_cockpit_steady_found(void);
 // [chasecam] GT5/src/gt5_cockpit.cpp
 extern "C" int gt5_chasecam_found(void);
+// [orbit] GT5/src/gt5_cockpit.cpp
+extern "C" int gt5_orbit_found(void);
 // [carlod] GT5/src/gt5_carlod.cpp
 extern "C" int gt5_car_detail_found(void);
 extern "C" int gt5_car_passes_found(void);
@@ -232,6 +234,16 @@ const gt5_setting_def k_chase_rows[] = {
       "追尾视角镜头在车上方多高，以每辆车自己的高度为准。数值越低越贴近路面。",
       NULL, NULL, 0, 0, 0, 0, NULL, k_ch_chase_pct, (int)(sizeof k_ch_chase_pct / sizeof k_ch_chase_pct[0]) },
 };
+
+// [orbit] The chase view turned with the controller's right stick, under the chase view's rows on the Game page. Not in
+// the settings registry: GT5_ORBIT_CAM in settings.bat, read by gt5_cockpit.cpp at once. Shown only where the race
+// camera's update is found (the same as the outside views' field of view).
+const gt5_setting_def k_orbit_row =
+    { "GT5_ORBIT_CAM", GT5_SET_BOOL, GT5_APPLY_LIVE, GT5_PAGE_GAME, 0, "",
+      "Chase view: look around with the right stick", "追尾视角：右摇杆环视",
+      "Push the controller's right stick left or right to swing the camera around your car, all the way round to the front. Let go and it swings back. Up and down too in replays, or when GT5's own controller settings don't use them (by default they accelerate and brake).",
+      "将手柄右摇杆向左或向右推，镜头会绕着你的车转动，推到底可转到车头前方。松开后镜头回到原位。上下方向仅在回放中，或在 GT5 自身的手柄设置未使用时有效（默认用于油门和刹车）。",
+      "1", "", 0, 0, 0, 0, NULL, NULL, 0 };
 
 // [texlow] Smaller and unfiltered textures, last on the Display page. LD_TEX_DETAIL and LD_TEX_FILTER in
 // settings.bat, read by both renderers when they make their first sampler (decode_sampler in rsx_live_draw.c,
@@ -1320,6 +1332,8 @@ void settings_page(int page, const PadEdges& pad)
             setting_row(&k_outside_fov_row, pad);
         if (!strcmp(d->key, "PS3_COCKPIT_FOV") && gt5_chasecam_found())      // [chasecam] under the outside views'
             for (const gt5_setting_def& r : k_chase_rows) setting_row(&r, pad);
+        if (!strcmp(d->key, "PS3_COCKPIT_FOV") && gt5_orbit_found())         // [orbit] under the chase view's
+            setting_row(&k_orbit_row, pad);
         if (!strcmp(d->key, "PS3_COCKPIT_HEIGHT") && gt5_cockpit_steady_found())   // [csteady]
             for (const gt5_setting_def& r : k_cockpit_steady_rows) setting_row(&r, pad);
     }

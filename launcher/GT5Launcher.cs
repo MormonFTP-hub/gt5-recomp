@@ -682,6 +682,8 @@ namespace Gt5Launcher
             { "chdist.help", new[] { "Against each car's own. Lower is closer.", "以每辆车自己的距离为准。数值越低越近。" } },
             { "chhigh", new[] { "Chase view height", "追尾视角高度" } },
             { "chhigh.help", new[] { "Against each car's own. Lower is nearer the road.", "以每辆车自己的高度为准。数值越低越贴近路面。" } },
+            { "orbit", new[] { "Chase view: look around with the right stick", "追尾视角：右摇杆环视" } },
+            { "orbit.help", new[] { "The controller's right stick swings the chase camera around your car; let go and it swings back.", "手柄右摇杆让追尾镜头绕车转动，松开后回到原位。" } },
             { "cfov.wider", new[] { "{0}° wider", "加宽 {0}°" } },
             { "cfov.narrower", new[] { "{0}° narrower", "缩小 {0}°" } },
             { "cseat", new[] { "Seat forward / back", "座椅前后" } },
@@ -1453,7 +1455,7 @@ namespace Gt5Launcher
             new[] { "GT5_LOOK", "" }, new[] { "GT5_LOOK_COLOUR", "" }, new[] { "GT5_LOOK_CONTRAST", "" }, new[] { "GT5_LOOK_BRIGHT", "" }, new[] { "GT5_LOOK_WARM", "" }, new[] { "GT5_LOOK_PIXELS", "" },
             new[] { "GT5_MUSIC", "" }, new[] { "GT5_MUSIC_DIR", "" }, new[] { "GT5_MUSIC_SHUFFLE", "" }, new[] { "GT5_MUSIC_MENU_DIR", "" }, new[] { "GT5_MUSIC_RACE_DIR", "" }, new[] { "GT5_MUSIC_SLIDESHOW_DIR", "" }, new[] { "GT5_MUSIC_PRERACE_DIR", "" }, new[] { "GT5_MUSIC_POSTRACE_DIR", "" }, new[] { "GT5_MUSIC_FINISH_DIR", "" }, new[] { "GT5_PHOTO_DIR", "" },
             new[] { "GT5_HUD_INPUTS", "" }, new[] { "GT5_HUD_DELTA", "" }, new[] { "GT5_HUD_RADAR", "" }, new[] { "GT5_HUD_RADAR_RANGE", "" }, new[] { "GT5_HUD_RADAR_POS", "" }, new[] { "GT5_HUD_RADAR_SIZE", "" }, new[] { "GT5_TELEMETRY", "" }, new[] { "GT5_TELEMETRY_ADDR", "" },
-            new[] { "PS3_OUTSIDE_FOV", "" }, new[] { "PS3_CHASE_DIST", "" }, new[] { "PS3_CHASE_HEIGHT", "" }, new[] { "PS3_USER_NAME", "" }, new[] { "GT5_DISCORD_APP", "" },
+            new[] { "PS3_OUTSIDE_FOV", "" }, new[] { "PS3_CHASE_DIST", "" }, new[] { "PS3_CHASE_HEIGHT", "" }, new[] { "GT5_ORBIT_CAM", "" }, new[] { "PS3_USER_NAME", "" }, new[] { "GT5_DISCORD_APP", "" },
             // The Detail page (BuildDetailPage): for slow PCs. "" = the game's own.
             new[] { "PS3_CAR_DETAIL", "" }, new[] { "PS3_WORLD_DETAIL", "" }, new[] { "PS3_CAR_NO_SHADOW", "" }, new[] { "PS3_CAR_NO_REFLECT", "" },
             new[] { "LD_TEX_DETAIL", "" }, new[] { "LD_TEX_FILTER", "" }, new[] { "GT5_DETAIL", "" },
@@ -6838,7 +6840,8 @@ namespace Gt5Launcher
             // [chasecam] #65: the chase view's distance and height, percent of each car's own (gt5_cockpit.cpp).
             y = AddCombo(p, "chdist", "chdist.help", "PS3_CHASE_DIST", ChasePct(), y);
             y = AddCombo(p, "chhigh", "chhigh.help", "PS3_CHASE_HEIGHT", ChasePct(), y);
-            y = AddCombo(p, "cseat", "cseat.help", "PS3_COCKPIT_SEAT", CockpitChoices(new[] { -30, -20, -10, -5, 5, 10, 20, 30 }, "cseat.fwd", "cseat.back"), y);
+            y = AddCheck(p, "orbit", "orbit.help", "GT5_ORBIT_CAM", "1", y + 4);   // [orbit] gt5_cockpit.cpp
+            y = AddCombo(p, "cseat", "cseat.help", "PS3_COCKPIT_SEAT", CockpitChoices(new[] { -30, -20, -10, -5, 5, 10, 20, 30 }, "cseat.fwd", "cseat.back"), y + 4);
             y = AddCombo(p, "cheight", null, "PS3_COCKPIT_HEIGHT", CockpitChoices(new[] { -10, -5, 5, 10 }, "cheight.up", "cheight.down"), y);
             // The driver's head movement (percent kept, "" = all of the game's) and a level horizon (gt5_cockpit.cpp).
             y = AddCombo(p, "chead", "chead.help", "PS3_COCKPIT_HEAD", new[] { new Choice("", T.Get("cockpit.game")), new Choice("75", "75 %"),
