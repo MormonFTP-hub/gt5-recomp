@@ -377,6 +377,22 @@ if(EXISTS "${GT5_NATIVE_DIR}/natives.txt" AND SPU_JOB_SOURCES)
         message(STATUS "Native SPU:      ${_nat_n} image(s) with native functions")
     endif()
 endif()
+# The per-batch geometry job as generated code (wgen_w018CAD00.c) is one very large function. Clang 19 (the
+# Windows build) compiles it at -O2; Clang 23 was still on it after 80 minutes (#97). With Clang 20 or newer it
+# is compiled at -O1. -DGT5_WGEN_CAD00_OPT=-O0 (or -O2) sets the level by hand; "auto" is the default.
+set(GT5_WGEN_CAD00_OPT "auto" CACHE STRING "optimisation of src/native/wgen_w018CAD00.c: auto, -O0, -O1, -O2")
+set(_cad00_opt "${GT5_WGEN_CAD00_OPT}")
+if(_cad00_opt STREQUAL "auto")
+    set(_cad00_opt "")
+    if(CMAKE_C_COMPILER_ID MATCHES "Clang" AND CMAKE_C_COMPILER_VERSION VERSION_GREATER_EQUAL 20)
+        set(_cad00_opt "-O1")
+    endif()
+endif()
+get_source_file_property(_cad00_have "${GT5_NATIVE_DIR}/wgen_w018CAD00.c" COMPILE_OPTIONS)
+if(_cad00_opt AND _cad00_have)
+    set_property(SOURCE "${GT5_NATIVE_DIR}/wgen_w018CAD00.c" APPEND PROPERTY COMPILE_OPTIONS "${_cad00_opt}")
+    message(STATUS "Native SPU:      wgen_w018CAD00.c at ${_cad00_opt} (GT5_WGEN_CAD00_OPT, #97)")
+endif()
 if(SPU_JOB_SOURCES AND EXISTS "${GT5_NATIVE_DIR}/gt5_direct_bi.c")
     target_sources(gt5 PRIVATE "${GT5_NATIVE_DIR}/gt5_direct_bi.c")
     set_source_files_properties("${GT5_NATIVE_DIR}/gt5_direct_bi.c" PROPERTIES

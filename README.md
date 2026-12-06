@@ -803,7 +803,9 @@ game update, see [Game updates](#game-updates).
 bash setup.sh --no-build && bash setup.sh
 ```
 
-The first build takes 20 to 60 minutes and makes `GT5/build-linux/gt5`.
+The first build takes 20 to 60 minutes and makes `GT5/build-linux/gt5`. With Clang 20 or newer, one very
+large generated file (`wgen_w018CAD00.c`) is built at `-O1`, since Clang 23 stalled on it at `-O2`. If it
+still takes too long, `cmake -B GT5/build-linux -DGT5_WGEN_CAD00_OPT=-O0` and then `bash setup.sh` again.
 
 **Play:** `bash GT5/play.sh`. Logs are in `GT5/logs`. Put your own settings in `GT5/settings.sh` as
 `export NAME=value` lines; they survive updates. Full screen: `echo 'export PS3RECOMP_VK_FULLSCREEN=1' >> GT5/settings.sh`.

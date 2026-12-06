@@ -9,6 +9,23 @@ release on the tested rig in [STATUS.md](STATUS.md) unless a day says otherwise.
 
 ## 6 Dec 2026
 
+🏷️ Released as **v0.1.192**
+
+🖼️ **Vulkan: red tail lights and tinted lamp glass, and Photo Mode's shots** ([#99](https://github.com/MormonFTP-hub/gt5-recomp/issues/99))
+- With the Vulkan renderer (Linux, and Windows with **Renderer** set to Vulkan) a car's tail lights showed dark grey with white highlights instead of red. GT5 draws a lamp's glass by blending it over the scene with a "constant colour", the lens tint (red on a tail light, amber on an indicator). The Vulkan renderer had no such blend, so the tint was lost. It now has it, as the DirectX 12 renderer has since v0.1.40 (#14).
+- Photo Mode builds a shot by averaging many renders with the same kind of blend, so Photo Mode shots on Vulkan should come out right too.
+- `LD_BLEND_COLOR=0` in `settings.bat` turns it off, as before.
+- Not tried here: the reporter's BMW M3 Coupé on Linux will say. The DirectX 12 renderer is unchanged.
+
+🐧 **Linux: the build no longer stalls on one file with the newest Clang** ([#97](https://github.com/MormonFTP-hub/gt5-recomp/issues/97))
+- `wgen_w018CAD00.c`, the per-car geometry job as generated code, is one very large function. Clang 19 (the Windows build) compiles it; Clang 23 was still on it after 80 minutes. With Clang 20 or newer it is now compiled with lighter optimisation (`-O1`), and the build log says so (`Native SPU: wgen_w018CAD00.c at -O1`).
+- `-DGT5_WGEN_CAD00_OPT=-O0` (or `-O2`) on the CMake line sets the level by hand.
+- Not built here with a new Clang: the reporter will say how long it takes now.
+
+## 5 Dec 2026
+
+🏷️ Released as **v0.1.191**
+
 🎮 **Full steering with less stick travel: `PAD_STICK_RANGE`** ([#86](https://github.com/MormonFTP-hub/gt5-recomp/issues/86))
 - `set "PAD_STICK_RANGE=50"` in `GT5\settings.bat` (30 to 100): a stick reaches full at that share of its travel, so at `50` half the travel steers to full lock and the rest stays at full. The player with the Xbox 360 Wireless Speed Wheel asked for it, to reach full lock with a small turn. It works together with a negative `PAD_STICK_DEADZONE`.
 - Every stick of every controller, except an Xbox pad with `PAD_STICK_DEADZONE=old`. The game's log says `[pad] stick range: full at 50% of a stick's travel`.
@@ -22,10 +39,6 @@ release on the tested rig in [STATUS.md](STATUS.md) unless a day says otherwise.
 🛠️ **Install: no stop at the launcher when the Windows user name has a space**
 - The install could build the whole game and then stop with "the launcher couldn't be built". With a space in the Windows user name, Windows gives the temp folder a short name (like `NAME~1`), and the step that moves the new launcher, GT5Link and Course Maker from there into the install folder couldn't use that name. They're now built right in the install folder, so the temp folder doesn't matter. Pressing **Install** again goes through (the game is already built, so it's quick).
 - The same thing kept the launcher from updating on such PCs: each update said the new one couldn't be put in place.
-
-## 5 Dec 2026
-
-🏷️ Released as **v0.1.191**
 
 🏷️ Released as **v0.1.190**
 
