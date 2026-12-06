@@ -6,6 +6,7 @@ the launcher's Updates page shows the newest one's notes.
 
 | Version | Date | What changed |
 |---|---|---|
+| [v0.1.194](https://github.com/MormonFTP-hub/gt5-recomp/releases/tag/v0.1.194) | 6 Dec 2026 | Radar, lap time difference and race position read the race's data on 2.11 too (the race's per-frame update hands over the Organizer) |
 | [v0.1.193](https://github.com/MormonFTP-hub/gt5-recomp/releases/tag/v0.1.193) | 6 Dec 2026 | Radar, chase view distance and height (#65), stick steering without delay (#86), music per situation, pedal dead zone, Fill the screen setting; Arcade Time Trial fix on 2.11 + Master Mod; mirror and interior switches act in a race |
 | [v0.1.192](https://github.com/MormonFTP-hub/gt5-recomp/releases/tag/v0.1.192) | 6 Dec 2026 | Vulkan: red tail lights and lamp tint (#99); Linux: no stall on one big generated file with Clang 20+ (#97) |
 | [v0.1.191](https://github.com/MormonFTP-hub/gt5-recomp/releases/tag/v0.1.191) | 5 Dec 2026 | PAD_STICK_RANGE: full steering with less stick travel (#86); Linux build fixes for GCC 16 and the missing sources (#97) |

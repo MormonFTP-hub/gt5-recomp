@@ -9,6 +9,12 @@ release on the tested rig in [STATUS.md](STATUS.md) unless a day says otherwise.
 
 ## 6 Dec 2026
 
+🏷️ Released as **v0.1.194**
+
+📡 **Radar, lap time difference and race position on 2.11** (Desturno)
+- On 2.11 the radar stayed hidden: the log said `[radar] no radar after 300 updates of driving: the race update hasn't been seen`. The port learned where the race's data is from one of the game's race functions that 2.11 never calls through the place the port listens. It now also takes it from the race's per-frame update, which every release runs.
+- The same data feeds the lap time difference display, the race position on Discord and the race-finish music, so those should come back on 2.11 too. Not raced here: the log's `[radar] N cars found in the race` line says it read them.
+
 🏷️ Released as **v0.1.193**
 
 🎵 **Your own music: a folder for menus, races, slideshows and the race finish** (Keroppi)

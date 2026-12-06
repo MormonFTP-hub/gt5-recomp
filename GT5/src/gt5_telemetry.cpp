@@ -89,6 +89,10 @@ extern "C" int gt5_setting_bool(const char* key, int if_unset);
 extern "C" int gt5_discord_wanted(void);
 // gt5_music.cpp: 1 when your own music has a folder for the race finish, which wants the lap record's finished flag.
 extern "C" int gt5_music_wanted(void);
+#ifdef _WIN32
+// gt5_ticks.cpp: keep the Organizer's per-vblank update wrapped (it then calls gt5_telemetry_org_seen). [radar-org]
+extern "C" void gt5_ticks_wrap_for_telemetry(void);
+#endif
 extern "C" void gt5_settings_on_change(const char* key,
                                        void (*fn)(const char* key, const char* old_value, const char* new_value, void* user),
                                        void* user);
@@ -961,6 +965,25 @@ void org_thunk_hook(ppu_context* ctx)
     drain_trampolines(ctx);
 }
 
+// [radar-org] The same Organizer from its per-vblank update (vtable slot 10, which runs the race tick): on 2.11
+// nothing passes slot 22's descriptor during a race, so the race data never came (Desturno, US 2.11, v0.1.193). On
+// Windows gt5_ticks.cpp wraps that update and hands each Organizer to gt5_telemetry_org_seen (below); where
+// gt5_ticks.cpp isn't built this file wraps it.
+void note_org(uint32_t self)
+{
+    if (s_race_ok && plausible(self) && rd32(self) == s_vp_org) s_org.store(self, std::memory_order_relaxed);
+}
+#ifndef _WIN32
+uint32_t s_upd_opd;
+void (*s_upd_orig)(ppu_context*);
+void org_update_hook(ppu_context* ctx)
+{
+    note_org((uint32_t)ctx->gpr[3]);
+    s_upd_orig(ctx);
+    drain_trampolines(ctx);
+}
+#endif
+
 // ---------------------------------------------------------------------------------------------------------------
 // Finding everything
 
@@ -1076,6 +1099,11 @@ void find_all()
         s_vp_org = vt_org + 8;
         ppu_register_function(s_org_opd, org_hook);
         ppu_register_function(s_thk_opd, org_thunk_hook);
+#ifndef _WIN32
+        s_upd_opd = slot_opd(vt_org, 10);                                     // [radar-org]
+        s_upd_orig = in_image(s_upd_opd) ? lifted(rd32(s_upd_opd)) : nullptr;
+        if (s_upd_orig) ppu_register_function(s_upd_opd, org_update_hook);
+#endif
         s_race_ok = true;
     }
     fprintf(stderr, "[telemetry] %s layout: car data can be read (driver getter 0x%08X); laps and position %s%s%s\n",
@@ -1319,6 +1347,11 @@ void refresh()
         if (s_race_ok) {
             wr32(s_org_opd, s_org_opd);
             wr32(s_thk_opd, s_thk_opd);
+#ifdef _WIN32
+            gt5_ticks_wrap_for_telemetry();                // [radar-org] its Organizer update hands us the Organizer
+#else
+            if (s_upd_orig) wr32(s_upd_opd, s_upd_opd);
+#endif
         }
         s_wrapped = true;
         fprintf(stderr, "[telemetry] reading the car's data from now on\n");
@@ -1338,6 +1371,9 @@ void refresh()
 void setting_changed(const char*, const char*, const char*, void*) { refresh(); }
 
 }  // namespace
+
+// [radar-org] gt5_ticks.cpp's wrap of the Organizer's per-vblank update: the Organizer it runs on.
+extern "C" void gt5_telemetry_org_seen(uint32_t self) { note_org(self); }
 
 extern "C" void gt5_telemetry_start(void)
 {

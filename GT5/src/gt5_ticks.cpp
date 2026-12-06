@@ -74,6 +74,7 @@ extern "C" void gt5_settings_on_change(const char* key,
                                        void* user);
 extern "C" unsigned cellGcm_refresh_us(void);   // 16683 unless PS3_REFRESH_HZ (cellGcmSys.c)
 extern "C" int ps3_ab_on(const char* what);      // PS3_AB_PERIOD / PS3_AB_WHAT (sys_ppu_thread.c): -1 = not listed
+extern "C" void gt5_telemetry_org_seen(uint32_t self);   // gt5_telemetry.cpp: the race data's Organizer [radar-org]
 
 struct gt5_func_entry {
     uint64_t addr;
@@ -102,6 +103,7 @@ void (*s_update)(ppu_context*);
 void (*s_step)(ppu_context*);
 void (*s_vblank)(ppu_context*);
 bool s_wrapped;
+bool s_wrap_asked;             // gt5_telemetry.cpp wants the Organizer (radar, lap data): wrapped whatever the settings
 
 volatile int s_cap = 1;        // GT5_TICK_CATCHUP
 volatile int s_idle_only = 1;  // GT5_TICK_CATCHUP_IDLE
@@ -377,6 +379,7 @@ void org_update(ppu_context* ctx)
 {
     const uint32_t self = (uint32_t)ctx->gpr[3];
     const double dt = ctx->fpr[1];
+    gt5_telemetry_org_seen(self);   // [radar-org] the race data reads this Organizer's race status
     if (t_inside) {                 // one of our own extra passes: just the game's update
         s_update(ctx);
         drain(ctx);
@@ -466,7 +469,7 @@ void ticks_refresh()
     if (s_prio != 3) s_auto_level = 0;
     s_prio_ab = ps3_ab_on("tickprio") >= 0;
     s_seg_ab = s_prio_ab || ps3_ab_on("ppuprio") >= 0 || ps3_ab_on("wprio") >= 0;
-    if (!s_wrapped && s_update && s_step && s_vblank && (s_cap > 1 || s_log || s_prio || s_seg_ab)) {
+    if (!s_wrapped && s_update && s_step && s_vblank && (s_cap > 1 || s_log || s_prio || s_seg_ab || s_wrap_asked)) {
         wr32(s_upd_opd, s_upd_opd);   // the vtable call now lands on org_update (one aligned word)
         s_wrapped = true;
         fprintf(stderr, "[ticks] Organizer update wrapped (descriptor 0x%08X, game code 0x%08X, holder +0x%X)\n",
@@ -507,3 +510,11 @@ void gt5_ticks_apply()
 const int s_registered = (ps3_on_loaded(gt5_ticks_apply), 0);
 
 }  // namespace
+
+// [radar-org] gt5_telemetry.cpp: keep the Organizer's update wrapped, so each pass hands it the Organizer (also before
+// gt5_ticks_apply has run: it wraps then).
+extern "C" void gt5_ticks_wrap_for_telemetry(void)
+{
+    s_wrap_asked = true;
+    ticks_refresh();
+}
