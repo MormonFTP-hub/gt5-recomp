@@ -7,6 +7,12 @@ release on the tested rig in [STATUS.md](STATUS.md) unless a day says otherwise.
 > or repeated frames (fixed on 4 Nov and 9 Nov), so treat them as rough before-and-after comparisons.
 > From 9 Nov on, numbers are the game's own frames.
 
+## 6 Dec 2026
+
+🛠️ **Install: no stop at the launcher when the Windows user name has a space**
+- The install could build the whole game and then stop with "the launcher couldn't be built". With a space in the Windows user name, Windows gives the temp folder a short name (like `NAME~1`), and the step that moves the new launcher, GT5Link and Course Maker from there into the install folder couldn't use that name. They're now built right in the install folder, so the temp folder doesn't matter. Pressing **Install** again goes through (the game is already built, so it's quick).
+- The same thing kept the launcher from updating on such PCs: each update said the new one couldn't be put in place.
+
 ## 5 Dec 2026
 
 🏷️ Released as **v0.1.190**

@@ -15,7 +15,12 @@ $icon = Join-Path $root "tools\gt5.ico"
 # Course Maker exes an earlier build set aside because they were open (below): gone once nothing runs them.
 Get-ChildItem -LiteralPath (Split-Path $exe) -Filter "GT5CourseMaker.exe.old*" -File -ErrorAction SilentlyContinue |
     ForEach-Object { Remove-Item -LiteralPath $_.FullName -Force -ErrorAction SilentlyContinue }
-$tmp = Join-Path $env:TEMP ("GT5CourseMaker-" + [guid]::NewGuid().ToString("N") + ".exe")
+Get-ChildItem -LiteralPath (Split-Path $exe) -Filter "GT5CourseMaker.new-*.exe" -File -ErrorAction SilentlyContinue |
+    ForEach-Object { Remove-Item -LiteralPath $_.FullName -Force -ErrorAction SilentlyContinue }
+# Built next to where it goes, not in %TEMP%: with a space in the Windows user name, %TEMP% holds a short
+# 8.3 name (NAME~1), and Windows PowerShell's -LiteralPath commands can refuse it ("An object at the specified
+# path ...\NAME~1 does not exist"), so the new exe never took its place and the install stopped.
+$tmp = Join-Path (Split-Path $exe) ("GT5CourseMaker.new-" + [guid]::NewGuid().ToString("N") + ".exe")
 $cscArgs = @("/nologo", "/target:winexe", "/optimize+", "/codepage:65001", "/out:$tmp",
              "/r:System.dll", "/r:System.Core.dll", "/r:System.Drawing.dll", "/r:System.Windows.Forms.dll",
              "/r:System.Web.Extensions.dll", "/r:System.IO.Compression.dll")

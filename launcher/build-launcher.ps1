@@ -20,7 +20,12 @@ if (Test-Path $linkSrc) {
     $linkExe = Join-Path $root "GT5Link.exe"
     Get-ChildItem -LiteralPath $root -Filter "GT5Link.exe.old*" -File -ErrorAction SilentlyContinue |
         ForEach-Object { Remove-Item -LiteralPath $_.FullName -Force -ErrorAction SilentlyContinue }
-    $linkTmp = Join-Path $env:TEMP ("GT5Link-" + [guid]::NewGuid().ToString("N") + ".exe")
+    Get-ChildItem -LiteralPath $root -Filter "GT5Link.new-*.exe" -File -ErrorAction SilentlyContinue |
+        ForEach-Object { Remove-Item -LiteralPath $_.FullName -Force -ErrorAction SilentlyContinue }
+    # Built next to where it goes, not in %TEMP%: with a space in the Windows user name, %TEMP% holds a short
+    # 8.3 name (NAME~1), and Windows PowerShell's -LiteralPath commands can refuse it ("An object at the specified
+    # path ...\NAME~1 does not exist"), so the new exe never took its place and the install stopped.
+    $linkTmp = Join-Path $root ("GT5Link.new-" + [guid]::NewGuid().ToString("N") + ".exe")
     $out = & $csc /nologo /target:exe /optimize+ /codepage:65001 "/out:$linkTmp" /r:System.Web.Extensions.dll $linkSrc 2>&1
     if ($LASTEXITCODE -ne 0 -or -not (Test-Path $linkTmp)) {
         Write-Host "launcher: building GT5Link.exe failed (online parties won't start; everything else works):" -ForegroundColor Yellow
@@ -68,7 +73,12 @@ if (Test-Path -LiteralPath $cmBuild) { & $cmBuild }
 # Launchers an earlier build set aside because they were open (below): gone once nothing runs them.
 Get-ChildItem -LiteralPath $root -Filter "GT5Launcher.exe.old*" -File -ErrorAction SilentlyContinue |
     ForEach-Object { Remove-Item -LiteralPath $_.FullName -Force -ErrorAction SilentlyContinue }
-$tmp = Join-Path $env:TEMP ("GT5Launcher-" + [guid]::NewGuid().ToString("N") + ".exe")
+Get-ChildItem -LiteralPath $root -Filter "GT5Launcher.new-*.exe" -File -ErrorAction SilentlyContinue |
+    ForEach-Object { Remove-Item -LiteralPath $_.FullName -Force -ErrorAction SilentlyContinue }
+# Built next to where it goes, not in %TEMP%: with a space in the Windows user name, %TEMP% holds a short
+# 8.3 name (NAME~1), and Windows PowerShell's -LiteralPath commands can refuse it ("An object at the specified
+# path ...\NAME~1 does not exist"), so the new exe never took its place and the install stopped.
+$tmp = Join-Path $root ("GT5Launcher.new-" + [guid]::NewGuid().ToString("N") + ".exe")
 $cscArgs = @("/nologo", "/target:winexe", "/optimize+", "/codepage:65001", "/out:$tmp",
              "/r:System.dll", "/r:System.Drawing.dll", "/r:System.Windows.Forms.dll", "/r:System.Web.Extensions.dll")
 if (Test-Path $icon) { $cscArgs += "/win32icon:$icon" }
