@@ -1092,3 +1092,16 @@ Once your car has crossed the finish line the race music fades out and this fold
 Chase view: look around with the right stick	Verfolgerkamera: mit dem rechten Stick umsehen
 The controller's right stick swings the chase camera around your car; let go and it swings back.	Der rechte Stick des Controllers schwenkt die Verfolgerkamera um dein Auto; loslassen, und sie schwenkt zurück.
 Push the controller's right stick left or right to swing the camera around your car, all the way round to the front. Let go and it swings back. Up and down too in replays, or when GT5's own controller settings don't use them (by default they accelerate and brake).	Drücke den rechten Stick nach links oder rechts, um die Kamera um dein Auto zu schwenken, bis nach vorn. Loslassen, und sie schwenkt zurück. Hoch und runter auch in Wiederholungen, oder wenn die Controller-Einstellungen von GT5 sie nicht nutzen (standardmäßig Gas und Bremse).
+Radar style	Radar-Stil
+Crosshair	Fadenkreuz
+Minimal	Minimal
+Standard: rings, the other cars blue (amber beside you). Crosshair: lines through your car, faint rings, light grey cars, and an orange cone toward any car close beside, behind or ahead of you. Minimal: no background, only the cars and a red cone.	Standard: Ringe, die anderen Autos blau (bernsteinfarben neben dir). Fadenkreuz: Linien durch dein Auto, schwache Ringe, hellgraue Autos und ein oranger Kegel zu jedem Auto dicht neben, hinter oder vor dir. Minimal: kein Hintergrund, nur die Autos und ein roter Kegel.
+Top middle	Oben in der Mitte
+Own place	Eigene Stelle
+Own place: the two rows below say where, in percent of the picture.	Eigene Stelle: Die zwei Zeilen darunter sagen wo, in Prozent des Bildes.
+Own place: left to right	Eigene Stelle: von links nach rechts
+Own place: top to bottom	Eigene Stelle: von oben nach unten
+0 % is the left edge, 50 % the middle, 100 % the right edge. The whole radar stays on the picture.	0 % ist der linke Rand, 50 % die Mitte, 100 % der rechte Rand. Das Radar bleibt immer ganz im Bild.
+0 % is the top edge, 50 % the middle, 100 % the bottom edge. The whole radar stays on the picture.	0 % ist der obere Rand, 50 % die Mitte, 100 % der untere Rand. Das Radar bleibt immer ganz im Bild.
+turn the radar on first	zuerst das Radar einschalten
+only for "Own place" above	nur für „Eigene Stelle“ oben

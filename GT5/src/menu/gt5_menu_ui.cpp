@@ -117,18 +117,32 @@ const gt5_choice k_ch_radar_pos[] = {       /* (launcher) hradarp */
     { "",       "Left", "左侧", 0 },
     { "right",  "Right", "右侧", 0 },
     { "bottom", "Bottom middle", "底部中间", 0 },
+    { "top",    "Top middle", "顶部中间", 0 },
+    { "custom", "Own place", "自定义位置", 0 },
 };
 const gt5_choice k_ch_radar_size[] = {      /* (launcher) hradars */
     { "75",  "Small", "小", 0 },
     { "",    "Normal", "正常", 0 },
     { "140", "Large", "大", 0 },
 };
+const gt5_choice k_ch_radar_style[] = {     /* (launcher) hradarl */
+    { "",        "Standard", "标准", 0 },
+    { "cross",   "Crosshair", "十字线", 0 },
+    { "minimal", "Minimal", "极简", 0 },
+};
+// The rows under the first are left out while the radar is off, the own place's two (percent of the picture, the
+// middle when not set, as gt5_menu.cpp reads them) unless it is chosen: row_idle_reason.
 const gt5_setting_def k_radar_rows[] = {
     { "GT5_HUD_RADAR", GT5_SET_CHOICE, GT5_APPLY_LIVE, GT5_PAGE_GAME, 0, "",
       "Radar", "雷达",
       "In a race, a small view from above: your car red in the middle, the cars around it blue (amber when beside you), rings at half the range and at the range.",
       "比赛中显示一个小俯视图：你的车为红色位于中间，周围的车为蓝色（在你旁边时为琥珀色），圆环分别表示一半范围和完整范围。",
       NULL, NULL, 0, 0, 0, 0, NULL, k_ch_radar, (int)(sizeof k_ch_radar / sizeof k_ch_radar[0]) },
+    { "GT5_HUD_RADAR_STYLE", GT5_SET_CHOICE, GT5_APPLY_LIVE, GT5_PAGE_GAME, 0, "",
+      "Radar style", "雷达样式",
+      "Standard: rings, the other cars blue (amber beside you). Crosshair: lines through your car, faint rings, light grey cars, and an orange cone toward any car close beside, behind or ahead of you. Minimal: no background, only the cars and a red cone.",
+      "标准：带圆环，其他车为蓝色（在你旁边时为琥珀色）。十字线：穿过你的车的直线、淡淡的圆环、浅灰色的车，并有一个橙色扇形指向紧挨在你旁边、后方或前方的车。极简：没有背景，只有车和红色扇形。",
+      NULL, NULL, 0, 0, 0, 0, NULL, k_ch_radar_style, (int)(sizeof k_ch_radar_style / sizeof k_ch_radar_style[0]) },
     { "GT5_HUD_RADAR_RANGE", GT5_SET_CHOICE, GT5_APPLY_LIVE, GT5_PAGE_GAME, 0, "",
       "Radar range", "雷达范围",
       "How far the radar looks around your car. Cars farther away are left out.",
@@ -136,8 +150,19 @@ const gt5_setting_def k_radar_rows[] = {
       NULL, NULL, 0, 0, 0, 0, NULL, k_ch_radar_range, (int)(sizeof k_ch_radar_range / sizeof k_ch_radar_range[0]) },
     { "GT5_HUD_RADAR_POS", GT5_SET_CHOICE, GT5_APPLY_LIVE, GT5_PAGE_GAME, 0, "",
       "Radar position", "雷达位置",
-      NULL, NULL,
+      "Own place: the two rows below say where, in percent of the picture.",
+      "自定义位置：由下面两行设定位置，以画面的百分比表示。",
       NULL, NULL, 0, 0, 0, 0, NULL, k_ch_radar_pos, (int)(sizeof k_ch_radar_pos / sizeof k_ch_radar_pos[0]) },
+    { "GT5_HUD_RADAR_X", GT5_SET_INT, GT5_APPLY_LIVE, GT5_PAGE_GAME, 0, "",
+      "Own place: left to right", "自定义位置：左右",
+      "0 % is the left edge, 50 % the middle, 100 % the right edge. The whole radar stays on the picture.",
+      "0% 为左边缘，50% 为中间，100% 为右边缘。雷达始终完整显示在画面内。",
+      NULL, NULL, 0, 100, 1, 50, "%", NULL, 0 },
+    { "GT5_HUD_RADAR_Y", GT5_SET_INT, GT5_APPLY_LIVE, GT5_PAGE_GAME, 0, "",
+      "Own place: top to bottom", "自定义位置：上下",
+      "0 % is the top edge, 50 % the middle, 100 % the bottom edge. The whole radar stays on the picture.",
+      "0% 为上边缘，50% 为中间，100% 为下边缘。雷达始终完整显示在画面内。",
+      NULL, NULL, 0, 100, 1, 50, "%", NULL, 0 },
     { "GT5_HUD_RADAR_SIZE", GT5_SET_CHOICE, GT5_APPLY_LIVE, GT5_PAGE_GAME, 0, "",
       "Radar size", "雷达大小",
       NULL, NULL,
@@ -894,6 +919,49 @@ bool fg_one_frame()
 const char* fg_label(int i, void*) { return i ? T("On", "开") : T("Off", "关"); }
 bool fg_ok(int, void*) { return true; }
 
+// [radar] The radar's size and place on the picture, for drawing it (ui_build_radar) and for the Position row (the own
+// place starts where the radar is). size: percent / 100. pos: 0 left, 1 right, 2 bottom middle, 3 top middle, 4 the
+// own place, x and y its middle in percent of the picture, kept so that the whole radar stays on it. Top middle is
+// under the game's lap time (20-24 % down; the lap time difference box is at 20 %) and above the cars, where Le Mans
+// Ultimate has it: at the very top a Large radar covered that lap time.
+float radar_radius(float size)
+{
+    const ImGuiIO& io = ImGui::GetIO();
+    return floorf(fminf(S(84) * size, fminf(io.DisplaySize.x, io.DisplaySize.y) * 0.3f));
+}
+ImVec2 radar_centre(float W, float H, float R, int pos, float x, float y)
+{
+    const float m = S(24);
+    if (pos == 4) return ImVec2(clampf(floorf(W * x / 100.0f), R, fmaxf(R, W - R)), clampf(floorf(H * y / 100.0f), R, fmaxf(R, H - R)));
+    return pos == 1 ? ImVec2(floorf(W - m - R), floorf(H * 0.56f))
+         : pos == 2 ? ImVec2(floorf(W * 0.5f), floorf(H - m - R))
+         : pos == 3 ? ImVec2(floorf(W * 0.5f), floorf(H * 0.25f + R))
+                    : ImVec2(floorf(m + R), floorf(H * 0.56f));
+}
+// X and Y both set (gt5_menu.cpp: they win over the Position row), or the own place picked there.
+bool radar_xy_set() { return gt5_setting_float("GT5_HUD_RADAR_X", -1.0) >= 0.0 && gt5_setting_float("GT5_HUD_RADAR_Y", -1.0) >= 0.0; }
+bool radar_own_place() { return radar_xy_set() || gt5_setting_is("GT5_HUD_RADAR_POS", "custom"); }
+// A place picked on the Position row (from: the one shown before). One of the four: X and Y go, or they would still
+// win over it. The own place: it starts where the radar was, unless X and Y are both set already.
+void radar_pos_picked(const char* from, const char* to)
+{
+    if (_stricmp(to, "custom")) {
+        gt5_setting_set("GT5_HUD_RADAR_X", "");
+        gt5_setting_set("GT5_HUD_RADAR_Y", "");
+        return;
+    }
+    if (radar_xy_set()) return;
+    const ImGuiIO& io = ImGui::GetIO();
+    const float W = io.DisplaySize.x, H = io.DisplaySize.y;
+    if (W <= 0.0f || H <= 0.0f) return;
+    const double z = gt5_setting_float("GT5_HUD_RADAR_SIZE", 100.0);
+    const float R = radar_radius(z == z ? (float)(z < 50.0 ? 50.0 : z > 200.0 ? 200.0 : z) / 100.0f : 1.0f);
+    const int pos = !_stricmp(from, "right") ? 1 : !_stricmp(from, "bottom") ? 2 : !_stricmp(from, "top") ? 3 : 0;
+    const ImVec2 c = radar_centre(W, H, R, pos, 50.0f, 50.0f);
+    gt5_setting_set_number("GT5_HUD_RADAR_X", floor(c.x / W * 100.0 + 0.5));
+    gt5_setting_set_number("GT5_HUD_RADAR_Y", floor(c.y / H * 100.0 + 0.5));
+}
+
 // A row that only means something while another setting has a certain value is shown greyed out, with
 // its value and the reason, and can't be changed: the DLSS model with no DLSS mode picked, the window's
 // size outside window mode, mouse steering's numbers with mouse steering off. Returns the reason, or
@@ -935,6 +1003,11 @@ const char* row_idle_reason(const char* key)
             return T("not used while the mouse steers", "鼠标转向时不使用");
         if (gt5_setting_bool("PS3_PAD_STEER", 0))
             return T("not used while the stick steers the wheel", "摇杆转向时不使用");
+    } else if (!strncmp(key, "GT5_HUD_RADAR_", 14)) {   // [radar] its other rows with it off, the own place's without it
+        if (!gt5_setting_bool("GT5_HUD_RADAR", 0))
+            return T("turn the radar on first", "请先开启雷达");
+        if ((!strcmp(key, "GT5_HUD_RADAR_X") || !strcmp(key, "GT5_HUD_RADAR_Y")) && !radar_own_place())
+            return T("only for \"Own place\" above", "仅用于上方的“自定义位置”");
     }
     return nullptr;
 }
@@ -1126,11 +1199,15 @@ void setting_row(const gt5_setting_def* d, const PadEdges& pad)
         int now = -1;
         // Resolution with nothing chosen is the game's own 1080p picture: shown as 1080p.
         const char* cur_shown = (!strcmp(d->key, "LD_RES_TARGET") && !cur[0]) ? "1080" : cur;
+        // [radar] X and Y both set place the radar whatever the position says: shown as the own place.
+        const bool radar_pos = !strcmp(d->key, "GT5_HUD_RADAR_POS");
+        if (radar_pos && radar_xy_set()) cur_shown = "custom";
         for (int i = 0; i < d->n_choices; i++) if (!_stricmp(d->choices[i].value, cur_shown)) now = i;
         DefChoices dc = { d };
         const char* preview = now >= 0 ? choice_label(&d->choices[now]) : cur[0] ? cur : T("(not set)", "（未设置）");
         const int pick = choice_box(preview, d->n_choices, now, def_choice_label, def_choice_ok, &dc, &focused, &hovered, widget_w, def_choice_why);
         if (pick >= 0 && pick != now) {
+            if (radar_pos) radar_pos_picked(cur_shown, d->choices[pick].value);   // [radar] before the position changes
             gt5_setting_set(d->key, d->choices[pick].value);
             // The generator is picked by LD_FRAMEGEN's own value (1 or 2): keep it in step while frame
             // generation is on (also when only the multiplier switched it on).
@@ -1162,6 +1239,10 @@ void setting_row(const gt5_setting_def* d, const PadEdges& pad)
         if (edited) {
             const double step = d->num_step > 0 ? d->num_step : 1;
             gt5_setting_set_number(d->key, floor((double)v / step + 0.5) * step);
+            // [radar] X or Y moved: the own place is the position from now on (X and Y set by hand in settings.bat
+            // placed it already, whatever the position said)
+            if ((!strcmp(d->key, "GT5_HUD_RADAR_X") || !strcmp(d->key, "GT5_HUD_RADAR_Y")) && !gt5_setting_is("GT5_HUD_RADAR_POS", "custom"))
+                gt5_setting_set("GT5_HUD_RADAR_POS", "custom");
             changed();
         }
         break;
@@ -1342,8 +1423,8 @@ void settings_page(int page, const PadEdges& pad)
     if (page == GT5_PAGE_GAME) setting_row(&k_hud_row, pad);  // [hudoff]
     if (page == GT5_PAGE_GAME && gt5_telemetry_found())       // [carhud]
         for (const gt5_setting_def& d : k_carhud_rows) setting_row(&d, pad);
-    if (page == GT5_PAGE_GAME && gt5_radar_found())           // [radar]
-        for (const gt5_setting_def& d : k_radar_rows) setting_row(&d, pad);
+    if (page == GT5_PAGE_GAME && gt5_radar_found())           // [radar] a row not in use now is left out
+        for (const gt5_setting_def& d : k_radar_rows) if (!row_idle_reason(d.key)) setting_row(&d, pad);
     if (page == GT5_PAGE_DISPLAY && core_look_ok())           // [look]
         for (const gt5_setting_def& d : k_look_rows) setting_row(&d, pad);
     if (page == GT5_PAGE_DISPLAY)                                 // [texlow]
@@ -2149,49 +2230,152 @@ void ui_build_car(bool inputs, bool delta)
 // ---- [radar] the cars around the player's, from above: over the game while the player drives ----------------
 
 // Where the cars are comes from gt5_telemetry.cpp (gt5_radar_read: the race's car list, read with each update of
-// the player's driver). The player's car in the middle pointing up, red; the others blue (amber while one is beside
-// the player), each turned the way it points, with a light front end; rings at half the range and at the range.
-// Off unless switched on (GT5_HUD_RADAR), not drawn with the HUD hidden. "near": only while a car is in range
-// (and a moment after the last one left, so it doesn't blink).
-void ui_build_radar(float range_m, int pos, float size, bool near_only)
+// the player's driver), with which way each points: every car is drawn turned that way. Off unless switched on
+// (GT5_HUD_RADAR), not drawn with the HUD hidden. "near": only while a car is in range (and a moment after the last
+// one left, so it doesn't blink). Where on the picture: radar_centre. Three looks (GT5_HUD_RADAR_STYLE):
+//   standard  the first one: the player's car in the middle pointing up, red; the others blue (amber while one is
+//             beside the player), with a light front end; rings at half the range and at the range.
+//   cross     after Le Mans Ultimate's (Desturno's pictures, Discord, 6 Dec): a dark round background, thin lines
+//             crossing at the player's car, faint rings, the cars light rounded boxes, and an orange cone from the
+//             player's car toward each car close by (radar_close), stronger the closer it is, fading outward.
+//   minimal   no background: only the cars, outlined (the player's red, the others white), and a red cone.
+
+// How close a car is to touching the player's, for the cone: 1 touching, 0 or less not close. Beside: overlapping
+// lengthwise and up to 1.6 m between the sides (the standard look's amber: |ahead| < 4.6, |right| < 3.5); behind or
+// ahead: up to 4 m between the bumpers while level sideways; across a corner the larger of the two gaps counts.
+float radar_close(const Gt5RadarCar& o)
 {
+    const float along = fmaxf(fabsf(o.ahead) - 4.6f, 0.0f) / 4.0f, across = fmaxf(fabsf(o.right) - 1.9f, 0.0f) / 1.6f;
+    return 1.0f - fmaxf(along, across);
+}
+
+// A fan from p toward the angle th (radians as on the screen: 0 right, pi/2 down), half wide to each side, len long:
+// col_in at p, turning to col_out and fading to nothing at its end and at its two sides. Dear ImGui's own shapes have
+// one colour; this one is written vertex by vertex. All the way round (half = pi): a soft round glow, no sides.
+void radar_fan(ImDrawList* dl, ImVec2 p, float th, float half, float len, ImVec4 col_in, ImVec4 col_out)
+{
+    const bool full = half > 3.0f;
+    const int n = full ? 48 : 32;                                          // steps across
+    const int rings = 4;
+    const float ring[rings] = { 0.12f, 0.35f, 0.65f, 1.0f }, fade[rings] = { 1.0f, 0.8f, 0.42f, 0.0f };   // along: how far, how strong
+    const ImVec2 uv = dl->_Data->TexUvWhitePixel;
+    dl->PrimReserve(3 * n + (rings - 1) * 6 * n, 1 + rings * (n + 1));
+    const unsigned base = dl->_VtxCurrentIdx;                               // after PrimReserve (it may start a new block)
+    dl->PrimWriteVtx(p, uv, ImGui::ColorConvertFloat4ToU32(col_in));
+    for (int j = 0; j < rings; j++)
+        for (int i = 0; i <= n; i++) {
+            const float u = (float)i / (float)n * 2.0f - 1.0f, a = th + u * half, f = ring[j];   // u: -1 .. 1 across
+            float side = full ? 1.0f : clampf((1.0f - fabsf(u)) * 2.5f, 0.0f, 1.0f);   // the outer 40 % fades, smoothly
+            side = side * side * (3.0f - 2.0f * side);
+            const ImVec4 col(col_in.x + (col_out.x - col_in.x) * f, col_in.y + (col_out.y - col_in.y) * f,
+                             col_in.z + (col_out.z - col_in.z) * f, (col_in.w + (col_out.w - col_in.w) * f) * fade[j] * side);
+            dl->PrimWriteVtx(ImVec2(p.x + cosf(a) * len * f, p.y + sinf(a) * len * f), uv, ImGui::ColorConvertFloat4ToU32(col));
+        }
+    auto v = [&](int j, int i) { return (ImDrawIdx)(base + 1 + j * (n + 1) + i); };
+    for (int i = 0; i < n; i++) { dl->PrimWriteIdx((ImDrawIdx)base); dl->PrimWriteIdx(v(0, i)); dl->PrimWriteIdx(v(0, i + 1)); }
+    for (int j = 0; j < rings - 1; j++)
+        for (int i = 0; i < n; i++) {
+            dl->PrimWriteIdx(v(j, i)); dl->PrimWriteIdx(v(j, i + 1)); dl->PrimWriteIdx(v(j + 1, i + 1));
+            dl->PrimWriteIdx(v(j, i)); dl->PrimWriteIdx(v(j + 1, i + 1)); dl->PrimWriteIdx(v(j + 1, i));
+        }
+}
+
+// A car as a box with rounded corners around p, its front along (ux, uy) on the screen, half hl long and hw wide.
+void radar_box(ImDrawList* dl, ImVec2 p, float ux, float uy, float hl, float hw, ImU32 col)
+{
+    const float r = fminf(hw * 0.5f, hl * 0.3f), th = atan2f(uy, ux), q = IM_PI * 0.5f;
+    const float vx = -uy, vy = ux;
+    auto at = [&](float a, float b) { return ImVec2(p.x + ux * a + vx * b, p.y + uy * a + vy * b); };
+    dl->PathArcTo(at(hl - r, r - hw), r, th - q, th, 3);                   // front corners, then the back's
+    dl->PathArcTo(at(hl - r, hw - r), r, th, th + q, 3);
+    dl->PathArcTo(at(r - hl, hw - r), r, th + q, th + 2.0f * q, 3);
+    dl->PathArcTo(at(r - hl, r - hw), r, th + 2.0f * q, th + 3.0f * q, 3);
+    dl->PathFillConvex(col);
+}
+
+void ui_build_radar(const RadarLook& look)
+{
+    const float range_m = look.range_m;
     Gt5Radar rd;
     if (!gt5_radar_read(&rd, range_m)) return;
     static double last_near;
     const double t = now_s();
     if (rd.count > 0) last_near = t;
-    if (near_only && rd.count == 0 && t - last_near > 1.5) return;
+    if (look.near_only && rd.count == 0 && t - last_near > 1.5) return;
     const ImGuiIO& io = ImGui::GetIO();
     const float W = io.DisplaySize.x, H = io.DisplaySize.y;
     ImDrawList* dl = ImGui::GetBackgroundDrawList();
-    const float R = floorf(fminf(S(84) * size, fminf(W, H) * 0.3f)), m = S(24);
-    const ImVec2 c = pos == 1 ? ImVec2(floorf(W - m - R), floorf(H * 0.56f))
-                   : pos == 2 ? ImVec2(floorf(W * 0.5f), floorf(H - m - R))
-                              : ImVec2(floorf(m + R), floorf(H * 0.56f));
+    const float R = radar_radius(look.size);
+    const ImVec2 c = radar_centre(W, H, R, look.pos, look.x, look.y);
     const float k = R / range_m;                                   // pixels a metre
-    dl->AddCircleFilled(c, R, IM_COL32(8, 10, 14, 120), 64);
-    dl->AddCircle(c, R * 0.5f, IM_COL32(255, 255, 255, 45), 48, fmaxf(S(1.0f), 1.0f));
-    dl->AddCircle(c, R, IM_COL32(255, 255, 255, 70), 64, fmaxf(S(1.5f), 1.0f));
     // A car is 4.6 x 1.9 m (half: 2.3 x 0.95), never smaller than a few pixels at a long range.
     const float hl = fmaxf(2.3f * k, S(5.0f)), hw = fmaxf(0.95f * k, S(2.5f));
-    // ux,uy: along the car on the screen (its front), vx,vy: across it; the front 30 % lighter
-    auto car = [&](ImVec2 p, float ux, float uy, ImU32 body) {
-        const float vx = -uy, vy = ux;
-        auto at = [&](float a, float b) { return ImVec2(p.x + ux * a + vx * b, p.y + uy * a + vy * b); };
-        dl->AddQuadFilled(at(hl, -hw), at(hl, hw), at(-hl, hw), at(-hl, -hw), body);
-        dl->AddQuadFilled(at(hl, -hw), at(hl, hw), at(hl * 0.4f, hw), at(hl * 0.4f, -hw), IM_COL32(255, 255, 255, 110));
-    };
-    dl->PushClipRect(ImVec2(c.x - R, c.y - R), ImVec2(c.x + R, c.y + R), true);
-    for (int i = rd.count - 1; i >= 0; i--) {                      // the nearest drawn last, on top
-        const Gt5RadarCar& o = rd.car[i];
-        const bool beside = fabsf(o.ahead) < 4.6f && fabsf(o.right) < 3.5f;
-        const float edge = o.dist / range_m;                       // fades over the outer fifth
-        const float a = edge > 0.8f ? 1.0f - (edge - 0.8f) * 3.0f : 1.0f;
-        const ImVec4 col = beside ? kNext : kBlue;
-        car(ImVec2(c.x + o.right * k, c.y - o.ahead * k), o.dir_right, -o.dir_ahead,
-            ImGui::GetColorU32(ImVec4(col.x, col.y, col.z, fmaxf(a, 0.4f))));
+    if (look.style == 0) {                                         // standard
+        dl->AddCircleFilled(c, R, IM_COL32(8, 10, 14, 120), 64);
+        dl->AddCircle(c, R * 0.5f, IM_COL32(255, 255, 255, 45), 48, fmaxf(S(1.0f), 1.0f));
+        dl->AddCircle(c, R, IM_COL32(255, 255, 255, 70), 64, fmaxf(S(1.5f), 1.0f));
+        // ux,uy: along the car on the screen (its front), vx,vy: across it; the front 30 % lighter
+        auto car = [&](ImVec2 p, float ux, float uy, ImU32 body) {
+            const float vx = -uy, vy = ux;
+            auto at = [&](float a, float b) { return ImVec2(p.x + ux * a + vx * b, p.y + uy * a + vy * b); };
+            dl->AddQuadFilled(at(hl, -hw), at(hl, hw), at(-hl, hw), at(-hl, -hw), body);
+            dl->AddQuadFilled(at(hl, -hw), at(hl, hw), at(hl * 0.4f, hw), at(hl * 0.4f, -hw), IM_COL32(255, 255, 255, 110));
+        };
+        dl->PushClipRect(ImVec2(c.x - R, c.y - R), ImVec2(c.x + R, c.y + R), true);
+        for (int i = rd.count - 1; i >= 0; i--) {                  // the nearest drawn last, on top
+            const Gt5RadarCar& o = rd.car[i];
+            const bool beside = fabsf(o.ahead) < 4.6f && fabsf(o.right) < 3.5f;
+            const float edge = o.dist / range_m;                   // fades over the outer fifth
+            const float a = edge > 0.8f ? 1.0f - (edge - 0.8f) * 3.0f : 1.0f;
+            const ImVec4 col = beside ? kNext : kBlue;
+            car(ImVec2(c.x + o.right * k, c.y - o.ahead * k), o.dir_right, -o.dir_ahead,
+                ImGui::GetColorU32(ImVec4(col.x, col.y, col.z, fmaxf(a, 0.4f))));
+        }
+        car(c, 0.0f, -1.0f, ImGui::GetColorU32(kAccent));          // the player's, pointing up
+        dl->PopClipRect();
+        return;
     }
-    car(c, 0.0f, -1.0f, ImGui::GetColorU32(kAccent));              // the player's, pointing up
+    const bool cross = look.style == 1;
+    if (cross) {
+        // the dark disc with a soft light middle, two faint rings, and the lines crossing at the player's car, a
+        // little past the edge, fading out there
+        dl->AddCircleFilled(c, R, IM_COL32(6, 8, 12, 150), 64);
+        radar_fan(dl, c, 0.0f, IM_PI, R * 0.65f, ImVec4(1.0f, 1.0f, 1.0f, 0.10f), ImVec4(1.0f, 1.0f, 1.0f, 0.10f));
+        dl->AddCircle(c, R * 0.5f, IM_COL32(255, 255, 255, 50), 48, fmaxf(S(1.0f), 1.0f));
+        dl->AddCircle(c, R, IM_COL32(255, 255, 255, 40), 64, fmaxf(S(1.0f), 1.0f));
+        const ImU32 on = IM_COL32(255, 255, 255, 95), off = IM_COL32(255, 255, 255, 0);
+        const float e = floorf(R * 1.12f), w = fmaxf(S(1.0f), 1.0f) * 0.5f;
+        dl->AddRectFilled(ImVec2(c.x - R, c.y - w), ImVec2(c.x + R, c.y + w), on);
+        dl->AddRectFilledMultiColor(ImVec2(c.x + R, c.y - w), ImVec2(c.x + e, c.y + w), on, off, off, on);
+        dl->AddRectFilledMultiColor(ImVec2(c.x - e, c.y - w), ImVec2(c.x - R, c.y + w), off, on, on, off);
+        dl->AddRectFilled(ImVec2(c.x - w, c.y - R), ImVec2(c.x + w, c.y + R), on);
+        dl->AddRectFilledMultiColor(ImVec2(c.x - w, c.y + R), ImVec2(c.x + w, c.y + e), on, on, off, off);
+        dl->AddRectFilledMultiColor(ImVec2(c.x - w, c.y - e), ImVec2(c.x + w, c.y - R), off, off, on, on);
+    }
+    dl->PushClipRect(ImVec2(c.x - R, c.y - R), ImVec2(c.x + R, c.y + R), true);
+    // The cones under the cars: one toward each car close by, stronger the closer.
+    const ImVec4 hot_in = cross ? ImVec4(1.0f, 0.30f, 0.10f, 0.95f) : ImVec4(0.93f, 0.08f, 0.08f, 0.85f);
+    const ImVec4 hot_out = cross ? ImVec4(1.0f, 0.58f, 0.18f, 0.95f) : ImVec4(0.93f, 0.08f, 0.08f, 0.85f);
+    for (int i = 0; i < rd.count; i++) {
+        const Gt5RadarCar& o = rd.car[i];
+        const float closeness = radar_close(o);
+        if (closeness <= 0.0f) continue;
+        const float s = sqrtf(fminf(closeness, 1.0f));
+        radar_fan(dl, c, atan2f(-o.ahead, o.right), 0.66f, R * (cross ? 1.0f : 0.7f),
+                  ImVec4(hot_in.x, hot_in.y, hot_in.z, hot_in.w * s), ImVec4(hot_out.x, hot_out.y, hot_out.z, hot_out.w * s));
+    }
+    // The cars, the nearest drawn last, on top. Minimal: each on a dark box a little larger, to stand out on the road.
+    const float ol = fmaxf(S(1.25f), 1.0f);
+    for (int i = rd.count - 1; i >= 0; i--) {
+        const Gt5RadarCar& o = rd.car[i];
+        const float edge = o.dist / range_m;                       // fades over the outer fifth
+        const float a = fmaxf(edge > 0.8f ? 1.0f - (edge - 0.8f) * 3.0f : 1.0f, 0.4f);
+        const ImVec2 p(c.x + o.right * k, c.y - o.ahead * k);
+        if (!cross) radar_box(dl, p, o.dir_right, -o.dir_ahead, hl + ol, hw + ol, IM_COL32(10, 12, 16, (int)(190.0f * a)));
+        radar_box(dl, p, o.dir_right, -o.dir_ahead, hl, hw, cross ? IM_COL32(200, 205, 214, (int)(225.0f * a)) : IM_COL32(245, 246, 248, (int)(255.0f * a)));
+    }
+    if (!cross) radar_box(dl, c, 0.0f, -1.0f, hl + ol, hw + ol, IM_COL32(10, 12, 16, 190));   // the player's, pointing up
+    radar_box(dl, c, 0.0f, -1.0f, hl, hw, cross ? IM_COL32(255, 255, 255, 255) : ImGui::GetColorU32(kAccent));
     dl->PopClipRect();
 }
 // ---- [/radar] -------------------------------------------------------------------------------------------------

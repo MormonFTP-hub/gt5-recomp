@@ -1092,3 +1092,16 @@ Once your car has crossed the finish line the race music fades out and this fold
 Chase view: look around with the right stick	Visuale inseguimento: guarda intorno con la levetta destra
 The controller's right stick swings the chase camera around your car; let go and it swings back.	La levetta destra del controller fa girare la telecamera inseguimento intorno alla tua auto; rilasciala e torna indietro.
 Push the controller's right stick left or right to swing the camera around your car, all the way round to the front. Let go and it swings back. Up and down too in replays, or when GT5's own controller settings don't use them (by default they accelerate and brake).	Spingi la levetta destra a sinistra o a destra per far girare la telecamera intorno alla tua auto, fino al davanti. Rilasciala e torna indietro. Su e giù anche nei replay, o quando le impostazioni del controller di GT5 non li usano (di base accelerano e frenano).
+Radar style	Stile del radar
+Crosshair	Mirino
+Minimal	Minimale
+Standard: rings, the other cars blue (amber beside you). Crosshair: lines through your car, faint rings, light grey cars, and an orange cone toward any car close beside, behind or ahead of you. Minimal: no background, only the cars and a red cone.	Standard: anelli, le altre auto in blu (ambra accanto a te). Mirino: linee che si incrociano sulla tua auto, anelli tenui, auto grigio chiaro e un cono arancione verso qualsiasi auto vicina accanto, dietro o davanti a te. Minimale: niente sfondo, solo le auto e un cono rosso.
+Top middle	In alto al centro
+Own place	Posizione libera
+Own place: the two rows below say where, in percent of the picture.	Posizione libera: le due righe qui sotto dicono dove, in percentuale dell'immagine.
+Own place: left to right	Posizione libera: da sinistra a destra
+Own place: top to bottom	Posizione libera: dall'alto in basso
+0 % is the left edge, 50 % the middle, 100 % the right edge. The whole radar stays on the picture.	0 % è il bordo sinistro, 50 % il centro, 100 % il bordo destro. Il radar resta sempre intero nell'immagine.
+0 % is the top edge, 50 % the middle, 100 % the bottom edge. The whole radar stays on the picture.	0 % è il bordo superiore, 50 % il centro, 100 % il bordo inferiore. Il radar resta sempre intero nell'immagine.
+turn the radar on first	attiva prima il radar
+only for "Own place" above	solo per "Posizione libera" sopra

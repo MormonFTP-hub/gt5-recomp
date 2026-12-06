@@ -605,11 +605,17 @@ Yes, all off until switched on: launcher > **Game** > **In a race**, or the Game
 - **Show lap time difference**: top centre, this lap against your best whole lap of this drive at the same
   place on the track; green when ahead, amber when behind. It needs one whole lap first (from the line to
   the line, so not the lap of a standing start) and shows from the lap after it. A restart begins again.
-- **Radar**: a small view from above, left, right or bottom middle: your car red in the middle, the cars
-  around it blue, amber while one is beside you, with rings at half the range and at the range (20, 30, 50
-  or 80 m). *Only with a car close by* shows it only then. `GT5_HUD_RADAR=1` (or `near`),
-  `GT5_HUD_RADAR_RANGE=30`, `GT5_HUD_RADAR_POS=right` (or `bottom`), `GT5_HUD_RADAR_SIZE=140`. Not on
-  the Asian 2.01 game. Cars more than about 6 m above or below the road you're on (a bridge) are left out.
+- **Radar**: a small view from above, your car in the middle and the cars around it out to the range (20, 30,
+  50 or 80 m), each turned the way it points. Three styles: *Standard* (your car red, the others blue, amber
+  while one is beside you, rings at half the range and at the range), *Crosshair* (lines crossing at your car,
+  faint rings, light grey cars and an orange cone toward any car close beside, behind or ahead of you, stronger
+  the closer it is) and *Minimal* (no background, only the cars and a red cone). Left, right, bottom middle,
+  top middle (under the game's lap time) or *Own place*, set in percent of the picture from the left and from
+  the top; the whole radar always stays on the picture. *Only with a car close by* shows it only then.
+  `GT5_HUD_RADAR=1` (or `near`), `GT5_HUD_RADAR_STYLE=cross` (or `minimal`), `GT5_HUD_RADAR_RANGE=30`,
+  `GT5_HUD_RADAR_POS=right` (`bottom`, `top` or `custom`), `GT5_HUD_RADAR_X=50` and `GT5_HUD_RADAR_Y=30`
+  (both set, they win over the position), `GT5_HUD_RADAR_SIZE=140`. Not on the Asian 2.01 game. Cars more
+  than about 6 m above or below the road you're on (a bridge) are left out.
 
 They are drawn by the port over the game's picture, like the F1 menu, and go away with the HUD
 ([F7](#hide-hud)), in replays and in the menus. Which way is left is taken from your controller the first

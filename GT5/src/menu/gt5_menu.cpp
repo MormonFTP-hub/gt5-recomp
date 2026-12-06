@@ -85,9 +85,8 @@ struct State {
     bool guide_mode = false, guide_prev = false;   // [guide] GT5_MENU_PAD=guide: the Xbox / PS button
     bool osd = false;
     bool hud_inputs = false, hud_delta = false;   // [carhud] GT5_HUD_INPUTS, GT5_HUD_DELTA: the pedals, the lap time difference
-    bool hud_radar = false, radar_near = false;   // [radar] GT5_HUD_RADAR: 1 = while driving, near = with a car in range
-    float radar_range = 30.0f, radar_size = 1.0f; // [radar] GT5_HUD_RADAR_RANGE (metres), GT5_HUD_RADAR_SIZE (percent / 100)
-    int radar_pos = 0;                            // [radar] GT5_HUD_RADAR_POS: 0 left, 1 right, 2 bottom middle
+    bool hud_radar = false;                       // [radar] GT5_HUD_RADAR: 1 = while driving, near = with a car in range
+    RadarLook radar;                              // [radar] its range, place, size and style (gt5_menu_internal.h)
     bool look_can = false, look_on = false;       // [look] the renderer can draw a colour look; one is chosen
     gt5look::Params look = {};                    //        GT5_LOOK and the four GT5_LOOK_* numbers as the shader's
     float user_scale = 1.0f;
@@ -223,16 +222,24 @@ void refresh_settings()
     s.osd = gt5_setting_bool("GT5_OSD", 0) != 0;
     s.hud_inputs = gt5_setting_bool("GT5_HUD_INPUTS", 0) != 0;
     s.hud_delta = gt5_setting_bool("GT5_HUD_DELTA", 0) != 0;
-    {   // [radar] the radar: on, how far it looks, where, how big
+    {   // [radar] the radar: on, how far it looks, where, how big, which look
         gt5_setting_str("GT5_HUD_RADAR", b, sizeof b);
         s.hud_radar = gt5_setting_bool("GT5_HUD_RADAR", 0) != 0;
-        s.radar_near = !_stricmp(b, "near");
+        s.radar.near_only = !_stricmp(b, "near");
         const double r = gt5_setting_float("GT5_HUD_RADAR_RANGE", 30.0);
-        s.radar_range = r == r ? (float)(r < 10.0 ? 10.0 : r > 200.0 ? 200.0 : r) : 30.0f;
+        s.radar.range_m = r == r ? (float)(r < 10.0 ? 10.0 : r > 200.0 ? 200.0 : r) : 30.0f;
         gt5_setting_str("GT5_HUD_RADAR_POS", b, sizeof b);
-        s.radar_pos = !_stricmp(b, "right") ? 1 : !_stricmp(b, "bottom") ? 2 : 0;
+        s.radar.pos = !_stricmp(b, "right") ? 1 : !_stricmp(b, "bottom") ? 2 : !_stricmp(b, "top") ? 3 : !_stricmp(b, "custom") ? 4 : 0;
+        // The player's own place: X and Y in percent of the picture (its middle). Both set, they win over the position;
+        // with the position "custom", one not set is the middle (50).
+        const double x = gt5_setting_float("GT5_HUD_RADAR_X", -1.0), y = gt5_setting_float("GT5_HUD_RADAR_Y", -1.0);
+        if (x >= 0.0 && y >= 0.0) s.radar.pos = 4;
+        s.radar.x = x >= 0.0 ? (float)(x > 100.0 ? 100.0 : x) : 50.0f;
+        s.radar.y = y >= 0.0 ? (float)(y > 100.0 ? 100.0 : y) : 50.0f;
         const double z = gt5_setting_float("GT5_HUD_RADAR_SIZE", 100.0);
-        s.radar_size = z == z ? (float)(z < 50.0 ? 50.0 : z > 200.0 ? 200.0 : z) / 100.0f : 1.0f;
+        s.radar.size = z == z ? (float)(z < 50.0 ? 50.0 : z > 200.0 ? 200.0 : z) / 100.0f : 1.0f;
+        gt5_setting_str("GT5_HUD_RADAR_STYLE", b, sizeof b);
+        s.radar.style = !_stricmp(b, "cross") ? 1 : !_stricmp(b, "minimal") ? 2 : 0;
     }   // [/radar]
     {   // [look] the colour look: a named one, and the four numbers on top of it
         gt5_setting_str("GT5_LOOK", b, sizeof b);
@@ -864,7 +871,7 @@ bool build_frame()
         if (s.osd) ui_build_osd();                   // top left
         if (notes) ui_build_notices();               // top right
         if (car) ui_build_car(s.hud_inputs, s.hud_delta);   // [carhud] bottom right, top centre
-        if (radar) ui_build_radar(s.radar_range, s.radar_pos, s.radar_size, s.radar_near);   // [radar] left, right or bottom
+        if (radar) ui_build_radar(s.radar);          // [radar] left, right, bottom or top middle, or the player's own place
         if (hint > 0.0f) ui_build_hint(hint);        // bottom right
     }
     ImGui::Render();

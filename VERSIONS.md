@@ -6,6 +6,7 @@ the launcher's Updates page shows the newest one's notes.
 
 | Version | Date | What changed |
 |---|---|---|
+| [v0.1.196](https://github.com/MormonFTP-hub/gt5-recomp/releases/tag/v0.1.196) | 6 Dec 2026 | Radar: top middle or your own place on the picture, and two new styles, Crosshair and Minimal (GT5_HUD_RADAR_STYLE, GT5_HUD_RADAR_POS=top/custom, GT5_HUD_RADAR_X/Y) |
 | [v0.1.195](https://github.com/MormonFTP-hub/gt5-recomp/releases/tag/v0.1.195) | 6 Dec 2026 | Chase view: look around with the right stick (GT5_ORBIT_CAM, off by default): the camera swings around the car and springs back |
 | [v0.1.194](https://github.com/MormonFTP-hub/gt5-recomp/releases/tag/v0.1.194) | 6 Dec 2026 | Radar, lap time difference and race position read the race's data on 2.11 too (the race's per-frame update hands over the Organizer) |
 | [v0.1.193](https://github.com/MormonFTP-hub/gt5-recomp/releases/tag/v0.1.193) | 6 Dec 2026 | Radar, chase view distance and height (#65), stick steering without delay (#86), music per situation, pedal dead zone, Fill the screen setting; Arcade Time Trial fix on 2.11 + Master Mod; mirror and interior switches act in a race |

@@ -137,7 +137,16 @@ void         ui_build_quit();                // [win] "Quit the game?" alone (ov
 void         ui_build_hint(float alpha);     // [win] the first-start hint in the corner
 void         ui_build_notices();             // the notices (gt5_menu_notice), top right
 void         ui_build_car(bool inputs, bool delta);   // [carhud] the pedals and steering, the lap time difference
-void         ui_build_radar(float range_m, int pos, float size, bool near_only);   // [radar] the cars around, from above
+// [radar] How the radar is drawn: the GT5_HUD_RADAR_* settings as gt5_menu.cpp reads them.
+struct RadarLook {
+    float range_m = 30.0f;     // GT5_HUD_RADAR_RANGE, metres
+    float size = 1.0f;         // GT5_HUD_RADAR_SIZE, percent / 100
+    int   pos = 0;             // GT5_HUD_RADAR_POS: 0 left, 1 right, 2 bottom middle, 3 top middle, 4 the player's own place
+    float x = 50.0f, y = 50.0f;   // the own place: GT5_HUD_RADAR_X and _Y, its middle in percent of the picture's width, height
+    int   style = 0;           // GT5_HUD_RADAR_STYLE: 0 as first made, 1 "cross", 2 "minimal"
+    bool  near_only = false;   // GT5_HUD_RADAR=near
+};
+void         ui_build_radar(const RadarLook& look);   // [radar] the cars around, from above
 void         ui_key_taken(const char* key_name);   // a key arrived for the row that waits (NULL = cancelled)
 void         ui_apply_style(float scale);
 void         ui_set_lang(const char* code);  // en, zh, es, pt-br, fr, it, de; "" = Windows' display language

@@ -135,7 +135,8 @@ performance matters more than the graphics card.
 
 The last few days; the full history since 1 November is in [CHANGELOG.md](CHANGELOG.md).
 
-- **6 Dec 2026 (latest):** In the chase view the controller's right stick can swing the camera around your car, as in Forza (launcher > Game > Camera, off by default). Not tried in a race yet.
+- **6 Dec 2026 (latest):** The radar can go top middle or anywhere you set, and has two more styles, Crosshair and Minimal (launcher > Game > In a race). Not tried in a race yet.
+- **6 Dec 2026 (v0.1.195):** In the chase view the controller's right stick can swing the camera around your car, as in Forza (launcher > Game > Camera, off by default). Not tried in a race yet.
 - **6 Dec 2026 (v0.1.194):** The radar, the lap time difference and the race position on Discord read the race's data on 2.11 too (the radar stayed hidden there). Not raced here yet.
 - **6 Dec 2026 (v0.1.193):** From players' requests: a **radar** in races, **chase view distance and height** ([#65](https://github.com/MormonFTP-hub/gt5-recomp/issues/65)), **steer with the stick without delay** ([#86](https://github.com/MormonFTP-hub/gt5-recomp/issues/86)), your own music with a folder for menus, races, slideshows and the race finish, a pedal dead zone for wheels and **Fill the screen** as a setting. Arcade Time Trial no longer closes the game on 2.11 with the Master Mod, and *No rear-view mirror* and *No car interiors* now act in a race. None of it raced here yet.
 - **6 Dec 2026 (v0.1.192):** With the Vulkan renderer, car tail lights are red again and lamp glass keeps its tint (the renderer lacked the blend GT5 tints them with; Photo Mode's shots use it too) ([#99](https://github.com/MormonFTP-hub/gt5-recomp/issues/99)). The Linux build no longer stalls on one big generated file with Clang 20 or newer ([#97](https://github.com/MormonFTP-hub/gt5-recomp/issues/97)). Not yet tried by players.

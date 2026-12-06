@@ -752,6 +752,18 @@ namespace Gt5Launcher
             { "hradars.small", new[] { "Small", "小" } },
             { "hradars.normal", new[] { "Normal", "正常" } },
             { "hradars.large", new[] { "Large", "大" } },
+            { "hradarl", new[] { "Radar style", "雷达样式" } },
+            { "hradarl.help", new[] { "Standard: rings, the other cars blue (amber beside you). Crosshair: lines through your car, faint rings, light grey cars, and an orange cone toward any car close beside, behind or ahead of you. Minimal: no background, only the cars and a red cone.", "标准：带圆环，其他车为蓝色（在你旁边时为琥珀色）。十字线：穿过你的车的直线、淡淡的圆环、浅灰色的车，并有一个橙色扇形指向紧挨在你旁边、后方或前方的车。极简：没有背景，只有车和红色扇形。" } },
+            { "hradarl.std", new[] { "Standard", "标准" } },
+            { "hradarl.cross", new[] { "Crosshair", "十字线" } },
+            { "hradarl.min", new[] { "Minimal", "极简" } },
+            { "hradarp.top", new[] { "Top middle", "顶部中间" } },
+            { "hradarp.custom", new[] { "Own place", "自定义位置" } },
+            { "hradarp.help", new[] { "Own place: the two rows below say where, in percent of the picture.", "自定义位置：由下面两行设定位置，以画面的百分比表示。" } },
+            { "hradarx", new[] { "Own place: left to right", "自定义位置：左右" } },
+            { "hradarx.help", new[] { "0 % is the left edge, 50 % the middle, 100 % the right edge. The whole radar stays on the picture.", "0% 为左边缘，50% 为中间，100% 为右边缘。雷达始终完整显示在画面内。" } },
+            { "hradary", new[] { "Own place: top to bottom", "自定义位置：上下" } },
+            { "hradary.help", new[] { "0 % is the top edge, 50 % the middle, 100 % the bottom edge. The whole radar stays on the picture.", "0% 为上边缘，50% 为中间，100% 为下边缘。雷达始终完整显示在画面内。" } },
             { "hdelta.help", new[] { "This lap against your best whole lap of this drive, at the same place on the track. It shows from the lap after your first whole lap.", "当前圈与本次驾驶中最快完整圈在赛道同一位置的时间差。跑完第一个完整圈后的下一圈开始显示。" } },
             { "tele", new[] { "Send car data to other programs", "向其他程序发送车辆数据" } },
             { "tele.help", new[] { "For dashboards, rev lights and bass shakers: revs, speed, gear, pedals and lap times go out over UDP while you drive. README: Car data for other programs.", "用于仪表盘、转速灯和震动器：驾驶时通过 UDP 发送转速、速度、挡位、踏板和圈速。详见 README：Car data for other programs。" } },
@@ -1454,7 +1466,7 @@ namespace Gt5Launcher
             new[] { "PS3_HEADTRACK", "" }, new[] { "PS3_HEADTRACK_PORT", "" },
             new[] { "GT5_LOOK", "" }, new[] { "GT5_LOOK_COLOUR", "" }, new[] { "GT5_LOOK_CONTRAST", "" }, new[] { "GT5_LOOK_BRIGHT", "" }, new[] { "GT5_LOOK_WARM", "" }, new[] { "GT5_LOOK_PIXELS", "" },
             new[] { "GT5_MUSIC", "" }, new[] { "GT5_MUSIC_DIR", "" }, new[] { "GT5_MUSIC_SHUFFLE", "" }, new[] { "GT5_MUSIC_MENU_DIR", "" }, new[] { "GT5_MUSIC_RACE_DIR", "" }, new[] { "GT5_MUSIC_SLIDESHOW_DIR", "" }, new[] { "GT5_MUSIC_PRERACE_DIR", "" }, new[] { "GT5_MUSIC_POSTRACE_DIR", "" }, new[] { "GT5_MUSIC_FINISH_DIR", "" }, new[] { "GT5_PHOTO_DIR", "" },
-            new[] { "GT5_HUD_INPUTS", "" }, new[] { "GT5_HUD_DELTA", "" }, new[] { "GT5_HUD_RADAR", "" }, new[] { "GT5_HUD_RADAR_RANGE", "" }, new[] { "GT5_HUD_RADAR_POS", "" }, new[] { "GT5_HUD_RADAR_SIZE", "" }, new[] { "GT5_TELEMETRY", "" }, new[] { "GT5_TELEMETRY_ADDR", "" },
+            new[] { "GT5_HUD_INPUTS", "" }, new[] { "GT5_HUD_DELTA", "" }, new[] { "GT5_HUD_RADAR", "" }, new[] { "GT5_HUD_RADAR_RANGE", "" }, new[] { "GT5_HUD_RADAR_POS", "" }, new[] { "GT5_HUD_RADAR_SIZE", "" }, new[] { "GT5_HUD_RADAR_STYLE", "" }, new[] { "GT5_HUD_RADAR_X", "" }, new[] { "GT5_HUD_RADAR_Y", "" }, new[] { "GT5_TELEMETRY", "" }, new[] { "GT5_TELEMETRY_ADDR", "" },
             new[] { "PS3_OUTSIDE_FOV", "" }, new[] { "PS3_CHASE_DIST", "" }, new[] { "PS3_CHASE_HEIGHT", "" }, new[] { "GT5_ORBIT_CAM", "" }, new[] { "PS3_USER_NAME", "" }, new[] { "GT5_DISCORD_APP", "" },
             // The Detail page (BuildDetailPage): for slow PCs. "" = the game's own.
             new[] { "PS3_CAR_DETAIL", "" }, new[] { "PS3_WORLD_DETAIL", "" }, new[] { "PS3_CAR_NO_SHADOW", "" }, new[] { "PS3_CAR_NO_REFLECT", "" },
@@ -5821,8 +5833,13 @@ namespace Gt5Launcher
                         return w != "" && !w.Equals("windowed", StringComparison.OrdinalIgnoreCase);
                     }
                 case "PS3_MOUSE_STEER_SENS": case "PS3_MOUSE_STEER_CENTER": return !IsOn(S.Get("PS3_MOUSE_STEER"));
-                // [radar] Its range, place and size with the radar off.
-                case "GT5_HUD_RADAR_RANGE": case "GT5_HUD_RADAR_POS": case "GT5_HUD_RADAR_SIZE": return S.Get("GT5_HUD_RADAR").Trim() == "";
+                // [radar] Its style, range, place and size with the radar off; the own place's two numbers without "Own place"
+                // (or both set by hand: the game places it by them then too).
+                case "GT5_HUD_RADAR_RANGE": case "GT5_HUD_RADAR_POS": case "GT5_HUD_RADAR_SIZE": case "GT5_HUD_RADAR_STYLE": return S.Get("GT5_HUD_RADAR").Trim() == "";
+                case "GT5_HUD_RADAR_X": case "GT5_HUD_RADAR_Y":
+                    return S.Get("GT5_HUD_RADAR").Trim() == "" ||
+                           !(S.Get("GT5_HUD_RADAR_POS").Trim().Equals("custom", StringComparison.OrdinalIgnoreCase) ||
+                             (S.Get("GT5_HUD_RADAR_X").Trim() != "" && S.Get("GT5_HUD_RADAR_Y").Trim() != ""));
                 // [padsteer] Mouse steering wins when both are on.
                 case "PS3_PAD_STEER_LOCK": return !IsOn(S.Get("PS3_PAD_STEER")) || IsOn(S.Get("PS3_MOUSE_STEER"));
                 case "PS3_WHEEL_RANGE": case "PS3_WHEEL_FFB": case "PS3_WHEEL_FFB_INVERT": case "PS3_WHEEL_PEDAL_DEADZONE":
@@ -6015,6 +6032,8 @@ namespace Gt5Launcher
                     if (ch.Value == "") S.Set("LD_FRAMEGEN_MULT", "");
                     else if (!int.TryParse(S.Get("LD_FRAMEGEN_MULT"), out m) || m < 2) S.Set("LD_FRAMEGEN_MULT", "2");
                 }
+                // [radar] One of the four places: the own place's numbers go (both set, they would still place the radar).
+                if (key == "GT5_HUD_RADAR_POS" && ch.Value != "custom") { S.Set("GT5_HUD_RADAR_X", ""); S.Set("GT5_HUD_RADAR_Y", ""); }
                 S.Set(key, ch.Value); SaveQuiet();
                 if (key == "GT5_LAUNCHER_LANG")   // the launcher's own language: redraw everything in it
                 {
@@ -6868,10 +6887,14 @@ namespace Gt5Launcher
             // [radar] The cars around yours from above (gt5_telemetry.cpp reads where they are; gt5_menu_ui.cpp draws it).
             y = AddCombo(p, "hradar", "hradar.help", "GT5_HUD_RADAR", new[] { new Choice("", T.Get("hradar.off")), new Choice("1", T.Get("hradar.on")),
                 new Choice("near", T.Get("hradar.near")) }, y + 4);
+            y = AddCombo(p, "hradarl", "hradarl.help", "GT5_HUD_RADAR_STYLE", new[] { new Choice("", T.Get("hradarl.std")), new Choice("cross", T.Get("hradarl.cross")),
+                new Choice("minimal", T.Get("hradarl.min")) }, y);
             y = AddCombo(p, "hradarr", "hradarr.help", "GT5_HUD_RADAR_RANGE", new[] { new Choice("20", "20 m"), new Choice("", "30 m"),
                 new Choice("50", "50 m"), new Choice("80", "80 m") }, y);
-            y = AddCombo(p, "hradarp", null, "GT5_HUD_RADAR_POS", new[] { new Choice("", T.Get("hradarp.left")), new Choice("right", T.Get("hradarp.right")),
-                new Choice("bottom", T.Get("hradarp.bottom")) }, y);
+            y = AddCombo(p, "hradarp", "hradarp.help", "GT5_HUD_RADAR_POS", new[] { new Choice("", T.Get("hradarp.left")), new Choice("right", T.Get("hradarp.right")),
+                new Choice("bottom", T.Get("hradarp.bottom")), new Choice("top", T.Get("hradarp.top")), new Choice("custom", T.Get("hradarp.custom")) }, y);
+            y = AddNumber(p, "hradarx", "hradarx.help", "GT5_HUD_RADAR_X", 0m, 100m, 1m, 50m, 0, "%", y);
+            y = AddNumber(p, "hradary", "hradary.help", "GT5_HUD_RADAR_Y", 0m, 100m, 1m, 50m, 0, "%", y);
             y = AddCombo(p, "hradars", null, "GT5_HUD_RADAR_SIZE", new[] { new Choice("75", T.Get("hradars.small")), new Choice("", T.Get("hradars.normal")),
                 new Choice("140", T.Get("hradars.large")) }, y);
             y = AddCombo(p, "tele", "tele.help", "GT5_TELEMETRY", new[] { new Choice("", T.Get("tele.off")), new Choice("dirt", T.Get("tele.dirt")),

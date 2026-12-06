@@ -9,6 +9,14 @@ release on the tested rig in [STATUS.md](STATUS.md) unless a day says otherwise.
 
 ## 6 Dec 2026
 
+🏷️ Released as **v0.1.196**
+
+📡 **Radar: your own place, top middle and two new styles** (Desturno)
+- Launcher > Game > In a race, and the F1 menu's Game page: *Radar style* adds *Crosshair* (lines crossing at your car, faint rings, light grey cars, and an orange cone toward any car close beside, behind or ahead of you, stronger the closer it is) and *Minimal* (no background, only the cars and a red cone). *Standard* is the radar as it was.
+- *Radar position* adds *Top middle*, under the game's lap time and above the cars, and *Own place*: two rows set where, in percent of the picture from the left and from the top, and the whole radar stays on the picture. `GT5_HUD_RADAR_STYLE`, `GT5_HUD_RADAR_POS=top` or `custom`, `GT5_HUD_RADAR_X`, `GT5_HUD_RADAR_Y`.
+- The F1 menu leaves out the radar's other rows while it is off, as the launcher does.
+- Drawn here in still pictures from the same code, not raced: say how it reads in a race.
+
 🏷️ Released as **v0.1.195**
 
 🎥 **Chase view: look around with the right stick** (6.2Destroyer)
