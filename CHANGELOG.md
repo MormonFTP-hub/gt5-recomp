@@ -9,6 +9,13 @@ release on the tested rig in [STATUS.md](STATUS.md) unless a day says otherwise.
 
 ## 6 Dec 2026
 
+🏷️ Released as **v0.1.197**
+
+📡 **Radar on banked turns, and Crosshair without its dark disc** (Desturno)
+- At 330 km/h on Daytona's banking the radar went away in the middle of each turn and came back on the straight. The port read the car's sideways acceleration there as past its sanity limit and dropped the whole reading, which also hides the pedal display and the lap time difference. Values the port only passes on (sideways acceleration, boost, oil pressure) no longer drop the reading; out of range they read 0, and the log says so once.
+- *Crosshair* has no dark disc behind it any more: only the faint rings, and the lines crossing at your car, strongest there and fading outward. The cars have a thin dark edge so they still show against the sky.
+- Not raced here: the log's `[telemetry] sideways acceleration read ...` line shows the value the first time it passes 20.
+
 🏷️ Released as **v0.1.196**
 
 📡 **Radar: your own place, top middle and two new styles** (Desturno)

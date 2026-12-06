@@ -2235,9 +2235,10 @@ void ui_build_car(bool inputs, bool delta)
 // one left, so it doesn't blink). Where on the picture: radar_centre. Three looks (GT5_HUD_RADAR_STYLE):
 //   standard  the first one: the player's car in the middle pointing up, red; the others blue (amber while one is
 //             beside the player), with a light front end; rings at half the range and at the range.
-//   cross     after Le Mans Ultimate's (Desturno's pictures, Discord, 6 Dec): a dark round background, thin lines
-//             crossing at the player's car, faint rings, the cars light rounded boxes, and an orange cone from the
-//             player's car toward each car close by (radar_close), stronger the closer it is, fading outward.
+//   cross     after Le Mans Ultimate's (Desturno's pictures, Discord, 6 Dec): no background (v0.1.197, his ask: the
+//             dark disc was distracting), thin lines crossing at the player's car fading outward, faint rings, the
+//             cars light rounded boxes with a thin dark edge, and an orange cone from the player's car toward each
+//             car close by (radar_close), stronger the closer it is, fading outward.
 //   minimal   no background: only the cars, outlined (the player's red, the others white), and a red cone.
 
 // How close a car is to touching the player's, for the cone: 1 touching, 0 or less not close. Beside: overlapping
@@ -2337,20 +2338,16 @@ void ui_build_radar(const RadarLook& look)
     }
     const bool cross = look.style == 1;
     if (cross) {
-        // the dark disc with a soft light middle, two faint rings, and the lines crossing at the player's car, a
-        // little past the edge, fading out there
-        dl->AddCircleFilled(c, R, IM_COL32(6, 8, 12, 150), 64);
-        radar_fan(dl, c, 0.0f, IM_PI, R * 0.65f, ImVec4(1.0f, 1.0f, 1.0f, 0.10f), ImVec4(1.0f, 1.0f, 1.0f, 0.10f));
+        // [bank] no disc behind it: two faint rings and the lines crossing at the player's car, strongest there and
+        // fading out to a little past the edge
         dl->AddCircle(c, R * 0.5f, IM_COL32(255, 255, 255, 50), 48, fmaxf(S(1.0f), 1.0f));
         dl->AddCircle(c, R, IM_COL32(255, 255, 255, 40), 64, fmaxf(S(1.0f), 1.0f));
-        const ImU32 on = IM_COL32(255, 255, 255, 95), off = IM_COL32(255, 255, 255, 0);
+        const ImU32 on = IM_COL32(255, 255, 255, 130), off = IM_COL32(255, 255, 255, 0);
         const float e = floorf(R * 1.12f), w = fmaxf(S(1.0f), 1.0f) * 0.5f;
-        dl->AddRectFilled(ImVec2(c.x - R, c.y - w), ImVec2(c.x + R, c.y + w), on);
-        dl->AddRectFilledMultiColor(ImVec2(c.x + R, c.y - w), ImVec2(c.x + e, c.y + w), on, off, off, on);
-        dl->AddRectFilledMultiColor(ImVec2(c.x - e, c.y - w), ImVec2(c.x - R, c.y + w), off, on, on, off);
-        dl->AddRectFilled(ImVec2(c.x - w, c.y - R), ImVec2(c.x + w, c.y + R), on);
-        dl->AddRectFilledMultiColor(ImVec2(c.x - w, c.y + R), ImVec2(c.x + w, c.y + e), on, on, off, off);
-        dl->AddRectFilledMultiColor(ImVec2(c.x - w, c.y - e), ImVec2(c.x + w, c.y - R), off, off, on, on);
+        dl->AddRectFilledMultiColor(ImVec2(c.x, c.y - w), ImVec2(c.x + e, c.y + w), on, off, off, on);
+        dl->AddRectFilledMultiColor(ImVec2(c.x - e, c.y - w), ImVec2(c.x, c.y + w), off, on, on, off);
+        dl->AddRectFilledMultiColor(ImVec2(c.x - w, c.y), ImVec2(c.x + w, c.y + e), on, on, off, off);
+        dl->AddRectFilledMultiColor(ImVec2(c.x - w, c.y - e), ImVec2(c.x + w, c.y), off, off, on, on);
     }
     dl->PushClipRect(ImVec2(c.x - R, c.y - R), ImVec2(c.x + R, c.y + R), true);
     // The cones under the cars: one toward each car close by, stronger the closer.
@@ -2371,10 +2368,10 @@ void ui_build_radar(const RadarLook& look)
         const float edge = o.dist / range_m;                       // fades over the outer fifth
         const float a = fmaxf(edge > 0.8f ? 1.0f - (edge - 0.8f) * 3.0f : 1.0f, 0.4f);
         const ImVec2 p(c.x + o.right * k, c.y - o.ahead * k);
-        if (!cross) radar_box(dl, p, o.dir_right, -o.dir_ahead, hl + ol, hw + ol, IM_COL32(10, 12, 16, (int)(190.0f * a)));
+        radar_box(dl, p, o.dir_right, -o.dir_ahead, hl + ol, hw + ol, IM_COL32(10, 12, 16, (int)((cross ? 140.0f : 190.0f) * a)));
         radar_box(dl, p, o.dir_right, -o.dir_ahead, hl, hw, cross ? IM_COL32(200, 205, 214, (int)(225.0f * a)) : IM_COL32(245, 246, 248, (int)(255.0f * a)));
     }
-    if (!cross) radar_box(dl, c, 0.0f, -1.0f, hl + ol, hw + ol, IM_COL32(10, 12, 16, 190));   // the player's, pointing up
+    radar_box(dl, c, 0.0f, -1.0f, hl + ol, hw + ol, IM_COL32(10, 12, 16, cross ? 140 : 190));   // the player's, pointing up
     radar_box(dl, c, 0.0f, -1.0f, hl, hw, cross ? IM_COL32(255, 255, 255, 255) : ImGui::GetColorU32(kAccent));
     dl->PopClipRect();
 }

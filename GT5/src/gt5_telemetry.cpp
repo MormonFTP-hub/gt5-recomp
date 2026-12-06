@@ -388,6 +388,18 @@ std::atomic<float> s_hint{0.0f};    // the controller's steering, -1 left .. +1 
 std::atomic<int64_t> s_hint_ms{-1};
 
 bool finite_in(float v, float lo, float hi) { return v == v && v >= lo && v <= hi; }
+// [bank] A value only passed on: out of its range it reads 0 (the first time said in the log).
+bool s_soft_said[4];
+void soft(float* v, float lo, float hi, int which)
+{
+    if (finite_in(*v, lo, hi)) return;
+    if (!s_soft_said[which]) {
+        static const char* const kName[] = {"boost", "oil pressure", "sideways acceleration"};
+        s_soft_said[which] = true;
+        fprintf(stderr, "[telemetry] %s read %g, out of its range: shown as 0 (the reading is kept)\n", kName[which], *v);
+    }
+    *v = 0.0f;
+}
 
 // ---------------------------------------------------------------------------------------------------------------
 // The per-update read
@@ -426,11 +438,20 @@ bool read_car(uint32_t driver, Gt5CarState* st, uint32_t* vehicle_out, int* why)
     if (!finite_in(omega, -50.0f, 2700.0f) || !finite_in(st->rpm_tacho, -500.0f, 26000.0f) || st->gear > 12 ||
         !finite_in(st->speed_ms, -100.0f, 200.0f) || !finite_in(st->throttle, -0.05f, 1.05f) ||
         !finite_in(st->accel, -0.05f, 1.05f) || !finite_in(st->brake, -0.05f, 1.05f) ||
-        !finite_in(st->handbrake, -0.05f, 1.05f) || !finite_in(st->steering_wheel, -30.0f, 30.0f) ||
-        !finite_in(st->boost, -10.0f, 10.0f) || !finite_in(st->oil_pressure, -100.0f, 1000.0f) ||
-        !finite_in(st->lat_g, -20.0f, 20.0f)) {
+        !finite_in(st->handbrake, -0.05f, 1.05f) || !finite_in(st->steering_wheel, -30.0f, 30.0f)) {
         *why = R_RANGE;
         return false;
+    }
+    // [bank] Values that are only passed on (boost, oil pressure, sideways acceleration) don't drop the reading when
+    // they're out of range: they read 0 then. The sideways acceleration once had to stay within 20, and at 330 km/h
+    // on Daytona's banking it went past that, so the radar and the pedals went away in the middle of each turn
+    // (Desturno, 6 Dec). Each says once in the log when it was out of range, with the value.
+    soft(&st->boost, -10.0f, 10.0f, 0);
+    soft(&st->oil_pressure, -100.0f, 1000.0f, 1);
+    soft(&st->lat_g, -500.0f, 500.0f, 2);
+    if (fabsf(st->lat_g) > 20.0f && !s_soft_said[3]) {
+        s_soft_said[3] = true;
+        fprintf(stderr, "[telemetry] sideways acceleration read %.1f (past 20): kept\n", st->lat_g);
     }
     // The game writes P+0x66a from P+0x66c every engine step: they must agree (proves P is the physics block).
     if (fabsf(st->rpm - (float)rpm_int) > 250.0f) { *why = R_RPM; return false; }
