@@ -16,21 +16,33 @@
 
 namespace gt5mod {
 
+// An object's key and value. A std::pair<std::string, JVal> inside JVal (still incomplete there) doesn't
+// compile with GCC 16's libstdc++ (GitHub #97, Caiosama120i's fix): a plain struct with the same member names.
+struct JKV;
+
 struct JVal {
     enum Kind { Null, Bool, Num, Str, Arr, Obj } kind = Null;
     bool b = false;
     double n = 0;
     std::string s;
     std::vector<JVal> arr;
-    std::vector<std::pair<std::string, JVal>> obj;
+    std::vector<JKV> obj;
 
-    const JVal* get(const char* key) const
-    {
-        for (const auto& kv : obj)
-            if (kv.first == key) return &kv.second;
-        return nullptr;
-    }
+    const JVal* get(const char* key) const;
 };
+
+struct JKV {
+    std::string first;
+    JVal second;
+    JKV(std::string k, JVal v) : first(std::move(k)), second(std::move(v)) {}
+};
+
+inline const JVal* JVal::get(const char* key) const
+{
+    for (const auto& kv : obj)
+        if (kv.first == key) return &kv.second;
+    return nullptr;
+}
 
 struct Reader {
     const char* p;

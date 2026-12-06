@@ -135,7 +135,8 @@ performance matters more than the graphics card.
 
 The last few days; the full history since 1 November is in [CHANGELOG.md](CHANGELOG.md).
 
-- **5 Dec 2026 (latest):** Three fixes for the slow-PC rows from a player's report on Europe 2.11: **Cars in a race** no longer keeps licence tests and missions from loading (they keep their own cars), **No rear-view mirror** now leaves the mirror's drawing step out directly, and **No car interiors** works on Europe 2.11. Not yet tried in a race here.
+- **6 Dec 2026 (latest):** `PAD_STICK_RANGE` in `settings.bat`: full steering with less stick travel, for a wheel seen as a pad ([#86](https://github.com/MormonFTP-hub/gt5-recomp/issues/86)). The Linux build compiles again with GCC 16's C++ library and links again ([#97](https://github.com/MormonFTP-hub/gt5-recomp/issues/97)). The install no longer stops at the launcher when the Windows user name has a space.
+- **5 Dec 2026 (v0.1.190):** Three fixes for the slow-PC rows from a player's report on Europe 2.11: **Cars in a race** no longer keeps licence tests and missions from loading (they keep their own cars), **No rear-view mirror** now leaves the mirror's drawing step out directly, and **No car interiors** works on Europe 2.11. Not yet tried in a race here.
 - **4 Dec 2026 (v0.1.189):** Choose the monitor the game opens on: launcher > Display > **Monitor** (shows with two or more monitors), or `PS3_MONITOR` in `settings.bat` ([#89](https://github.com/MormonFTP-hub/gt5-recomp/discussions/89)). A player confirmed it opens on their second monitor.
 - **4 Dec 2026 (v0.1.188):** For slow PCs, part 7: `PS3_DRAW_DIST` in `settings.bat`, a shorter draw distance on tracks that set their own (experimental). Not yet tried in a race.
 - **4 Dec 2026 (v0.1.187):** For slow PCs, part 6: **Sun shadows redrawn** and **Reflections redrawn** (30, 15 or 8 times a second), **No car interiors** (experimental). Not yet tried in a race.

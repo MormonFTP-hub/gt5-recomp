@@ -6,6 +6,7 @@ the launcher's Updates page shows the newest one's notes.
 
 | Version | Date | What changed |
 |---|---|---|
+| [v0.1.191](https://github.com/MormonFTP-hub/gt5-recomp/releases/tag/v0.1.191) | 5 Dec 2026 | PAD_STICK_RANGE: full steering with less stick travel (#86); Linux build fixes for GCC 16 and the missing sources (#97) |
 | [v0.1.190](https://github.com/MormonFTP-hub/gt5-recomp/releases/tag/v0.1.190) | 5 Dec 2026 | Slow-PC rows on Europe 2.11: licence tests and missions load again with Cars in a race, the mirror pass is left out directly, No car interiors on 2.11; negative stick dead zone (#86); Linux controller reconnect crash (#82) |
 | [v0.1.189](https://github.com/MormonFTP-hub/gt5-recomp/releases/tag/v0.1.189) | 4 Dec 2026 | Choose the monitor the game opens on (#89): launcher Display > Monitor, PS3_MONITOR |
 | [v0.1.188](https://github.com/MormonFTP-hub/gt5-recomp/releases/tag/v0.1.188) | 4 Dec 2026 | For slow PCs, part 7: a shorter draw distance as a settings.bat line (PS3_DRAW_DIST) |

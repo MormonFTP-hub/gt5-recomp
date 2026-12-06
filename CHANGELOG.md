@@ -9,11 +9,23 @@ release on the tested rig in [STATUS.md](STATUS.md) unless a day says otherwise.
 
 ## 6 Dec 2026
 
+🎮 **Full steering with less stick travel: `PAD_STICK_RANGE`** ([#86](https://github.com/MormonFTP-hub/gt5-recomp/issues/86))
+- `set "PAD_STICK_RANGE=50"` in `GT5\settings.bat` (30 to 100): a stick reaches full at that share of its travel, so at `50` half the travel steers to full lock and the rest stays at full. The player with the Xbox 360 Wireless Speed Wheel asked for it, to reach full lock with a small turn. It works together with a negative `PAD_STICK_DEADZONE`.
+- Every stick of every controller, except an Xbox pad with `PAD_STICK_DEADZONE=old`. The game's log says `[pad] stick range: full at 50% of a stick's travel`.
+- Not tried on a wheel here: the player who asked will say how it feels.
+
+🐧 **Linux: the build works again with GCC 16's C++ library and the newest sources** ([#97](https://github.com/MormonFTP-hub/gt5-recomp/issues/97))
+- `gt5_modjson.h` (the mods' JSON reader) didn't compile with GCC 16's libstdc++: an object's key and value are now a plain struct instead of a `std::pair` (the reporter's fix).
+- The Linux source list lacked five files added on 4 Dec (mod files, mod event changes, Cars in a race, the mirror and Discord), so the link failed. They're in now, and the release script stops if a new source goes into the Windows list only. Car detail and a few other slow-PC rows are still not built on Linux.
+- Thanks to Caiosama120i, who found both and sent the fixes. Not built on Linux here; the reporter's build with the same changes runs.
+
 🛠️ **Install: no stop at the launcher when the Windows user name has a space**
 - The install could build the whole game and then stop with "the launcher couldn't be built". With a space in the Windows user name, Windows gives the temp folder a short name (like `NAME~1`), and the step that moves the new launcher, GT5Link and Course Maker from there into the install folder couldn't use that name. They're now built right in the install folder, so the temp folder doesn't matter. Pressing **Install** again goes through (the game is already built, so it's quick).
 - The same thing kept the launcher from updating on such PCs: each update said the new one couldn't be put in place.
 
 ## 5 Dec 2026
+
+🏷️ Released as **v0.1.191**
 
 🏷️ Released as **v0.1.190**
 

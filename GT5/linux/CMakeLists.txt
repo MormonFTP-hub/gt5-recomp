@@ -117,6 +117,11 @@ add_executable(gt5
     "${GT5_DIR}/src/gt5_glyphs.cpp"
     "${GT5_DIR}/src/gt5_moddata.cpp"
     "${GT5_DIR}/src/gt5_carstats.cpp"
+    "${GT5_DIR}/src/gt5_discord.cpp"
+    "${GT5_DIR}/src/gt5_mirror.cpp"
+    "${GT5_DIR}/src/gt5_modfiles.cpp"
+    "${GT5_DIR}/src/gt5_modevents.cpp"
+    "${GT5_DIR}/src/gt5_racecars.cpp"
     "${GT5_DIR}/src/gt5_glyph_art.c"
     # pthread_create with a second try at a bigger stack: SDL 2.30.0's PulseAudio thread asks for less than
     # this program's smallest and the game hung on a black screen (GitHub #20, 24 Nov 2026)
