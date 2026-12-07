@@ -1105,3 +1105,11 @@ Own place: top to bottom	Eigene Stelle: von oben nach unten
 0 % is the top edge, 50 % the middle, 100 % the bottom edge. The whole radar stays on the picture.	0 % ist der obere Rand, 50 % die Mitte, 100 % der untere Rand. Das Radar bleibt immer ganz im Bild.
 turn the radar on first	zuerst das Radar einschalten
 only for "Own place" above	nur für „Eigene Stelle“ oben
+Shifter from	Schaltung von
+Shifter:	Schaltung:
+Shifter not found	Schaltung nicht gefunden
+As the shifter has it	Wie von der Schaltung vorgegeben
+Shifter button %d	Schaltungstaste %d
+Put the shifter in that gear...	Den Schalthebel in diesen Gang legen...
+Only for pedals, wheel buttons or a shifter that plug in with their own USB cable. Enter or Cross: the next device found. Delete or Triangle: the wheel's own. Then set the pedals and buttons below.	Nur für Pedale, Lenkradtasten oder eine Schaltung mit eigenem USB-Kabel. Enter oder Kreuz: das nächste gefundene Gerät. Delete oder Dreieck: die des Lenkrads. Dann unten Pedale und Tasten einstellen.
+Enter or Cross on a row, then press the wheel's button, put the shifter in the gear or push the pedal down (Esc cancels). Insert or Square: none (a pedal: reversed). Delete or Triangle: as the wheel has it.	Enter oder Kreuz auf einer Zeile, dann die Taste am Lenkrad drücken, den Schalthebel in den Gang legen oder das Pedal durchtreten (Esc bricht ab). Insert oder Quadrat: keine (bei einem Pedal: umgekehrt). Delete oder Dreieck: wie vom Lenkrad vorgegeben.

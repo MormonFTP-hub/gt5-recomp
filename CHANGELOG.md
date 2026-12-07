@@ -9,6 +9,13 @@ release on the tested rig in [STATUS.md](STATUS.md) unless a day says otherwise.
 
 ## 6 Dec 2026
 
+🏷️ Released as **v0.1.199**
+
+🎮 **An H-shifter on its own USB cable** (Rudeus)
+- The gears can now come from a shifter that plugs in on its own, not through the wheel. Open **F1** > **Controls** > **Wheel buttons and pedals**, pick a gear's row (*Shifter: 1st gear* and so on) and put the shifter in that gear: the game keeps that device for the gears and that button for the gear. All seven gears come from the same device. A new row, **Shifter from**, shows which one; Delete or Triangle there goes back to the wheel's own.
+- Or in `settings.bat`: `PS3_WHEEL_SHIFTER_DEVICE`, part of the device's name or its `VID:PID`. Unless `PS3_WHEEL_BUTTONS` says otherwise, gears 1 to 6 are the shifter's buttons 1 to 6 and reverse its button 7. `wheel` there is the wheel's own shifter, for when the other buttons come from a button box (**Buttons from**).
+- A change applies after the game restarts. Not tried here with a stand-alone shifter; `play.err` has a `[wheel] shifter from ...` line when the game finds it.
+
 🏷️ Released as **v0.1.198**
 
 🛡️ **Update now no longer trips Microsoft Defender** ([#103](https://github.com/MormonFTP-hub/gt5-recomp/issues/103))

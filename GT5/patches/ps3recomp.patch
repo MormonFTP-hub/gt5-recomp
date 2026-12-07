@@ -47723,7 +47723,7 @@ diff --git a/libs/hardware/wheel_host_win.c b/libs/hardware/wheel_host_win.c
 new file mode 100644
 --- /dev/null
 +++ b/libs/hardware/wheel_host_win.c
-@@ -0,0 +1,2249 @@
+@@ -0,0 +1,2281 @@
 +/*
 + * ps3recomp - the PC steering wheel behind the emulated G27 (see wheel.h)
 + *
@@ -47839,8 +47839,10 @@ new file mode 100644
 + * lets each part come from any device (Discord, 23 Nov 2026). The wheel keeps the steering and the
 + * force feedback; this device is only read, never held exclusively.
 + * One pedal can be on a device of its own too (PS3_WHEEL_THROTTLE_DEVICE / _BRAKE_DEVICE / _CLUTCH_DEVICE):
-+ * a player's throttle and clutch are one USB device and his brake another (Discord, 24 Nov 2026). */
-+enum { XD_PEDALS, XD_BUTTONS, XD_THROTTLE, XD_BRAKE, XD_CLUTCH, XD_COUNT };
++ * a player's throttle and clutch are one USB device and his brake another (Discord, 24 Nov 2026).
++ * [shifter] An H-shifter on its own USB (PS3_WHEEL_SHIFTER_DEVICE): the gears (gear1..gear6, gearr) are read
++ * from it, the other buttons stay the buttons' device's (Discord, 7 Dec 2026). */
++enum { XD_PEDALS, XD_BUTTONS, XD_THROTTLE, XD_BRAKE, XD_CLUTCH, XD_SHIFTER, XD_COUNT };
 +typedef struct {
 +    const char*           what;              /* "pedals" / "buttons" / "throttle" ..., for the log */
 +    char                  match[128];        /* lower case; "" = the wheel's own */
@@ -47864,11 +47866,19 @@ new file mode 100644
 +    unsigned short        rest_vid, rest_pid;
 +    LONG                  rest[AX_COUNT];
 +} XDev;
-+static XDev s_xd[XD_COUNT] = { { "pedals" }, { "buttons" }, { "throttle" }, { "brake" }, { "clutch" } };
++static XDev s_xd[XD_COUNT] = { { "pedals" }, { "buttons" }, { "throttle" }, { "brake" }, { "clutch" }, { "shifter" } };
 +/* The pedals / buttons come from a device of their own (configured and not the wheel itself). */
 +static int xd_separate(const XDev* d) { return d->match[0] && !d->on_wheel; }
 +/* A device the pedals (or one of them) are read from. */
-+static int xd_is_pedal(int x) { return x == XD_PEDALS || x >= XD_THROTTLE; }
++static int xd_is_pedal(int x) { return x == XD_PEDALS || (x >= XD_THROTTLE && x <= XD_CLUTCH); }
++/* [shifter] G27 button i is a gear read from another device than the other buttons: the shifter's own, or the
++ * wheel itself ("wheel") while the buttons come from a device of their own. */
++static int btn_on_shifter(int i)
++{
++    const XDev* sd = &s_xd[XD_SHIFTER];
++    return i >= WHEEL_BTN_GEAR1 && i <= WHEEL_BTN_GEAR_R &&
++           (xd_separate(sd) || (sd->forced_wheel && xd_separate(&s_xd[XD_BUTTONS])));
++}
 +/* Where pedal p (0 throttle, 1 brake, 2 clutch) is read from: its own device, else the pedals' device,
 + * else the wheel (-1). */
 +static int pedal_src(int p)
@@ -47942,7 +47952,7 @@ new file mode 100644
 +        else if (!strcmp(m, "on") || !strcmp(m, "1") || !strcmp(m, "yes")) s_menu_cfg = 1;
 +    }
 +    static const char* const xkey[XD_COUNT] = { "PS3_WHEEL_PEDAL_DEVICE", "PS3_WHEEL_BUTTON_DEVICE",
-+        "PS3_WHEEL_THROTTLE_DEVICE", "PS3_WHEEL_BRAKE_DEVICE", "PS3_WHEEL_CLUTCH_DEVICE" };
++        "PS3_WHEEL_THROTTLE_DEVICE", "PS3_WHEEL_BRAKE_DEVICE", "PS3_WHEEL_CLUTCH_DEVICE", "PS3_WHEEL_SHIFTER_DEVICE" };
 +    for (int x = 0; x < XD_COUNT; x++) {
 +        s_xd[x].match[0] = 0;
 +        s_xd[x].forced_wheel = 0;
@@ -47955,7 +47965,7 @@ new file mode 100644
 +        lower(s_xd[x].match);
 +        if (!strcmp(s_xd[x].match, "wheel")) {   /* "wheel": the wheel's own (for one pedal: even with a pedals' device) */
 +            s_xd[x].match[0] = 0;
-+            s_xd[x].forced_wheel = x >= XD_THROTTLE;
++            s_xd[x].forced_wheel = x >= XD_THROTTLE;   /* one pedal, or the shifter: the wheel's own */
 +        }
 +    }
 +}
@@ -48034,6 +48044,10 @@ new file mode 100644
 +    int inv;
 +    if (e && *e) { int a = axis_by_name(e, &inv); if (a >= 0) m->steer = a; }
 +    pedals_override(m);
++    /* [shifter] A shifter on its own USB: unless PS3_WHEEL_BUTTONS says otherwise, gears 1 to 6 are its buttons
++     * 1 to 6 and reverse its button 7, as most stand-alone H-shifters number them. */
++    if (xd_separate(&s_xd[XD_SHIFTER]))
++        for (int i = WHEEL_BTN_GEAR1; i <= WHEEL_BTN_GEAR_R; i++) m->btn[i] = i - WHEEL_BTN_GEAR1;
 +    e = getenv("PS3_WHEEL_BUTTONS");
 +    if (e && *e) {
 +        char buf[512]; snprintf(buf, sizeof buf, "%s", e); lower(buf);
@@ -48055,10 +48069,12 @@ new file mode 100644
 +         * eight-button wheel makes button 8 Start, not Start and L2. */
 +        for (int i = 0; i < WHEEL_BTN_COUNT; i++) {
 +            if (set[i] || m->btn[i] < 0) continue;
++            /* [shifter] numbers on the shifter's own device and on the buttons' device are different buttons */
++            const int sh = btn_on_shifter(i);
 +            int taken = 0;
-+            for (int j = 0; j < WHEEL_BTN_COUNT; j++) if (set[j] && m->btn[j] == m->btn[i]) taken = 1;
-+            for (int d = 0; d < 4; d++) if (m->dpad[d] == m->btn[i]) taken = 1;
-+            for (int p = 0; p < 3; p++) if (m->pbtn[p] == m->btn[i]) taken = 1;
++            for (int j = 0; j < WHEEL_BTN_COUNT; j++) if (set[j] && m->btn[j] == m->btn[i] && btn_on_shifter(j) == sh) taken = 1;
++            for (int d = 0; d < 4 && !sh; d++) if (m->dpad[d] == m->btn[i]) taken = 1;
++            for (int p = 0; p < 3 && !sh; p++) if (m->pbtn[p] == m->btn[i]) taken = 1;
 +            if (taken) m->btn[i] = -1;
 +        }
 +    }
@@ -48442,6 +48458,12 @@ new file mode 100644
 +        fprintf(stderr, "[wheel] %s from \"%s\" (%04X:%04X), axes%s: %s "
 +                        "(PS3_WHEEL_PEDALS=throttle=<axis>,... or the in-game menu's wheel page changes them)\n",
 +                x == XD_PEDALS ? "pedals" : d->what, d->name, d->vid, d->pid, n ? axes : " none", m ? which : "no pedal");
++    } else if (x == XD_SHIFTER) {
++        fprintf(stderr, "[wheel] shifter from \"%s\" (%04X:%04X): %lu buttons; gears 1-6 and reverse are its buttons %d %d %d %d %d %d "
++                        "and %d (PS3_WHEEL_BUTTONS gear1=... or the in-game menu's wheel page changes them)\n",
++                d->name, d->vid, d->pid, d->buttons, s_map.btn[WHEEL_BTN_GEAR1] + 1, s_map.btn[WHEEL_BTN_GEAR2] + 1,
++                s_map.btn[WHEEL_BTN_GEAR3] + 1, s_map.btn[WHEEL_BTN_GEAR4] + 1, s_map.btn[WHEEL_BTN_GEAR5] + 1,
++                s_map.btn[WHEEL_BTN_GEAR6] + 1, s_map.btn[WHEEL_BTN_GEAR_R] + 1);
 +    } else {
 +        if (d->has_hat) s_has_hat = 1;
 +        fprintf(stderr, "[wheel] buttons from \"%s\" (%04X:%04X): %lu buttons, %s; PS3_WHEEL_BUTTONS numbers are its own\n",
@@ -48467,9 +48489,9 @@ new file mode 100644
 +        if (!d->said_missing) {
 +            d->said_missing = 1;
 +            fprintf(stderr, "[wheel] the device for the %s (\"%s\") isn't connected: %s until it is (looked for every few seconds)\n",
-+                    d->what, d->match, xd_is_pedal(x) ? "its pedals read released" : "no buttons");
-+            gt5_menu_notice(GT5_NOTICE_WHEEL, xd_is_pedal(x) ? "Pedals not found" : "Wheel buttons not found",
-+                            xd_is_pedal(x) ? "未找到踏板" : "未找到方向盘按钮", 8000);
++                    d->what, d->match, xd_is_pedal(x) ? "its pedals read released" : x == XD_SHIFTER ? "no gears" : "no buttons");
++            gt5_menu_notice(GT5_NOTICE_WHEEL, xd_is_pedal(x) ? "Pedals not found" : x == XD_SHIFTER ? "Shifter not found" : "Wheel buttons not found",
++                            xd_is_pedal(x) ? "未找到踏板" : x == XD_SHIFTER ? "未找到排挡杆" : "未找到方向盘按钮", 8000);
 +        }
 +        return;
 +    }
@@ -48634,7 +48656,7 @@ new file mode 100644
 +                s_map.pedal[2] >= 0 ? k_axis_name[s_map.pedal[2]] : "none",
 +                (unsigned long)caps.dwButtons, s_has_hat ? "a d-pad" : "no d-pad");
 +        static const char* const xkey[XD_COUNT] = { "PS3_WHEEL_PEDAL_DEVICE", "PS3_WHEEL_BUTTON_DEVICE",
-+            "PS3_WHEEL_THROTTLE_DEVICE", "PS3_WHEEL_BRAKE_DEVICE", "PS3_WHEEL_CLUTCH_DEVICE" };
++            "PS3_WHEEL_THROTTLE_DEVICE", "PS3_WHEEL_BRAKE_DEVICE", "PS3_WHEEL_CLUTCH_DEVICE", "PS3_WHEEL_SHIFTER_DEVICE" };
 +        for (int x = 0; x < XD_COUNT; x++) {
 +            if (xd_separate(&s_xd[x]))
 +                fprintf(stderr, "[wheel] the %s: read from the device \"%s\" (%s)\n", s_xd[x].what, s_xd[x].match, xkey[x]);
@@ -48935,6 +48957,11 @@ new file mode 100644
 +    if (xd_separate(pd)) pjs = pd->ok ? &pd->js : NULL;
 +    const DIJOYSTATE2* bjs = &js;
 +    if (xd_separate(bd)) bjs = bd->ok ? &bd->js : NULL;
++    /* [shifter] the gears: the shifter's own device, else the buttons' */
++    const XDev* const sd = &s_xd[XD_SHIFTER];
++    const DIJOYSTATE2* sjs = bjs;
++    if (xd_separate(sd)) sjs = sd->ok ? &sd->js : NULL;
++    else if (sd->forced_wheel) sjs = &js;
 +    /* The in-game menu's wheel map ("press a button" / "push the pedal down"): the buttons and axes of
 +     * the devices they're read from, and every game controller's axes with its name (a pedal is taken
 +     * from whichever device moved), while the menu is open. */
@@ -48957,6 +48984,7 @@ new file mode 100644
 +            mw.pedals_found = (unsigned char)all;
 +        }
 +        if (xd_separate(bd)) { snprintf(mw.buttons, sizeof mw.buttons, "%s", bd->dev ? bd->name : bd->match); mw.buttons_found = bd->dev != NULL; }
++        if (xd_separate(sd)) { snprintf(mw.shifter, sizeof mw.shifter, "%s", sd->dev ? sd->name : sd->match); mw.shifter_found = sd->dev != NULL; }
 +        if (!s_probe_on) probe_open();
 +        mw.devices = s_probe_n;
 +        for (int i = 0; i < s_probe_n; i++) {
@@ -48971,6 +48999,9 @@ new file mode 100644
 +            if (dj) {
 +                mw.device_read[i] = 1;
 +                for (int a = 0; a < AX_COUNT && a < 8; a++) mw.device_axis[i][a] = (float)axis_val(dj, a) / 65535.f;
++                /* [shifter] its buttons too: a gear is taken from whichever device it was put in on */
++                for (int b = 0; b < 64; b++)
++                    if (dj->rgbButtons[b] & 0x80) mw.device_buttons[i] |= 1ull << b;
 +            }
 +        }
 +        gt5_menu_feed_wheel(&mw);
@@ -48988,11 +49019,12 @@ new file mode 100644
 +    const DIJOYSTATE2* hjs = (xd_separate(bd) && bd->has_hat) ? bjs : &js;
 +    const DWORD pov = hjs ? hjs->rgdwPOV[0] : 0xFFFFFFFFu;
 +    in.hat = (LOWORD(pov) == 0xFFFF) ? -1 : (int)(((pov + 2250) / 4500) % 8);
++    for (int i = 0; i < WHEEL_BTN_COUNT; i++) {   /* each from where it is read ([shifter] the gears) */
++        const DIJOYSTATE2* src = (i >= WHEEL_BTN_GEAR1 && i <= WHEEL_BTN_GEAR_R) ? sjs : bjs;
++        const int h = s_map.btn[i];
++        if (src && h >= 0 && h < 128 && (src->rgbButtons[h] & 0x80)) in.buttons |= 1u << i;
++    }
 +    if (bjs) {
-+        for (int i = 0; i < WHEEL_BTN_COUNT; i++) {
-+            const int h = s_map.btn[i];
-+            if (h >= 0 && h < 128 && (bjs->rgbButtons[h] & 0x80)) in.buttons |= 1u << i;
-+        }
 +        if (in.hat < 0) {   /* the d-pad on buttons (PS3_WHEEL_BUTTONS=up=7,...) */
 +            int on[4];
 +            for (int d = 0; d < 4; d++) {
@@ -49977,7 +50009,7 @@ diff --git a/runtime/settings/gt5_menu.h b/runtime/settings/gt5_menu.h
 new file mode 100644
 --- /dev/null
 +++ b/runtime/settings/gt5_menu.h
-@@ -0,0 +1,221 @@
+@@ -0,0 +1,226 @@
 +/*
 + * gt5_menu - the in-game settings menu of the GT5 PC port (Dear ImGui on Direct3D 12 and Vulkan).
 + *
@@ -50072,6 +50104,11 @@ new file mode 100644
 +     * "push the pedal down" takes the pedal from whichever device moved */
 +    float         device_axis[GT5_MENU_WHEEL_DEVICES][8];
 +    unsigned char device_read[GT5_MENU_WHEEL_DEVICES];
++    /* [shifter] each of those devices' buttons 1-64 held (bit 0 = button 1): a gear is taken from whichever
++     * device it was put in on (PS3_WHEEL_SHIFTER_DEVICE) */
++    unsigned long long device_buttons[GT5_MENU_WHEEL_DEVICES];
++    char          shifter[64];     /* the shifter's own device ("" = the gears are the buttons' device's) */
++    unsigned char shifter_found;   /* that device is connected */
 +} gt5_menu_wheel;
 +void gt5_menu_feed_wheel(const gt5_menu_wheel* wheel);
 +
@@ -50203,7 +50240,7 @@ diff --git a/runtime/settings/gt5_settings_table.h b/runtime/settings/gt5_settin
 new file mode 100644
 --- /dev/null
 +++ b/runtime/settings/gt5_settings_table.h
-@@ -0,0 +1,595 @@
+@@ -0,0 +1,602 @@
 +/*
 + * gt5_settings_table.h - every setting of the GT5 PC port, in the order the in-game menu shows them.
 + * Included once, by gt5_settings.c. UTF-8.
@@ -50673,6 +50710,13 @@ new file mode 100644
 +
 +    { "PS3_WHEEL_CLUTCH_DEVICE", GT5_SET_STRING, NEXT, GT5_PAGE_CONTROLS, GT5_SF_NO_ROW, "",
 +      "Clutch from", "离合来自",
++      NULL, NULL,
++      NULL, NULL, 0, 0, 0, 0, NULL, NULL, 0 },
++
++    /* [shifter] An H-shifter on its own USB: the gears are read from it. The wheel page sets it to the device a
++     * gear was put in on. */
++    { "PS3_WHEEL_SHIFTER_DEVICE", GT5_SET_STRING, NEXT, GT5_PAGE_CONTROLS, GT5_SF_NO_ROW, "",
++      "Shifter from", "排挡杆来自",
 +      NULL, NULL,
 +      NULL, NULL, 0, 0, 0, 0, NULL, NULL, 0 },
 +

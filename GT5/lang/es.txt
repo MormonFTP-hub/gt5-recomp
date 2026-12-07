@@ -1105,3 +1105,11 @@ Own place: top to bottom	Lugar propio: de arriba abajo
 0 % is the top edge, 50 % the middle, 100 % the bottom edge. The whole radar stays on the picture.	0 % es el borde superior, 50 % el centro, 100 % el borde inferior. El radar siempre queda entero en la imagen.
 turn the radar on first	activa primero el radar
 only for "Own place" above	solo para "Lugar propio" arriba
+Shifter from	Palanca desde
+Shifter:	Palanca:
+Shifter not found	Palanca no encontrada
+As the shifter has it	Según la palanca
+Shifter button %d	Botón %d de la palanca
+Put the shifter in that gear...	Pon la palanca en esa marcha...
+Only for pedals, wheel buttons or a shifter that plug in with their own USB cable. Enter or Cross: the next device found. Delete or Triangle: the wheel's own. Then set the pedals and buttons below.	Solo para pedales, botones de volante o una palanca de cambios que se conectan con su propio cable USB. Enter o Cruz: el siguiente dispositivo encontrado. Delete o Triángulo: los del propio volante. Después configura los pedales y botones de abajo.
+Enter or Cross on a row, then press the wheel's button, put the shifter in the gear or push the pedal down (Esc cancels). Insert or Square: none (a pedal: reversed). Delete or Triangle: as the wheel has it.	Enter o Cruz en una fila y luego presiona el botón del volante, pon la palanca en la marcha o pisa el pedal a fondo (Esc cancela). Insert o Cuadrado: ninguno (en un pedal: invertido). Delete o Triángulo: según el volante.

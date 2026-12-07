@@ -709,8 +709,8 @@ const char* help_keys()
 }
 const char* help_wheel()
 {
-    return T("Enter or Cross on a row, then press the wheel's button or push the pedal down (Esc cancels). Insert or Square: none (a pedal: reversed). Delete or Triangle: as the wheel has it.",
-             "在一行上按 Enter 或 ✕，然后按下方向盘上的按钮或把踏板踩到底（Esc 取消）。Insert 或 □：无（踏板：反向）。Delete 或 △：按方向盘默认。");
+    return T("Enter or Cross on a row, then press the wheel's button, put the shifter in the gear or push the pedal down (Esc cancels). Insert or Square: none (a pedal: reversed). Delete or Triangle: as the wheel has it.",
+             "在一行上按 Enter 或 ✕，然后按下方向盘上的按钮、把排挡杆挂入该挡位或把踏板踩到底（Esc 取消）。Insert 或 □：无（踏板：反向）。Delete 或 △：按方向盘默认。");
 }
 const char* help_link(bool url)
 {
@@ -1678,18 +1678,19 @@ static bool contains_nocase(const char* text, const char* part)
 // Pedals or buttons that are a USB device of their own (a direct-drive base with separate pedals, a rim
 // or a button box on its own USB): which device they're read from. Enter or Cross: the next game
 // controller found; Delete or Triangle: the wheel's own. The rows below then map that device's axes and
-// buttons (wheel_host_win.c reads them from it).
+// buttons (wheel_host_win.c reads them from it). [shifter] An H-shifter on its own USB: the gears' device;
+// "wheel" there is the wheel's own (a shifter plugged into the wheel while the buttons are a box of their own).
 static void wheel_device_rows(const PadEdges& pad, const gt5_menu_wheel& w, bool have)
 {
-    static const char* const key[2] = { "PS3_WHEEL_PEDAL_DEVICE", "PS3_WHEEL_BUTTON_DEVICE" };
-    const char* const label[2] = { T("Pedals from", "踏板来自"), T("Buttons from", "按钮来自") };
-    const char* help = T("Only for pedals or wheel buttons that plug in with their own USB cable. Enter or Cross: the next device found. Delete or Triangle: the wheel's own. Then set the pedals and buttons below.",
-                         "仅用于单独插 USB 线的踏板或方向盘按钮。Enter 或 ✕：下一个找到的设备。Delete 或 △：方向盘自带的。然后在下方设置踏板和按钮。");
-    char cur[2][128], val[2][192];
+    static const char* const key[3] = { "PS3_WHEEL_PEDAL_DEVICE", "PS3_WHEEL_BUTTON_DEVICE", "PS3_WHEEL_SHIFTER_DEVICE" };
+    const char* const label[3] = { T("Pedals from", "踏板来自"), T("Buttons from", "按钮来自"), T("Shifter from", "排挡杆来自") };
+    const char* help = T("Only for pedals, wheel buttons or a shifter that plug in with their own USB cable. Enter or Cross: the next device found. Delete or Triangle: the wheel's own. Then set the pedals and buttons below.",
+                         "仅用于单独插 USB 线的踏板、方向盘按钮或排挡杆。Enter 或 ✕：下一个找到的设备。Delete 或 △：方向盘自带的。然后在下方设置踏板和按钮。");
+    char cur[3][128], val[3][192];
     float max_a = 0, max_c = 0;
-    for (int x = 0; x < 2; x++) {
+    for (int x = 0; x < 3; x++) {
         gt5_setting_stored(key[x], cur[x], sizeof cur[x]);
-        if (!cur[x][0]) snprintf(val[x], sizeof val[x], "%s", T("The wheel", "方向盘本身"));
+        if (!cur[x][0] || !_stricmp(cur[x], "wheel")) snprintf(val[x], sizeof val[x], "%s", T("The wheel", "方向盘本身"));
         else {
             bool there = !have;   // no list to tell without a wheel
             for (int i = 0; i < w.devices && i < GT5_MENU_WHEEL_DEVICES; i++)
@@ -1701,7 +1702,7 @@ static void wheel_device_rows(const PadEdges& pad, const gt5_menu_wheel& w, bool
         if (wc > max_c) max_c = wc;
     }
     const MapCols cols = plan_map(max_a, 0.0f, max_c);
-    for (int x = 0; x < 2; x++) {
+    for (int x = 0; x < 3; x++) {
         bool focused = false, rclick = false;
         const bool pressed = map_row(2000 + x, GT5_WHEEL_BUTTONS + 3 + x, label[x], "", val[x], cur[x][0] ? kText : kDim, false, cols,
                                      &focused, &rclick);
@@ -1744,6 +1745,9 @@ void wheel_screen(const PadEdges& pad)
     if (have && w.buttons[0])
         ImGui::TextColored(w.buttons_found ? kLive : kNext, "%s  %s%s", T("Buttons:", "按钮："), w.buttons,
                            w.buttons_found ? "" : T(" (not connected)", "（未连接）"));
+    if (have && w.shifter[0])
+        ImGui::TextColored(w.shifter_found ? kLive : kNext, "%s  %s%s", T("Shifter:", "排挡杆："), w.shifter,
+                           w.shifter_found ? "" : T(" (not connected)", "（未连接）"));
     ImGui::PopTextWrapPos();
     note_text(T("Changes here apply after a restart.", "此处的更改在重启游戏后生效。"));
     ImGui::Dummy(ImVec2(0, S(4)));
@@ -1753,8 +1757,34 @@ void wheel_screen(const PadEdges& pad)
     // a wait ends by itself
     if ((ui.bind == BIND_WHEEL_BUTTON || ui.bind == BIND_WHEEL_PEDAL) && now_s() - ui.bind_t0 > 10.0) bind_cancel();
     if (ui.bind == BIND_WHEEL_BUTTON && have) {
-        for (int i = 0; i < (int)sizeof w.button; i++)
-            if (w.button[i] && !ui.bind_wheel0.button[i]) { ui.wheel.btn[ui.bind_row] = i + 1; bind_cancel(); save_wheel(); break; }
+        // [shifter] the gears (gear1..gear6, gearr) are all read from one device: the one the gear was put in on
+        const bool gear = !strncmp(gt5_wheel_button(ui.bind_row), "gear", 4);
+        bool got = false;
+        for (int i = 0; i < (int)sizeof w.button && !got; i++)
+            if (w.button[i] && !ui.bind_wheel0.button[i]) {
+                ui.wheel.btn[ui.bind_row] = i + 1;
+                if (gear) gt5_setting_set("PS3_WHEEL_SHIFTER_DEVICE", "");
+                got = true;
+            }
+        if (!got && gear) {
+            // a button that went down on another game controller: a shifter on its own USB, or one plugged into the
+            // wheel while the buttons come from a box of their own (Buttons from)
+            char bdev[128];
+            gt5_setting_stored("PS3_WHEEL_BUTTON_DEVICE", bdev, sizeof bdev);
+            for (int d = 0; d < w.devices && d < GT5_MENU_WHEEL_DEVICES && !got; d++) {
+                if (!w.device_read[d] || !ui.bind_wheel0.device_read[d] || strcmp(w.device[d], ui.bind_wheel0.device[d])) continue;
+                const bool is_wheel = !_stricmp(w.device[d], w.name);
+                if (bdev[0] ? contains_nocase(w.device[d], bdev) : is_wheel) continue;   // the buttons' own: read above
+                const unsigned long long down = w.device_buttons[d] & ~ui.bind_wheel0.device_buttons[d];
+                for (int b = 0; b < 64 && !got; b++)
+                    if (down & (1ull << b)) {
+                        ui.wheel.btn[ui.bind_row] = b + 1;
+                        gt5_setting_set("PS3_WHEEL_SHIFTER_DEVICE", is_wheel ? "wheel" : w.device[d]);
+                        got = true;
+                    }
+            }
+        }
+        if (got) { bind_cancel(); save_wheel(); }
     }
     // A pedal is taken from whichever game controller moved, and that device is kept for it (a player's brake is one
     // USB device, his throttle and clutch another): every controller's axes come with the wheel (wheel_host_win.c).
@@ -1784,6 +1814,8 @@ void wheel_screen(const PadEdges& pad)
     // the values, for the columns
     char pedal_val[3][128], btn_val[GT5_WHEEL_BUTTONS][64];
     float max_a = 0, max_c = ImGui::CalcTextSize(T("Press a button on the wheel...", "请按下方向盘上的按钮...")).x;
+    if (ImGui::CalcTextSize(T("Put the shifter in that gear...", "请将排挡杆挂入该挡位...")).x > max_c)
+        max_c = ImGui::CalcTextSize(T("Put the shifter in that gear...", "请将排挡杆挂入该挡位...")).x;
     for (int p = 0; p < 3; p++) {
         const int a = ui.wheel.pedal_axis[p];
         char dev[96];
@@ -1796,10 +1828,16 @@ void wheel_screen(const PadEdges& pad)
         if (wa > max_a) max_a = wa;
         if (wc > max_c) max_c = wc;
     }
+    char shifter_dev[96];
+    gt5_setting_stored("PS3_WHEEL_SHIFTER_DEVICE", shifter_dev, sizeof shifter_dev);
+    const bool shifter_own = shifter_dev[0] && _stricmp(shifter_dev, "wheel");
     for (int i = 0; i < GT5_WHEEL_BUTTONS; i++) {
         const int n = ui.wheel.btn[i];
-        if (n < 0) snprintf(btn_val[i], sizeof btn_val[i], "%s", T("As the wheel has it", "按方向盘默认"));
+        const bool on_shifter = shifter_own && !strncmp(gt5_wheel_button(i), "gear", 4);
+        if (n < 0 && on_shifter) snprintf(btn_val[i], sizeof btn_val[i], "%s", T("As the shifter has it", "按排挡杆默认"));
+        else if (n < 0) snprintf(btn_val[i], sizeof btn_val[i], "%s", T("As the wheel has it", "按方向盘默认"));
         else if (n == 0) snprintf(btn_val[i], sizeof btn_val[i], "%s", T("None", "无"));
+        else if (on_shifter) snprintf(btn_val[i], sizeof btn_val[i], T("Shifter button %d", "排挡杆按钮 %d"), n);
         else snprintf(btn_val[i], sizeof btn_val[i], T("Button %d", "按钮 %d"), n);
         const float wa = ImGui::CalcTextSize(TR(gt5_wheel_button_label(i, ui.zh))).x, wc = ImGui::CalcTextSize(btn_val[i]).x;
         if (wa > max_a) max_a = wa;
@@ -1828,8 +1866,10 @@ void wheel_screen(const PadEdges& pad)
         const int n = ui.wheel.btn[i];
         const bool waiting = ui.bind == BIND_WHEEL_BUTTON && ui.bind_row == i;
         bool focused = false, rclick = false;
+        const char* wait_text = !strncmp(gt5_wheel_button(i), "gear", 4) ? T("Put the shifter in that gear...", "请将排挡杆挂入该挡位...")
+                                                                          : T("Press a button on the wheel...", "请按下方向盘上的按钮...");
         const bool pressed = map_row(i, i, TR(gt5_wheel_button_label(i, ui.zh)), "",
-                                     waiting ? T("Press a button on the wheel...", "请按下方向盘上的按钮...") : btn_val[i], waiting || n >= 0 ? kText : kDim, waiting, cols,
+                                     waiting ? wait_text : btn_val[i], waiting || n >= 0 ? kText : kDim, waiting, cols,
                                      &focused, &rclick);
         if (ui.bind == BIND_NONE) {
             if (pressed && have) bind_begin(BIND_WHEEL_BUTTON, i, false);

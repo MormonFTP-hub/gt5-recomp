@@ -418,6 +418,7 @@ const int kNoticeFreecam = GT5_NOTICE_COUNT - 1;
     { "Turn the wheel a little", "请稍微转动方向盘" },
     { "Pedals not found", "未找到踏板" },
     { "Wheel buttons not found", "未找到方向盘按钮" },
+    { "Shifter not found", "未找到排挡杆" },
 };
 
 unsigned fc_key_bit(WPARAM vk)

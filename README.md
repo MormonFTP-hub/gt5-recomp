@@ -406,7 +406,8 @@ Thrustmaster wheels get Thrustmaster's pedal layout. A wheel without a d-pad mov
 the rim (left / right) and pedals (down / up).
 
 Most fixes are in the game's menu: **F1** > **Controls** > **Wheel buttons and pedals** (pedals and buttons
-on separate USB devices, per-pedal devices, a reverse button). Otherwise add a line to `GT5\settings.bat`:
+on separate USB devices, per-pedal devices, a shifter on its own USB, a reverse button). For a gear, pick its
+row and put the shifter in that gear. Otherwise add a line to `GT5\settings.bat`:
 
 | Problem | Fix |
 |---|---|
@@ -416,6 +417,7 @@ on separate USB devices, per-pedal devices, a reverse button). Otherwise add a l
 | A pedal reads a little pressed with your foot off | `set "PS3_WHEEL_PEDAL_DEADZONE=5"` (percent of each pedal's travel read as released, 0-30, default 2; also F1 > Controls > Pedal dead zone) |
 | Steering too quick or slow | Set the wheel to 900° in its software, or `set "PS3_WHEEL_RANGE=1080"` |
 | Pedals or buttons on their own USB device | `set "PS3_WHEEL_PEDAL_DEVICE=<name>"`, `set "PS3_WHEEL_BUTTON_DEVICE=<name>"`; per pedal: `PS3_WHEEL_THROTTLE_DEVICE`, `PS3_WHEEL_BRAKE_DEVICE`, `PS3_WHEEL_CLUTCH_DEVICE` |
+| H-shifter on its own USB device | `set "PS3_WHEEL_SHIFTER_DEVICE=<name>"` (gears 1-6 are its buttons 1-6, reverse its button 7; change them with `PS3_WHEEL_BUTTONS=gear1=..,gearr=..` and the shifter's own numbers) |
 | A pedal does nothing or the wrong thing | `set "PS3_WHEEL_TRACE=1"`, see which axis moves in `play.err`, then e.g. `set "PS3_WHEEL_PEDALS=throttle=Y,brake=RZ,clutch=Z"` (`inv` reverses one: `brake=RZinv`) |
 | No clutch pedal | `set "PS3_WHEEL_PEDALS=throttle=Y,brake=RZ,clutch=none"` (usually detected automatically) |
 | Throttle and brake on one axis, swapped | `set "PS3_WHEEL_PEDALS=throttle=Yinv"` |

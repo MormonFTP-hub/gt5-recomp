@@ -1105,3 +1105,11 @@ Own place: top to bottom	Lugar próprio: de cima para baixo
 0 % is the top edge, 50 % the middle, 100 % the bottom edge. The whole radar stays on the picture.	0 % é a borda de cima, 50 % o meio, 100 % a borda de baixo. O radar fica sempre inteiro na imagem.
 turn the radar on first	ative o radar primeiro
 only for "Own place" above	só para "Lugar próprio" acima
+Shifter from	Câmbio de
+Shifter:	Câmbio:
+Shifter not found	Câmbio não encontrado
+As the shifter has it	Padrão do câmbio
+Shifter button %d	Botão %d do câmbio
+Put the shifter in that gear...	Coloque o câmbio nessa marcha...
+Only for pedals, wheel buttons or a shifter that plug in with their own USB cable. Enter or Cross: the next device found. Delete or Triangle: the wheel's own. Then set the pedals and buttons below.	Só para pedais, botões de volante ou um câmbio conectados com o próprio cabo USB. Enter ou X: o próximo dispositivo encontrado. Delete ou Triângulo: os do próprio volante. Depois configure os pedais e os botões abaixo.
+Enter or Cross on a row, then press the wheel's button, put the shifter in the gear or push the pedal down (Esc cancels). Insert or Square: none (a pedal: reversed). Delete or Triangle: as the wheel has it.	Enter ou X em uma linha e depois pressione o botão do volante, coloque o câmbio na marcha ou pise no pedal (Esc cancela). Insert ou Quadrado: nenhum (em um pedal: invertido). Delete ou Triângulo: padrão do volante.
