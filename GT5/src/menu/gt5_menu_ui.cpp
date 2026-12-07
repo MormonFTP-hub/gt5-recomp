@@ -478,8 +478,8 @@ const gt5_setting_def k_race_rows[] = {
       NULL, NULL, 0, 0, 0, 0, NULL, k_ch_race_cars, (int)(sizeof k_ch_race_cars / sizeof k_ch_race_cars[0]) },
     { "PS3_NO_MIRROR", GT5_SET_BOOL, GT5_APPLY_LIVE, GT5_PAGE_PERFORMANCE, 0, "",
       "No rear-view mirror", "无后视镜",
-      "The car's mirror reflections are not drawn, from both mirror drawings of the car's pre-render, so the game no longer draws the track a second time looking back. The mirror housings on the car model are part of the car and stay in the outside views, as in the game.",
-      "不绘制座舱和保险杠视角的后视镜，游戏不必再向后把赛道绘制一遍。",
+      "The picture in the rear-view mirrors is not drawn, so the game no longer draws the track a second time looking back. The mirror housings are part of the car and still show.",
+      "不绘制后视镜中的画面，游戏不必再向后把赛道绘制一遍。后视镜外壳属于车身，仍会显示。",
       "1", "", 0, 0, 0, 0, NULL, NULL, 0 },
     { "PS3_NO_CROWD", GT5_SET_BOOL, GT5_APPLY_LIVE, GT5_PAGE_PERFORMANCE, 0, "",
       "No spectators", "无观众",
@@ -488,8 +488,8 @@ const gt5_setting_def k_race_rows[] = {
       "1", "", 0, 0, 0, 0, NULL, NULL, 0 },
     { "PS3_NO_WINDOW_FX", GT5_SET_BOOL, GT5_APPLY_LIVE, GT5_PAGE_PERFORMANCE, 0, "",
       "No rain and dirt on the glass", "车窗无雨滴和污渍",
-      "The cockpit view's rain drops and dirt on the car windows are not run: less work for the processor in that view. The windows themselves are still drawn, so on rain tracks the glass keeps its picture.",
-      "不运行座舱视角车窗上的雨滴和污渍效果：该视角下处理器负担更小。",
+      "The cockpit view's rain drops and dirt on the car windows are not run: less work for the processor in that view. The glass itself is still drawn, wet tracks included.",
+      "不运行座舱视角车窗上的雨滴和污渍效果：该视角下处理器负担更小。车窗玻璃本身照常绘制，湿滑赛道上也一样。",
       "1", "", 0, 0, 0, 0, NULL, NULL, 0 },
 };
 

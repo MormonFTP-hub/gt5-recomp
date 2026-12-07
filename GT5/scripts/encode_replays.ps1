@@ -1,6 +1,10 @@
 # encode_replays.ps1 - [rec] a recording's pictures (the folders of PNG frames the in-game video
 # recorder makes, GT5_REC_KEY) into a video file, with the FFmpeg this install already has.
 #
+# Since v0.1.203 the game writes the .mp4 itself while it records, when it finds FFmpeg (the install
+# has it). This script is for the recordings made as pictures: no FFmpeg found, GT5_REC_CODEC=png in
+# settings.bat, or recordings from v0.1.202. -List shows both kinds.
+#
 # Run it from the GT5 folder, with the game closed:
 #
 #   powershell -ExecutionPolicy Bypass -File scripts\encode_replays.ps1 -List
@@ -79,7 +83,15 @@ function Get-Sessions([string]$dir) {
 }
 $sessions = Get-Sessions $recdir
 if ($List -or (-not $All -and -not $Session)) {
-    if ($sessions.Count -eq 0) {
+    # the recordings the game made into a video itself (no pictures): listed too, nothing to do for them
+    $videos = @()
+    if (Test-Path -LiteralPath $recdir) {
+        $videos = @(Get-ChildItem -LiteralPath $recdir -Directory | Where-Object {
+            @(Get-ChildItem -LiteralPath $_.FullName -Filter "frame_*.png" -ErrorAction SilentlyContinue).Count -eq 0 -and
+            @(Get-ChildItem -LiteralPath $_.FullName -Filter "*.mp4" -ErrorAction SilentlyContinue).Count -gt 0
+        } | Sort-Object Name)
+    }
+    if ($sessions.Count -eq 0 -and $videos.Count -eq 0) {
         Write-Host ("encode_replays: no recordings in {0}" -f $recdir)
         Write-Host "Record one in the game first (GT5_REC_KEY in settings.bat, then its key), or name one with -Session."
     } else {
@@ -89,7 +101,12 @@ if ($List -or (-not $All -and -not $Session)) {
             $mp4 = @(Get-ChildItem -LiteralPath $s.FullName -Filter "*.mp4").Count
             Write-Host ("  {0}  ({1} pictures{2})" -f $s.Name, $n, $(if ($mp4) { ", video made" } else { "" }))
         }
-        Write-Host "-All makes the videos of the ones without one; -Session <name> one of them."
+        foreach ($v in $videos) {
+            $mb = (@(Get-ChildItem -LiteralPath $v.FullName -Filter "*.mp4") | Measure-Object Length -Sum).Sum / 1MB
+            Write-Host ("  {0}  (video made by the game, {1:N0} MB)" -f $v.Name, $mb)
+        }
+        if ($sessions.Count) { Write-Host "-All makes the videos of the picture recordings without one; -Session <name> one of them." }
+        else { Write-Host "All of them are videos already: nothing for this script to do." }
     }
     exit 0
 }

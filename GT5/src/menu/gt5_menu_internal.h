@@ -136,8 +136,9 @@ void         core_rec_taken();
 void         core_rec_set_on(bool on);
 void         core_rec_folder(wchar_t* out, size_t n);   // GT5_REC_DIR, or "screenshots\replays"
 int          core_rec_fps();
-void         core_rec_started(const wchar_t* folder, unsigned fps);
-void         core_rec_stopped(const wchar_t* folder, unsigned frames, unsigned dropped, unsigned failed, double seconds);
+void         core_rec_started(const wchar_t* folder, unsigned fps, bool video);
+void         core_rec_stopped(const wchar_t* folder, unsigned frames, unsigned dropped, unsigned failed, double seconds,
+                              bool video);
 void         core_rec_failed_folder();
 
 // gt5_menu_ui.cpp

@@ -705,7 +705,7 @@ Changes car stats. In LAN play and online parties your name ends in -mod, so oth
 Car stats...	Fahrzeugwerte...
 Car stats	Fahrzeugwerte
 Car	Auto
-The list of cars shows here after you save, start the game and reach a car screen once (GT Mode's cars, or a race), then quit and open this window again. Until then, type a car's label (for example _500_f_68).	Die Liste der Autos erscheint hier, nachdem du gespeichert, das Spiel gestartet und einmal einen Autobildschirm erreicht hast (GT-Mode-Autos oder ein Rennen), dann beendest und dieses Fenster wieder oeffnest. Bis dahin tippe du ein Auto-Label (zum Beispiel _500_f_68).
+The list of cars shows here after you save, start the game and reach a car screen once (GT Mode's cars, or a race), then quit and open this window again. Until then, type a car's label (for example _500_f_68).	Die Liste der Autos erscheint hier, nachdem du gespeichert, das Spiel gestartet und einmal einen Autobildschirm erreicht hast (die Autos im GT-Modus oder ein Rennen) und dann das Spiel beendet und dieses Fenster wieder geöffnet hast. Bis dahin gib die Kennung eines Autos ein (zum Beispiel _500_f_68).
 Weight (kg)	Gewicht (kg)
 Power (PS)	Leistung (PS)
 Torque (kgfm)	Drehmoment (kgfm)
@@ -1024,11 +1024,11 @@ Simplest models	Einfachste Modelle
 On a track everything, the cars too, is drawn as its simplest model at any distance. The plainest picture, the least work.	Auf einer Strecke wird alles, auch die Autos, in jeder Entfernung als einfachstes Modell gezeichnet. Das schlichteste Bild, die wenigste Arbeit.
 Cars in a race	Autos im Rennen
 No rear-view mirror	Kein Rückspiegel
-The car's mirror reflections are not drawn, from both mirror drawings of the car's pre-render, so the game no longer draws the track a second time looking back. The mirror housings on the car model are part of the car and stay in the outside views, as in the game.	Die Spiegelreflexe des Fahrzeugs werden nicht gezeichnet - aus beiden Spiegelpfaden des Vorbereitens des Fahrzeugs -, also zeichnet das Spiel die Strecke nicht noch einmal rueckwaerts. Die Spiegel am Fahrzeugmodell selbst bleiben wie im Spiel in den Aussensichten stehen.
+The picture in the rear-view mirrors is not drawn, so the game no longer draws the track a second time looking back. The mirror housings are part of the car and still show.	Das Bild in den Rückspiegeln wird nicht gezeichnet, so zeichnet das Spiel die Strecke nicht ein zweites Mal nach hinten. Die Spiegelgehäuse gehören zum Auto und bleiben sichtbar.
 No spectators	Keine Zuschauer
 The crowd at the trackside is not drawn.	Die Zuschauer am Streckenrand werden nicht gezeichnet.
 No rain and dirt on the glass	Kein Regen und Schmutz auf den Scheiben
-The cockpit view's rain drops and dirt on the car windows are not run: less work for the processor in that view. The windows themselves are still drawn, so on rain tracks the glass keeps its picture.	Die Regentropfen und den Schmutz auf den Autofenstern in der Cockpit-Ansicht werden nicht ausgefuehrt: weniger Arbeit fuer den Prozessor in dieser Ansicht. Die Fenster selbst werden weiter gezeichnet, auf Regenstrecken behaelt das Glas also sein Bild.
+The cockpit view's rain drops and dirt on the car windows are not run: less work for the processor in that view. The glass itself is still drawn, wet tracks included.	Regentropfen und Schmutz auf den Scheiben der Cockpitansicht werden nicht berechnet: weniger Arbeit für den Prozessor in dieser Ansicht. Die Scheiben selbst werden weiter gezeichnet, auch auf nassen Strecken.
 How much of the picture to give up for speed, in one step. Lighter: simpler cars sooner, plain shadows. Light: also a simpler track, shorter shadows, no cars in reflections, no spectators. Very light: also no car shadows, fewer shadow layers, no rain on the glass, reflections redrawn less often, 720p, half-size textures, the 30 fps game. 1999: the lowest of everything, no mirror, 240p, big pixels. Each step sets the other rows; change one of them and this says Custom.	Wie viel vom Bild für Tempo aufgegeben wird, in einem Schritt. Leichter: früher einfachere Autos, einfache Schatten. Leicht: dazu eine einfachere Strecke, kürzere Schatten, keine Autos in Spiegelungen, keine Zuschauer. Sehr leicht: dazu keine Autoschatten, weniger Schattenebenen, kein Regen auf den Scheiben, Spiegelungen seltener neu gezeichnet, 720p, halb so große Texturen, das 30-fps-Spiel. 1999: von allem das Niedrigste, kein Rückspiegel, 240p, große Pixel. Jede Stufe stellt die anderen Zeilen ein; ändere eine davon, und hier steht Eigene.
 Sun shadows redrawn	Sonnenschatten neu gezeichnet
 How often the sun's shadows are redrawn. Less often: less work for the processor; the shadows of moving things lag a little.	Wie oft die Schatten der Sonne neu gezeichnet werden. Seltener: weniger Arbeit für den Prozessor; die Schatten bewegter Dinge hängen etwas nach.
@@ -1128,6 +1128,11 @@ Done. Leave GT Mode and go back in to see it.	Fertig. Verlasse den GT-Modus und 
 The game's picture is back.	Das Bild des Spiels ist zurück.
 That one is still the game's own picture.	Das ist noch das eigene Bild des Spiels.
 The launcher can't read {0} as a picture.	Der Launcher kann {0} nicht als Bild lesen.
-
-Finish music at the line	Finish-Musik an der Linie
-Finish music at the line — starts your finish music as your car crosses the finish line instead of at the results screen. Off (default): at the results screen, as before.	Finish-Musik an der Linie — startet deine Finish-Musik, sobald dein Auto die Ziellinie überquert, statt am Ergebnisbildschirm. Aus (Standard): am Ergebnisbildschirm, wie zuvor.
+Finish music at the line	Musik zum Rennende schon an der Ziellinie
+Starts your finish music as your car crosses the finish line, instead of at the results screen. Off (default): it starts at the results screen.	Die Musik zum Rennende startet, sobald dein Auto die Ziellinie überquert, statt erst am Ergebnisbildschirm. Aus (Standard): sie startet am Ergebnisbildschirm.
+Recording video: press the key again to stop	Video wird aufgenommen: zum Beenden die Taste noch einmal drücken
+Recording video	Video wird aufgenommen
+Recording stopped: encode_replays.ps1 in the scripts folder makes the video	Aufnahme beendet: encode_replays.ps1 im Ordner scripts macht daraus das Video
+Recording not started: its folder can't be written	Aufnahme nicht gestartet: ihr Ordner ist nicht beschreibbar
+No video: only with DirectX 12 and frame generation off	Kein Video: nur mit DirectX 12 und ausgeschalteter Frame-Generierung
+Recording stopped: video saved	Aufnahme beendet: Video gespeichert

@@ -380,7 +380,7 @@ extern "C" void gt5_menu_overlay_blit(ID3D12Resource* back_buffer, D3D12_CPU_DES
             const unsigned fps = (unsigned)core_rec_fps();
             if (gt5rec::start(root, fps)) {
                 core_rec_set_on(true);
-                core_rec_started(gt5rec::folder(), fps);
+                core_rec_started(gt5rec::folder(), fps, gt5rec::stats().video);
             } else {
                 core_rec_failed_folder();
             }
@@ -389,7 +389,7 @@ extern "C" void gt5_menu_overlay_blit(ID3D12Resource* back_buffer, D3D12_CPU_DES
             gt5rec::stop();
             const gt5rec::Stats st = gt5rec::stats();
             core_rec_set_on(false);
-            core_rec_stopped(gt5rec::folder(), st.frames, st.dropped, st.failed, st.seconds);
+            core_rec_stopped(gt5rec::folder(), st.frames, st.dropped, st.failed, st.seconds, st.video);
             rec = false;
         }
     }

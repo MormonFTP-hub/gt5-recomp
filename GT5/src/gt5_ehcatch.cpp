@@ -214,6 +214,12 @@ struct EhArm {
     uint32_t entry_sp;              // ctx->gpr[1] at the entry (the caller's sp)
     uint32_t obj;                   // ctx->gpr[3] at the entry: the hThread object (= the landing pad's r29)
     uint64_t gpr[32];
+    // The non-volatile float and vector registers (f14-f31, v20-v31) at the entry. A normal return hands
+    // them back as the caller had them (each frame restores what it saved, and on a PS3 the unwinder does the
+    // same for the frames a catch abandons); a delivery's longjmp skips those frames, so it puts them back
+    // from here. (Added 7 Dec 2026 in the v0.1.202 review: only the integer registers were put back.)
+    double   fpr_nv[18];
+    alignas(16) unsigned char vr_nv[12 * 16];
     uint64_t lr;
     uint32_t cr, xer;
     uint64_t reserve_addr, reserve_value;
@@ -221,6 +227,7 @@ struct EhArm {
     int      dispatch_depth, vcall_sp;   // the runtime's counters when armed (#59)
     int      in_body;               // set while the body runs inside this frame (the re-entry marker)
 };
+static_assert(sizeof(ppu_context::vr[0]) == 16 && sizeof(ppu_context::fpr[0]) == 8, "the saved register sizes");
 
 const int kMaxArm = 64;
 PPU_THREAD_LOCAL EhArm   g_arm[kMaxArm];
@@ -315,6 +322,8 @@ extern "C" int gt5_pre_ehcatch_arm(ppu_context* ctx)
     e->entry_sp = (uint32_t)ctx->gpr[1];
     e->obj = (uint32_t)ctx->gpr[3];
     memcpy(e->gpr, ctx->gpr, sizeof e->gpr);
+    memcpy(e->fpr_nv, &ctx->fpr[14], sizeof e->fpr_nv);
+    memcpy(e->vr_nv, &ctx->vr[20], sizeof e->vr_nv);
     e->lr = ctx->lr;
     e->cr = ctx->cr;
     e->xer = ctx->xer;
@@ -451,6 +460,8 @@ extern "C" int gt5_pre_ehcatch_throw(ppu_context* ctx)
         *ps3_ppu_dispatch_depth_slot() = e->dispatch_depth;
         *ps3_ppu_vcall_sp_slot() = e->vcall_sp;
         memcpy(ctx->gpr, e->gpr, sizeof e->gpr);
+        memcpy(&ctx->fpr[14], e->fpr_nv, sizeof e->fpr_nv);
+        memcpy(&ctx->vr[20], e->vr_nv, sizeof e->vr_nv);
         ctx->lr = e->lr;
         ctx->cr = e->cr;
         ctx->xer = e->xer;

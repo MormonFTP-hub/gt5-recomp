@@ -559,18 +559,29 @@ port can make the video for you instead:
 2. In the game, watch the replay (or race), and press the key: a corner notice says the recording started.
    Press it again to stop. It also stops by itself after `GT5_REC_MAX_MIN` minutes (5 unless you set
    another; `0` = no limit).
-3. From the GT5 folder, `powershell -ExecutionPolicy Bypass -File scripts\encode_replays.ps1 -All` makes a
-   .mp4 of every recording with the FFmpeg the install already has. `-List` shows the recordings;
-   `-DeleteFrames` takes the pictures away after a good encode.
+3. The video is `GT5\screenshots\replays\<date>_<time>\<date>_<time>.mp4`, with a `rec_info.txt` beside it.
+   The game writes it while you record, with the FFmpeg the install already has, so there is nothing to do
+   afterwards.
 
-The pictures are the window's picture at its own size, with the colour look if you use one and without the
-port's menu and notices (as a screenshot's is), in `GT5\screenshots\replays\<date>_<time>\frame_000001.png`
-and so on, with a `rec_info.txt` beside them. A recording writes a lot — a minute of 1080p at 30 a second is
-roughly 1–4 GB of pictures (not measured here: watch the folder the first time) — and below 1 GB free the
-recorder stops taking pictures and says so. DirectX 12 only, and not while frame generation is on (a notice
-says so, as for screenshots). The video has no sound. `logs\play.err` has `[rec]` lines: recording started
-(the folder, the frame rate), stopped (the pictures, the seconds, any dropped), and any picture left out and
-why. Not tried here in the game: say how it does in the discussions.
+The video is the window's picture at its own size (scaled down if it is bigger than 4K), with the colour look
+if you use one and without the port's menu and notices (as a screenshot's is), at 30 pictures a second
+(`GT5_REC_FPS`, 5 to 60). It runs in real time: when the game draws fewer pictures than that, a picture is
+shown twice. It is H.264 at about 12 Mbit/s for 1080p, roughly 90 MB a minute (more for a bigger window),
+made by the processor at below-normal priority. `GT5_REC_CODEC=nvenc` (NVIDIA), `amf` (AMD) or `qsv`
+(Intel) has the graphics card make it instead, which leaves the processor more for the game; if that does not
+start, the processor makes it. Below 1 GB free the recorder stops taking pictures and says so. DirectX 12
+only, and not while frame generation is on (a notice says so, as for screenshots). The video has no sound.
+
+When no FFmpeg is found (`GT5_REC_FFMPEG` can name an `ffmpeg.exe`), or with `GT5_REC_CODEC=png`, a recording
+is PNG pictures (`frame_000001.png` and so on) instead, and from the GT5 folder
+`powershell -ExecutionPolicy Bypass -File scripts\encode_replays.ps1 -All` makes them into a video afterwards
+(`-List` shows the recordings, `-DeleteFrames` takes the pictures away after a good encode). Pictures are
+slow to write, so at 1080p and above a picture recording repeats more pictures than a video one.
+
+`logs\play.err` has `[rec]` lines: recording started (the folder, the frame rate), the encoder, stopped (the
+pictures, the seconds, the repeats), and anything that went wrong. FFmpeg's own messages are in
+`ffmpeg.log` beside the video. Tried here in the menus, not yet in a race or replay: say how it does in the
+discussions.
 
 <a id="discord"></a>
 **Q: Can the game show on my Discord profile ("Playing Gran Turismo 5")?**

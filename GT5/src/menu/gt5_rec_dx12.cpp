@@ -1,29 +1,41 @@
 // gt5_rec_dx12.cpp - [rec] the video recorder (see gt5_rec_dx12.h).
 //
-// While a recording runs, every picture the window gets is copied into a read-back buffer of its own, on
-// the list the menu's file sends anyway (the same place the screenshot key takes its picture, gt5_shot_dx12.cpp),
-// as often as the frame rate says (GT5_REC_FPS). Everything slow happens on a thread of its own: it waits
-// for the GPU, reads the buffer, and has Windows' own picture codecs (WIC) write the PNG into the recording's
-// folder, <folder>\frame_000001.png and so on. The game's frame pays for the copy only.
+// While a recording runs, the picture the window gets is copied into a read-back buffer of its own, on the list
+// the menu's file sends anyway (the same place the screenshot key takes its picture, gt5_shot_dx12.cpp), once per
+// tick of the recording's frame rate (GT5_REC_FPS). Everything slow happens on a thread of its own: it waits for
+// the GPU, reads the buffer and hands the picture on. The game's frame pays for the copy only.
 //
-// A recording is a folder of pictures, not a video file: GT5\scripts\encode_replays.ps1 makes the .mp4
-// from one afterwards with the install's own FFmpeg. The pictures of a recording that was stopped, or that
-// the game crashed in, are all there, and the encode can be tried again with another frame rate or quality.
+// Where the pictures go (since v0.1.203; v0.1.202 wrote PNG pictures only):
+//   video     the install's own FFmpeg (<install>\ffmpeg\...\bin\ffmpeg.exe beside the GT5 folder, or
+//             GT5_REC_FFMPEG, or one on the PATH) is started hidden, at below-normal priority, and the pictures
+//             are piped into it as they come: it writes <folder>\<folder name>.mp4 while the recording runs.
+//             H.264 by OpenH264, MPEG-4 Part 2 when that cannot start; GT5_REC_CODEC=nvenc / amf / qsv asks for
+//             the graphics card's own encoder first. The file is a fragmented MP4, so a recording the game
+//             crashed in still plays up to there. FFmpeg's own messages go to <folder>\ffmpeg.log.
+//   pictures  no FFmpeg found, every encoder failed, or GT5_REC_CODEC=png: <folder>\frame_000001.png and so on,
+//             made into a video afterwards by GT5\scripts\encode_replays.ps1.
 //
-// The pool is a few read-back buffers in turn, made for the window picture's size and format and kept
-// between recordings: when the thread falls behind (a 4K picture at 60 a second is more than one thread
-// writes), the pictures that would have no buffer are dropped and counted, and a line in the log says so
-// now and then. A picture is never held up by any of this: the copy on the game's list is the only work
-// it does, and when the pool is busy the frame is left out.
+// Timing: every picture belongs to a tick of the frame rate, counted by the clock from the start. A tick with no
+// picture of its own (the game drew slower than the frame rate, or every read-back buffer was still in the
+// thread's hands) gets the previous picture again: one more copy into FFmpeg, or a hard link to the previous
+// file. So the video always runs in real time. v0.1.202 left those ticks out, and with Windows' PNG writer at
+// 0.2-0.5 s for a 1080p picture (measured 7 Dec 2026) a minute of play became a few seconds of fast-forward.
+//
+// The pool is a few read-back buffers in turn, made for the window picture's size and format and kept between
+// recordings. A picture is never held up by any of this: the copy on the game's list is the only work it does,
+// and when the pool is busy the tick is left for the thread to fill.
 #include "gt5_rec_dx12.h"
 
 #include <windows.h>
 #include <wincodec.h>
 #include <atomic>
+#include <chrono>
+#include <cmath>
 #include <condition_variable>
 #include <cstdint>
 #include <cstdio>
 #include <cstring>
+#include <cwctype>
 #include <deque>
 #include <filesystem>
 #include <mutex>
@@ -43,7 +55,7 @@ const unsigned POOL = 3;   // read-back buffers in flight at once: the thread ge
 
 struct Slot {
     ID3D12Resource* buf = nullptr;                       // a read-back buffer of the pool
-    std::atomic<bool> busy{false};                       // a copy of it is on a list, or being written
+    std::atomic<bool> busy{false};                       // a copy of it is on a list, or being handed on
 };
 
 struct Item {
@@ -54,12 +66,22 @@ struct Item {
     unsigned slot = 0;                                   // which pool buffer it is (its busy flag goes down last)
     ID3D12Fence* fence = nullptr;                        // AddRef'd: the thread waits for it
     UINT64 value = 0;
-    std::wstring folder;                                 // where the picture goes (the session it was taken in)
+    unsigned tick = 0;                                   // the tick of the frame rate it was taken in (1 = first)
+};
+
+// What one recording's thread is given at the start (its own copy: a new recording may start while it finishes).
+struct Job {
+    std::wstring folder;                                 // <root>\<date>_<time>
+    std::wstring ffmpeg;                                 // ffmpeg.exe, "" = none found
+    std::wstring codec;                                  // GT5_REC_CODEC, lower case ("" = auto)
+    std::wstring start_at;                               // the start's date and time, for rec_info.txt
+    unsigned fps = 30;
 };
 
 struct Rec {
     std::atomic<bool> running{false};
     std::atomic<bool> quit{false};
+    std::atomic<bool> worker_done{true};
     std::thread worker;
     std::mutex m;
     std::condition_variable cv;
@@ -73,18 +95,19 @@ struct Rec {
     D3D12_PLACED_SUBRESOURCE_FOOTPRINT pool_fp = {};
     UINT64 pool_total = 0;
     bool pool_bgra = false;
-    double interval_ns = 1e9 / 30.0;
-    LARGE_INTEGER qpc_freq = {};
-    unsigned long long last_qpc = 0;
-    unsigned long long free_check = 0;                 // the disk's free space, asked at most once a second
-    bool free_said = false;                            // the nearly-full line went out once per recording
+    double tick_qpc = 1.0;                               // one tick of the frame rate, in the clock's counts
+    unsigned long long start_qpc = 0;
+    unsigned last_tick = 0;                              // the last tick a picture was taken in (window's thread)
+    unsigned pending_tick = 0;
+    unsigned long long free_check = 0;                   // the disk's free space, asked at most once a second
+    bool free_said = false;                              // the nearly-full line went out once per recording
     std::atomic<unsigned> written{0};
     std::atomic<unsigned> dropped{0};
     std::atomic<unsigned> failed{0};
+    std::atomic<bool> video{false};                      // the recording goes to FFmpeg
     unsigned long long start_ms = 0;
-    std::wstring start_at;                              // the start's date and time, for rec_info.txt
     std::wstring folder;
-    Slot* pending = nullptr;                            // the buffer record() took, for submitted()
+    Slot* pending = nullptr;                             // the buffer record() took, for submitted()
 } r;
 
 void trans(ID3D12GraphicsCommandList* l, ID3D12Resource* rsrc, D3D12_RESOURCE_STATES from, D3D12_RESOURCE_STATES to)
@@ -108,24 +131,28 @@ std::string utf8(const std::wstring& w)
     return out;
 }
 
-void drop_say()
+// Ticks that got the previous picture again: said at the first, the 10th, the 100th and every 1000th.
+void repeat_say(unsigned n)
 {
-    const unsigned d = r.dropped.fetch_add(1) + 1;
-    if (d == 1 || d == 10 || d == 100 || d % 1000 == 0)
-        fprintf(stderr, "[rec] the writing can't keep up: %u picture(s) dropped so far (a lower GT5_REC_FPS, "
-                        "or a smaller window, suits this PC)\n", d);
+    const unsigned before = r.dropped.fetch_add(n);
+    const unsigned d = before + n;
+    if (before == 0 || (before < 10 && d >= 10) || (before < 100 && d >= 100) || d / 1000 != before / 1000)
+        fprintf(stderr, "[rec] %u tick(s) so far got the previous picture again (the game drew slower than "
+                        "GT5_REC_FPS, or the writing fell behind; a lower GT5_REC_FPS suits this PC)\n", d);
 }
 
 void fail_say()
 {
     const unsigned f = r.failed.fetch_add(1) + 1;
     if (f == 1 || f == 10 || f == 100 || f % 1000 == 0)
-        fprintf(stderr, "[rec] %u picture(s) could not be written to %s so far (the folder full, or gone?)\n",
-                f, utf8(r.folder).c_str());
+        fprintf(stderr, "[rec] %u picture(s) could not be written so far (the folder full, or gone?)\n", f);
 }
 
-// Rows of blue, green, red bytes (no alpha) as a PNG, with the thread's own factory: the screenshot's
-// write_png (gt5_shot_dx12.cpp) with the COM initialisation left out (the worker did it once).
+// ---- the pictures way ----------------------------------------------------------------------------------------
+
+// Rows of blue, green, red bytes (no alpha) as a PNG, with the thread's own factory: the screenshot's write_png
+// (gt5_shot_dx12.cpp) with the "sub" row filter, the fastest and smallest of Windows' PNG filters on game
+// pictures (7 Dec 2026, 1080p: 0.22 s and 2.1 MB a picture, against 0.50 s and 2.3 MB unset).
 bool write_png(IWICImagingFactory* fac, const std::filesystem::path& file, const uint8_t* bgr, unsigned w, unsigned h)
 {
     IWICStream* stream = nullptr;
@@ -133,19 +160,28 @@ bool write_png(IWICImagingFactory* fac, const std::filesystem::path& file, const
     IWICBitmapFrameEncode* frame = nullptr;
     IPropertyBag2* props = nullptr;
     WICPixelFormatGUID fmt = GUID_WICPixelFormat24bppBGR;
-    const bool ok = fac &&
+    bool ok = fac &&
               SUCCEEDED(fac->CreateStream(&stream)) &&
               SUCCEEDED(stream->InitializeFromFilename(file.c_str(), GENERIC_WRITE)) &&
               SUCCEEDED(fac->CreateEncoder(GUID_ContainerFormatPng, nullptr, &enc)) &&
               SUCCEEDED(enc->Initialize(stream, WICBitmapEncoderNoCache)) &&
-              SUCCEEDED(enc->CreateNewFrame(&frame, &props)) &&
-              SUCCEEDED(frame->Initialize(props)) &&
-              SUCCEEDED(frame->SetSize(w, h)) &&
-              SUCCEEDED(frame->SetPixelFormat(&fmt)) &&
-              IsEqualGUID(fmt, GUID_WICPixelFormat24bppBGR) &&
-              SUCCEEDED(frame->WritePixels(h, w * 3, w * 3 * h, const_cast<BYTE*>(bgr))) &&
-              SUCCEEDED(frame->Commit()) &&
-              SUCCEEDED(enc->Commit());
+              SUCCEEDED(enc->CreateNewFrame(&frame, &props));
+    if (ok && props) {
+        PROPBAG2 opt = {};
+        opt.pstrName = const_cast<LPOLESTR>(L"FilterOption");
+        VARIANT v = {};
+        v.vt = VT_UI1;
+        v.bVal = (BYTE)WICPngFilterSub;
+        props->Write(1, &opt, &v);   // an encoder without the option still writes the picture
+    }
+    ok = ok &&
+         SUCCEEDED(frame->Initialize(props)) &&
+         SUCCEEDED(frame->SetSize(w, h)) &&
+         SUCCEEDED(frame->SetPixelFormat(&fmt)) &&
+         IsEqualGUID(fmt, GUID_WICPixelFormat24bppBGR) &&
+         SUCCEEDED(frame->WritePixels(h, w * 3, w * 3 * h, const_cast<BYTE*>(bgr))) &&
+         SUCCEEDED(frame->Commit()) &&
+         SUCCEEDED(enc->Commit());
     if (props) props->Release();
     if (frame) frame->Release();
     if (enc) enc->Release();
@@ -157,16 +193,479 @@ bool write_png(IWICImagingFactory* fac, const std::filesystem::path& file, const
     return ok;
 }
 
-// The thread: every queued picture, in order: wait for the GPU, read the buffer, write the PNG.
-void worker_main()
+// The previous picture's file once more under the next number: a hard link (no room taken), or a copy where the
+// disk has no hard links (FAT32, exFAT).
+bool link_or_copy(const std::wstring& from, const std::wstring& to)
 {
-    const HRESULT co = CoInitializeEx(nullptr, COINIT_MULTITHREADED);
-    IWICImagingFactory* fac = nullptr;
-    if (FAILED(CoCreateInstance(CLSID_WICImagingFactory, nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&fac))) || !fac) {
-        fprintf(stderr, "[rec] Windows' picture codecs are not there: no recording can be written\n");
-        if (SUCCEEDED(co)) CoUninitialize();
+    if (CreateHardLinkW(to.c_str(), from.c_str(), nullptr)) return true;
+    return CopyFileW(from.c_str(), to.c_str(), TRUE) != 0;
+}
+
+// ---- the video way -------------------------------------------------------------------------------------------
+
+std::wstring env_w(const wchar_t* name)
+{
+    wchar_t b[1024];
+    const DWORD n = GetEnvironmentVariableW(name, b, 1024);
+    return (n && n < 1024) ? std::wstring(b, n) : std::wstring();
+}
+
+bool is_file(const std::filesystem::path& p)
+{
+    std::error_code ec;
+    return std::filesystem::is_regular_file(p, ec);
+}
+
+// ffmpeg.exe: GT5_REC_FFMPEG; else the install's own, <install>\ffmpeg\<build>\bin\ffmpeg.exe, where <install> holds
+// the GT5 folder (the game's working folder, and the folder above build\gt5.exe's); else one on the PATH.
+std::wstring find_ffmpeg()
+{
+    const std::wstring set = env_w(L"GT5_REC_FFMPEG");
+    if (!set.empty()) {
+        if (is_file(set)) return set;
+        fprintf(stderr, "[rec] GT5_REC_FFMPEG names no file (%s): looking for the install's own\n", utf8(set).c_str());
+    }
+    std::vector<std::filesystem::path> roots;
+    std::error_code ec;
+    const std::filesystem::path cwd = std::filesystem::current_path(ec);
+    if (!ec) roots.push_back(cwd.parent_path());
+    wchar_t exe[1024];
+    const DWORD n = GetModuleFileNameW(nullptr, exe, 1024);
+    if (n && n < 1024) roots.push_back(std::filesystem::path(exe).parent_path().parent_path().parent_path());
+    for (const auto& root : roots) {
+        try {
+            const std::filesystem::path ff = root / L"ffmpeg";
+            if (!std::filesystem::is_directory(ff, ec)) continue;
+            for (const auto& d : std::filesystem::directory_iterator(ff, ec)) {
+                const std::filesystem::path c = d.path() / L"bin" / L"ffmpeg.exe";
+                if (is_file(c)) return c.wstring();
+            }
+        } catch (...) {
+        }
+    }
+    wchar_t found[1024];
+    const DWORD k = SearchPathW(nullptr, L"ffmpeg.exe", nullptr, 1024, found, nullptr);
+    if (k && k < 1024) return found;
+    return std::wstring();
+}
+
+// The encoders to try in turn for GT5_REC_CODEC; MPEG-4 Part 2 (FFmpeg's own) is always the last.
+int encoder_chain(const std::wstring& codec, const char* out[4])
+{
+    int n = 0;
+    if (codec == L"nvenc") out[n++] = "h264_nvenc";
+    else if (codec == L"amf") out[n++] = "h264_amf";
+    else if (codec == L"qsv") out[n++] = "h264_qsv";
+    if (codec != L"mpeg4") out[n++] = "libopenh264";
+    out[n++] = "mpeg4";
+    return n;
+}
+
+// FFmpeg's command line: the raw pictures from the pipe (the read-back buffer's rows as they are), out as an MP4.
+// The size the encoders get: even, and no more than 3840x2160's worth of pixels (H.264's level 5.1; a larger
+// window is scaled down). The bit rate: 0.2 bits a pixel, 12 Mbit/s for 1080p at 30.
+std::wstring ff_command(const std::wstring& exe, const char* enc, unsigned w, unsigned h, bool bgra, unsigned fps,
+                        const std::wstring& out)
+{
+    unsigned ow = w & ~1u, oh = h & ~1u;
+    const double most = 3840.0 * 2160.0;
+    if ((double)ow * oh > most) {
+        const double k = std::sqrt(most / ((double)w * h));
+        ow = ((unsigned)(w * k)) & ~1u;
+        oh = ((unsigned)(h * k)) & ~1u;
+    }
+    double br = (double)ow * oh * fps * 0.2;
+    if (br < 4e6) br = 4e6;
+    if (br > 80e6) br = 80e6;
+    char codec[160];
+    if (!strcmp(enc, "mpeg4")) snprintf(codec, sizeof codec, "-c:v mpeg4 -q:v 3 -pix_fmt yuv420p");
+    else if (!strcmp(enc, "h264_nvenc")) snprintf(codec, sizeof codec, "-c:v h264_nvenc -preset p4 -b:v %.0f -pix_fmt yuv420p", br);
+    else if (!strcmp(enc, "h264_qsv") || !strcmp(enc, "h264_amf")) snprintf(codec, sizeof codec, "-c:v %s -b:v %.0f -pix_fmt nv12", enc, br);
+    else snprintf(codec, sizeof codec, "-c:v %s -b:v %.0f -pix_fmt yuv420p", enc, br);
+    char scale[64] = "";
+    if (ow != w || oh != h) snprintf(scale, sizeof scale, " -vf scale=%u:%u", ow, oh);
+    char a[640];
+    snprintf(a, sizeof a,
+             " -hide_banner -nostats -loglevel warning -f rawvideo -pix_fmt %s -video_size %ux%u -framerate %u -i pipe:0"
+             " -an%s %s -g %u -movflags +frag_keyframe+empty_moov+default_base_moof -y ",
+             bgra ? "bgra" : "rgba", w, h, fps, scale, codec, fps * 2);
+    std::wstring cmd = L"\"" + exe + L"\"";
+    for (const char* p = a; *p; p++) cmd += (wchar_t)(unsigned char)*p;
+    cmd += L"\"" + out + L"\"";
+    return cmd;
+}
+
+struct Ff {
+    HANDLE proc = nullptr, pipe = nullptr;
+    unsigned fed = 0;                                    // pictures this FFmpeg has taken
+};
+
+// FFmpeg started hidden (no window, below-normal priority) with the pipe as its input and ffmpeg.log as its
+// output; it inherits those two handles and nothing else of the game's.
+bool ff_start(Ff& f, const Job& job, const char* enc, unsigned w, unsigned h, bool bgra, const std::wstring& out)
+{
+    SECURITY_ATTRIBUTES sa = { sizeof sa, nullptr, TRUE };
+    HANDLE rd = nullptr, wr = nullptr;
+    if (!CreatePipe(&rd, &wr, &sa, 16u << 20)) return false;
+    SetHandleInformation(wr, HANDLE_FLAG_INHERIT, 0);
+    const std::wstring logp = (std::filesystem::path(job.folder) / L"ffmpeg.log").wstring();
+    HANDLE log = CreateFileW(logp.c_str(), FILE_APPEND_DATA, FILE_SHARE_READ | FILE_SHARE_WRITE, &sa, OPEN_ALWAYS,
+                             FILE_ATTRIBUTE_NORMAL, nullptr);
+    if (log == INVALID_HANDLE_VALUE) log = nullptr;
+    std::wstring cmd = ff_command(job.ffmpeg, enc, w, h, bgra, job.fps, out);
+    if (log) {
+        const std::string line = "== " + utf8(cmd) + "\r\n";
+        DWORD put = 0;
+        WriteFile(log, line.data(), (DWORD)line.size(), &put, nullptr);
+    }
+    STARTUPINFOEXW si = {};
+    si.StartupInfo.cb = sizeof si;
+    si.StartupInfo.dwFlags = STARTF_USESTDHANDLES;
+    si.StartupInfo.hStdInput = rd;
+    si.StartupInfo.hStdOutput = log;
+    si.StartupInfo.hStdError = log;
+    HANDLE inherit[2] = { rd, log };
+    SIZE_T sz = 0;
+    InitializeProcThreadAttributeList(nullptr, 1, 0, &sz);
+    std::vector<unsigned char> al(sz ? sz : 64);
+    si.lpAttributeList = (LPPROC_THREAD_ATTRIBUTE_LIST)al.data();
+    bool ok = InitializeProcThreadAttributeList(si.lpAttributeList, 1, 0, &sz) != 0;
+    const bool list = ok;
+    ok = ok && UpdateProcThreadAttribute(si.lpAttributeList, 0, PROC_THREAD_ATTRIBUTE_HANDLE_LIST, inherit,
+                                         (log ? 2 : 1) * sizeof(HANDLE), nullptr, nullptr) != 0;
+    PROCESS_INFORMATION pi = {};
+    DWORD err = 0;
+    if (ok) {
+        ok = CreateProcessW(job.ffmpeg.c_str(), cmd.data(), nullptr, nullptr, TRUE,
+                            EXTENDED_STARTUPINFO_PRESENT | CREATE_NO_WINDOW | BELOW_NORMAL_PRIORITY_CLASS,
+                            nullptr, nullptr, &si.StartupInfo, &pi) != 0;
+        if (!ok) err = GetLastError();
+    }
+    if (list) DeleteProcThreadAttributeList(si.lpAttributeList);
+    CloseHandle(rd);
+    if (log) CloseHandle(log);
+    if (!ok) {
+        CloseHandle(wr);
+        fprintf(stderr, "[rec] FFmpeg could not be started (%s, error %lu)\n", utf8(job.ffmpeg).c_str(), err);
+        return false;
+    }
+    CloseHandle(pi.hThread);
+    f.proc = pi.hProcess;
+    f.pipe = wr;
+    f.fed = 0;
+    return true;
+}
+
+bool ff_write(Ff& f, const uint8_t* p, size_t n)
+{
+    while (n) {
+        const DWORD chunk = n > ((size_t)1 << 24) ? (DWORD)1 << 24 : (DWORD)n;
+        DWORD put = 0;
+        if (!WriteFile(f.pipe, p, chunk, &put, nullptr) || !put) return false;
+        p += put;
+        n -= put;
+    }
+    f.fed++;
+    return true;
+}
+
+// The pipe is closed: FFmpeg finishes the file and ends. Its exit code (0 = the file is whole).
+DWORD ff_end(Ff& f, DWORD wait_ms)
+{
+    if (f.pipe) { CloseHandle(f.pipe); f.pipe = nullptr; }
+    DWORD code = (DWORD)-1;
+    if (f.proc) {
+        if (WaitForSingleObject(f.proc, wait_ms) != WAIT_OBJECT_0) {
+            fprintf(stderr, "[rec] FFmpeg did not end in %lu s after the last picture: it is stopped\n", wait_ms / 1000);
+            TerminateProcess(f.proc, 1);
+            WaitForSingleObject(f.proc, 5000);
+        }
+        GetExitCodeProcess(f.proc, &code);
+        CloseHandle(f.proc);
+        f.proc = nullptr;
+    }
+    return code;
+}
+
+// ---- one recording's pictures, handed on ------------------------------------------------------------------------
+
+struct Out {
+    Job job;
+    std::wstring name;                                   // the recording folder's own name
+    const char* chain[4] = {};
+    int nchain = 0, ci = 0;                              // the encoders to try, the one in use
+    int part = 0;                                        // video files made: <name>.mp4, <name>_2.mp4, ...
+    bool video = false;
+    Ff f;
+    std::wstring vfile;                                  // the video file being written
+    std::vector<std::wstring> vfiles;                    // every one this recording made
+    IWICImagingFactory* fac = nullptr;                   // the pictures way only, made when first needed
+    bool fac_failed = false;
+    std::vector<uint8_t> cur, prev;                      // pictures as handed on (the video: the buffer's rows)
+    std::wstring prev_png;
+    unsigned png_n = 0;                                  // picture files written (repeats included)
+    unsigned handed = 0;                                 // pictures handed on, both ways
+    unsigned w = 0, h = 0;
+    bool bgra = false;
+    unsigned last_tick = 0;
+    bool said_cap = false, said_size = false;
+
+    void init(const Job& j)
+    {
+        job = j;
+        name = std::filesystem::path(job.folder).filename().wstring();
+        nchain = encoder_chain(job.codec, chain);
+        video = !job.ffmpeg.empty() && job.codec != L"png";
+    }
+
+    // A new FFmpeg for the current size, from the encoder in use on. False: none could be started.
+    bool video_open()
+    {
+        while (ci < nchain) {
+            part++;
+            wchar_t nm[300];
+            if (part == 1) swprintf(nm, 300, L"%s.mp4", name.c_str());
+            else swprintf(nm, 300, L"%s_%d.mp4", name.c_str(), part);
+            vfile = (std::filesystem::path(job.folder) / nm).wstring();
+            if (ff_start(f, job, chain[ci], w, h, bgra, vfile)) {
+                fprintf(stderr, "[rec] FFmpeg (%s) writes %s\n", chain[ci], utf8(vfile).c_str());
+                return true;
+            }
+            part--;
+            ci = nchain;                                 // the program itself does not start: no encoder will
+        }
+        return false;
+    }
+
+    // The first pictures an FFmpeg took, kept until its encoder is surely going: one that could not start had them
+    // sitting in its pipe (16 MB, a few pictures), and the next encoder gets them again.
+    std::deque<std::vector<uint8_t>> early;
+
+    void keep_early(const uint8_t* p, size_t n)
+    {
+        if (f.fed > ((16u << 20) / (n ? n : 1)) + 3) { early.clear(); return; }
+        early.emplace_back(p, p + n);
+    }
+
+    // One picture into FFmpeg. An FFmpeg that stops taking pictures before any video is in its file had an
+    // encoder that could not start (no such graphics card, say): its file is removed and the next encoder of the
+    // chain takes its place, with the pictures it lost. One that stops later (a full disk?) keeps its file, and
+    // the rest goes to a new one.
+    bool video_feed(const uint8_t* p, size_t n)
+    {
+        std::deque<std::vector<uint8_t>> redo;
+        for (;;) {
+            if (!f.pipe) {
+                if (!video_open()) return false;
+                early.clear();
+            }
+            bool ok = true;
+            while (ok && !redo.empty()) {
+                ok = ff_write(f, redo.front().data(), redo.front().size());
+                if (ok) {
+                    keep_early(redo.front().data(), redo.front().size());
+                    redo.pop_front();
+                }
+            }
+            if (ok && ff_write(f, p, n)) {
+                keep_early(p, n);
+                return true;
+            }
+            const unsigned fed = f.fed;
+            const DWORD code = ff_end(f, 10000);
+            // No video in its file (the pipe holds a few pictures, so the count of pictures taken does not tell):
+            // the encoder never got going.
+            std::error_code ec;
+            const uintmax_t size = std::filesystem::file_size(vfile, ec);
+            if (ec || size < 4096) {
+                std::filesystem::remove(vfile, ec);
+                part--;
+                fprintf(stderr, "[rec] FFmpeg's %s encoder did not start (exit 0x%lX; ffmpeg.log in the folder says why)%s\n",
+                        chain[ci], code, ci + 1 < nchain ? ": the next one is tried" : "");
+                ci++;
+                if (ci >= nchain) return false;
+                while (!early.empty()) { redo.push_front(std::move(early.back())); early.pop_back(); }
+            } else {
+                early.clear();
+                redo.clear();
+                vfiles.push_back(vfile);
+                fprintf(stderr, "[rec] FFmpeg stopped after %u pictures (exit 0x%lX; ffmpeg.log in the folder says why): "
+                                "%s is kept%s\n", fed, code, utf8(vfile).c_str(),
+                        part < 8 ? ", the rest goes to a new file" : "");
+                if (part >= 8) return false;             // it keeps failing (a full disk?): the pictures way, or nothing
+            }
+        }
+    }
+
+    void video_close()
+    {
+        if (!f.proc && !f.pipe) return;
+        const unsigned fed = f.fed;
+        const DWORD code = ff_end(f, 20000);
+        vfiles.push_back(vfile);
+        fprintf(stderr, "[rec] the video is finished: %s (%u pictures%s)\n", utf8(vfile).c_str(), fed,
+                code == 0 ? "" : "; FFmpeg ended with an error, ffmpeg.log in the folder says which");
+    }
+
+    std::wstring png_name(unsigned no) const
+    {
+        wchar_t nm[40];
+        swprintf(nm, 40, L"frame_%06u.png", no);
+        return (std::filesystem::path(job.folder) / nm).wstring();
+    }
+
+    bool png_put(const std::vector<uint8_t>& bgr)
+    {
+        if (!fac && !fac_failed) {
+            if (FAILED(CoCreateInstance(CLSID_WICImagingFactory, nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&fac))) || !fac) {
+                fac = nullptr;
+                fac_failed = true;
+                fprintf(stderr, "[rec] Windows' picture codecs are not there: no picture can be written\n");
+            }
+        }
+        const std::wstring file = png_name(png_n + 1);
+        if (fac && write_png(fac, file, bgr.data(), w, h)) {
+            png_n++;
+            prev_png = file;
+            return true;
+        }
+        fail_say();
+        // the previous picture stands in, so the numbers have no gap (the encode stops at the first one missing)
+        if (!prev_png.empty() && link_or_copy(prev_png, file)) { png_n++; return true; }
+        return false;
+    }
+
+    bool png_repeat()
+    {
+        if (prev_png.empty()) return false;
+        const std::wstring file = png_name(png_n + 1);
+        if (!link_or_copy(prev_png, file)) { fail_say(); return false; }
+        png_n++;
+        return true;
+    }
+
+    bool repeat()
+    {
+        if (video) {
+            if (prev.empty()) return false;
+            if (video_feed(prev.data(), prev.size())) return true;
+            to_pictures();
+            return false;
+        }
+        return png_repeat();
+    }
+
+    void to_pictures()
+    {
+        video = false;
+        r.video.store(false);
+        fprintf(stderr, "[rec] no encoder could take the pictures: the rest of this recording is PNG pictures in %s "
+                        "(GT5\\scripts\\encode_replays.ps1 makes the video)\n", utf8(job.folder).c_str());
+    }
+
+    // A new picture from a read-back buffer, taken at `tick`; the ticks since the last picture get the last again.
+    void take(const uint8_t* p, const D3D12_PLACED_SUBRESOURCE_FOOTPRINT& fp, bool is_bgra, unsigned tick)
+    {
+        if (last_tick && tick <= last_tick) return;      // not newer than the last (cannot happen: said for safety)
+        const unsigned pw = fp.Footprint.Width, ph = fp.Footprint.Height;
+        if (!pw || !ph) return;
+        if (pw != w || ph != h || is_bgra != bgra) {
+            if (w) {
+                if (!said_size) {
+                    said_size = true;
+                    fprintf(stderr, "[rec] the window's picture changed size (%ux%u to %ux%u)%s\n", w, h, pw, ph,
+                            video ? ": a new video file starts" : "");
+                }
+                if (video) video_close();
+            }
+            w = pw; h = ph; bgra = is_bgra;
+            prev.clear();
+        } else if (last_tick && tick > last_tick + 1) {
+            unsigned gap = tick - last_tick - 1;
+            const unsigned cap = job.fps * 10;
+            if (gap > cap) {
+                if (!said_cap) {
+                    said_cap = true;
+                    fprintf(stderr, "[rec] no picture for %u s (the window hidden?): 10 s of the last one stand in\n",
+                            gap / job.fps);
+                }
+                gap = cap;
+            }
+            unsigned done = 0;
+            for (unsigned k = 0; k < gap; k++)
+                if (repeat()) { done++; handed++; }
+            if (done) repeat_say(done);
+        }
+        last_tick = tick;
+        if (video) {
+            cur.resize((size_t)w * h * 4);
+            for (unsigned y = 0; y < h; y++)
+                memcpy(cur.data() + (size_t)y * w * 4, p + fp.Offset + (size_t)y * fp.Footprint.RowPitch, (size_t)w * 4);
+            if (video_feed(cur.data(), cur.size())) {
+                prev.swap(cur);
+                handed++;
+                return;
+            }
+            to_pictures();
+        }
+        cur.resize((size_t)w * h * 3);
+        const int rr = bgra ? 2 : 0, b = bgra ? 0 : 2;
+        for (unsigned y = 0; y < h; y++) {
+            const uint8_t* src = p + fp.Offset + (size_t)y * fp.Footprint.RowPitch;
+            uint8_t* dst = cur.data() + (size_t)y * w * 3;
+            for (unsigned x = 0; x < w; x++, src += 4, dst += 3) { dst[0] = src[b]; dst[1] = src[1]; dst[2] = src[rr]; }
+        }
+        if (png_put(cur)) handed++;
+    }
+
+    void finish()
+    {
+        if (video) video_close();
+        if (fac) { fac->Release(); fac = nullptr; }
+    }
+};
+
+// No picture of the last recording is in the thread's hands (its queue is empty, no buffer busy).
+bool worker_idle()
+{
+    {
+        std::lock_guard<std::mutex> lk(r.m);
+        if (!r.q.empty()) return false;
+    }
+    for (unsigned i = 0; i < POOL; i++) if (r.pool[i].busy.load()) return false;
+    return true;
+}
+
+// rec_info.txt beside the pictures or the video, written by the thread when it has finished: fps, width and height
+// are what GT5\scripts\encode_replays.ps1 reads.
+void info_write(const Out& o)
+{
+    const std::filesystem::path f = std::filesystem::path(o.job.folder) / L"rec_info.txt";
+    FILE* out = nullptr;
+    if (_wfopen_s(&out, f.c_str(), L"wb") != 0 || !out) {
+        fprintf(stderr, "[rec] the recording's info file could not be written to %s\n", utf8(f.wstring()).c_str());
         return;
     }
+    std::string files;
+    for (const auto& v : o.vfiles) {
+        if (!files.empty()) files += ", ";
+        files += utf8(std::filesystem::path(v).filename().wstring());
+    }
+    const double secs = r.start_ms ? (double)(GetTickCount64() - r.start_ms) / 1000.0 : 0.0;
+    const std::string at = utf8(o.job.start_at);
+    fprintf(out, "fps=%u\nwidth=%u\nheight=%u\nframes=%u\ndropped=%u\nfailed=%u\nseconds=%.3f\nstart=%s\n"
+                 "pictures=%u\nvideo=%s\nencoder=%s\n",
+            o.job.fps, o.w, o.h, o.handed, r.dropped.load(), r.failed.load(), secs, at.empty() ? "?" : at.c_str(),
+            o.png_n, files.c_str(), o.vfiles.empty() ? "" : o.chain[o.ci < o.nchain ? o.ci : o.nchain - 1]);
+    fclose(out);
+}
+
+// The thread: every queued picture, in order: wait for the GPU, read the buffer, hand the picture on.
+void worker_main(Job job)
+{
+    const HRESULT co = CoInitializeEx(nullptr, COINIT_MULTITHREADED);
+    Out o;
+    o.init(job);
     for (;;) {
         Item it;
         {
@@ -189,33 +688,19 @@ void worker_main()
             fprintf(stderr, "[rec] a picture's GPU work never finished: it is left out\n");
             fail_say();
         } else {
-            const unsigned w = it.fp.Footprint.Width, h = it.fp.Footprint.Height;
-            std::vector<uint8_t> bgr;
             void* p = nullptr;
             const D3D12_RANGE all = { 0, (SIZE_T)it.total };
-            if (SUCCEEDED(it.buf->Map(0, &all, &p)) && p && w && h) {
-                try { bgr.resize((size_t)w * h * 3); } catch (...) { bgr.clear(); }
-                if (!bgr.empty()) {
-                    const int rr = it.bgra ? 2 : 0, b = it.bgra ? 0 : 2;
-                    for (unsigned y = 0; y < h; y++) {
-                        const uint8_t* src = (const uint8_t*)p + it.fp.Offset + (size_t)y * it.fp.Footprint.RowPitch;
-                        uint8_t* dst = bgr.data() + (size_t)y * w * 3;
-                        for (unsigned x = 0; x < w; x++, src += 4, dst += 3) { dst[0] = src[b]; dst[1] = src[1]; dst[2] = src[rr]; }
-                    }
+            if (SUCCEEDED(it.buf->Map(0, &all, &p)) && p) {
+                try {
+                    o.take((const uint8_t*)p, it.fp, it.bgra, it.tick);
+                } catch (...) {
+                    fail_say();   // no memory for the picture's copy
                 }
                 const D3D12_RANGE none = { 0, 0 };
                 it.buf->Unmap(0, &none);
-            }
-            if (bgr.empty()) {
-                fail_say();
+                r.written.store(o.handed);
             } else {
-                wchar_t name[40];
-                // The number is only given once the picture is written: a failure leaves no gap in the
-                // sequence (the encode reads frame_000001.png up, and stops at the first number missing).
-                const unsigned no = r.written.load() + 1;
-                swprintf(name, 40, L"frame_%06u.png", no);
-                if (write_png(fac, std::filesystem::path(it.folder) / name, bgr.data(), w, h)) r.written.store(no);
-                else fail_say();
+                fail_say();
             }
         }
         if (it.fence) it.fence->Release();
@@ -223,11 +708,17 @@ void worker_main()
         if (it.slot < POOL) r.pool[it.slot].busy.store(false);
         {
             std::lock_guard<std::mutex> lk(r.m);
-            r.cv.notify_all();   // a stop() waiting for the drain sees the queue move on
+            r.cv.notify_all();
         }
     }
-    fac->Release();
+    o.finish();
+    r.written.store(o.handed);
+    info_write(o);
+    fprintf(stderr, "[rec] the recording is finished: %s (%u pictures, %u of them repeats, %u not written)%s\n",
+            utf8(job.folder).c_str(), o.handed, r.dropped.load(), r.failed.load(),
+            o.vfiles.empty() ? "; GT5\\scripts\\encode_replays.ps1 makes the video from its pictures" : "");
     if (SUCCEEDED(co)) CoUninitialize();
+    r.worker_done.store(true);
 }
 
 // The pool: read-back buffers of the window picture's size, made once and kept between recordings.
@@ -302,42 +793,6 @@ void pool_free()
     r.pool_ok = false;
 }
 
-// No picture of the last recording is in the thread's hands (its queue is empty, no buffer busy).
-bool worker_idle()
-{
-    if (!r.q.empty()) return false;
-    for (unsigned i = 0; i < POOL; i++) if (r.pool[i].busy.load()) return false;
-    return true;
-}
-
-bool drained(unsigned long long ms_max)
-{
-    const unsigned long long t0 = GetTickCount64();
-    for (;;) {
-        if (worker_idle()) return true;
-        if (GetTickCount64() - t0 > ms_max) return false;
-        std::unique_lock<std::mutex> lk(r.m);
-        r.cv.wait_for(lk, std::chrono::milliseconds(50));
-    }
-}
-
-void info_write()
-{
-    if (r.folder.empty()) return;
-    const std::filesystem::path f = std::filesystem::path(r.folder) / L"rec_info.txt";
-    FILE* out = nullptr;
-    if (_wfopen_s(&out, f.c_str(), L"wb") != 0 || !out) {
-        fprintf(stderr, "[rec] the recording's info file could not be written to %s\n", utf8(f.wstring()).c_str());
-        return;
-    }
-    const Stats st = stats();
-    const std::string at = utf8(r.start_at);
-    fprintf(out, "fps=%.6g\nwidth=%u\nheight=%u\nframes=%u\ndropped=%u\nfailed=%u\nseconds=%.3f\nstart=%s\n",
-            1e9 / r.interval_ns, st.width, st.height, st.frames, st.dropped, st.failed, st.seconds,
-            at.empty() ? "?" : at.c_str());
-    fclose(out);
-}
-
 }  // namespace
 
 bool running() { return r.running.load(); }
@@ -345,6 +800,7 @@ bool running() { return r.running.load(); }
 bool start(const wchar_t* root, unsigned fps)
 {
     if (r.running.load()) return false;
+    if (r.worker.joinable()) r.worker.join();   // the last recording's thread: it finishes its video first
     std::error_code ec;
     std::filesystem::path dir(root && *root ? root : L"screenshots\\replays");
     std::filesystem::create_directories(dir, ec);
@@ -368,32 +824,47 @@ bool start(const wchar_t* root, unsigned fps)
     }
     if (fps < 5) fps = 5;
     if (fps > 60) fps = 60;
-    r.folder = session.wstring();
-    r.interval_ns = 1e9 / (double)fps;
+    Job job;
+    job.folder = std::filesystem::absolute(session, ec).wstring();
+    if (ec || job.folder.empty()) job.folder = session.wstring();
+    job.fps = fps;
+    job.codec = env_w(L"GT5_REC_CODEC");
+    for (auto& c : job.codec) c = (wchar_t)std::towlower(c);
+    if (job.codec != L"png") job.ffmpeg = find_ffmpeg();
+    wchar_t at[32];
+    swprintf(at, 32, L"%04u-%02u-%02u %02u:%02u:%02u", t.wYear, t.wMonth, t.wDay, t.wHour, t.wMinute, t.wSecond);
+    job.start_at = at;
+    if (job.codec == L"png")
+        fprintf(stderr, "[rec] GT5_REC_CODEC=png: the recording is PNG pictures (GT5\\scripts\\encode_replays.ps1 makes the video)\n");
+    else if (job.ffmpeg.empty())
+        fprintf(stderr, "[rec] no ffmpeg.exe found (the install's ffmpeg folder, GT5_REC_FFMPEG, the PATH): the recording "
+                        "is PNG pictures (GT5\\scripts\\encode_replays.ps1 makes the video)\n");
+    r.folder = job.folder;
     r.written.store(0);
     r.dropped.store(0);
     r.failed.store(0);
+    r.video.store(!job.ffmpeg.empty());
     r.pool_said = false;
     r.pool_wait = 0;
     r.free_check = 0;
     r.free_said = false;
     r.pending = nullptr;
+    r.last_tick = 0;
+    r.pending_tick = 0;
     r.start_ms = GetTickCount64();
-    wchar_t at[32];
-    swprintf(at, 32, L"%04u-%02u-%02u %02u:%02u:%02u", t.wYear, t.wMonth, t.wDay, t.wHour, t.wMinute, t.wSecond);
-    r.start_at = at;
-    if (!QueryPerformanceFrequency(&r.qpc_freq) || r.qpc_freq.QuadPart <= 0) r.qpc_freq.QuadPart = 1000000;
-    LARGE_INTEGER now;
+    LARGE_INTEGER freq, now;
+    if (!QueryPerformanceFrequency(&freq) || freq.QuadPart <= 0) freq.QuadPart = 1000000;
     QueryPerformanceCounter(&now);
-    const unsigned long long two = (unsigned long long)(r.interval_ns * 2.0 * (double)r.qpc_freq.QuadPart / 1e9);
-    r.last_qpc = (unsigned long long)now.QuadPart - two;   // the first picture is due at once
-    r.running.store(true);
-    if (r.worker.joinable()) r.worker.join();   // the last recording's thread (stop() told it to finish)
+    r.tick_qpc = (double)freq.QuadPart / (double)fps;
+    r.start_qpc = (unsigned long long)now.QuadPart;   // the first picture is due at once (tick 1)
     r.quit.store(false);
+    r.worker_done.store(false);
+    r.running.store(true);
     try {
-        r.worker = std::thread(worker_main);
+        r.worker = std::thread(worker_main, job);
     } catch (...) {
         r.running.store(false);
+        r.worker_done.store(true);
         fprintf(stderr, "[rec] the writing thread could not be started\n");
         return false;
     }
@@ -404,11 +875,11 @@ void stop()
 {
     if (!r.running.load()) return;
     r.running.store(false);
-    if (!drained(30000))
-        fprintf(stderr, "[rec] the last pictures are still being written: they land in %s when the thread gets to them\n",
-                utf8(r.folder).c_str());
-    info_write();
-    r.quit.store(true);   // the thread has nothing left: it ends, and the next recording starts a new one
+    // The thread finishes what it has (the queued pictures, then the video's end) on its own; the game goes on.
+    r.quit.store(true);
+    {
+        std::lock_guard<std::mutex> lk(r.m);
+    }
     r.cv.notify_all();
 }
 
@@ -420,7 +891,19 @@ void shutdown()
         std::lock_guard<std::mutex> lk(r.m);
     }
     r.cv.notify_all();
-    if (r.worker.joinable()) r.worker.join();
+    if (r.worker.joinable()) {
+        // The thread finishes the video (FFmpeg writes the file's end). A pipe FFmpeg stopped reading is cut
+        // after 30 s, and a thread that still does not end is left behind rather than holding the game's exit.
+        const unsigned long long t0 = GetTickCount64();
+        while (!r.worker_done.load() && GetTickCount64() - t0 < 30000) Sleep(20);
+        if (!r.worker_done.load()) {
+            CancelSynchronousIo((HANDLE)r.worker.native_handle());
+            const unsigned long long t1 = GetTickCount64();
+            while (!r.worker_done.load() && GetTickCount64() - t1 < 30000) Sleep(20);
+        }
+        if (r.worker_done.load()) r.worker.join();
+        else r.worker.detach();
+    }
     pool_free();
     r.folder.clear();
 }
@@ -428,14 +911,14 @@ void shutdown()
 bool record(ID3D12Device* dev, ID3D12GraphicsCommandList* l, ID3D12Resource* back_buffer, D3D12_RESOURCE_STATES state)
 {
     if (!r.running.load() || !dev || !l || !back_buffer) return false;
-    // the frame rate: only now and then, by the clock's own count (its ticks to the interval's nanoseconds)
+    // the frame rate's tick, by the clock's count from the start: one picture a tick at most
     LARGE_INTEGER now;
     QueryPerformanceCounter(&now);
-    const unsigned long long n = (unsigned long long)now.QuadPart;
-    const unsigned long long want = (unsigned long long)(r.interval_ns * (double)r.qpc_freq.QuadPart / 1e9);
-    if (n - r.last_qpc < want) return false;
-    // the disk: pictures are big (a 1080p one is a few megabytes). Below a gigabyte free, new pictures
-    // are left out until there is room, so a recording never fills the player's disk up.
+    const unsigned long long el = (unsigned long long)now.QuadPart - r.start_qpc;
+    const unsigned tick = (unsigned)((double)el / r.tick_qpc) + 1;
+    if (tick <= r.last_tick) return false;
+    // the disk: below a gigabyte free no picture is taken until there is room, so a recording never fills the
+    // player's disk up (the pictures way takes a few megabytes a picture)
     const ULONGLONG now_ms = GetTickCount64();
     if (now_ms - r.free_check >= 1000) {
         r.free_check = now_ms;
@@ -443,23 +926,20 @@ bool record(ID3D12Device* dev, ID3D12GraphicsCommandList* l, ID3D12Resource* bac
         const std::wstring q = r.folder.empty() ? std::wstring(L"C:\\") : r.folder;
         ULARGE_INTEGER free_li = {};
         if (GetDiskFreeSpaceExW(q.c_str(), nullptr, nullptr, &free_li)) free_bytes = free_li.QuadPart;
-        if (free_bytes && free_bytes < ((ULONGLONG)1 << 30)) {
-            if (!r.free_said) {
-                r.free_said = true;
-                fprintf(stderr, "[rec] the disk has less than 1 GB free: pictures are left out until there is room "
-                                "(the recording's own stop, GT5_REC_MAX_MIN, or -DeleteFrames after an encode, brings it back)\n");
+        r.free_said = free_bytes && free_bytes < ((ULONGLONG)1 << 30);
+        if (r.free_said) {
+            static ULONGLONG said_at = 0;
+            if (!said_at || now_ms - said_at > 60000) {
+                said_at = now_ms;
+                fprintf(stderr, "[rec] the disk has less than 1 GB free: no pictures are taken until there is room\n");
             }
-            drop_say();
-            return false;
         }
     }
+    if (r.free_said) return false;
     // the pool: for this picture's size and format; kept between recordings when it is
     const D3D12_RESOURCE_DESC bb = back_buffer->GetDesc();
     if (!r.pool_ok || bb.Format != r.pool_fmt || bb.Width != r.width || bb.Height != r.height) {
-        if (r.pool_ok && !worker_idle()) {   // the last recording's pictures are still in the thread's hands
-            drop_say();
-            return false;
-        }
+        if (r.pool_ok && !worker_idle()) return false;   // the last pictures of the old size are still in the thread's hands
         if (r.pool_ok) pool_free();
         if (r.pool_wait && GetTickCount64() < r.pool_wait) return false;   // a failure a moment ago: not again yet
         if (!pool_make(dev, bb)) { r.pool_wait = GetTickCount64() + 1000; return false; }
@@ -472,7 +952,7 @@ bool record(ID3D12Device* dev, ID3D12GraphicsCommandList* l, ID3D12Resource* bac
             break;
         }
     }
-    if (!sl) { drop_say(); return false; }
+    if (!sl) return false;   // every buffer is in the thread's hands: the tick gets the previous picture
     trans(l, back_buffer, state, D3D12_RESOURCE_STATE_COPY_SOURCE);
     D3D12_TEXTURE_COPY_LOCATION dst = {};
     dst.pResource = sl->buf;
@@ -484,7 +964,8 @@ bool record(ID3D12Device* dev, ID3D12GraphicsCommandList* l, ID3D12Resource* bac
     src.SubresourceIndex = 0;
     l->CopyTextureRegion(&dst, 0, 0, 0, &src, nullptr);
     trans(l, back_buffer, D3D12_RESOURCE_STATE_COPY_SOURCE, state);
-    r.last_qpc = n;
+    r.last_tick = tick;
+    r.pending_tick = tick;
     r.pending = sl;
     return true;
 }
@@ -504,7 +985,7 @@ void submitted(ID3D12Fence* fence, UINT64 value)
     it.slot = (unsigned)(sl - r.pool);
     it.fence = fence;
     it.value = value;
-    it.folder = r.folder;
+    it.tick = r.pending_tick;
     {
         std::lock_guard<std::mutex> lk(r.m);
         r.q.push_back(it);
@@ -528,6 +1009,7 @@ Stats stats()
     st.seconds = r.start_ms ? (double)(GetTickCount64() - r.start_ms) / 1000.0 : 0.0;
     st.width = r.width;
     st.height = r.height;
+    st.video = r.video.load();
     return st;
 }
 

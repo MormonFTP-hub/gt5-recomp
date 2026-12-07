@@ -438,6 +438,12 @@ const int kNoticeFreecam = GT5_NOTICE_COUNT - 1;
     { "Screenshot saved", "截图已保存" },
     { "Screenshot not saved: its folder can't be written", "截图未保存：无法写入文件夹" },
     { "No screenshot: only with DirectX 12 and frame generation off", "无法截图：仅支持 DirectX 12，且需关闭帧生成" },
+    { "Recording video: press the key again to stop", "录像中：再按一次该键即可停止" },
+    { "Recording video", "录像中" },
+    { "Recording stopped: encode_replays.ps1 in the scripts folder makes the video", "录像已停止：用 scripts 文件夹中的 encode_replays.ps1 生成视频" },
+    { "Recording stopped: video saved", "录像已停止：视频已保存" },
+    { "Recording not started: its folder can't be written", "录像未开始：无法写入文件夹" },
+    { "No video: only with DirectX 12 and frame generation off", "无法录像：仅支持 DirectX 12，且需关闭帧生成" },
     { "Wheel not found", "未找到方向盘" },
     { "Wheel not responding", "方向盘无响应" },
     { "Turn the wheel a little", "请稍微转动方向盘" },
@@ -1167,35 +1173,38 @@ int core_rec_fps()
     const int f = gt5_setting_int("GT5_REC_FPS", 30);
     return f >= 5 && f <= 60 ? f : 30;
 }
-void core_rec_started(const wchar_t* folder, unsigned fps)
+void core_rec_started(const wchar_t* folder, unsigned fps, bool video)
 {
     char f[600];
     rec_wide_to_utf8(folder, f, sizeof f);
     fprintf(stderr, "[rec] recording started: %s (%u pictures a second; it stops by itself after %d minute(s), "
-                    "GT5_REC_MAX_MIN; the pictures are made into a video by GT5\\scripts\\encode_replays.ps1)\n",
-            f, fps, s.rec_max_min);
-    char en[192], zh[192];
-    if (s.rec_key[0]) {
-        snprintf(en, sizeof en, "Recording video: %s stops it", s.rec_key);
-        snprintf(zh, sizeof zh, "录像中：按 %s 停止", s.rec_key);
-    } else {
-        snprintf(en, sizeof en, "Recording video: its row in the menu stops it");
-        snprintf(zh, sizeof zh, "录像中：可在菜单中停止");
-    }
-    gt5_menu_notice(GT5_NOTICE_HUD, en, zh, 4000);
+                    "GT5_REC_MAX_MIN; %s)\n",
+            f, fps, s.rec_max_min,
+            video ? "FFmpeg writes the video as it runs"
+                  : "PNG pictures, made into a video by GT5\\scripts\\encode_replays.ps1");
+    // Fixed words, so the other languages find them in kRuntimeNotices (a notice's first line is looked up);
+    // the key's name and the picture count are in the log line above and the stop line below.
+    if (s.rec_key[0])
+        gt5_menu_notice(GT5_NOTICE_HUD, "Recording video: press the key again to stop", "录像中：再按一次该键即可停止", 4000);
+    else
+        gt5_menu_notice(GT5_NOTICE_HUD, "Recording video", "录像中", 4000);
 }
-void core_rec_stopped(const wchar_t* folder, unsigned frames, unsigned dropped, unsigned failed, double seconds)
+void core_rec_stopped(const wchar_t* folder, unsigned frames, unsigned dropped, unsigned failed, double seconds,
+                      bool video)
 {
     char f[600];
     rec_wide_to_utf8(folder, f, sizeof f);
     const bool by_limit = s.rec_auto;
     s.rec_auto = false;
-    fprintf(stderr, "[rec] recording stopped%s: %s - %u pictures in %.1f s (%u dropped, %u not written)\n",
+    // The counts so far: the recorder's thread finishes the last pictures (and the video's end) after this, and
+    // its "[rec] the recording is finished" line has the final ones.
+    fprintf(stderr, "[rec] recording stopped%s: %s - %u pictures in %.1f s so far (%u repeats, %u not written)\n",
             by_limit ? " by the time limit" : "", f, frames, seconds, dropped, failed);
-    char en[192], zh[192];
-    snprintf(en, sizeof en, "Recording stopped: %u pictures\nGT5\\scripts\\encode_replays.ps1 makes the video", frames);
-    snprintf(zh, sizeof zh, "录像已停止：%u 帧\n用 GT5\\scripts\\encode_replays.ps1 生成视频", frames);
-    gt5_menu_notice(GT5_NOTICE_HUD, en, zh, 6000);
+    if (video)
+        gt5_menu_notice(GT5_NOTICE_HUD, "Recording stopped: video saved", "录像已停止：视频已保存", 6000);
+    else
+        gt5_menu_notice(GT5_NOTICE_HUD, "Recording stopped: encode_replays.ps1 in the scripts folder makes the video",
+                        "录像已停止：用 scripts 文件夹中的 encode_replays.ps1 生成视频", 6000);
 }
 void core_rec_failed_folder()
 {
@@ -1318,26 +1327,30 @@ extern "C" int gt5_menu_wndproc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp, LRESU
         if (!ui.open && !ui.quit) {
             refresh_settings();
             if ((int)wp == s.menu_vk && !repeat) { set_open(true); s.swallow_up_vk = (int)wp; return 1; }
+            // Windows sends F10 as a system key (WM_SYSKEYDOWN, it would open the window menu): without Alt held
+            // it is a plain press of F10 for the keys below. Its release is swallowed with the others, so the
+            // window menu never opens.
+            const bool plain = msg == WM_KEYDOWN || (msg == WM_SYSKEYDOWN && wp == VK_F10 && !(lp & (1L << 29)));
             // [freecam] its key, and while it is on the keys that fly it
-            if (msg == WM_KEYDOWN && s.freecam_vk && (int)wp == s.freecam_vk) {
+            if (plain && s.freecam_vk && (int)wp == s.freecam_vk) {
                 if (!repeat) fc_switch();
                 s.swallow_up_vk = (int)wp;
                 return 1;
             }
             // [hudoff] its key
-            if (msg == WM_KEYDOWN && s.hud_vk && (int)wp == s.hud_vk) {
+            if (plain && s.hud_vk && (int)wp == s.hud_vk) {
                 if (!repeat) hud_switch(!g_gt5_hud_hidden);
                 s.swallow_up_vk = (int)wp;
                 return 1;
             }
             // [shot] its key
-            if (msg == WM_KEYDOWN && s.shot_vk && (int)wp == s.shot_vk) {
+            if (plain && s.shot_vk && (int)wp == s.shot_vk) {
                 if (!repeat) shot_ask();
                 s.swallow_up_vk = (int)wp;
                 return 1;
             }
             // [rec] its key
-            if (msg == WM_KEYDOWN && s.rec_vk && (int)wp == s.rec_vk) {
+            if (plain && s.rec_vk && (int)wp == s.rec_vk) {
                 if (!repeat) rec_toggle(false);
                 s.swallow_up_vk = (int)wp;
                 return 1;

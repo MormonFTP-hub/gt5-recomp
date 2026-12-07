@@ -9,6 +9,23 @@ release on the tested rig in [STATUS.md](STATUS.md) unless a day says otherwise.
 
 ## 7 Dec 2026
 
+🏷️ Released as **v0.1.203**
+
+🎥 **Replay to video: the video is written while you record, and runs in real time**
+- v0.1.202 saved one PNG picture per frame the recorder could take and left out the frames it could not. Windows' PNG writer takes 0.2 to 0.5 s for a 1080p picture (measured here), so at 1080p most frames were left out and a minute of play came out as a few seconds of fast-forward.
+- Now the game pipes the pictures straight into the install's own FFmpeg while you record, and the .mp4 is there when you stop (H.264, about 12 Mbit/s at 1080p and 30 pictures a second, roughly 90 MB a minute). Every 1/30 s gets a picture: when the game draws fewer, the last one is shown again, so the video keeps real time. The file is a fragmented MP4, so a recording the game crashed in still plays up to that point.
+- `GT5_REC_CODEC=nvenc`, `amf` or `qsv` has the graphics card encode (if it does not start, the processor does). `GT5_REC_CODEC=png`, or no FFmpeg found, keeps the pictures-then-script way; `encode_replays.ps1 -List` shows both kinds of recording.
+- F10, the key the README suggests, did nothing on a real keyboard: Windows sends F10 as a system key, and the port's keys only took plain key presses. F10 works now for the record key and for the free camera, HUD and screenshot keys.
+- The recorder's corner notices are now in German, French, Spanish, Italian and Portuguese too.
+- Tested on its own (1080p, 4K, 5K scaled down, a slow game, NVIDIA's encoder, an encoder that does not start, no FFmpeg at all) and in a start of the game here: F10, sent the way a keyboard sends it, started and stopped a recording, and 8.8 s and 20 s of the opening screens came out as 8.8 s and 20 s of video with the right picture. Not yet tried in a race or a replay: to be confirmed by players.
+
+🎮 **Time Trial script catch: the floating-point and vector registers are put back too**
+- v0.1.202's catch restored the general registers a function keeps across a call, but not the floating-point (f14 to f31) and vector (v20 to v31) ones. A function holding such a value across the call that raised the error would have read a wrong value after the catch. They are saved and restored now as well. In a start of the game here the catch armed (`[ehcatch] on:`) and the game ran on normally through the opening screens; still waiting on a player's Time Trial with One Make Race checked.
+
+🌐 **v0.1.202's launcher rows in the other languages, and plainer help texts**
+- The German, French, Spanish, Italian and Portuguese texts for the mirror, glass, finish music and Car stats rows were redone (missing accents and umlauts, word-for-word grammar), and the Chinese texts match the English again.
+- The mirror and glass help texts say in plain words what the switch removes and what stays; the finish music help no longer repeats the row's title.
+
 🏷️ Released as **v0.1.202**
 
 🎮 **Arcade Time Trial with One Make Race checked: the game's own script catch lands now** (JohnnyGusta)
@@ -25,7 +42,7 @@ release on the tested rig in [STATUS.md](STATUS.md) unless a day says otherwise.
 - Where the gate isn't found in the executable the switch is ignored and the log says so once. Not tried in a race here: a player's eyes on the glass are the test.
 
 👥 **Spectators: the log now says whether the wrapped render is reached** (JohnnyGusta)
-- On 2.11 the crowd switch arms (the log said so) yet the crowd and the roadside NPCs were still drawn. The 2.11 image holds exactly one crowd pass-flag test, inside the wrapped render, so what survives is drawn by another path. The new one-time line (`[carlod] the spectators: the render is called in this build ...`) shows in the next player log whether this class is involved at all; if not, the next job wraps the packed and stage crowd paths.
+- On 2.11 the crowd switch arms (the log said so) yet the crowd and the roadside NPCs were still drawn. The 2.11 image holds exactly one crowd pass-flag test, inside the wrapped render, so what survives is drawn by another path. The new one-time line (`[carlod] the spectators: the render is called in this build ...`) shows in the next player log whether this class is involved at all; if not, the crowd is drawn by another path that the switch does not reach yet.
 
 🎵 **Your finish music can start at the line, not at the results screen** (Keroppi)
 - The game writes the "finished" flag of the lap record, and swaps its own music, at the race's end — the results screen — so v0.1.200's finish folder started there. `GT5_MUSIC_FINISH_AT=line` (or the launcher's Sound page tick) starts it one step earlier: as soon as the game's lap counter passes the race's laps, which is when the car is over the line. Unset, nothing changes.
