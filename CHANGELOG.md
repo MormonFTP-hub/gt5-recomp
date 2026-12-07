@@ -9,6 +9,13 @@ release on the tested rig in [STATUS.md](STATUS.md) unless a day says otherwise.
 
 ## 6 Dec 2026
 
+🏷️ Released as **v0.1.201**
+
+🖼️ **Profile pictures of your own** (Keroppi)
+- Launcher > **Mods** > **Save backups** > **Profile pictures...** lists the profile pictures you took in the game (**GT Mode** > **Basic Information** > **Take Profile Picture**). Choose one and **Use a picture of mine...**: the picture's middle square is scaled to the game's size and saved over the game's two files, as Keroppi did by hand in an image editor. Leave GT Mode and go back in to see it.
+- The game's files are kept in `GT5\photo-backup`, and **Put the game's back** undoes it. Only the launcher changed; the game is as it was.
+- The file side was tested here on its own (sizes, the middle square, the kept files and putting them back); not yet tried with the game's own pictures.
+
 🏷️ Released as **v0.1.200**
 
 🎵 **Your own music at the race finish and after a race** (Keroppi)

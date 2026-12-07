@@ -1113,3 +1113,18 @@ Shifter button %d	Botón %d de la palanca
 Put the shifter in that gear...	Pon la palanca en esa marcha...
 Only for pedals, wheel buttons or a shifter that plug in with their own USB cable. Enter or Cross: the next device found. Delete or Triangle: the wheel's own. Then set the pedals and buttons below.	Solo para pedales, botones de volante o una palanca de cambios que se conectan con su propio cable USB. Enter o Cruz: el siguiente dispositivo encontrado. Delete o Triángulo: los del propio volante. Después configura los pedales y botones de abajo.
 Enter or Cross on a row, then press the wheel's button, put the shifter in the gear or push the pedal down (Esc cancels). Insert or Square: none (a pedal: reversed). Delete or Triangle: as the wheel has it.	Enter o Cruz en una fila y luego presiona el botón del volante, pon la palanca en la marcha o pisa el pedal a fondo (Esc cancela). Insert o Cuadrado: ninguno (en un pedal: invertido). Delete o Triángulo: según el volante.
+# Profile pictures window (Mods page)
+Profile pictures...	Imágenes de perfil...
+Profile pictures	Imágenes de perfil
+Your profile pictures from the game. To make one, go to GT Mode > Basic Information > Take Profile Picture in the game and pick any of the nine. Then choose it here and use a picture of your own: it is cut to a square and saved over the game's picture. Leave GT Mode and go back in to see it. The game's picture is kept, so Put the game's back undoes it.	Tus imágenes de perfil del juego. Para hacer una, ve en el juego a Modo GT > Información básica > Hacer foto de perfil y elige cualquiera de las nueve. Luego elígela aquí y usa una imagen tuya: se recorta en un cuadrado y se guarda sobre la imagen del juego. Sal del modo GT y vuelve a entrar para verla. La imagen del juego se guarda, así que Devolver la del juego lo deshace.
+Use a picture of mine...	Usar una imagen mía...
+Put the game's back	Devolver la del juego
+Pictures	Imágenes
+{0} (yours)	{0} (tuya)
+Choose a profile picture in the list first.	Elige primero una imagen de perfil de la lista.
+No profile pictures yet. Take one in the game first (GT Mode > Basic Information > Take Profile Picture), then open this again.	Todavía no hay imágenes de perfil. Haz una primero en el juego (Modo GT > Información básica > Hacer foto de perfil) y vuelve a abrir esto.
+The game's data folder isn't there yet: start the game once first.	La carpeta de datos del juego todavía no existe: inicia el juego una vez primero.
+Done. Leave GT Mode and go back in to see it.	Listo. Sal del modo GT y vuelve a entrar para verla.
+The game's picture is back.	La imagen del juego ha vuelto.
+That one is still the game's own picture.	Esa sigue siendo la imagen del propio juego.
+The launcher can't read {0} as a picture.	El launcher no puede leer {0} como imagen.

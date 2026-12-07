@@ -6,6 +6,7 @@ the launcher's Updates page shows the newest one's notes.
 
 | Version | Date | What changed |
 |---|---|---|
+| [v0.1.201](https://github.com/MormonFTP-hub/gt5-recomp/releases/tag/v0.1.201) | 6 Dec 2026 | Launcher: Profile pictures... puts a picture of your own in place of a profile picture taken in the game (Keroppi) |
 | [v0.1.200](https://github.com/MormonFTP-hub/gt5-recomp/releases/tag/v0.1.200) | 6 Dec 2026 | Own music at the race finish and after a race: the game's own finish fade and tune are left out when the finish folder has music (Keroppi) |
 | [v0.1.199](https://github.com/MormonFTP-hub/gt5-recomp/releases/tag/v0.1.199) | 6 Dec 2026 | Gears from an H-shifter on its own USB cable (PS3_WHEEL_SHIFTER_DEVICE): set by putting the shifter in the gear in F1 |
 | [v0.1.198](https://github.com/MormonFTP-hub/gt5-recomp/releases/tag/v0.1.198) | 6 Dec 2026 | Update now keeps its update window in the install folder, not Temp, which Microsoft Defender took for a trojan (#103); the steering bar starts again with each race (#86) |

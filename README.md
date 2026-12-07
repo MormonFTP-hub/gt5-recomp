@@ -378,6 +378,7 @@ Every report helps, good or bad, especially from laptops, integrated graphics an
 | Hide the HUD? | Yes: **F7** ([more](#hide-hud)). |
 | Screenshots? | Yes: **F8** saves the picture as a PNG ([more](#screenshots)). |
 | Change my credits or level? | Yes: launcher, Mods, Credits and levels ([more](#save-edit)). |
+| A profile picture of my own? | Yes: launcher, Mods, Profile pictures ([more](#profile-pictures)). |
 | Show the game on my Discord profile? | Yes, as an option, with an application ID of your own ([more](#discord)). |
 | SimHub dashboards, rev lights, bass shakers? | Yes, as an option: car data over UDP ([more](#car-data)). |
 | Pedal display, lap time difference, radar? | Yes, as options ([more](#race-displays)). |
@@ -1073,6 +1074,17 @@ Without the launcher: `venv\Scripts\python.exe GT5\scripts\save_edit.py show`, a
 Tried so far in the game's menus on the European 1.00 release only; a race after a level change, and a
 2.xx save in the game after an edit, have not been tried. If the game does something odd after a change,
 put the backup back and please report it.
+
+<a id="profile-pictures"></a>
+### Profile pictures of your own
+
+The game makes profile pictures only from its own driver shots, but any picture can take one's place (a way
+Keroppi found). In the game, **GT Mode** > **Basic Information** > **Take Profile Picture**, and pick any of
+the nine. Then launcher > **Mods** > **Save backups** > **Profile pictures...** lists your profile pictures:
+choose one, **Use a picture of mine...**, and pick a picture file. Its middle square is scaled to the game's
+size and saved over the game's two files (`photoNNNN.jpg` and the thumbnail `photoNNNN_t.jpg` in
+`GT5\hdd0\game\<game ID>\USRDIR\photo`). Leave GT Mode and go back in to see it. The game's files are kept in
+`GT5\photo-backup`, and **Put the game's back** puts them back. The game can stay open while you do this.
 
 <a id="rpcs3-patches"></a>
 ### RPCS3 patches

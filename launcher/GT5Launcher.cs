@@ -941,6 +941,22 @@ namespace Gt5Launcher
             { "se.same", new[] { "Nothing to change: the save already has those numbers.", "无需更改：存档中已是这些数值。" } },
             { "se.layout", new[] { "This save is laid out in a way the launcher does not know. Nothing was changed.", "此存档的格式启动器无法识别。未作任何更改。" } },
             { "se.fail", new[] { "The save could not be changed: {0}", "无法修改存档：{0}" } },
+            { "mods.saves.pics", new[] { "Profile pictures...", "个人资料图片..." } },
+            { "pp.title", new[] { "Profile pictures", "个人资料图片" } },
+            { "pp.intro", new[] { "Your profile pictures from the game. To make one, go to GT Mode > Basic Information > Take Profile Picture in the game and pick any of the nine. Then choose it here and use a picture of your own: it is cut to a square and saved over the game's picture. Leave GT Mode and go back in to see it. The game's picture is kept, so Put the game's back undoes it.",
+                                  "游戏中的个人资料图片。制作方法：在游戏中进入 GT 模式 > 基本信息 > 拍摄个人资料图片，任选九张中的一张。然后在这里选中它，换成你自己的图片：图片会被裁成正方形并覆盖游戏的图片。退出 GT 模式再进入即可看到。游戏的原图会保留，“恢复游戏的图片”可撤销。" } },
+            { "pp.use", new[] { "Use a picture of mine...", "使用我的图片..." } },
+            { "pp.back", new[] { "Put the game's back", "恢复游戏的图片" } },
+            { "pp.files", new[] { "Pictures", "图片" } },
+            { "pp.yours", new[] { "{0} (yours)", "{0}（你的）" } },
+            { "pp.pick", new[] { "Choose a profile picture in the list first.", "请先在列表中选择一张个人资料图片。" } },
+            { "pp.none", new[] { "No profile pictures yet. Take one in the game first (GT Mode > Basic Information > Take Profile Picture), then open this again.", "还没有个人资料图片。请先在游戏中拍摄一张（GT 模式 > 基本信息 > 拍摄个人资料图片），然后再打开这里。" } },
+            { "pp.nogame", new[] { "The game's data folder isn't there yet: start the game once first.", "游戏的数据文件夹还不存在：请先启动一次游戏。" } },
+            { "pp.done", new[] { "Done. Leave GT Mode and go back in to see it.", "完成。退出 GT 模式再进入即可看到。" } },
+            { "pp.undone", new[] { "The game's picture is back.", "游戏的图片已恢复。" } },
+            { "pp.nokept", new[] { "That one is still the game's own picture.", "这张仍是游戏自己的图片。" } },
+            { "pp.fail", new[] { "That didn't work: {0}", "操作失败：{0}" } },
+            { "pp.badfile", new[] { "The launcher can't read {0} as a picture.", "启动器无法将 {0} 读取为图片。" } },
             { "save.wait", new[] { "Backing up the save...", "正在备份存档..." } },
             { "save.done", new[] { "The save is backed up: {0}.", "存档已备份：{0}。" } },
             { "save.fail", new[] { "The save couldn't be backed up: {0}", "无法备份存档：{0}" } },
@@ -2626,6 +2642,223 @@ namespace Gt5Launcher
                 string zip = ModTools.Str(r, "backup");
                 state.Text = zip == "" ? T.Get("se.same") : string.Format(T.Get("se.saved"), zip);
             });
+        }
+    }
+
+    // ---- Profile pictures (Mods page, under Save backups): Keroppi's way of doing it by hand, 7 Dec 2026 -------------
+    // The game keeps each profile picture as two JPEGs in hdd0\game\<title ID>\USRDIR\photo: photoNNNN.jpg (320x320) and
+    // photoNNNN_t.jpg, its thumbnail. A picture of the player's own is cut to its middle square, scaled to each file's
+    // own size and saved over both. The game's two files are kept once, in GT5\photo-backup\<title ID>, for "Put the
+    // game's back". The game may be running: it reads the files again when GT Mode is entered.
+    class ProfilePicsForm : Form
+    {
+        [DllImport("dwmapi.dll")] static extern int DwmSetWindowAttribute(IntPtr h, int attr, ref int v, int size);
+        static readonly Regex Thumb = new Regex(@"^(.+)_t\.jpg$", RegexOptions.IgnoreCase);
+        readonly string dir, keep;
+        readonly ListView list;
+        readonly ImageList pics;
+        readonly Label state;
+
+        public ProfilePicsForm(Paths p)
+        {
+            string usr;
+            string title = TracksForm.GameId(p, out usr);
+            dir = usr == null ? null : Path.Combine(usr, "photo");
+            keep = Path.Combine(p.Gt5, "photo-backup", title != "" ? title : "game");
+            Text = T.Get("pp.title");
+            ClientSize = new Size(760, 600);
+            StartPosition = FormStartPosition.CenterParent;
+            FormBorderStyle = FormBorderStyle.FixedSingle; MaximizeBox = false; MinimizeBox = false; ShowInTaskbar = false;
+            BackColor = Look.Bg; ForeColor = Look.Text; Font = Look.F(10f, FontStyle.Regular);
+            try { Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath); } catch { }
+            int x = 20, y = 16;
+            Controls.Add(new Label { Text = T.Get("pp.title"), Font = Look.F(14f, FontStyle.Bold), AutoSize = true, Location = new Point(x, y) });
+            y += 40;
+            var intro = new Label { Text = T.Get("pp.intro"), ForeColor = Look.Dim, Font = Look.F(9f, FontStyle.Regular), Location = new Point(x, y),
+                                    MaximumSize = new Size(720, 0), AutoSize = true };
+            Controls.Add(intro);
+            y += intro.PreferredHeight + 12;
+            pics = new ImageList { ImageSize = new Size(96, 96), ColorDepth = ColorDepth.Depth32Bit };
+            list = new ListView { View = View.LargeIcon, HideSelection = false, MultiSelect = false, LargeImageList = pics,
+                                  BackColor = Look.Panel, ForeColor = Look.Text, BorderStyle = BorderStyle.None,
+                                  Location = new Point(x, y), Size = new Size(720, 490 - y) };
+            list.DoubleClick += delegate { Use(); };
+            Controls.Add(list);
+            state = new Label { ForeColor = Look.Text, Font = Look.F(9.5f, FontStyle.Regular), AutoSize = false, Location = new Point(x, 498), Size = new Size(720, 44),
+                                TextAlign = ContentAlignment.MiddleLeft };
+            Controls.Add(state);
+            var use = new FlatButton(T.Get("pp.use"), Look.Blue, Color.FromArgb(90, 160, 240)) { Location = new Point(x, 552), Size = new Size(220, 34) };
+            use.Click += delegate { Use(); };
+            var back = new FlatButton(T.Get("pp.back"), Look.Panel, Look.NavHot) { Location = new Point(x + 230, 552), Size = new Size(190, 34) };
+            back.Click += delegate { PutBack(); };
+            var folder = new FlatButton(T.Get("trk.folder"), Look.Panel, Look.NavHot) { Location = new Point(x + 430, 552), Size = new Size(160, 34) };
+            folder.Click += delegate
+            {
+                if (dir == null || !Directory.Exists(dir)) return;
+                try { Process.Start("explorer.exe", "\"" + dir + "\""); } catch { }
+            };
+            var close = new FlatButton(T.Get("uw.close"), Look.Panel, Look.NavHot) { Location = new Point(620, 552), Size = new Size(120, 34) };
+            close.Click += delegate { Close(); };
+            Controls.Add(use); Controls.Add(back); Controls.Add(folder); Controls.Add(close);
+            Shown += delegate { try { int on = 1; DwmSetWindowAttribute(Handle, 20, ref on, 4); } catch { } Fill(null); };
+        }
+
+        // A picture read whole, so its file stays free; null when it can't be read.
+        internal static Bitmap ReadPicture(string path)
+        {
+            try
+            {
+                using (var ms = new MemoryStream(File.ReadAllBytes(path)))
+                using (var im = Image.FromStream(ms))
+                    return new Bitmap(im);
+            }
+            catch { return null; }
+        }
+
+        // The middle square of src, scaled to w x h (a see-through picture on black, as the game's own are).
+        internal static Bitmap Fit(Image src, int w, int h)
+        {
+            int side = Math.Min(src.Width, src.Height);
+            var b = new Bitmap(w, h, System.Drawing.Imaging.PixelFormat.Format24bppRgb);
+            using (var g = Graphics.FromImage(b))
+            using (var ia = new System.Drawing.Imaging.ImageAttributes())
+            {
+                g.Clear(Color.Black);
+                g.InterpolationMode = InterpolationMode.HighQualityBicubic;
+                g.PixelOffsetMode = PixelOffsetMode.HighQuality;
+                g.CompositingQuality = CompositingQuality.HighQuality;
+                ia.SetWrapMode(WrapMode.TileFlipXY);   // no dark rim along the edges
+                g.DrawImage(src, new Rectangle(0, 0, w, h), (src.Width - side) / 2, (src.Height - side) / 2, side, side, GraphicsUnit.Pixel, ia);
+            }
+            return b;
+        }
+
+        // b as a JPEG over path: written in `scratch` first, then copied over it.
+        static void SaveJpeg(Bitmap b, string path, string scratch)
+        {
+            System.Drawing.Imaging.ImageCodecInfo jpg = null;
+            foreach (var c in System.Drawing.Imaging.ImageCodecInfo.GetImageEncoders()) if (c.MimeType == "image/jpeg") jpg = c;
+            string tmp = Path.Combine(scratch, "new_" + Path.GetFileName(path));
+            using (var ps = new System.Drawing.Imaging.EncoderParameters(1))
+            {
+                ps.Param[0] = new System.Drawing.Imaging.EncoderParameter(System.Drawing.Imaging.Encoder.Quality, 95L);
+                b.Save(tmp, jpg, ps);
+            }
+            File.Copy(tmp, path, true);
+            File.Delete(tmp);
+        }
+
+        // The picture in `file` in place of profile picture n (in photo folder dir); the game's two files are copied to
+        // keep the first time. null when done, else why not.
+        internal static string Replace(string dir, string keep, string n, string file)
+        {
+            using (var src = ReadPicture(file))
+            {
+                if (src == null) return string.Format(T.Get("pp.badfile"), Path.GetFileName(file));
+                Directory.CreateDirectory(keep);
+                foreach (string f in new[] { n + ".jpg", n + "_t.jpg" })
+                {
+                    string at = Path.Combine(dir, f), kept = Path.Combine(keep, f);
+                    Size s = new Size(320, 320);
+                    using (var old = ReadPicture(at)) if (old != null) s = old.Size;
+                    if (!File.Exists(kept)) File.Copy(at, kept);
+                    using (var b = Fit(src, s.Width, s.Height)) SaveJpeg(b, at, keep);
+                }
+            }
+            return null;
+        }
+
+        // The game's own two files back over profile picture n; false when none were kept.
+        internal static bool Restore(string dir, string keep, string n)
+        {
+            bool any = false;
+            foreach (string f in new[] { n + ".jpg", n + "_t.jpg" })
+            {
+                string kept = Path.Combine(keep, f);
+                if (!File.Exists(kept)) continue;
+                File.Copy(kept, Path.Combine(dir, f), true);
+                File.Delete(kept);
+                any = true;
+            }
+            return any;
+        }
+
+        // The profile pictures: every photoNNNN_t.jpg with its photoNNNN.jpg beside it, that one square.
+        internal static List<string> Names(string dir)
+        {
+            var names = new List<string>();
+            try
+            {
+                if (dir != null && Directory.Exists(dir))
+                    foreach (string t in Directory.GetFiles(dir, "*_t.jpg"))
+                    {
+                        var m = Thumb.Match(Path.GetFileName(t));
+                        if (m.Success && File.Exists(Path.Combine(dir, m.Groups[1].Value + ".jpg"))) names.Add(m.Groups[1].Value);
+                    }
+            }
+            catch { }
+            names.Sort(StringComparer.OrdinalIgnoreCase);
+            return names;
+        }
+
+        void Fill(string select)
+        {
+            list.BeginUpdate();
+            list.Items.Clear();
+            pics.Images.Clear();
+            foreach (string n in Names(dir))
+            {
+                using (var big = ReadPicture(Path.Combine(dir, n + ".jpg")))
+                {
+                    if (big == null || big.Width != big.Height || big.Width > 1024) continue;
+                    pics.Images.Add(n, Fit(big, 96, 96));
+                }
+                bool mine = File.Exists(Path.Combine(keep, n + ".jpg"));
+                var it = new ListViewItem(mine ? string.Format(T.Get("pp.yours"), n) : n, n) { Tag = n };
+                list.Items.Add(it);
+                if (n == select) it.Selected = true;
+            }
+            list.EndUpdate();
+            if (dir == null) state.Text = T.Get("pp.nogame");
+            else if (list.Items.Count == 0) state.Text = T.Get("pp.none");
+        }
+
+        string Chosen()
+        {
+            if (list.SelectedItems.Count == 0) { state.Text = T.Get("pp.pick"); return null; }
+            return (string)list.SelectedItems[0].Tag;
+        }
+
+        void Use()
+        {
+            string n = Chosen();
+            if (n == null) return;
+            string file;
+            using (var dlg = new OpenFileDialog { Filter = T.Get("pp.files") + "|*.jpg;*.jpeg;*.png;*.bmp;*.gif;*.tif;*.tiff|*.*|*.*" })
+            {
+                if (dlg.ShowDialog(this) != DialogResult.OK || string.IsNullOrEmpty(dlg.FileName)) return;
+                file = dlg.FileName;
+            }
+            try
+            {
+                string why = Replace(dir, keep, n, file);
+                Fill(n);
+                state.Text = why ?? T.Get("pp.done");
+            }
+            catch (Exception e) { state.Text = string.Format(T.Get("pp.fail"), e.Message); }
+        }
+
+        void PutBack()
+        {
+            string n = Chosen();
+            if (n == null) return;
+            try
+            {
+                bool any = Restore(dir, keep, n);
+                Fill(n);
+                state.Text = T.Get(any ? "pp.undone" : "pp.nokept");
+            }
+            catch (Exception e) { state.Text = string.Format(T.Get("pp.fail"), e.Message); }
         }
     }
 
@@ -7986,6 +8219,8 @@ namespace Gt5Launcher
             y += 40;
             var sb4 = PageButton(p, T.Get("mods.saves.edit"), 0, y, 260);
             sb4.Click += delegate { OpenSaveEdit(); };
+            var sb5 = PageButton(p, T.Get("mods.saves.pics"), 270, y, 220);
+            sb5.Click += delegate { OpenProfilePics(); };
             y += 46;
 
             // Ghost laps: off unless ticked (GT5_GHOSTS); ticked, the Ghosts window's button shows.
@@ -8423,6 +8658,12 @@ namespace Gt5Launcher
             if (!ModTools.Ready(P, ModTools.SaveEditTool(P))) { strip.Note("mods.saves", "fail.update"); return; }
             using (var f = new SaveEditForm(P, GameRunning)) f.ShowDialog(this);
             RebuildModsPage();
+        }
+
+        // Profile pictures of the player's own (the game may be running: it reads them again in GT Mode).
+        void OpenProfilePics()
+        {
+            using (var f = new ProfilePicsForm(P)) f.ShowDialog(this);
         }
 
         void OpenTracks()
