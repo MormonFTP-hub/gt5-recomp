@@ -56,6 +56,12 @@ typedef struct Gt5CarState {
     int32_t finished;          // 1 = this car has finished
     int32_t entry_index;       // the player's entry in the race status
 
+    // [finish4] the lap record's own fields behind lap and total_time_ms (GT5T_LAP), for the finish at the line
+    int32_t lap_word;          // the record's lap word
+    int32_t lap_over;          // its override (lap = override if set; 1.00: a word, 2.x: a short)
+    int32_t lap_max;           // 2.x: the short lap is the larger of lap_word and this; 1.00: 0
+    uint32_t total_any_ms;     // the total time field whether or not the finished flag is set (0 = none)
+
     // worked out here while driving
     float lap_distance_m;      // GT5T_DISTANCE: metres driven in this lap (the speed added up)
     float total_distance_m;    // metres driven since this car was first seen

@@ -515,14 +515,16 @@ void read_race(uint32_t vehicle, Gt5CarState* st)
     if (idx < 0) return;
     const uint32_t lr = arr + (uint32_t)idx * s_stride + s_rec;   // the lap record
 
-    int32_t lap;
+    int32_t lap, lap_word, lap_over, lap_max = 0;
     if (L.lap_rule == 1) {
-        const int32_t o = (int32_t)rd32(lr + L.lap_override.disp);
-        lap = o ? o : (int32_t)rd32(lr + L.lap.disp);
+        lap_over = (int32_t)rd32(lr + L.lap_override.disp);
+        lap_word = (int32_t)rd32(lr + L.lap.disp);
+        lap = lap_over ? lap_over : lap_word;
     } else {
-        const int32_t o = (int16_t)rd16(lr + L.lap_override.disp);
-        const int32_t l = (int32_t)rd32(lr + L.lap.disp), m = (int16_t)rd16(lr + 0x20);
-        lap = o ? o : (l < m ? m : l);
+        lap_over = (int16_t)rd16(lr + L.lap_override.disp);
+        lap_word = (int32_t)rd32(lr + L.lap.disp);
+        lap_max = (int16_t)rd16(lr + 0x20);
+        lap = lap_over ? lap_over : (lap_word < lap_max ? lap_max : lap_word);
     }
     const uint32_t cur = rd32(lr + L.cur.disp), last = rd32(lr + L.last.disp), best = rd32(lr + L.best.disp);
     const uint8_t fin = rd8(lr + L.finished.disp);
@@ -536,6 +538,10 @@ void read_race(uint32_t vehicle, Gt5CarState* st)
         st->best_lap_ms = t(best);
         st->finished = fin ? 1 : 0;
         st->total_time_ms = fin ? t(total) : 0;
+        st->lap_word = lap_word;
+        st->lap_over = lap_over;
+        st->lap_max = lap_max;
+        st->total_any_ms = t(total);
         st->entry_index = idx;
         st->valid |= GT5T_LAP;
     }

@@ -474,7 +474,7 @@ changes, except `PS3_OUTSIDE_FOV` and the chase view's two (Europe 1.00, and 2.1
 | `set "PS3_OUTSIDE_FOV=20"` | Bumper, roof and chase views 20° wider; negative is narrower |
 | `set "PS3_CHASE_DIST=70"` | Chase view camera 70 % as far behind the car as the game puts it (each car has its own); 25-300 |
 | `set "PS3_CHASE_HEIGHT=70"` | Chase view camera 70 % as high above the car; 25-300. `68` and `72` give the closer chase view made before by editing car files |
-| `set "GT5_ORBIT_CAM=1"` | In the chase view, the controller's right stick swings the camera around your car (left or right, all the way to the front); let go and it swings back. Up and down too in replays, or if GT5's own controller settings don't use them (by default they accelerate and brake). Windows |
+| `set "GT5_ORBIT_CAM=1"` | In the chase view, the controller's right stick swings the camera around your car (left or right; all the way across shows the car's side); let go and it swings back. In replays, or if GT5's own controller settings don't use up and down (by default they accelerate and brake), the stick points the camera: pull it back to see the car's front. Windows |
 
 `logs\play.err` has a `[cockpit]` line with the old and new values.
 
@@ -774,8 +774,9 @@ with fewer cars (12, 8, 6 or 4; licence tests and missions keep their own), **No
 cockpit view's mirrors, and **No spectators** and **No rain and dirt on the glass** leave those out. **Sun shadows
 redrawn** and **Reflections redrawn** make the game redraw those two extra pictures of the scene less often
 (30, 15 or 8 times a second), and **No car interiors** loads the cars without their cockpits. **Texture detail** and the lower **Resolution** steps (down to 240p, on the Display page)
-help a slow graphics chip. The launcher's **Speed: 30 fps**
-helps only when the graphics card is the limit. On a laptop, plug it in and set Windows' power mode to
+help a slow graphics chip. **Frame rate: 30 fps** (Display page) runs the game at its own 30 frames a second
+at full speed and takes about a third of the work off the CPU: a steady 30 instead of a rate that swings
+below 60. On a laptop, plug it in and set Windows' power mode to
 *Best performance* (and the maker's performance mode): a tester's laptop CPU was held at 2.9 GHz instead of
 4.2 by its power limit. On a CPU with few cores the race itself keeps real time: when it falls behind, its
 thread is put first.

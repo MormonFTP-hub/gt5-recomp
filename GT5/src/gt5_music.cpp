@@ -115,7 +115,33 @@ const Group kGroups[] = {
 int race_probe(void)
 {
     Gt5CarState st;
-    if (!gt5_car_state_read(&st) || !(st.valid & GT5T_LAP)) return kRaceUnknown;
+    const bool got = gt5_car_state_read(&st) && (st.valid & GT5T_LAP);
+    // [finish4] The final lap is watched (finish_at_line only): when the car's data stops coming there, and when it
+    // comes back, one line each (at most 6 a session). The telemetry reads the player's car from its human driver's
+    // update; if the game hands the car to its own driver at the line, this is where it shows. A pause looks the
+    // same, so it is only logged, never taken as the finish.
+    static bool fin_watch = false, fin_gap = false;
+    static int gap_lines = 0;
+    static uint32_t fin_clock = 0;
+    if (!got) {
+        if (fin_watch && !fin_gap && finish_at_line()) {
+            fin_gap = true;
+            if (gap_lines < 6) {
+                gap_lines++;
+                fprintf(stderr, "[music] the final lap's data stopped coming (its clock was at %u ms): the car went over "
+                                "the line, or the game paused\n", fin_clock);
+            }
+        }
+        return kRaceUnknown;
+    }
+    if (fin_gap) {
+        fin_gap = false;
+        if (gap_lines < 6) {
+            gap_lines++;
+            fprintf(stderr, "[music] the car's data is back: lap %d, clock %u ms, last lap %u ms, finished %d, total %u ms\n",
+                    st.lap, st.lap_time_ms, st.last_lap_ms, st.finished, st.total_any_ms);
+        }
+    }
     if (st.finished) return kRaceFinished;
     // [finishmusic] GT5_MUSIC_FINISH_AT=line: the game writes the finished flag of the lap record when it ends the
     // race -- the results screen (Keroppi, 7 Dec) -- but the lap counter, the game's own number for the lap the car
@@ -132,39 +158,68 @@ int race_probe(void)
         return kRaceFinished;
     }
     // [finish3] (v0.1.204, Keroppi's report of 7 Dec: a 2-lap Arcade race, "line" set, and the rule above never
-    // acted - the counter did not pass the total, or the total was not read.) Two more signs of the car going over
-    // the line on the final lap, with the counter staying at the total: the lap clock starting again, or a new last
-    // lap time being written. Both only well into the lap (the previous reading past 5 s), so the writes at the start
-    // of the final lap never count. Once seen it holds until the counter changes (the next race). One line per lap
-    // change (at most 40 a session) says what the counter and the total were, for the next report.
+    // acted.) More signs of the car going over the line on the final lap, with the counter staying at the total.
+    // [finish4] (v0.1.205, Keroppi's v0.1.204 reports) The clock sign fired at the START of a 3-lap race's final lap:
+    // the counter moves at the line a moment before the lap clock starts again (lap 3 came with the clock still at
+    // 29 s), so the next reading's restart looked like the end of the lap. A lap's clock is now trusted only once it
+    // was seen under 5 s in that lap. In his 2-lap race neither sign came at the line, so the lap record's own fields
+    // behind the counter are signs too: its raw lap word (or 2.x's short) passing the total, or a total time
+    // appearing. While on the final lap, a change of any of them (and of the override) is logged (at most 24 lines).
+    // Every sign only well into the lap (5 s) and holds until the counter changes (the next race). One line per
+    // counter change (at most 40 a session) says what the counter, the total and the record's fields were.
     if (finish_at_line()) {
-        static int seen_lap = -1, lines = 0;
-        static uint32_t seen_ms = 0, seen_last = 0;
-        static bool crossed = false;
+        static int seen_lap = -1, lines = 0, dlines = 0;
+        static uint32_t seen_ms = 0, seen_last = 0, seen_total = 0;
+        static int32_t seen_word = 0, seen_over = 0, seen_max = 0;
+        static bool crossed = false, own_clock = false;
         const bool tot = (st.valid & GT5T_LAPS_TOTAL) != 0;
+        const bool final_lap = tot && st.laps_total >= 1 && st.lap == st.laps_total;
         if (st.lap != seen_lap) {
             if (lines < 40) {
                 lines++;
-                fprintf(stderr, "[music] lap counter %d (the race's laps: %s%d; lap clock %u ms, last lap %u ms)\n", st.lap,
-                        tot ? "" : "not read, ", tot ? st.laps_total : 0, st.lap_time_ms, st.last_lap_ms);
+                fprintf(stderr, "[music] lap counter %d (the race's laps: %s%d; lap clock %u ms, last lap %u ms; record: "
+                                "lap word %d, override %d, short %d, total %u ms)\n", st.lap,
+                        tot ? "" : "not read, ", tot ? st.laps_total : 0, st.lap_time_ms, st.last_lap_ms, st.lap_word,
+                        st.lap_over, st.lap_max, st.total_any_ms);
             }
             seen_lap = st.lap;
-            seen_ms = st.lap_time_ms;
-            seen_last = st.last_lap_ms;
             crossed = false;
+            own_clock = st.lap_time_ms < 5000;
         } else {
-            if (!crossed && tot && st.laps_total >= 1 && st.lap == st.laps_total && seen_ms > 5000) {
+            if (!own_clock && st.lap_time_ms < 5000) {
+                own_clock = true;
+                seen_ms = st.lap_time_ms;   // this lap's clock from here on
+            }
+            if (!crossed && final_lap && own_clock && seen_ms > 5000) {
                 const bool clock_again = st.lap_time_ms + 1000 < seen_ms;
                 const bool new_last = st.last_lap_ms != 0 && st.last_lap_ms != seen_last;
-                if (clock_again || new_last) {
+                const bool raw_past = st.lap_word > st.laps_total || st.lap_max > st.laps_total;
+                const bool total_set = st.total_any_ms != 0 && seen_total == 0;
+                if (clock_again || new_last || raw_past || total_set) {
                     crossed = true;
                     fprintf(stderr, "[music] the final lap (%d of %d) ended: %s; the finish folder starts at the line\n",
-                            st.lap, st.laps_total, clock_again ? "its clock started again" : "its lap time was written");
+                            st.lap, st.laps_total,
+                            clock_again ? "its clock started again" : new_last ? "its lap time was written"
+                            : raw_past ? "the record's lap went past the race's laps" : "a total race time was written");
                 }
             }
-            seen_ms = st.lap_time_ms;
-            seen_last = st.last_lap_ms;
+            if (final_lap && dlines < 24
+                    && (st.lap_word != seen_word || st.lap_over != seen_over || st.lap_max != seen_max
+                        || st.total_any_ms != seen_total || st.last_lap_ms != seen_last)) {
+                dlines++;
+                fprintf(stderr, "[music] final lap record: lap word %d, override %d, short %d, last lap %u ms, total %u ms "
+                                "(clock %u ms)\n", st.lap_word, st.lap_over, st.lap_max, st.last_lap_ms, st.total_any_ms,
+                        st.lap_time_ms);
+            }
         }
+        seen_ms = st.lap_time_ms;
+        seen_last = st.last_lap_ms;
+        seen_word = st.lap_word;
+        seen_over = st.lap_over;
+        seen_max = st.lap_max;
+        seen_total = st.total_any_ms;
+        fin_watch = final_lap && own_clock && st.lap_time_ms > 5000 && !crossed;
+        fin_clock = st.lap_time_ms;
         if (crossed) return kRaceFinished;
     }
     return kRaceDriving;

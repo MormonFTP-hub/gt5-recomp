@@ -9,6 +9,21 @@ release on the tested rig in [STATUS.md](STATUS.md) unless a day says otherwise.
 
 ## 7 Dec 2026
 
+🏷️ Released as **v0.1.205**
+
+🎮 **Time Trial with One Make Race checked: the second error goes to the game's own top-level catch** (JohnnyGusta)
+- JohnnyGusta's report on v0.1.204 shows the script catch working: the first error was handed to the script run that catches it (`[ehcatch] delivered:`). The game then raised a second error from outside every script run, nothing took it, and the game ended.
+- On the PS3 that second error reaches the catch around the game's task step, which marks the task to stop. The port now hands it there too and does what that catch does (Europe 1.00 and 2.11; 2.17 not yet).
+- Two mistakes in the catch since v0.1.202 are fixed: it read the wrong byte of the script's answer to "was it caught?", and a script run that already ended its own interpreter call gets its registers back the way the script's own cleanup leaves them.
+- Not tried in a Time Trial here: to be confirmed by players. The log's `[ehcatch]` lines say which catch took each error.
+
+🎵 **Finish music at the line: no more start as the final lap begins** (Keroppi)
+- In Keroppi's 3-lap race on v0.1.204 the finish folder started as the final lap began: the game moves the lap counter a moment before the lap clock starts again, so the clock's restart looked like the end of the lap. A lap's clock now counts only once it has been seen under 5 seconds in that lap.
+- In the 2-lap race nothing the port read changed at the line. More of the game's lap record is read now (its own lap word and total time), each one a sign of the finish too; on the final lap every change of them is logged, and so is the moment the car's data stops coming. Not raced here.
+
+🎥 **Chase view orbit camera: all the way across shows the car's side** (6.2Destroyer)
+- Since v0.1.195 the right stick all the way left or right swung the camera round to the car's front. It now stops at the side. Where the game doesn't use up and down (replays, or controls on the triggers), the stick points the camera instead: pull it back to see the car's front. The help texts in all languages say so.
+
 🏷️ Released as **v0.1.204**
 
 🎮 **Time Trial with One Make Race checked: the script catch now finds its frame** (JohnnyGusta)

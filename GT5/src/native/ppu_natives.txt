@@ -162,3 +162,11 @@
 009DA95C wrap:ehcatch_arm d478d818358a253a224b5646bae0f836575f8bee
 00BE414C wrap:ehcatch_throw 9ce817b2046100d2740a7c58d57015c772d2f180
 # Europe 2.17 has the same functions at 009DCAA0 (arm) / 00BE628C (raise): not pinned, no 2.17 lift at hand.
+# [ehtop] The game's top-level task loop runs each step inside try { step(this) } catch (...): a script error no
+# script run takes (the Time Trial case after v0.1.204: the outer run throws it on as an HObject) ends there on a
+# PS3, so gt5_pre_ehcatch_top arms the step when the loop's caught call makes it, and the throw hook delivers to it
+# (the catch's own calls: the root task's flag, the task tree stopped, the loop goes on). Europe 1.00:
+00631E14 wrap:ehcatch_top e247dd539b581ec4e587a0df34da236952b54733
+# Europe 2.11 (US 2.11 has the same code; pinned on the installer-test lift):
+005854B0 wrap:ehcatch_top f18628ae32f5429aeb9fd310bdf0edb4eb45b72c
+# Europe 2.17 has it at 00587084 (called from 00587B30): not pinned, no 2.17 lift at hand.

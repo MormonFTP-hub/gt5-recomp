@@ -730,9 +730,12 @@ void outside_probe(uint32_t self)
 // drawn from, takes the eye's position from +0x30 and its rotation from the three rows above it, so turning the eye
 // there turns what is drawn. (All read from the executables: the same code in Europe 1.00, 2.11 and 2.17, Asia 1.00
 // and 2.01.)
-// The turn: the whole camera turns about the upright line through that point (the stick across: up to 180 degrees
-// at full deflection, the car's front), then about the level line through it across the view (the stick up and
-// down: up to 30 degrees higher or 10 lower, never under 2 degrees over the car). Turned as one piece, the eye stays
+// The turn: the whole camera turns about the upright line through that point (the stick across: up to 90 degrees
+// at full deflection, the view looking to that side), then about the level line through it across the view (the
+// stick up and down: up to 30 degrees higher or 10 lower, never under 2 degrees over the car). [orbit2] (v0.1.205,
+// asked for by the same player: "look to that side, and back when pulled back, as Forza does") Where both halves of
+// the stick are free (replays, or controls that leave it alone), its direction is where the view looks instead:
+// right looks right, pulled back looks behind (the car's front), with no height change. Turned as one piece, the eye stays
 // as far from the car as the game put it (PS3_CHASE_DIST and PS3_CHASE_HEIGHT included) and the car stays where it
 // was in the picture. The angles follow the stick over about a tenth of a second, and go back to nothing when it is
 // let go; at nothing the game's camera is left exactly as the game made it.
@@ -756,7 +759,9 @@ const uint32_t kStateCar = 0x40;          // a camera state: the point its onboa
 
 // [orbit-math] The turn itself, apart from the game (orbit\test\orbit_test.cpp checks it on its own).
 const double kOrbitPi = 3.14159265358979323846;
-const double kOrbitAround = kOrbitPi;                  // radians at full stick across: the car's front
+const double kOrbitAround = kOrbitPi;                  // radians: the car's front (the stick pulled back, [orbit2])
+const double kOrbitSide = kOrbitPi / 2.0;              // radians at full stick across: the view looks to that side
+                                                       // (v0.1.205; v0.1.195-204 swung on to the car's front)
 const double kOrbitRise = 30.0 * kOrbitPi / 180.0;     // up to this much higher (the stick pulled down) ...
 const double kOrbitDrop = 10.0 * kOrbitPi / 180.0;     // ... or lower (the stick pushed up)
 const double kOrbitLowest = 2.0 * kOrbitPi / 180.0;    // the eye never lower than this over the car, seen from it
@@ -883,8 +888,21 @@ void orbit_step()
                 "across, and up and down (the game doesn't read them now)"};
             fprintf(stderr, "[orbit] the right stick turns the camera %s\n", kHalves[halves]);
         }
-        if (across) want_yaw = -x * kOrbitAround;                          // right: the view turns right
-        if (updown) want_pitch = y > 0.0 ? y * kOrbitRise : y * kOrbitDrop;   // pulled down: from higher up
+        if (across && updown) {
+            // [orbit2] Both halves free: the stick's direction is where the view looks (right looks right, pushed
+            // away is the game's camera, pulled back looks behind); how far it is pushed, how far the view turns.
+            const double m = hypot((double)sx, (double)sy);
+            if (m > kOrbitDead) {
+                const double s = m >= 1.0 ? 1.0 : (m - kOrbitDead) / (1.0 - kOrbitDead);
+                double ang = atan2((double)sx, -(double)sy);   // 0 ahead, +pi/2 right, +-pi behind (y > 0: pulled back)
+                // Straight back is +pi or -pi: stay on the side the view already turned to, so it doesn't swing round.
+                if (fabs(ang) > 0.9 * kOrbitPi && s_orb_yaw != 0.0 && ((ang > 0.0) != (s_orb_yaw < 0.0))) ang = -ang;
+                want_yaw = -ang * s * (kOrbitAround / kOrbitPi);
+            }
+        } else {
+            if (across) want_yaw = -x * kOrbitSide;                            // right: the view looks right
+            if (updown) want_pitch = y > 0.0 ? y * kOrbitRise : y * kOrbitDrop;   // pulled down: from higher up
+        }
     }
     s_orb_yaw = orbit_follow(s_orb_yaw, want_yaw, dt);
     s_orb_pitch = orbit_follow(s_orb_pitch, want_pitch, dt);
