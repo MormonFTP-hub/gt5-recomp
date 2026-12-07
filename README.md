@@ -601,7 +601,8 @@ Yes, all off until switched on: launcher > **Game** > **In a race**, or the Game
 
 - **Show pedals and steering**: bottom right, two bars that grow from the middle. Above, the steering to
   the left and right; under it the brake to the left and the accelerator to the right. They show what the
-  car got, after the game's own assists and smoothing.
+  car got, after the game's own assists and smoothing. The steering bar's end is the most the wheel has
+  turned in this race, so turn fully each way once before judging it.
 - **Show lap time difference**: top centre, this lap against your best whole lap of this drive at the same
   place on the track; green when ahead, amber when behind. It needs one whole lap first (from the line to
   the line, so not the lap of a standing start) and shows from the lap after it. A restart begins again.

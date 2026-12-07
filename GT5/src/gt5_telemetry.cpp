@@ -379,6 +379,7 @@ struct Track {
     }
     void new_drive()                // another race, or this one started again
     {
+        steer_max = 1.0f;           // the steering line's end: the most the wheel turned in this race (#86)
         lap = -1; prev_lap_time = 0; dist = 0.0; whole = false;
         cur.clear(); ref.clear(); ref_ms = 0;
     }

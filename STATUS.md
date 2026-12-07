@@ -135,7 +135,8 @@ performance matters more than the graphics card.
 
 The last few days; the full history since 1 November is in [CHANGELOG.md](CHANGELOG.md).
 
-- **6 Dec 2026 (latest):** The radar and the pedal display no longer go away in fast banked turns (Daytona), and the radar's Crosshair style has no dark disc behind it. Not raced here.
+- **6 Dec 2026 (latest):** Update now no longer copies the launcher into the Temp folder, which Microsoft Defender took for a trojan (#103), and the steering bar starts again with each race (#86).
+- **6 Dec 2026 (v0.1.197):** The radar and the pedal display no longer go away in fast banked turns (Daytona), and the radar's Crosshair style has no dark disc behind it. Not raced here.
 - **6 Dec 2026 (v0.1.196):** The radar can go top middle or anywhere you set, and has two more styles, Crosshair and Minimal (launcher > Game > In a race). Not tried in a race yet.
 - **6 Dec 2026 (v0.1.195):** In the chase view the controller's right stick can swing the camera around your car, as in Forza (launcher > Game > Camera, off by default). Not tried in a race yet.
 - **6 Dec 2026 (v0.1.194):** The radar, the lap time difference and the race position on Discord read the race's data on 2.11 too (the radar stayed hidden there). Not raced here yet.

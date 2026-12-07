@@ -6,6 +6,7 @@ the launcher's Updates page shows the newest one's notes.
 
 | Version | Date | What changed |
 |---|---|---|
+| [v0.1.198](https://github.com/MormonFTP-hub/gt5-recomp/releases/tag/v0.1.198) | 6 Dec 2026 | Update now keeps its update window in the install folder, not Temp, which Microsoft Defender took for a trojan (#103); the steering bar starts again with each race (#86) |
 | [v0.1.197](https://github.com/MormonFTP-hub/gt5-recomp/releases/tag/v0.1.197) | 6 Dec 2026 | Radar and pedal display stay on in fast banked turns (a shown value out of range no longer drops the car reading); Crosshair radar without its dark disc |
 | [v0.1.196](https://github.com/MormonFTP-hub/gt5-recomp/releases/tag/v0.1.196) | 6 Dec 2026 | Radar: top middle or your own place on the picture, and two new styles, Crosshair and Minimal (GT5_HUD_RADAR_STYLE, GT5_HUD_RADAR_POS=top/custom, GT5_HUD_RADAR_X/Y) |
 | [v0.1.195](https://github.com/MormonFTP-hub/gt5-recomp/releases/tag/v0.1.195) | 6 Dec 2026 | Chase view: look around with the right stick (GT5_ORBIT_CAM, off by default): the camera swings around the car and springs back |

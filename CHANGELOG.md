@@ -9,6 +9,15 @@ release on the tested rig in [STATUS.md](STATUS.md) unless a day says otherwise.
 
 ## 6 Dec 2026
 
+🏷️ Released as **v0.1.198**
+
+🛡️ **Update now no longer trips Microsoft Defender** ([#103](https://github.com/MormonFTP-hub/gt5-recomp/issues/103))
+- The update window was a copy of the launcher that it put in your Temp folder (`GT5Updater.exe`) and started from there. A program that copies itself into Temp and starts the copy is what Defender's automatic checks look for in a trojan, so a player had it quarantined. The copy now goes in the install's own `.gt5\updater` folder, and the launcher deletes old copies it finds in Temp.
+- It takes one update to get this launcher. If Defender stops **Update now**, run `Update.bat` in the install folder once instead.
+
+🎮 **Steering bar starts again with each race** ([#86](https://github.com/MormonFTP-hub/gt5-recomp/issues/86))
+- The steering bar of *Show pedals and steering* is drawn against the most the steering wheel has turned. That used to be kept for the car until you changed cars, so one bigger turn earlier (another race with the same car, a slide) left later full turns short of the end. It now starts again with each race and each restart.
+
 🏷️ Released as **v0.1.197**
 
 📡 **Radar on banked turns, and Crosshair without its dark disc** (Desturno)

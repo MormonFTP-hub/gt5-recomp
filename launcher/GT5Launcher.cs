@@ -85,6 +85,9 @@ namespace Gt5Launcher
             one = new Mutex(true, "Local\\GT5Launcher-" + h.ToString("x8"), out first);
             if (!first) { ShowOther(dir); return; }
             FixMovedShortcut();
+            // Update windows of launchers before #103 ran from %TEMP%\GT5Updater*.exe: those copies go (one still
+            // running stays, since it can't be deleted).
+            try { foreach (string f in Directory.GetFiles(Path.GetTempPath(), "GT5Updater*.exe")) { try { File.Delete(f); } catch { } } } catch { }
             // --play: press Play straight away (a "play directly" shortcut).
             var form = new LauncherForm(false);
             if (Array.IndexOf(args, "--play") >= 0) form.Shown += delegate { form.PlayNow(); };
@@ -9621,11 +9624,15 @@ namespace Gt5Launcher
             if (!File.Exists(P.Update) || !Directory.Exists(Path.Combine(P.Root, ".git"))) { strip.Note("upd.now", "upd.nogit"); return; }
             // The update window: a copy of this exe, since the launcher closes so the build can replace it. A copy
             // still open from an earlier update can't be written over: then a copy under another name (this used to
-            // fall back to update.ps1 in a console window).
+            // fall back to update.ps1 in a console window). The copy goes in the install's own .gt5\updater folder:
+            // a program that copies itself into the Temp folder and starts the copy is what Microsoft Defender's
+            // automatic checks take for a trojan (#103, the copy used to be %TEMP%\GT5Updater.exe).
             Exception err = null;
-            for (int i = 0; i < 6; i++)
+            string udir = Path.Combine(P.Root, ".gt5", "updater");
+            try { Directory.CreateDirectory(udir); } catch (Exception e) { err = e; }
+            for (int i = 0; i < 6 && Directory.Exists(udir); i++)
             {
-                string copy = Path.Combine(Path.GetTempPath(), i == 0 ? "GT5Updater.exe" : "GT5Updater-" + i + ".exe");
+                string copy = Path.Combine(udir, i == 0 ? "GT5Updater.exe" : "GT5Updater-" + i + ".exe");
                 try
                 {
                     File.Copy(Application.ExecutablePath, copy, true);
