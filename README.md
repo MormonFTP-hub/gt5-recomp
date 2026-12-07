@@ -673,7 +673,8 @@ stereo.
 
 **A folder per situation.** Below **Music folder**, menus, races and slideshows can each have a folder of
 their own, and so can the screens just before and after a race (the game plays its menu music there) and
-the moment your car has finished a race (the race music fades out, then that folder plays). An empty row
+the moment your car has finished a race (the race music fades out, then that folder plays in place of the
+game's own short finish tune). An empty row
 uses the music folder; before and after a race, the menu one. Each plays only where the game's own options
 use your own music for that choice: menus for the menus and the screens around a race, races for the race
 and its finish. Europe 1.00 and 2.11; on other releases the menu folder plays everywhere. The log's

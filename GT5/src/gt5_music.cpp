@@ -29,8 +29,21 @@
 // game's music thread; it answers from the car data gt5_telemetry.cpp reads (its "finished" flag of the player's lap
 // record). gt5_music_wanted() keeps that reading on when GT5_MUSIC_FINISH_DIR is set.
 //
-// Pins: Europe 1.00 00AA7A78, Europe 2.11 00971508 (pinned on a lift, not run). Other releases keep one folder for
-// everything (the runtime says so in the log once).
+// [finish2] At the finish the game fades the player's music out itself (SoundUtil::BGMFadeout -> MMusic::fadeout,
+// a STOP to the decoder) and starts a finish fanfare of its own ('finish_1'..'finish_6', 'finish_other' through
+// RaceBGMPlayGroup -> stream_mmusic.fadeinDirect), so the finish folder never got to play (Keroppi's logs, 7 Dec).
+// MMusic::fadeout and MMusic::fadeinDirect are wrapped too: on the object that plays the player's music, a fade while
+// the race is finished hands the finish over to the runtime (music_host_finish_take) and the game's fade is left out;
+// the game's own music starting while that lasts is left out too as long as the race reads finished, and once the
+// race is left it takes over (music_host_finish_end). The next start of the player's music ends it as usual.
+//
+// After a race: GT5 asks for 'quick_before' on the screen it comes back to after a race (the event screen with
+// Retry), never 'quick_after' (not one script names it). So 'quick_before' after a race is the after-race folder,
+// until the game starts its menu music or another race.
+//
+// Pins: Europe 1.00 00AA7A78 play, 00AA77F0 fadeout, 00AA74D0 fadeinDirect; Europe 2.11 00971508, 00970E9C,
+// 00970F38 (found from the script method table "play" .. "fadeout" of pdistd::MMusic; 2.11 pinned on a lift, not
+// run). Other releases keep one folder for everything (the runtime says so in the log once).
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -45,6 +58,8 @@ extern "C" unsigned char* vm_base;
 extern "C" int music_host_situation(int sit, const char* what);
 extern "C" void music_host_set_race_probe(int (*fn)(void));
 extern "C" int music_host_finish_wanted(void);
+extern "C" int music_host_finish_take(int state);
+extern "C" void music_host_finish_end(void);
 enum {
     kSitMenu = 0, kSitRace = 1, kSitSlideshow = 2, kSitPrerace = 3, kSitPostrace = 4,
     kRaceUnknown = 0, kRaceDriving = 1, kRaceFinished = 2,
@@ -80,12 +95,63 @@ int race_probe(void)
     return st.finished ? kRaceFinished : kRaceDriving;
 }
 
+// The game's script thread only (MMusic is driven from the scripts): no lock.
+uint32_t s_own_obj;     // the MMusic that plays the player's music (the one the group names go to)
+int s_last_sit = -1;    // the situation the runtime last took
+bool s_finish_held;     // [finish2] the game's fade at the finish was left out; the finish folder plays
+
+// [finish2] The game's own music (another MMusic than the player's) starts while the finish folder plays: left out
+// while the race still reads finished (its finish fanfare; only where `may_skip`), else the finish folder makes way.
+// 1 = leave it out.
+int own_music_starts(const char* what, bool may_skip)
+{
+    if (!s_finish_held) return 0;
+    if (may_skip && race_probe() == kRaceFinished) {
+        static bool said;
+        if (!said) {
+            said = true;
+            fprintf(stderr, "[music] race finished: the game's own finish music ('%s') is left out\n", what);
+        }
+        return 1;
+    }
+    s_finish_held = false;
+    music_host_finish_end();
+    return 0;
+}
+
+// The game starts its own music (not the player's): in a race that is race music, else menu music, for the
+// "after a race" choice below (the game names no group for its own music).
+void own_music_seen()
+{
+    s_last_sit = race_probe() == kRaceUnknown ? kSitMenu : kSitRace;
+}
+
+// A guest string for the log (up to 31 bytes; "?" when it isn't one).
+void guest_str(uint32_t ea, char* out, size_t size)
+{
+    size_t n = 0;
+    if (ea >= 0x10000u && ea <= 0xFFFFFF00u)
+        while (n + 1 < size && vm_base[ea + n] >= 0x20 && vm_base[ea + n] < 0x7F) {
+            out[n] = (char)vm_base[ea + n];
+            n++;
+        }
+    if (n == 0) out[n++] = '?';
+    out[n] = 0;
+}
+
 }  // namespace
 
-// gt5_telemetry.cpp: 1 = read the car's data (the finish folder needs the race's state).
+// gt5_telemetry.cpp: 1 = read the car's data (the finish folder needs the race's state; the after-race folder whether
+// the game's own music starts in a race).
 extern "C" int gt5_music_wanted(void)
 {
-    return music_on() && music_host_finish_wanted() ? 1 : 0;
+    if (!music_on()) return 0;
+    static int post = -1;
+    if (post < 0) {
+        const char* e = getenv("GT5_MUSIC_POSTRACE_DIR");
+        post = e && *e ? 1 : 0;
+    }
+    return post || music_host_finish_wanted() ? 1 : 0;
 }
 
 // Before MMusic::play(this r3, const char* name r4): 0 = the game's play always runs.
@@ -98,22 +164,83 @@ extern "C" int gt5_pre_music_play(ppu_context* ctx)
         music_host_set_race_probe(race_probe);
         fprintf(stderr, "[music] the game's music starts pass here (MMusic::play, toc %08X)\n", (uint32_t)ctx->gpr[2]);
     }
+    const uint32_t self = (uint32_t)ctx->gpr[3];
     const uint32_t ea = (uint32_t)ctx->gpr[4];
-    if (ea < 0x10000u || ea > 0xFFFFFF00u) return 0;
     char name[16];
     size_t n = 0;
-    while (n < sizeof name && vm_base[ea + n] != 0) {
-        name[n] = (char)vm_base[ea + n];
-        n++;
-    }
-    if (n == 0 || n >= sizeof name) return 0;     // none of ours is that long: a track name of the game's own music
-    name[n] = 0;
-    for (const Group& g : kGroups)
-        if (strcmp(name, g.name) == 0) {
-            music_host_situation(g.sit, g.name);
-            break;
+    if (ea >= 0x10000u && ea <= 0xFFFFFF00u)
+        while (n < sizeof name && vm_base[ea + n] != 0) {
+            name[n] = (char)vm_base[ea + n];
+            n++;
         }
+    if (n > 0 && n < sizeof name) {               // none of ours is longer: else a track name of the game's own music
+        name[n] = 0;
+        for (const Group& g : kGroups)
+            if (strcmp(name, g.name) == 0) {
+                s_own_obj = self;
+                if (s_finish_held) {              // the player's music starts again: the finish is over
+                    s_finish_held = false;
+                    music_host_finish_end();      // a situation the runtime takes selects anew anyway
+                }
+                int sit = g.sit;
+                const bool after = sit == kSitPrerace && (s_last_sit == kSitRace || s_last_sit == kSitPostrace);
+                if (after) {
+                    sit = kSitPostrace;
+                    static bool said;
+                    if (!said) {
+                        said = true;
+                        fprintf(stderr, "[music] back on the screen before a race after one: the after-race folder plays\n");
+                    }
+                }
+                s_last_sit = sit;                 // taken or not (the game's choice may be its own music)
+                music_host_situation(sit, after ? "quick_before after a race" : g.name);
+                return 0;
+            }
+    }
+    if (self != s_own_obj) {                      // the game's own music: never left out here
+        own_music_seen();
+        own_music_starts("play", false);
+    }
     return 0;
+}
+
+// [finish2] Before MMusic::fadeout(this r3, float seconds f1): the game fading the player's music out while the race
+// is finished (at the finish line) hands the finish to the runtime, and the game's fade is left out (1). The
+// function returns nothing its callers use (the script thunk and MMusic::stop overwrite r3 after the call).
+extern "C" int gt5_pre_music_fadeout(ppu_context* ctx)
+{
+    if (!music_on()) return 0;
+    const uint32_t self = (uint32_t)ctx->gpr[3];
+    if (!self || self != s_own_obj) return 0;
+    if (s_finish_held) return 1;                  // a second fade of the same finish
+    if (!music_host_finish_wanted()) return 0;
+    if (!music_host_finish_take(race_probe())) return 0;
+    s_finish_held = true;
+    return 1;
+}
+
+extern "C" void gt5_hook_music_fadeout(ppu_context* ctx, uint64_t r3, uint64_t r4, uint64_t r5, uint64_t r6)
+{
+    (void)ctx; (void)r3; (void)r4; (void)r5; (void)r6;
+}
+
+// [finish2] Before MMusic::fadeinDirect(this r3, const char* code r4, float seconds f1): how SoundUtil starts the
+// game's own music (__BGMFadeinGroup), its finish fanfare too. Returns nothing its caller uses.
+extern "C" int gt5_pre_music_fadein(ppu_context* ctx)
+{
+    if (!music_on()) return 0;
+    const uint32_t self = (uint32_t)ctx->gpr[3];
+    if (self == s_own_obj) return 0;
+    own_music_seen();
+    if (!s_finish_held) return 0;
+    char code[32];
+    guest_str((uint32_t)ctx->gpr[4], code, sizeof code);
+    return own_music_starts(code, true);
+}
+
+extern "C" void gt5_hook_music_fadein(ppu_context* ctx, uint64_t r3, uint64_t r4, uint64_t r5, uint64_t r6)
+{
+    (void)ctx; (void)r3; (void)r4; (void)r5; (void)r6;
 }
 
 // After it: nothing (the wrap kind needs both).

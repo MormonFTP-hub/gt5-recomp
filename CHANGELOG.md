@@ -9,6 +9,13 @@ release on the tested rig in [STATUS.md](STATUS.md) unless a day says otherwise.
 
 ## 6 Dec 2026
 
+🏷️ Released as **v0.1.200**
+
+🎵 **Your own music at the race finish and after a race** (Keroppi)
+- *Music when a race is finished* never played. At the finish line the game fades your race music out itself and plays a short finish tune of its own, and that stopped the music before the port could switch to the finish folder. When the finish folder has music in it, the game's fade and its finish tune are now left out, the race music fades into the finish folder, and it plays until the game starts its music again (the next race, a restart, the menus).
+- *Music after a race* never played either. Back on the event screen after a race, the game asks for the same music as before a race; the port took that as "before a race". After a race it is now the after-race folder.
+- Europe 1.00 and 2.11. Not tried in a race here: the log's `[music] race finished` and `[music] back on the screen before a race after one` lines say when each acts.
+
 🏷️ Released as **v0.1.199**
 
 🎮 **An H-shifter on its own USB cable** (Rudeus)

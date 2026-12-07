@@ -132,3 +132,12 @@
 00AA7A78 wrap:music_play 3e781ac216f9850c8976271be2f3a640d7e0f89a
 # Europe 2.11 (pinned on the installer-test lift, not yet run here):
 00971508 wrap:music_play 74c27fc8382a8aae90cb85efde6ff0dacb73853c
+# [finish2] The game fades the player's music out at the finish and starts a fanfare of its own: MMusic::fadeout(this
+# r3, f1) and MMusic::fadeinDirect(this r3, const char* code r4, f1), the C++ functions behind the script methods
+# "fadeout" and "fadeinDirect" of pdistd::MMusic. gt5_pre_music_fadeout / gt5_pre_music_fadein leave them out while
+# the finish folder takes over (src/gt5_music.cpp). Europe 1.00:
+00AA77F0 wrap:music_fadeout 18a8962644741f0dac0650d0b41a0588ef2ea492
+00AA74D0 wrap:music_fadein e5b3c3b121fc3411afc825c54584e6bcfecace36
+# Europe 2.11 (pinned on the installer-test lift, not yet run here):
+00970E9C wrap:music_fadeout 1d57abc3bc7f2ce8f546fc1a6b99721a445ad59c
+00970F38 wrap:music_fadein 776ee8e0c7d89ed9c25a0f2059a1b39897174233

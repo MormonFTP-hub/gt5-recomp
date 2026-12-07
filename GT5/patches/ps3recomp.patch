@@ -88309,7 +88309,7 @@ diff --git a/libs/codec/music_host.c b/libs/codec/music_host.c
 new file mode 100644
 --- /dev/null
 +++ b/libs/codec/music_host.c
-@@ -0,0 +1,1526 @@
+@@ -0,0 +1,1597 @@
 +/*
 + * ps3recomp - the player's own music, decoded on the host (see music_host.h)
 + */
@@ -89260,7 +89260,11 @@ new file mode 100644
 +    int      latched;           /* the finish folder plays (or is being faded to) for this race */
 +    int      saw_driving;       /* the car was seen in this race, not finished */
 +    uint64_t driving_frames;    /* latched: frames handed out with the car seen driving again */
++    int      held;              /* [finish2] the title left its own fade at the finish out (music_host_finish_take) */
 +} s_fin;
++
++/* P.switch_to: fade out and stop ([finish2] music_host_finish_end) */
++#define MUSIC_SWITCH_STOP        (-2)
 +
 +#define MUSIC_FADE_FRAMES        (MUSIC_HOST_RATE * 3 / 4)   /* the race music fades out over 0.75 s */
 +#define MUSIC_DRIVING_AGAIN      (2 * MUSIC_HOST_RATE)       /* driving again after the finish for 2 s = a new race */
@@ -89355,6 +89359,7 @@ new file mode 100644
 +    s_fin.latched = 0;
 +    s_fin.saw_driving = 0;
 +    s_fin.driving_frames = 0;
++    s_fin.held = 0;
 +}
 +
 +/* Folder k, scanned and in name order. Under s_lock. */
@@ -89535,23 +89540,30 @@ new file mode 100644
 +    else P.fade_len = P.fade_left = 0;
 +}
 +
++/* The race is finished: fade the race music out, then the finish folder. Under s_lock. */
++static void fin_latch(void)
++{
++    static int said_fin;
++    s_fin.latched = 1;
++    s_fin.driving_frames = 0;
++    fade_to(MUSIC_SIT_FINISH);
++    if (!said_fin) {
++        said_fin = 1;
++        fprintf(stderr, "[music] race finished: the race music fades out, then %s plays\n",
++                s_f[s_chain[MUSIC_SIT_FINISH].f[0]].root);
++    }
++}
++
 +/* The race probe's answer for one read that handed out `frames`. Under s_lock. */
 +static void fin_update(int state, int frames)
 +{
-+    static int said_fin, said_again;
++    static int said_again;
 +    if (s_sit_game != MUSIC_SIT_RACE || s_chain[MUSIC_SIT_FINISH].n == 0 || !P.playing) return;
 +    if (!s_fin.latched) {
 +        if (state == MUSIC_RACE_DRIVING) {
 +            s_fin.saw_driving = 1;
 +        } else if (state == MUSIC_RACE_FINISHED && s_fin.saw_driving) {
-+            s_fin.latched = 1;
-+            s_fin.driving_frames = 0;
-+            fade_to(MUSIC_SIT_FINISH);
-+            if (!said_fin) {
-+                said_fin = 1;
-+                fprintf(stderr, "[music] race finished: the race music fades out, then %s plays\n",
-+                        s_f[s_chain[MUSIC_SIT_FINISH].f[0]].root);
-+            }
++            fin_latch();
 +        }
 +        return;
 +    }
@@ -89598,6 +89610,54 @@ new file mode 100644
 +    }
 +}
 +#endif /* MUSIC_HAVE_AVFORMAT */
++
++int music_host_finish_take(int state)
++{
++#ifndef MUSIC_HAVE_AVFORMAT
++    (void)state;
++    return 0;
++#else
++    static int said;
++    mh_lock();
++    int ok = 0;
++    if (s_sit_game == MUSIC_SIT_RACE && s_chain[MUSIC_SIT_FINISH].n > 0 && P.list.n > 0 && P.playing &&
++        (s_fin.latched || (state == MUSIC_RACE_FINISHED && s_fin.saw_driving))) {
++        /* only a finish folder with music in it takes over the title's own finish */
++        PathList l = scan_folder(s_chain[MUSIC_SIT_FINISH].f[0]);
++        ok = l.n > 0;
++        list_free(&l);
++        if (ok && !s_fin.latched) fin_latch();
++    }
++    if (ok && !s_fin.held) {
++        s_fin.held = 1;
++        if (!said) {
++            said = 1;
++            fprintf(stderr, "[music] race finished: the game's own fade and finish music are left out, %s plays\n",
++                    s_f[s_chain[MUSIC_SIT_FINISH].f[0]].root);
++        }
++    }
++    mh_unlock();
++    return ok;
++#endif
++}
++
++void music_host_finish_end(void)
++{
++#ifdef MUSIC_HAVE_AVFORMAT
++    static int said;
++    mh_lock();
++    if (s_fin.held) {
++        s_fin.held = 0;
++        s_fin.latched = 0;
++        if (P.playing) fade_to(MUSIC_SWITCH_STOP);
++        if (!said) {
++            said = 1;
++            fprintf(stderr, "[music] other music starts after the race: the finish folder fades out\n");
++        }
++    }
++    mh_unlock();
++#endif
++}
 +
 +int music_host_count(void)
 +{
@@ -89710,6 +89770,17 @@ new file mode 100644
 +        player_close_file();
 +        player_move(1);
 +        return MUSIC_HOST_OK;
++    }
++
++    /* [finish2] The title's own music took over from the finish folder: once
++     * the fade is out, stop (the title starts ours again with a START). */
++    if (P.switch_to == MUSIC_SWITCH_STOP && (P.fade_left <= 0 || P.reopen || !P.is_open)) {
++        P.switch_to = -1;
++        P.fade_len = P.fade_left = 0;
++        P.playing = 0;
++        player_close_file();
++        player_move(1);
++        return MUSIC_HOST_NO_DATA;
 +    }
 +
 +    /* Race finished (or racing again): once the fade is out, or when no file
@@ -89840,7 +89911,7 @@ diff --git a/libs/codec/music_host.h b/libs/codec/music_host.h
 new file mode 100644
 --- /dev/null
 +++ b/libs/codec/music_host.h
-@@ -0,0 +1,157 @@
+@@ -0,0 +1,174 @@
 +/*
 + * ps3recomp - the player's own music, decoded on the host
 + *
@@ -89864,7 +89935,8 @@ new file mode 100644
 + * finished" is not the title's own choice: while the race folder plays, a
 + * probe the title registers (music_host_set_race_probe) says when the
 + * player's car has finished; the race music then fades out and the finish
-+ * folder plays until the title starts other music.
++ * folder plays until the title starts other music. GT5 fades its music out at
++ * the finish itself; its hooks there call music_host_finish_take ([finish2]).
 + *
 + * Decoding goes through FFmpeg, loaded at run time: libavcodec/libavutil via
 + * libs/codec/ffmpeg_runtime.c, plus libavformat (avformat-63.dll /
@@ -89967,6 +90039,22 @@ new file mode 100644
 +
 +/* 1 when $GT5_MUSIC_FINISH_DIR is set (the title then keeps its probe fed). */
 +int music_host_finish_wanted(void);
++
++/* [finish2] The title is about to fade the player's race music out itself
++ * (GT5 does at the finish line, then plays a finish fanfare of its own, which
++ * stopped the stream before the finish folder could play). `state` is the
++ * race probe's answer now. Returns 1 when the finish folder takes over: the
++ * race music plays from the race folder, the finish folder has music and the
++ * race is finished (or was already latched); the fade to the finish folder
++ * starts now if the probe had not latched it yet. The title then leaves its
++ * own fade and fanfare out, and the finish folder plays until the title
++ * starts its music again (music_host_situation) or music_host_finish_end. */
++int music_host_finish_take(int state);
++
++/* [finish2] The title's own music starts while the finish folder plays (it
++ * left the race to a screen without the player's music): the finish folder
++ * fades out and the music stops. Nothing when the finish folder isn't playing. */
++void music_host_finish_end(void);
 +
 +/* Files in the current selection (0 = nothing selected). */
 +int music_host_count(void);

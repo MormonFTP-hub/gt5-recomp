@@ -135,7 +135,8 @@ performance matters more than the graphics card.
 
 The last few days; the full history since 1 November is in [CHANGELOG.md](CHANGELOG.md).
 
-- **6 Dec 2026 (latest):** The gears can come from an H-shifter on its own USB cable: put the shifter in the gear on its row in F1 > Controls > Wheel buttons and pedals (Rudeus).
+- **6 Dec 2026 (latest):** Your own music now plays at the race finish and on the screen after a race, where the game's own finish tune and its "before a race" choice kept it out (Keroppi).
+- **6 Dec 2026 (v0.1.199):** The gears can come from an H-shifter on its own USB cable: put the shifter in the gear on its row in F1 > Controls > Wheel buttons and pedals (Rudeus).
 - **6 Dec 2026 (v0.1.198):** Update now no longer copies the launcher into the Temp folder, which Microsoft Defender took for a trojan (#103), and the steering bar starts again with each race (#86).
 - **6 Dec 2026 (v0.1.197):** The radar and the pedal display no longer go away in fast banked turns (Daytona), and the radar's Crosshair style has no dark disc behind it. Not raced here.
 - **6 Dec 2026 (v0.1.196):** The radar can go top middle or anywhere you set, and has two more styles, Crosshair and Minimal (launcher > Game > In a race). Not tried in a race yet.
