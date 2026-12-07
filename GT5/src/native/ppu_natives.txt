@@ -108,6 +108,13 @@
 # Europe 2.11 (US 2.11 has the same code; pinned on the installer-test lift, not yet run here):
 002C5FCC wrap:car_mirrors 29ef82ea391e303857566e421a9c3bd16f26f4bb
 
+# The car's second mirror drawing (src/gt5_mirror.cpp, PS3_NO_MIRROR): the other path of the car's pre-render, taken
+# when the car's byte +8 or its mirror object is unset; same guard and same switch as wrap:car_mirrors above.
+# Europe 1.00:
+00304FB8 wrap:car_mirror_simple f05384320d8eadc0d7cd7218cbbd995ffed5b432
+# Europe 2.11 (US 2.11 has the same code; pinned on the installer-test lift, not yet run here):
+002C6328 wrap:car_mirror_simple fe35174e2314aeeacaad74ddfd9309916048f22d
+
 # The chase view's distance and height (src/gt5_cockpit.cpp [chasecam], PS3_CHASE_DIST / PS3_CHASE_HEIGHT, GitHub #65):
 # CameraOnboard's function that copies a car's own numbers for one view (r5 the mount) into a camera state (r4, +0x2D0);
 # gt5_hook_chase_mount scales the chase view's (mount 1) height and distance after it. Europe 1.00:
@@ -141,3 +148,17 @@
 # Europe 2.11 (pinned on the installer-test lift, not yet run here):
 00970E9C wrap:music_fadeout 1d57abc3bc7f2ce8f546fc1a6b99721a445ad59c
 00970F38 wrap:music_fadein 776ee8e0c7d89ed9c25a0f2059a1b39897174233
+
+# Script exception catching (src/gt5_ehcatch.cpp, on unless GT5_EH_CATCH=0; the Arcade Time Trial abort of
+# 7 Dec 2026, JohnnyGusta): the script VM thread's hThread::execute, and the raise __cxa_throw calls when
+# no handler is found. The game's own catches around the interpreter call (HObject / PDISTD::Exception* /
+# std::exception / ...) cannot be landed in the recompiled build, so every script fatal error ("nil object
+# cannot be used as HObject" and the like) ends the game; gt5_pre_ehcatch_arm arms a run and
+# gt5_pre_ehcatch_throw hands a thrown HException to the VM's own injection + finalize and resumes the
+# script thread with the result the game's landing pad would have returned. Europe 1.00:
+00B139C0 wrap:ehcatch_arm 9d86a94b883bcdd45a6af9473dbb22cd2b8a7357
+00D1A534 wrap:ehcatch_throw 9e0027b88a5d466b5581653d72fa9aad47b56aa4
+# Europe 2.11 (US 2.11 has the same code; pinned on the installer-test lift, not yet run here):
+009DA95C wrap:ehcatch_arm d478d818358a253a224b5646bae0f836575f8bee
+00BE414C wrap:ehcatch_throw 9ce817b2046100d2740a7c58d57015c772d2f180
+# Europe 2.17 has the same functions at 009DCAA0 (arm) / 00BE628C (raise): not pinned, no 2.17 lift at hand.

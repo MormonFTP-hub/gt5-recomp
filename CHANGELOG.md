@@ -7,6 +7,36 @@ release on the tested rig in [STATUS.md](STATUS.md) unless a day says otherwise.
 > or repeated frames (fixed on 4 Nov and 9 Nov), so treat them as rough before-and-after comparisons.
 > From 9 Nov on, numbers are the game's own frames.
 
+## 7 Dec 2026
+
+🏷️ Released as **v0.1.202**
+
+🎮 **Arcade Time Trial with One Make Race checked: the game's own script catch lands now** (JohnnyGusta)
+- The box is a Single Race option, but Time Trial reads it too, and the setup then asks for a list of -1 cars (guarded since v0.1.193) and trips a script error while the race initialises ("nil object cannot be used as HObject"). The recompiled build could not land the game's own catch for it, so the game exited after the load. A guest-side exception catch now hands such errors to the VM's own inject and finalize and resumes the script thread as on a PS3.
+- On by default like the array guard; `GT5_EH_CATCH=0` turns it off. The log's `[ehcatch] on:` and `[ehcatch] delivered:` lines say when it acts; a player report after a Time Trial with the box checked is what confirms it. Not tried in a race here.
+
+🪞 **No rear-view mirror: the car's second mirror drawing as well** (JohnnyGusta)
+- The car's pre-render has two mirror drawings: the one the switch already wrapped, and a second one it takes when the car's own mirror object is unset. The second is wrapped too, and **No rear-view mirror** leaves it out as well (Europe 1.00 and 2.11).
+- A player's logs showed that in a bumper-only run neither drawing ran at all: the mirror seen there is then most likely the car model's own mirror parts, which no drawing switch can leave out. The new one-time lines (`[mirror] the car's second mirror drawing ...`) say which of the two a run reached, so the next report settles it.
+- Not tried in a race here; the row's help text now says what the switch does and does not remove.
+
+🚙 **No rain and dirt on the glass keeps the glass drawn** (JohnnyGusta)
+- On a rain track the switch turned every window solid white: it left out the whole windows call, and on a rain track that call is also what binds the window textures to the glass. The call now runs with the effect's gate byte cleared: the drops and dirt jobs are not kicked, but the binding that fills the glass still runs.
+- Where the gate isn't found in the executable the switch is ignored and the log says so once. Not tried in a race here: a player's eyes on the glass are the test.
+
+👥 **Spectators: the log now says whether the wrapped render is reached** (JohnnyGusta)
+- On 2.11 the crowd switch arms (the log said so) yet the crowd and the roadside NPCs were still drawn. The 2.11 image holds exactly one crowd pass-flag test, inside the wrapped render, so what survives is drawn by another path. The new one-time line (`[carlod] the spectators: the render is called in this build ...`) shows in the next player log whether this class is involved at all; if not, the next job wraps the packed and stage crowd paths.
+
+🎵 **Your finish music can start at the line, not at the results screen** (Keroppi)
+- The game writes the "finished" flag of the lap record, and swaps its own music, at the race's end — the results screen — so v0.1.200's finish folder started there. `GT5_MUSIC_FINISH_AT=line` (or the launcher's Sound page tick) starts it one step earlier: as soon as the game's lap counter passes the race's laps, which is when the car is over the line. Unset, nothing changes.
+- Whether the counter passes its total at the line in every race type is to be confirmed by players; if it never does, `line` quietly behaves as before. The log's `[music] the lap counter passed the race's laps (...)` line says when the early path acted.
+
+🎥 **Replay to video** (the ask in #general, 7 Dec)
+- `GT5_REC_KEY` (off by default) starts and stops a recording of the window's picture while a replay or a race plays; the pictures (PNG, `GT5\screenshots\replays`) are made into an .mp4 by `GT5\scripts\encode_replays.ps1` with the install's own FFmpeg (H.264, MPEG-4 fallback). DirectX 12 only, not with frame generation; no sound; a recording stops by itself after `GT5_REC_MAX_MIN` minutes and never writes with less than 1 GB free. The game's own "export replay as a video" still has no PS3 recorder behind it; this is the port's way.
+
+🚗 **Car stats: the car-list note says what to do**
+- The car list is built the first time the game reads a car in a session. The window's note now says that (save, start the game and reach a car screen once, then quit and open it again) instead of "save and start the game once", which a boot to the title screen never satisfies.
+
 ## 6 Dec 2026
 
 🏷️ Released as **v0.1.201**

@@ -112,6 +112,7 @@ add_executable(gt5
     src/gt5_envshadow.cpp
     src/gt5_racecars.cpp
     src/gt5_arrayguard.cpp
+    src/gt5_ehcatch.cpp
     src/gt5_freecam.cpp
     src/gt5_padmap.cpp
     src/gt5_threadstats.cpp
@@ -142,6 +143,7 @@ if(WIN32 AND EXISTS "${GT5_IMGUI_DIR}/imgui.cpp" AND EXISTS "${CMAKE_CURRENT_SOU
         src/menu/gt5_menu_dx12.cpp
         src/menu/gt5_look_dx12.cpp
         src/menu/gt5_shot_dx12.cpp
+        src/menu/gt5_rec_dx12.cpp
         src/menu/gt5_binds.c)
     set(GT5_IMGUI_SOURCES
         "${GT5_IMGUI_DIR}/imgui.cpp" "${GT5_IMGUI_DIR}/imgui_draw.cpp" "${GT5_IMGUI_DIR}/imgui_tables.cpp"

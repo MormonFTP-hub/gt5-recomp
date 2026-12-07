@@ -128,6 +128,17 @@ bool         core_shot_wanted();
 void         core_shot_taken();
 void         core_shot_folder(wchar_t* out, size_t n);   // GT5_SHOT_DIR, or "screenshots"
 void         core_shot_done(const char* name);
+// [rec] The video recorder (gt5_rec_dx12.cpp, Direct3D 12): the renderer asks each frame whether a recording
+// is wanted or under way, takes the wish up (its next picture starts or stops the recording), and tells the
+// menu's core what happened, which is where the log lines and the notice are (core_rec_started, ...).
+bool         core_rec_wanted();
+void         core_rec_taken();
+void         core_rec_set_on(bool on);
+void         core_rec_folder(wchar_t* out, size_t n);   // GT5_REC_DIR, or "screenshots\replays"
+int          core_rec_fps();
+void         core_rec_started(const wchar_t* folder, unsigned fps);
+void         core_rec_stopped(const wchar_t* folder, unsigned frames, unsigned dropped, unsigned failed, double seconds);
+void         core_rec_failed_folder();
 
 // gt5_menu_ui.cpp
 void         ui_opened();

@@ -6,6 +6,7 @@ the launcher's Updates page shows the newest one's notes.
 
 | Version | Date | What changed |
 |---|---|---|
+| [v0.1.202](https://github.com/MormonFTP-hub/gt5-recomp/releases/tag/v0.1.202) | 7 Dec 2026 | Time Trial script catch (gt5_ehcatch), mirror's second drawing, glass keeps its picture on rain tracks, crowd diagnostics, car-stats note, finish music at the line |
 | [v0.1.201](https://github.com/MormonFTP-hub/gt5-recomp/releases/tag/v0.1.201) | 6 Dec 2026 | Launcher: Profile pictures... puts a picture of your own in place of a profile picture taken in the game (Keroppi) |
 | [v0.1.200](https://github.com/MormonFTP-hub/gt5-recomp/releases/tag/v0.1.200) | 6 Dec 2026 | Own music at the race finish and after a race: the game's own finish fade and tune are left out when the finish folder has music (Keroppi) |
 | [v0.1.199](https://github.com/MormonFTP-hub/gt5-recomp/releases/tag/v0.1.199) | 6 Dec 2026 | Gears from an H-shifter on its own USB cable (PS3_WHEEL_SHIFTER_DEVICE): set by putting the shifter in the gear in F1 |

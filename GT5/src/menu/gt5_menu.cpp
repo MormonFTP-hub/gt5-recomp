@@ -125,6 +125,16 @@ struct State {
     volatile LONG shot_want = 0;          //        asked for: the renderer takes it with its next picture
     ULONGLONG shot_tick = 0;              //        when it was asked for
     ULONGLONG shot_test_at = 0;           //        GT5_SHOT_TEST_MS (a test switch): one picture by itself, that long after the first frame
+    // [rec] the video recorder (gt5_rec_dx12.cpp): its key, off until asked for; a recording under way;
+    // the ask to switch it (start or stop)
+    int rec_vk = 0;                       // GT5_REC_KEY, 0 = none
+    char rec_key[32] = "";                //        its name, for the notice
+    volatile LONG rec_want = 0;           //        switched: the renderer takes it with its next picture
+    ULONGLONG rec_tick = 0;               //        when it was switched
+    volatile LONG rec_on = 0;             //        a recording is under way (the renderer says so)
+    ULONGLONG rec_start_tick = 0;         //        when it started (the time limit follows it)
+    bool rec_auto = false;                //        this stop is the time limit's, not the player's
+    int rec_max_min = 5;                  // GT5_REC_MAX_MIN, 0 = no limit
     unsigned fc_keys = 0;                 // the flying keys held (gt5_freecam_keys)
     bool fc_mouse_fresh = true;           // the next mouse movement only centres the cursor
     int fc_last_x = 0, fc_last_y = 0;     // the last position, when the window isn't in front (no centring)
@@ -215,6 +225,21 @@ void refresh_settings()
         if (s.shot_vk == s.menu_vk || s.shot_vk == s.freecam_vk || s.shot_vk == s.hud_vk || s.shot_vk == VK_F11 ||
             s.shot_vk == VK_ESCAPE || key_in_game_map(sk ? b : "F8")) s.shot_vk = 0;
     }
+    // [rec] GT5_REC_KEY: no key unless set (the recorder is off by default); "none" = no key. Never one of
+    // the keys above, F11, Esc, or a key the player drives with (PS3_KEYS). GT5_REC_FPS (5..60, 30) and
+    // GT5_REC_MAX_MIN (minutes, 0 = no limit) are read where they are used.
+    gt5_setting_str("GT5_REC_KEY", b, sizeof b);
+    {
+        int rk = b[0] && _stricmp(b, "none") ? gt5_kb_vk(b) : 0;
+        if (rk && (rk == s.menu_vk || rk == s.freecam_vk || rk == s.hud_vk || rk == s.shot_vk ||
+                   rk == VK_F11 || rk == VK_ESCAPE || key_in_game_map(b))) rk = 0;
+        s.rec_vk = rk;
+        if (rk) snprintf(s.rec_key, sizeof s.rec_key, "%s", b);
+        else s.rec_key[0] = 0;
+    }
+    s.rec_max_min = gt5_setting_int("GT5_REC_MAX_MIN", 5);
+    if (s.rec_max_min < 0) s.rec_max_min = 0;
+    if (s.rec_max_min > 720) s.rec_max_min = 720;
     gt5_setting_str("GT5_MENU_PAD", b, sizeof b);
     s.guide_mode = !_stricmp(b, "guide");
     s.chord_mask = !_stricmp(b, "off") || s.guide_mode ? 0 : !_stricmp(b, "l3r3") ? (unsigned short)((1 << 1) | (1 << 2))
@@ -490,6 +515,19 @@ void shot_ask()
 {
     s.shot_tick = GetTickCount64();
     InterlockedExchange(&s.shot_want, 1);
+}
+
+// ---- [rec] the video recorder's key -----------------------------------------------------------------------
+// The key only asks too, as the screenshot's does: the renderer's file takes it up with the next picture it
+// sends to the window (gt5_menu_dx12.cpp), which starts or stops the recording (gt5_rec_dx12.cpp) and says
+// how it went (core_rec_started, core_rec_stopped, core_rec_failed_folder). A renderer that takes none
+// leaves the wish standing, and core_build_frame says so after a moment. by_limit: the time limit's stop,
+// not the player's (the log says which it was).
+void rec_toggle(bool by_limit)
+{
+    s.rec_auto = by_limit;
+    s.rec_tick = GetTickCount64();
+    InterlockedExchange(&s.rec_want, 1);
 }
 
 // The player's key: on or off, and a few words in the corner either way.
@@ -1099,6 +1137,72 @@ void core_shot_done(const char* name)   // any thread
     }
 }
 
+// [rec] The video recorder (gt5_rec_dx12.cpp): the renderer's file asks whether a recording is wanted or
+// under way, takes the wish up, and says what happened. The words below are the one-time log lines that
+// prove a recording started and stopped, and the corner notice with them.
+static void rec_wide_to_utf8(const wchar_t* w, char* out, size_t n)
+{
+    if (!w || !w[0]) { if (n) out[0] = 0; return; }
+    const int k = WideCharToMultiByte(CP_UTF8, 0, w, -1, out, (int)n, nullptr, nullptr);
+    if (k <= 0 && n) out[0] = 0;
+}
+bool core_rec_wanted() { return s.rec_want != 0; }
+void core_rec_taken() { InterlockedExchange(&s.rec_want, 0); }
+void core_rec_set_on(bool on)
+{
+    if (on && !s.rec_on) { s.rec_start_tick = GetTickCount64(); s.rec_auto = false; }
+    InterlockedExchange(&s.rec_on, on ? 1 : 0);
+}
+void core_rec_folder(wchar_t* out, size_t n)
+{
+    char b[520];
+    gt5_setting_str("GT5_REC_DIR", b, sizeof b);
+    if (!b[0]) snprintf(b, sizeof b, "screenshots\\replays");
+    if (!MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, b, -1, out, (int)n) &&
+        !MultiByteToWideChar(CP_ACP, 0, b, -1, out, (int)n))
+        swprintf(out, n, L"screenshots\\replays");
+}
+int core_rec_fps()
+{
+    const int f = gt5_setting_int("GT5_REC_FPS", 30);
+    return f >= 5 && f <= 60 ? f : 30;
+}
+void core_rec_started(const wchar_t* folder, unsigned fps)
+{
+    char f[600];
+    rec_wide_to_utf8(folder, f, sizeof f);
+    fprintf(stderr, "[rec] recording started: %s (%u pictures a second; it stops by itself after %d minute(s), "
+                    "GT5_REC_MAX_MIN; the pictures are made into a video by GT5\\scripts\\encode_replays.ps1)\n",
+            f, fps, s.rec_max_min);
+    char en[192], zh[192];
+    if (s.rec_key[0]) {
+        snprintf(en, sizeof en, "Recording video: %s stops it", s.rec_key);
+        snprintf(zh, sizeof zh, "录像中：按 %s 停止", s.rec_key);
+    } else {
+        snprintf(en, sizeof en, "Recording video: its row in the menu stops it");
+        snprintf(zh, sizeof zh, "录像中：可在菜单中停止");
+    }
+    gt5_menu_notice(GT5_NOTICE_HUD, en, zh, 4000);
+}
+void core_rec_stopped(const wchar_t* folder, unsigned frames, unsigned dropped, unsigned failed, double seconds)
+{
+    char f[600];
+    rec_wide_to_utf8(folder, f, sizeof f);
+    const bool by_limit = s.rec_auto;
+    s.rec_auto = false;
+    fprintf(stderr, "[rec] recording stopped%s: %s - %u pictures in %.1f s (%u dropped, %u not written)\n",
+            by_limit ? " by the time limit" : "", f, frames, seconds, dropped, failed);
+    char en[192], zh[192];
+    snprintf(en, sizeof en, "Recording stopped: %u pictures\nGT5\\scripts\\encode_replays.ps1 makes the video", frames);
+    snprintf(zh, sizeof zh, "录像已停止：%u 帧\n用 GT5\\scripts\\encode_replays.ps1 生成视频", frames);
+    gt5_menu_notice(GT5_NOTICE_HUD, en, zh, 6000);
+}
+void core_rec_failed_folder()
+{
+    fprintf(stderr, "[rec] the recording could not start: its folder can't be made\n");
+    gt5_menu_notice(GT5_NOTICE_HUD, "Recording not started: its folder can't be written", "录像未开始：无法写入文件夹", 4000);
+}
+
 bool core_build_frame()
 {
     // [win] The picture is still coming (gt5_menu_ask_quit). Each renderer calls this only when it has
@@ -1119,6 +1223,18 @@ bool core_build_frame()
                         "无法截图：仅支持 DirectX 12，且需关闭帧生成", 4000);
         fprintf(stderr, "[shot] no screenshot: this renderer takes none (Vulkan, or frame generation)\n");
     }
+    // [rec] A switch no renderer took: this one has no recorder (Vulkan, or frame generation's presenter,
+    // which never hands the window's picture over). And the time limit: a recording that runs past
+    // GT5_REC_MAX_MIN stops by itself (its next picture takes the stop up).
+    if (s.rec_want && !s.rec_on && s.last_frame_tick - s.rec_tick > 1500) {
+        InterlockedExchange(&s.rec_want, 0);
+        gt5_menu_notice(GT5_NOTICE_HUD, "No video: only with DirectX 12 and frame generation off",
+                        "无法录像：仅支持 DirectX 12，且需关闭帧生成", 4000);
+        fprintf(stderr, "[rec] no video: this renderer takes none (Vulkan, or frame generation)\n");
+    }
+    if (s.rec_on && s.rec_max_min > 0 && s.rec_start_tick &&
+        GetTickCount64() - s.rec_start_tick > (ULONGLONG)s.rec_max_min * 60000ull)
+        rec_toggle(true);
     return build_frame();
 }
 
@@ -1217,6 +1333,12 @@ extern "C" int gt5_menu_wndproc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp, LRESU
             // [shot] its key
             if (msg == WM_KEYDOWN && s.shot_vk && (int)wp == s.shot_vk) {
                 if (!repeat) shot_ask();
+                s.swallow_up_vk = (int)wp;
+                return 1;
+            }
+            // [rec] its key
+            if (msg == WM_KEYDOWN && s.rec_vk && (int)wp == s.rec_vk) {
+                if (!repeat) rec_toggle(false);
                 s.swallow_up_vk = (int)wp;
                 return 1;
             }

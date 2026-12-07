@@ -8,6 +8,9 @@
 // GT5_MUSIC_PRERACE_DIR    the screens before a race unset = as menus (the game plays its menu choice there)
 // GT5_MUSIC_POSTRACE_DIR   the screens after a race  unset = as menus
 // GT5_MUSIC_FINISH_DIR     once the player's car has finished a race; unset = the race music plays on
+// GT5_MUSIC_FINISH_AT      when that music starts: "line" = as the car goes over the line (the race's lap counter
+//                          passes the race's laps), unset or anything else = at the results screen, where the game's
+//                          own finish music takes over (what v0.1.200 did; the finished flag of the lap record).
 // A folder that is set but holds no music falls back the same way. All of them need GT5_MUSIC=1 and only play where
 // the game's own options are set to the player's own music (personal BGM) for that choice: menus for menus and for
 // the screens before and after a race, races for races and for the race finish.
@@ -28,6 +31,14 @@
 // Race finished: not a choice of the game's. While the race folder plays, the runtime asks race_probe() on the
 // game's music thread; it answers from the car data gt5_telemetry.cpp reads (its "finished" flag of the player's lap
 // record). gt5_music_wanted() keeps that reading on when GT5_MUSIC_FINISH_DIR is set.
+//
+// [finishmusic] (7 Dec, Keroppi's second report) The finish folder started at the RESULTS screen, not at the line:
+// the game writes the finished flag of the lap record when it ends the race (its result loop, 1.00 00408B0C ->
+// 0041AD20 -> 003E73B4), and its own BGMFadeout on the player's music -- the cue the fadeout wrap catches -- comes
+// with it. GT5_MUSIC_FINISH_AT=line answers "finished" one step earlier from data the telemetry reads every frame:
+// the lap counter passing the race's laps (the counter is the game's own, as its getters keep it). Whether the game's
+// counter passes its total at the line -- and so whether "line" differs from the results screen in a given race --
+// is to be confirmed by players; with the key unset nothing changes.
 //
 // [finish2] At the finish the game fades the player's music out itself (SoundUtil::BGMFadeout -> MMusic::fadeout,
 // a STOP to the decoder) and starts a finish fanfare of its own ('finish_1'..'finish_6', 'finish_other' through
@@ -77,6 +88,19 @@ bool music_on()
     return v != 0;
 }
 
+// [finishmusic] GT5_MUSIC_FINISH_AT=line: the finish folder starts as the car goes over the line (the race's lap
+// counter passes the race's laps) instead of at the results screen. Anything else (unset included): the results
+// screen, as v0.1.200 did.
+bool finish_at_line()
+{
+    static int v = -1;
+    if (v < 0) {
+        const char* e = getenv("GT5_MUSIC_FINISH_AT");
+        v = (e && strcmp(e, "line") == 0) ? 1 : 0;
+    }
+    return v != 0;
+}
+
 // The game's group names (sysbgm_group_table) and what they are here.
 struct Group {
     const char* name;
@@ -92,7 +116,22 @@ int race_probe(void)
 {
     Gt5CarState st;
     if (!gt5_car_state_read(&st) || !(st.valid & GT5T_LAP)) return kRaceUnknown;
-    return st.finished ? kRaceFinished : kRaceDriving;
+    if (st.finished) return kRaceFinished;
+    // [finishmusic] GT5_MUSIC_FINISH_AT=line: the game writes the finished flag of the lap record when it ends the
+    // race -- the results screen (Keroppi, 7 Dec) -- but the lap counter, the game's own number for the lap the car
+    // is on, passes the race's laps as the car goes over the line. The telemetry reads both every frame while the
+    // race plays, so the counter passing the total is the earliest "finished" this side can see. It stays passed
+    // until the next race resets the record; the runtime's "driving again" reading takes it from there.
+    if (finish_at_line() && (st.valid & GT5T_LAPS_TOTAL) && st.lap > st.laps_total) {
+        static bool said;
+        if (!said) {
+            said = true;
+            fprintf(stderr, "[music] the lap counter passed the race's laps (%d > %d): the finish folder starts at the line\n",
+                    st.lap, st.laps_total);
+        }
+        return kRaceFinished;
+    }
+    return kRaceDriving;
 }
 
 // The game's script thread only (MMusic is driven from the scripts): no lock.
@@ -163,6 +202,11 @@ extern "C" int gt5_pre_music_play(ppu_context* ctx)
         first = false;
         music_host_set_race_probe(race_probe);
         fprintf(stderr, "[music] the game's music starts pass here (MMusic::play, toc %08X)\n", (uint32_t)ctx->gpr[2]);
+        if (music_host_finish_wanted())   // [finishmusic] which finish start a player's log will show
+            fprintf(stderr, "[music] the finish folder starts %s (GT5_MUSIC_FINISH_AT=%s)\n",
+                    finish_at_line() ? "at the line, when the lap counter passes the race's laps"
+                                     : "at the results screen, as before",
+                    finish_at_line() ? "line" : "results");
     }
     const uint32_t self = (uint32_t)ctx->gpr[3];
     const uint32_t ea = (uint32_t)ctx->gpr[4];

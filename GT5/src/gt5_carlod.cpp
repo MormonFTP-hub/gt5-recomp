@@ -43,11 +43,19 @@
 //                     through). The cars keep their own percentage: their wrapper takes the track's factor out.
 // PS3_NO_CROWD=1      the spectators are not drawn: GTCourse::CrowdRenderObject's render (vtable slot 0) is not
 //                     run. Both crowd passes (the view and the mirrored one) go through it. Their animation
-//                     elsewhere keeps running.
+//                     elsewhere keeps running. The wrapper also says once, in the log, whether it is called at all
+//                     in this build (7 Dec 2026: a player on 2.11 saw the crowd and the roadside NPCs either way
+//                     with the switch on, so the next report's log shows whether the wrapped render is reached).
 // PS3_NO_WINDOW_FX=1  the car windows' particle effect (rain drops and dirt on the glass, seen from the cockpit) is
-//                     not run: GTRender::CarGraphics::Impl::WindowTextureRender (vtable slot 0) is skipped. That
-//                     call starts the "window" jobs the cockpit view adds and binds their textures to the glass.
-//                     Research for both: wip_v0102\detail\race\NOTES_cockpit_fx.md. Both follow the menu.
+//                     not run: GTRender::CarGraphics::Impl::WindowTextureRender (vtable slot 0) is run with the
+//                     effect's gate byte cleared, so the "window" jobs the cockpit view adds are not kicked but the
+//                     call still binds the window textures to the glass. On a rain track that binding is what fills
+//                     the glass: leaving the whole call out (v0.1.186-201) left every window solid white there (a
+//                     player's picture, 7 Dec 2026). The gate, read from the call's own code: the outer byte the
+//                     call tests first (Impl + 0x1150 on 2.01, +0x1170 on 2.1x); Europe / Asia 1.00 have no outer
+//                     byte and the gate is the window manager's byte +8, which the kick reads. Not found: the
+//                     switch is ignored and said so. Research: wip_v0102\detail\race\NOTES_cockpit_fx.md.
+//                     Both follow the menu.
 // GT5_CARLOD_PROBE=1  test only: wraps from the start and logs, every 600 car draws, the game's two level-of-detail
 //                     numbers and the small-car factor as the game set them, the draws of each kind and the thread
 //                     that drew them.
@@ -138,6 +146,9 @@ uint32_t fbits(float f) { uint32_t u; memcpy(&u, &f, 4); return u; }
 bool plausible(float f) { return f > 0.0f && f < 1e7f; }
 
 bool in_image(uint32_t ea) { return ea >= kImageLo && ea < kImageHi && !(ea & 3); }
+
+// A guest object pointer worth reading through (the game's heap is at 0x60000000.. in this port).
+bool heap_ptr(uint32_t ea) { return ea >= 0x00010000u && ea < 0xF0000000u && !(ea & 3); }
 
 // The first aligned word at or after `from` holding `value`, or 0.
 uint32_t find_word(uint32_t value, uint32_t from)
@@ -303,11 +314,18 @@ struct SkipCall {
     volatile bool skip;
     bool wrapped;
     unsigned runs, skips;
+    // The windows' entry: the call is run with the effect's gate byte cleared instead of being left out, so the
+    // glass keeps its picture (a rain track's glass is filled by this call) while the effect's jobs are not kicked.
+    bool gate_call;
+    uint32_t gate_off;      // the outer gate byte from the Impl (0x1150 / 0x1170), UINT32_MAX = not found
+    uint32_t mgr_off;       // the window manager's offset from the Impl; the gate is then the manager's byte +8
+    bool said_call, said_gate;
 };
 SkipCall s_sk[kSkips] = {
-    {"N8GTCourse17CrowdRenderObjectE", "PS3_NO_CROWD", "the spectators", 0, nullptr, false, false, 0, 0},
+    {"N8GTCourse17CrowdRenderObjectE", "PS3_NO_CROWD", "the spectators", 0, nullptr, false, false, 0, 0,
+     false, UINT32_MAX, 0, false, false},
     {"N8GTRender11CarGraphics4Impl19WindowTextureRenderE", "PS3_NO_WINDOW_FX", "the car windows' effect", 0, nullptr, false,
-     false, 0, 0},
+     false, 0, 0, true, UINT32_MAX, 0, false, false},
 };
 thread_local int t_depth;                  // render calls inside render calls are left to the outer one
 
@@ -835,8 +853,68 @@ void skip_call(int i, ppu_context* ctx)
     SkipCall& s = s_sk[i];
     if (s_probe && (s.runs + s.skips) % 600 == 599)
         fprintf(stderr, "[carlod-probe] %s: %u run, %u left out\n", s.what, s.runs + (s.skip ? 0 : 1), s.skips + (s.skip ? 1 : 0));
+    if (s.gate_call) {
+        // The windows' effect: the call is run with the effect's gate byte cleared, so the window textures are
+        // still bound to the glass while the effect's jobs are not kicked.
+        if (s.skip && !s.said_call) {
+            s.said_call = true;
+            fprintf(stderr, "[carlod] %s: the call is reached; its effect gate is cleared from now on while the switch is on\n",
+                    s.what);
+        }
+        if (s.skip) {
+            uint32_t ea = 0;
+            const uint32_t self = (uint32_t)ctx->gpr[3];
+            if (heap_ptr(self)) {
+                const uint32_t impl = rd32(self + 4);
+                if (heap_ptr(impl)) {
+                    if (s.gate_off != UINT32_MAX) ea = impl + s.gate_off;
+                    else if (s.mgr_off) {
+                        const uint32_t mgr = rd32(impl + s.mgr_off);
+                        if (heap_ptr(mgr)) ea = mgr + 8;
+                    }
+                }
+            }
+            if (ea) {
+                const uint8_t save = rd8(ea);
+                if (save) {
+                    wr8(ea, 0);
+                    s.skips++;
+                    s.fn(ctx);
+                    while (g_trampoline_fn) {
+                        void (*tf)(void*) = g_trampoline_fn;
+                        g_trampoline_fn = nullptr;
+                        tf(ctx);
+                    }
+                    if (rd8(ea) == 0) wr8(ea, save);   // the game wrote it meanwhile: leave its word
+                    if (!s.said_gate) {
+                        s.said_gate = true;
+                        fprintf(stderr, "[carlod] %s: the first call left its effect out and kept the glass (gate byte 0x%08X cleared)\n",
+                                s.what, ea);
+                    }
+                    return;
+                }
+            }
+        }
+        s.runs++;
+        s.fn(ctx);
+        while (g_trampoline_fn) {
+            void (*tf)(void*) = g_trampoline_fn;
+            g_trampoline_fn = nullptr;
+            tf(ctx);
+        }
+        return;
+    }
+    if (!s.said_call) {
+        s.said_call = true;
+        fprintf(stderr, "[carlod] %s: the render is called in this build (left out: %s)\n", s.what,
+                s.skip ? "yes" : "no");
+    }
     if (s.skip) {
         s.skips++;
+        if (!s.said_gate) {
+            s.said_gate = true;
+            fprintf(stderr, "[carlod] %s: the first render call is left out\n", s.what);
+        }
         return;                                // the call returns nothing: not running it is all there is to do
     }
     s.runs++;
@@ -850,6 +928,35 @@ void skip_call(int i, ppu_context* ctx)
 template <int I>
 void skip_call_n(ppu_context* ctx) { skip_call(I, ctx); }
 void (*const kSkipWrap[kSkips])(ppu_context*) = {skip_call_n<0>, skip_call_n<1>};
+
+// The windows' effect gate, from the call's own code: the Impl (lwz rX,4(r3)), then - near it - the window manager
+// (lwz rY,D(Impl), D = 0x40..0x200; Europe 1.00 0x74, 2.1x 0x88), then - near it - the outer gate byte (lbz rZ,
+// Dg(Impl), Dg = 0x1000..0x1400; 2.01 0x1150, 2.1x 0x1170). Europe / Asia 1.00 have no outer byte: the gate is
+// then the manager's byte +8, which the kick reads (gate_off stays UINT32_MAX).
+void find_window_gate(uint32_t code)
+{
+    int impl_k = -1;
+    for (int k = 0; k < 24 && impl_k < 0; k++) {
+        const uint32_t w = rd32(code + 4 * k);
+        if ((w >> 26) == 32 && ((w >> 16) & 31) == 3 && (w & 0xFFFF) == 4) impl_k = k;   // lwz rX,4(r3)
+    }
+    if (impl_k < 0) return;
+    const uint32_t impl = (rd32(code + 4 * impl_k) >> 21) & 31;
+    for (int k = impl_k + 1; k <= impl_k + 4; k++) {
+        const uint32_t w = rd32(code + 4 * k);
+        if ((w >> 26) == 32 && ((w >> 16) & 31) == impl) {
+            const uint32_t d = w & 0xFFFF;
+            if (d >= 0x40 && d <= 0x200) { s_sk[1].mgr_off = d; break; }
+        }
+    }
+    for (int k = impl_k + 1; k <= impl_k + 10; k++) {
+        const uint32_t w = rd32(code + 4 * k);
+        if ((w >> 26) == 34 && ((w >> 16) & 31) == impl) {   // lbz rZ,D(Impl)
+            const uint32_t d = w & 0xFFFF;
+            if (d >= 0x1000 && d <= 0x1400) { s_sk[1].gate_off = d; break; }
+        }
+    }
+}
 
 void find_skip_calls()
 {
@@ -872,6 +979,7 @@ void find_skip_calls()
         } else {
             for (int k = 0; k < 4; k++)
                 if ((rd32(code + 4 * k) & 0xFFFF0000u) == 0xF8210000u) ok = true;   // stdu r1,-N(r1)
+            if (ok) find_window_gate(code);
         }
         void (*fn)(ppu_context*) = ok ? lifted(code) : nullptr;
         if (!fn) continue;
@@ -893,11 +1001,20 @@ void skip_refresh()
             }
             continue;
         }
+        if (s.gate_call && s.gate_off == UINT32_MAX && !s.mgr_off) {
+            if (want && !s.wrapped) {
+                s.wrapped = true;              // said once
+                fprintf(stderr, "[carlod] %s: the effect's gate isn't found in this executable: %s ignored\n", s.what, s.key);
+            }
+            continue;
+        }
         if ((want || s_probe) && !s.wrapped) {
             wr32(s.opd, s.opd);                // the descriptor's own address stands in for the function
             s.wrapped = true;
         }
-        if (want != s.skip) fprintf(stderr, "[carlod] %s: %s\n", s.what, want ? "left out" : "drawn");
+        if (want != s.skip)
+            fprintf(stderr, "[carlod] %s: %s\n", s.what,
+                    !want ? "drawn" : (s.gate_call ? "left out (the effect only: the glass keeps its picture)" : "left out"));
         s.skip = want;
     }
 }
@@ -1023,5 +1140,6 @@ extern "C" int gt5_world_shadow_found(void)
 {
     return world_has_track() && s_lod ? (s_light_sc ? 3 : 1) | (s_use_off ? 4 : 0) : 0;   // bit 2: the draw distance
 }
-// Bit 0: the spectators can be left out here; bit 1: the car windows' effect.
-extern "C" int gt5_skip_found(void) { return (s_sk[0].opd ? 1 : 0) | (s_sk[1].opd ? 2 : 0); }
+// Bit 0: the spectators can be left out here; bit 1: the car windows' effect (with its gate found, so the switch
+// can act here at all).
+extern "C" int gt5_skip_found(void) { return (s_sk[0].opd ? 1 : 0) | (s_sk[1].opd && (s_sk[1].gate_off != UINT32_MAX || s_sk[1].mgr_off) ? 2 : 0); }

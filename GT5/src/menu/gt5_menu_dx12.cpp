@@ -5,6 +5,7 @@
 #include "gt5_menu_internal.h"
 #include "gt5_look_dx12.h"
 #include "gt5_shot_dx12.h"
+#include "gt5_rec_dx12.h"
 
 #include <d3dcompiler.h>
 #include <stdio.h>
@@ -290,6 +291,7 @@ extern "C" void gt5_menu_shutdown(void)
     core_shutdown_begin();
     wait_gpu();
     gt5shot::shutdown();   // [shot] a picture being written is finished first: its last words go to the menu's core
+    gt5rec::shutdown();    // [rec] a recording being written is finished first: its last words go to the log
     gt5look::shutdown();
     ImGui_ImplDX12_Shutdown();
     core_shutdown_end();
@@ -345,9 +347,12 @@ extern "C" int gt5_menu_frame(void)
 // gt5_menu_overlay_blit, which is where the look is drawn. (Frame generation's presenter calls
 // gt5_menu_overlay_composite, which draws the menu only: no look with frame generation.)
 // [shot] And while a screenshot is wanted: gt5_menu_overlay_blit is where it is taken.
+// [rec] And while a recording is wanted or under way: gt5_menu_overlay_blit takes its pictures, and the
+// start and stop of one are taken up there too.
 extern "C" int gt5_menu_overlay_visible(void)
 {
-    return s.overlay_visible != 0 || s.look_on != 0 || (s.inited && !s.no_overlay && core_shot_wanted());
+    return s.overlay_visible != 0 || s.look_on != 0 ||
+           (s.inited && !s.no_overlay && (core_shot_wanted() || core_rec_wanted() || gt5rec::running()));
 }
 
 extern "C" void gt5_menu_overlay_composite(ID3D12GraphicsCommandList* list, D3D12_CPU_DESCRIPTOR_HANDLE rtv)
@@ -364,7 +369,31 @@ extern "C" void gt5_menu_overlay_blit(ID3D12Resource* back_buffer, D3D12_CPU_DES
     const bool look = s.look_on != 0;
     bool shot = s.inited && !s.no_overlay && core_shot_wanted();
     if (shot && gt5shot::busy()) { core_shot_taken(); shot = false; }   // the last one is still being written
-    if (!back_buffer || (!menu && !look && !shot)) return;
+    // [rec] The recording's start and stop are taken up here, before anything is recorded: the start makes
+    // the folder, the stop waits for the last pictures (the thread of its own writes them).
+    bool rec = s.inited && !s.no_overlay && (core_rec_wanted() || gt5rec::running());
+    if (rec && core_rec_wanted()) {
+        core_rec_taken();
+        if (!gt5rec::running()) {
+            wchar_t root[520];
+            core_rec_folder(root, 520);
+            const unsigned fps = (unsigned)core_rec_fps();
+            if (gt5rec::start(root, fps)) {
+                core_rec_set_on(true);
+                core_rec_started(gt5rec::folder(), fps);
+            } else {
+                core_rec_failed_folder();
+            }
+            rec = s.inited && !s.no_overlay && gt5rec::running();
+        } else {
+            gt5rec::stop();
+            const gt5rec::Stats st = gt5rec::stats();
+            core_rec_set_on(false);
+            core_rec_stopped(gt5rec::folder(), st.frames, st.dropped, st.failed, st.seconds);
+            rec = false;
+        }
+    }
+    if (!back_buffer || (!menu && !look && !shot && !rec)) return;
     ID3D12GraphicsCommandList* l = list_begin();
     if (!l) return;
     // [look] The picture with the look first (it leaves the back buffer as a render target), the menu over it.
@@ -377,6 +406,9 @@ extern "C" void gt5_menu_overlay_blit(ID3D12Resource* back_buffer, D3D12_CPU_DES
         copied = gt5shot::record(s.dev, l, back_buffer, state);
         if (!copied) core_shot_done(nullptr);
     }
+    // [rec] And a picture of the recording, as often as its frame rate says (record() leaves the rest out).
+    bool rec_copied = false;
+    if (rec && gt5rec::record(s.dev, l, back_buffer, state)) rec_copied = true;
     if (menu) {
         if (state != D3D12_RESOURCE_STATE_RENDER_TARGET) barrier(l, back_buffer, state, D3D12_RESOURCE_STATE_RENDER_TARGET);
         state = D3D12_RESOURCE_STATE_RENDER_TARGET;
@@ -393,6 +425,10 @@ extern "C" void gt5_menu_overlay_blit(ID3D12Resource* back_buffer, D3D12_CPU_DES
             gt5shot::cancel();
             core_shot_done(nullptr);
         }
+    }
+    if (rec_copied) {
+        if (sent) gt5rec::submitted(s.fence, s.fence_v);
+        else gt5rec::cancel();
     }
 }
 

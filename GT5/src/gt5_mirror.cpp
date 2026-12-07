@@ -34,6 +34,20 @@
 //
 // PS3_MIRROR_RATE (v0.1.186-191) does nothing now: a mirror left out on some frames would flash between the track
 // and the bare glass. The log says so once when it is set.
+//
+// The second mirror drawing (7 Dec 2026, after a player's report on 2.11 that the mirror still draws in the bumper
+// view): the car's pre-render does not always take the path above. Read in the disassembly (Europe 1.00 0x00305538,
+// Europe 2.11 0x002C6864): it first reads the car's byte +8 and the car's mirror object (*(*(Impl + 4) + 0x5C
+// [+0x70 on 2.11]) + 0x68); when both are set it calls the drawing above, and when either is unset it tail-calls a
+// second drawing of the same family - Europe 1.00 0x00304FB8, Europe 2.11 0x002C6328 - which also returns at once
+// while the car's mirror view (car + 0x1AD4 / +0x1BF4) is unset and then draws the mirror's pass (1.00 and 2.11: one
+// pass, pass type 2, through the mirror view's camera). That second drawing is wrapped too (wrap:car_mirror_simple
+// below) and left out by the same switch. What a player's log showed on 7 Dec (v0.1.201, Europe 2.11): in a run with
+// the cockpit view the first drawing is wrapped and left out ("[mirror] ... wrapped in this build", "... left out"),
+// and in a run without the interior view (bumper/chase only) neither line appears at all - so in those runs the
+// car's pre-render never reached either drawing, and whatever mirror is then visible in the bumper view is the car
+// model's own mirror parts (geometry and its material), which no drawing switch can leave out. The two one-time
+// lines of the second wrapper tell which of the two happened in the next report.
 
 #include <stdint.h>
 #include <stdio.h>
@@ -62,6 +76,7 @@ uint32_t s_view_off;         // car + this = its mirror view (0x1AD4 / 0x1BF4)
 bool s_pinned;               // it is one of the two that src/native/ppu_natives.txt wraps (Europe 1.00, 2.11)
 volatile bool s_no_mirror;
 bool s_said_live, s_said_skip;
+bool s_said_live2, s_said_skip2;   // the second mirror drawing's own one-time lines
 
 // The shape in the head comment; exactly one function, or 0.
 uint32_t find_car_mirrors(uint32_t* view_off)
@@ -153,6 +168,28 @@ extern "C" int gt5_pre_car_mirrors(ppu_context* ctx)
     return 1;
 }
 extern "C" void gt5_hook_car_mirrors(ppu_context*, uint64_t, uint64_t, uint64_t, uint64_t) {}
+
+// The second mirror drawing (src/native/ppu_natives.txt, wrap:car_mirror_simple: 00304FB8 Europe 1.00, 002C6328
+// Europe 2.11), the one the car's pre-render takes when the car's byte +8 or its mirror object is unset. The same
+// switch and the same guard: left out when PS3_NO_MIRROR=1 and the car's mirror view is set (otherwise the game's
+// own early return would do it). The two one-time lines below are the proof in a player's log of which of the two
+// drawings a run reached.
+extern "C" int gt5_pre_car_mirror_simple(ppu_context* ctx)
+{
+    if (!s_said_live2) {
+        s_said_live2 = true;
+        fprintf(stderr, "[mirror] the car's second mirror drawing (the pre-render's other path) is wrapped in this build\n");
+    }
+    if (!s_no_mirror) return 0;
+    const uint32_t car = (uint32_t)ctx->gpr[3];
+    if (s_view_off && obj_ptr(car) && rd32(car + s_view_off) == 0) return 0;
+    if (!s_said_skip2) {
+        s_said_skip2 = true;
+        fprintf(stderr, "[mirror] the car's second mirror drawing is left out (car 0x%08X)\n", car);
+    }
+    return 1;
+}
+extern "C" void gt5_hook_car_mirror_simple(ppu_context*, uint64_t, uint64_t, uint64_t, uint64_t) {}
 
 // Kept so that an older src/native/ppu_natives.txt (wrap:mirror_pass, v0.1.190-191) and an older gt5_cockpit.cpp
 // (race_mirror_onboard_enter / _leave) still link. They do nothing: the planar pass and the camera are the game's.

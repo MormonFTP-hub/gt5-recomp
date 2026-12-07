@@ -546,6 +546,32 @@ camera where you want it. `set "GT5_SHOT_KEY=F9"` in `settings.bat` picks anothe
 now, and not while frame generation is on: a notice says so. Photo Mode's own pictures are another thing
 ([where those go](#photo-export)).
 
+<a id="replay-video"></a>
+**Q: Can I turn a replay (or a race) into a video file?**
+
+Yes, off until you ask for it. GT5's replays are not video files — they are the race's instructions, which
+the game rebuilds on the fly — so there is no folder of replay videos to find, and the game's own "export as
+a video" needs the PS3's recorder, which this port does not have (it is told at once that it failed). The
+port can make the video for you instead:
+
+1. `set "GT5_REC_KEY=F10"` in `settings.bat` (or any key that is not one of your driving keys; `none` for
+   no key).
+2. In the game, watch the replay (or race), and press the key: a corner notice says the recording started.
+   Press it again to stop. It also stops by itself after `GT5_REC_MAX_MIN` minutes (5 unless you set
+   another; `0` = no limit).
+3. From the GT5 folder, `powershell -ExecutionPolicy Bypass -File scripts\encode_replays.ps1 -All` makes a
+   .mp4 of every recording with the FFmpeg the install already has. `-List` shows the recordings;
+   `-DeleteFrames` takes the pictures away after a good encode.
+
+The pictures are the window's picture at its own size, with the colour look if you use one and without the
+port's menu and notices (as a screenshot's is), in `GT5\screenshots\replays\<date>_<time>\frame_000001.png`
+and so on, with a `rec_info.txt` beside them. A recording writes a lot — a minute of 1080p at 30 a second is
+roughly 1–4 GB of pictures (not measured here: watch the folder the first time) — and below 1 GB free the
+recorder stops taking pictures and says so. DirectX 12 only, and not while frame generation is on (a notice
+says so, as for screenshots). The video has no sound. `logs\play.err` has `[rec]` lines: recording started
+(the folder, the frame rate), stopped (the pictures, the seconds, any dropped), and any picture left out and
+why. Not tried here in the game: say how it does in the discussions.
+
 <a id="discord"></a>
 **Q: Can the game show on my Discord profile ("Playing Gran Turismo 5")?**
 
@@ -671,6 +697,7 @@ stereo.
 | `set "GT5_MUSIC_MENU_DIR=<folder>"`, `GT5_MUSIC_RACE_DIR`, `GT5_MUSIC_SLIDESHOW_DIR` | A folder for menus, races or slideshows (unset = the music folder) |
 | `set "GT5_MUSIC_PRERACE_DIR=<folder>"`, `GT5_MUSIC_POSTRACE_DIR` | A folder for the screens just before or after a race (unset = the menu one) |
 | `set "GT5_MUSIC_FINISH_DIR=<folder>"` | Played once your car has finished a race (unset = the race music plays on) |
+| `set "GT5_MUSIC_FINISH_AT=line"` | The finish music starts as your car goes over the finish line (unset: at the results screen, where the game's own finish music takes over) |
 
 **A folder per situation.** Below **Music folder**, menus, races and slideshows can each have a folder of
 their own, and so can the screens just before and after a race (the game plays its menu music there) and
