@@ -9,6 +9,19 @@ release on the tested rig in [STATUS.md](STATUS.md) unless a day says otherwise.
 
 ## 7 Dec 2026
 
+🏷️ Released as **v0.1.204**
+
+🎮 **Time Trial with One Make Race checked: the script catch now finds its frame** (JohnnyGusta)
+- JohnnyGusta's three reports on v0.1.202 show the catch armed but never used: "was not at its caught interpreter call (saved lr 0x00000000)", then the game ended as before. The game stores a return address as 8 bytes, and the catch read the first 4, which are always 0, so it never recognised the script run it was meant to catch for. It reads the right half now, and so does the landing pad's last step (the registers it puts back).
+- Not tried in a Time Trial here: the log's `[ehcatch] delivered:` line is what shows it working.
+
+🪞 **No rear-view mirror: the bumper view no longer freezes the game** (JohnnyGusta)
+- With the switch on, v0.1.202 froze the game every time a race switched to the bumper view (after the rolling-start TV camera, or after 3-2-1), right after leaving out the car's second mirror drawing. That drawing is drawn as in the game again. The switch still leaves out the cockpit view's mirrors; the bumper view's mirror stays, and the help text says so.
+
+🎵 **Finish music at the line: two more signs of the finish** (Keroppi)
+- In Keroppi's 2-lap Arcade race the lap counter never went past the race's laps, so the finish folder still started at the results screen. On the final lap, the lap clock starting again or a new lap time being written now count as going over the line as well.
+- The log has one line per lap (`[music] lap counter ...`) with what the game's counter and the race's laps were, so a report shows which sign the game gives. Not raced here.
+
 🏷️ Released as **v0.1.203**
 
 🎥 **Replay to video: the video is written while you record, and runs in real time**
@@ -34,7 +47,7 @@ release on the tested rig in [STATUS.md](STATUS.md) unless a day says otherwise.
 
 🪞 **No rear-view mirror: the car's second mirror drawing as well** (JohnnyGusta)
 - The car's pre-render has two mirror drawings: the one the switch already wrapped, and a second one it takes when the car's own mirror object is unset. The second is wrapped too, and **No rear-view mirror** leaves it out as well (Europe 1.00 and 2.11).
-- A player's logs showed that in a bumper-only run neither drawing ran at all: the mirror seen there is then most likely the car model's own mirror parts, which no drawing switch can leave out. The new one-time lines (`[mirror] the car's second mirror drawing ...`) say which of the two a run reached, so the next report settles it.
+- A player's logs showed that in a bumper-only run neither drawing ran at all: the mirror seen there is then most likely the car model's own mirror parts, which no drawing switch can leave out. (Leaving out this second drawing froze the game in the bumper view; v0.1.204 draws it again.) The new one-time lines (`[mirror] the car's second mirror drawing ...`) say which of the two a run reached, so the next report settles it.
 - Not tried in a race here; the row's help text now says what the switch does and does not remove.
 
 🚙 **No rain and dirt on the glass keeps the glass drawn** (JohnnyGusta)

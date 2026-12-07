@@ -131,6 +131,42 @@ int race_probe(void)
         }
         return kRaceFinished;
     }
+    // [finish3] (v0.1.204, Keroppi's report of 7 Dec: a 2-lap Arcade race, "line" set, and the rule above never
+    // acted - the counter did not pass the total, or the total was not read.) Two more signs of the car going over
+    // the line on the final lap, with the counter staying at the total: the lap clock starting again, or a new last
+    // lap time being written. Both only well into the lap (the previous reading past 5 s), so the writes at the start
+    // of the final lap never count. Once seen it holds until the counter changes (the next race). One line per lap
+    // change (at most 40 a session) says what the counter and the total were, for the next report.
+    if (finish_at_line()) {
+        static int seen_lap = -1, lines = 0;
+        static uint32_t seen_ms = 0, seen_last = 0;
+        static bool crossed = false;
+        const bool tot = (st.valid & GT5T_LAPS_TOTAL) != 0;
+        if (st.lap != seen_lap) {
+            if (lines < 40) {
+                lines++;
+                fprintf(stderr, "[music] lap counter %d (the race's laps: %s%d; lap clock %u ms, last lap %u ms)\n", st.lap,
+                        tot ? "" : "not read, ", tot ? st.laps_total : 0, st.lap_time_ms, st.last_lap_ms);
+            }
+            seen_lap = st.lap;
+            seen_ms = st.lap_time_ms;
+            seen_last = st.last_lap_ms;
+            crossed = false;
+        } else {
+            if (!crossed && tot && st.laps_total >= 1 && st.lap == st.laps_total && seen_ms > 5000) {
+                const bool clock_again = st.lap_time_ms + 1000 < seen_ms;
+                const bool new_last = st.last_lap_ms != 0 && st.last_lap_ms != seen_last;
+                if (clock_again || new_last) {
+                    crossed = true;
+                    fprintf(stderr, "[music] the final lap (%d of %d) ended: %s; the finish folder starts at the line\n",
+                            st.lap, st.laps_total, clock_again ? "its clock started again" : "its lap time was written");
+                }
+            }
+            seen_ms = st.lap_time_ms;
+            seen_last = st.last_lap_ms;
+        }
+        if (crossed) return kRaceFinished;
+    }
     return kRaceDriving;
 }
 

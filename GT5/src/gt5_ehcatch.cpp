@@ -252,13 +252,17 @@ uint64_t gcall(ppu_context* ctx, uint32_t target, uint64_t a3, uint64_t a4, uint
 // 2.11/2.17's 0x00BFAFA8 / 0x00BFD0E8 and 1.00's 0x00D39D00 variants all use these offsets). The
 // exchange is a plain read+write: on x86-64 a 32-bit store is single-copy atomic, the only thing the
 // guest's lwarx/stwcx pair guarantees here.
+// The saves are 64-bit (std): the big-endian low word, the one that holds a guest address, is at +4.
+// (v0.1.202 read +0, the high word, which is always 0: v0.1.204.)
+uint32_t saved_lo(uint32_t ea) { return rd32_ok(ea + 4); }
+
 void tail_emulate(ppu_context* ctx, uint32_t spF, const Rel& R)
 {
-    const uint32_t r24 = rd32_ok(spF - 0x40);
-    const uint32_t r25 = rd32_ok(spF - 0x38);
+    const uint32_t r24 = saved_lo(spF - 0x40);
+    const uint32_t r25 = saved_lo(spF - 0x38);
     if (R.tail == 0) {   // 2.11/2.17
-        const uint32_t r26 = rd32_ok(spF - 0x30);
-        const uint32_t r27 = rd32_ok(spF - 0x28);
+        const uint32_t r26 = saved_lo(spF - 0x30);
+        const uint32_t r27 = saved_lo(spF - 0x28);
         if (r24) wr32_ok(r24, r25);
         if (r27) gcall(ctx, R.rel_a, r27, 0, 0);
         const uint32_t slot = r26 ? r26 + 0x1C : 0;
@@ -266,8 +270,8 @@ void tail_emulate(ppu_context* ctx, uint32_t spF, const Rel& R)
         if (slot) { old = rd32_ok(slot); wr32_ok(slot, r27); }
         if (old) gcall(ctx, R.rel_b, old, 0, 0);
     } else {             // 1.00
-        const uint32_t r29 = rd32_ok(spF - 0x18);
-        const uint32_t r31 = rd32_ok(spF - 0x8);
+        const uint32_t r29 = saved_lo(spF - 0x18);
+        const uint32_t r31 = saved_lo(spF - 0x8);
         if (r25) wr32_ok(r25, r29);
         if (r31) gcall(ctx, R.rel_a, r31, 0, 0);
         uint32_t old = 0;
@@ -428,7 +432,9 @@ extern "C" int gt5_pre_ehcatch_throw(ppu_context* ctx)
         if (e->entry_sp <= cur_sp) continue;             // not a caller of the throw point: stale, skip
         const uint32_t spF = e->entry_sp - R.frame;     // the run's frame
         if (!ok(spF + 0x14, 4)) continue;
-        const uint32_t saved = rd32(spF + 0x10);        // the saved lr of the call the run is suspended at
+        // The saved lr of the call the run is suspended at: the callee's "std r0,0x10(r1)" is 64-bit, so the
+        // address is the low word at +0x14 (v0.1.202 read +0x10, the high word, always 0: nothing was delivered).
+        const uint32_t saved = rd32(spF + 0x14);
         if (saved != R.susp_ip) {
             if (g_n_notat.fetch_add(1) < 3)
                 fprintf(stderr, "[ehcatch] hThread::execute (obj 0x%08X) was not at its caught interpreter "

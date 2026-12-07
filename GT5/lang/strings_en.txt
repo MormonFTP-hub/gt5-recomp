@@ -88,7 +88,7 @@
 # launcher nomirror
 43	No rear-view mirror
 # launcher nomirror.help
-44	The picture in the rear-view mirrors is not drawn, so the game no longer draws the track a second time looking back. The mirror housings are part of the car and still show.
+44	The picture in the cockpit view's rear-view mirrors is not drawn, so the game no longer draws the track a second time looking back. The mirror housings are part of the car and still show, and so does the bumper view's mirror.
 # launcher nocrowd
 45	No spectators
 # launcher nocrowd.help

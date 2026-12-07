@@ -1024,7 +1024,7 @@ Simplest models	Modelos mais simples
 On a track everything, the cars too, is drawn as its simplest model at any distance. The plainest picture, the least work.	Em uma pista tudo, inclusive os carros, é desenhado com o modelo mais simples a qualquer distância. A imagem mais simples, o menor trabalho.
 Cars in a race	Carros na corrida
 No rear-view mirror	Sem retrovisor
-The picture in the rear-view mirrors is not drawn, so the game no longer draws the track a second time looking back. The mirror housings are part of the car and still show.	A imagem dos retrovisores não é desenhada, então o jogo deixa de desenhar a pista uma segunda vez olhando para trás. As carcaças dos retrovisores fazem parte do carro e continuam visíveis.
+The picture in the cockpit view's rear-view mirrors is not drawn, so the game no longer draws the track a second time looking back. The mirror housings are part of the car and still show, and so does the bumper view's mirror.	A imagem dos retrovisores na visão do cockpit não é desenhada, então o jogo deixa de desenhar a pista uma segunda vez olhando para trás. As carcaças dos retrovisores fazem parte do carro e continuam visíveis, assim como o retrovisor da visão do para-choque.
 No spectators	Sem espectadores
 The crowd at the trackside is not drawn.	O público à beira da pista não é desenhado.
 No rain and dirt on the glass	Sem chuva e sujeira no vidro

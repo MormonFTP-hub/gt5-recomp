@@ -1024,7 +1024,7 @@ Simplest models	Einfachste Modelle
 On a track everything, the cars too, is drawn as its simplest model at any distance. The plainest picture, the least work.	Auf einer Strecke wird alles, auch die Autos, in jeder Entfernung als einfachstes Modell gezeichnet. Das schlichteste Bild, die wenigste Arbeit.
 Cars in a race	Autos im Rennen
 No rear-view mirror	Kein Rückspiegel
-The picture in the rear-view mirrors is not drawn, so the game no longer draws the track a second time looking back. The mirror housings are part of the car and still show.	Das Bild in den Rückspiegeln wird nicht gezeichnet, so zeichnet das Spiel die Strecke nicht ein zweites Mal nach hinten. Die Spiegelgehäuse gehören zum Auto und bleiben sichtbar.
+The picture in the cockpit view's rear-view mirrors is not drawn, so the game no longer draws the track a second time looking back. The mirror housings are part of the car and still show, and so does the bumper view's mirror.	Das Bild in den Rückspiegeln der Cockpitansicht wird nicht gezeichnet, so zeichnet das Spiel die Strecke nicht ein zweites Mal nach hinten. Die Spiegelgehäuse gehören zum Auto und bleiben sichtbar, ebenso der Spiegel der Stoßstangenansicht.
 No spectators	Keine Zuschauer
 The crowd at the trackside is not drawn.	Die Zuschauer am Streckenrand werden nicht gezeichnet.
 No rain and dirt on the glass	Kein Regen und Schmutz auf den Scheiben

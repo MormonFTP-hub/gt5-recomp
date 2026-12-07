@@ -771,7 +771,7 @@ own objects, **Shadow distance**, **Shadow layers** and **Shadows from lamps** s
 passes, **Simplest models** draws everything in its simplest form, and **Cars cast no shadows** and
 **No cars in reflections** leave the cars out of two of the game's passes. **Cars in a race** starts races
 with fewer cars (12, 8, 6 or 4; licence tests and missions keep their own), **No rear-view mirror** stops the second drawing of the track for the
-mirror, and **No spectators** and **No rain and dirt on the glass** leave those out. **Sun shadows
+cockpit view's mirrors, and **No spectators** and **No rain and dirt on the glass** leave those out. **Sun shadows
 redrawn** and **Reflections redrawn** make the game redraw those two extra pictures of the scene less often
 (30, 15 or 8 times a second), and **No car interiors** loads the cars without their cockpits. **Texture detail** and the lower **Resolution** steps (down to 240p, on the Display page)
 help a slow graphics chip. The launcher's **Speed: 30 fps**
@@ -1247,7 +1247,7 @@ the launcher.
 | `PS3_SHADOW_DIST=50`, `PS3_SHADOW_CASCADES=1`, `PS3_LIGHT_SHADOWS=0` | On a track: the sun shadow's reach in percent (10-100), at most this many shadow layers, at most this many lamps casting shadows (launcher > Detail). |
 | `PS3_WORLD_ROUGHEST=1` | On a track every model, the cars too, in its simplest form (launcher > Detail > Simplest models). |
 | `PS3_RACE_CARS=8` | At most this many cars in a race where the game makes up the opponents (2-16), from the next race; licence tests, missions and other events that name their own cars keep them; not in LAN play (launcher > Detail > Cars in a race). Outside career events on Europe 1.00 and 2.11 only. |
-| `PS3_NO_MIRROR=1` | No rear-view mirrors in the cockpit and bumper views (Europe 1.00, and 2.11). The log says `[mirror] the car's rear-view mirrors are left out` once it is. |
+| `PS3_NO_MIRROR=1` | No rear-view mirrors in the cockpit view (Europe 1.00, and 2.11); the bumper view's mirror stays. The log says `[mirror] the car's rear-view mirrors are left out` once it is. |
 | `PS3_NO_CROWD=1`, `PS3_NO_WINDOW_FX=1` | No spectators; no rain drops and dirt on the car windows in the cockpit view. |
 | `PS3_SHADOW_RATE=4`, `PS3_ENVMAP_RATE=4` | The sun's shadows / the reflections in the cars' paint redrawn at most 60/N times a second (2-8). Reflections: Europe 1.00 and 2.11. |
 | `PS3_NO_INTERIOR=1` | Cars enter a race without their cockpit interior (the game's own lighter setting; Europe 1.00 and 2.11, experimental). The log says `[race-cars] car interiors: left out as the cars enter the race` once it is. |

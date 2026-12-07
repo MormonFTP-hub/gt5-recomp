@@ -174,20 +174,27 @@ extern "C" void gt5_hook_car_mirrors(ppu_context*, uint64_t, uint64_t, uint64_t,
 // switch and the same guard: left out when PS3_NO_MIRROR=1 and the car's mirror view is set (otherwise the game's
 // own early return would do it). The two one-time lines below are the proof in a player's log of which of the two
 // drawings a run reached.
+//
+// v0.1.204: NOT left out any more. In v0.1.202 a player's game (Europe 2.11, JohnnyGusta, 7 Dec) froze every time
+// the race switched to the bumper view with the switch on, right after "[mirror] the car's second mirror drawing is
+// left out": the game asked for no new picture again and one thread spun. Why is not understood (the drawing's own
+// early return skips the same calls, read in the 2.11 code), so the drawing runs as in the game again; the switch
+// still leaves out the first drawing (the cockpit view's mirrors). The one-time line stays, to show in a report
+// that the bumper view takes this path.
 extern "C" int gt5_pre_car_mirror_simple(ppu_context* ctx)
 {
     if (!s_said_live2) {
         s_said_live2 = true;
-        fprintf(stderr, "[mirror] the car's second mirror drawing (the pre-render's other path) is wrapped in this build\n");
+        fprintf(stderr, "[mirror] the car's second mirror drawing (the pre-render's other path) is reached in this build"
+                        " (drawn as in the game)\n");
     }
-    if (!s_no_mirror) return 0;
+    if (!s_no_mirror || s_said_skip2) return 0;
     const uint32_t car = (uint32_t)ctx->gpr[3];
     if (s_view_off && obj_ptr(car) && rd32(car + s_view_off) == 0) return 0;
-    if (!s_said_skip2) {
-        s_said_skip2 = true;
-        fprintf(stderr, "[mirror] the car's second mirror drawing is left out (car 0x%08X)\n", car);
-    }
-    return 1;
+    s_said_skip2 = true;
+    fprintf(stderr, "[mirror] the car's second mirror drawing has a mirror view (car 0x%08X): drawn, the switch does not"
+                    " reach this one (the bumper view's mirror)\n", car);
+    return 0;
 }
 extern "C" void gt5_hook_car_mirror_simple(ppu_context*, uint64_t, uint64_t, uint64_t, uint64_t) {}
 
