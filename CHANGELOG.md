@@ -9,6 +9,13 @@ release on the tested rig in [STATUS.md](STATUS.md) unless a day says otherwise.
 
 ## 7 Dec 2026
 
+🏷️ Released as **v0.1.210**
+
+🚗 **Car select: no more rainbow paint after a long session** (6.2Destroyer)
+- 6.2Destroyer's car on the Arcade car list was covered in rainbow-coloured noise after a few races. The log shows the port's table of the game's pictures (192 places) full, and the new pictures dropped from then on. The car list draws a new picture for the paint of each car it shows; a dropped one is read from memory the graphics card never wrote, which is the noise.
+- Since v0.1.128 a full table gives a new picture the place of one unused for 30 seconds or more. On the car list none qualified, for two reasons. An old picture counted as used whenever the game read a texture from memory it had once covered, even when that texture was not taken from it, so long-dead pictures kept looking busy. That no longer counts. And when every picture has been used in the last 30 seconds, the one unused the longest now gives up its place if it has been unused for 2 seconds, instead of the new picture being dropped.
+- For tests: `LD_SURF_MIN_IDLE=<frames>` (120 by default; 0 = drop the new picture, as before), and `[surf-lru]` lines in the log. Checked here by browsing the car list with the table made small (`LD_SURF_MAX=32`), with and without the 30-second rule: no picture was dropped and the paint looked as it should. To be confirmed by players.
+
 🏷️ Released as **v0.1.209**
 
 🎵 **Finish music as FINISH shows, not when the results come up** (Keroppi)
