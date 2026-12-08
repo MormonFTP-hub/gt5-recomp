@@ -602,9 +602,9 @@
 # launcher chhigh.help
 300	Against each car's own. Lower is nearer the road.
 # launcher orbit
-301	Chase view: look around with the right stick
+301	Look around with the right stick
 # launcher orbit.help
-302	The controller's right stick swings the chase camera around your car; let go and it swings back.
+302	The controller's right stick swings the chase camera around your car and turns the bumper, cockpit and roof views to the side; let go and it swings back.
 # launcher cfov.wider
 303	{0}° wider
 # launcher cfov.narrower
@@ -1862,7 +1862,7 @@
 # menu gt5_menu_ui.cpp
 930	How high above the car the chase camera sits, against each car's own. Lower is nearer the road.
 # menu gt5_menu_ui.cpp
-931	Push the controller's right stick left or right to look around your car: all the way across shows its side. Let go and it swings back. In replays, or when GT5's own controller settings don't use up and down (by default they accelerate and brake), the stick points the camera: pull it back to see the car's front.
+931	Push the controller's right stick left or right to look around: the chase camera swings around your car (all the way across shows its side), and the bumper, cockpit and roof views turn to that side. Let go and it swings back. In replays, or when GT5's own controller settings don't use up and down (by default they accelerate and brake), the stick points the camera: pull it back to look behind (in the chase view, at the car's front).
 # menu gt5_menu_ui.cpp
 932	Cockpit view: head movement
 # menu gt5_menu_ui.cpp

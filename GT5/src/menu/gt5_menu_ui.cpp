@@ -265,9 +265,9 @@ const gt5_setting_def k_chase_rows[] = {
 // camera's update is found (the same as the outside views' field of view).
 const gt5_setting_def k_orbit_row =
     { "GT5_ORBIT_CAM", GT5_SET_BOOL, GT5_APPLY_LIVE, GT5_PAGE_GAME, 0, "",
-      "Chase view: look around with the right stick", "追尾视角：右摇杆环视",
-      "Push the controller's right stick left or right to look around your car: all the way across shows its side. Let go and it swings back. In replays, or when GT5's own controller settings don't use up and down (by default they accelerate and brake), the stick points the camera: pull it back to see the car's front.",
-      "将手柄右摇杆向左或向右推，镜头会绕着你的车转动，推到底可看到车的侧面。松开后镜头回到原位。在回放中，或在 GT5 自身的手柄设置未使用上下方向时（默认用于油门和刹车），摇杆直接决定镜头方向：向后拉可看到车头。",
+      "Look around with the right stick", "右摇杆环视",
+      "Push the controller's right stick left or right to look around: the chase camera swings around your car (all the way across shows its side), and the bumper, cockpit and roof views turn to that side. Let go and it swings back. In replays, or when GT5's own controller settings don't use up and down (by default they accelerate and brake), the stick points the camera: pull it back to look behind (in the chase view, at the car's front).",
+      "将手柄右摇杆向左或向右推即可环视：追尾镜头会绕着你的车转动（推到底可看到车的侧面），保险杠、车内和车顶视角则转向该侧。松开后镜头回到原位。在回放中，或在 GT5 自身的手柄设置未使用上下方向时（默认用于油门和刹车），摇杆直接决定镜头方向：向后拉可向后看（追尾视角下为车头）。",
       "1", "", 0, 0, 0, 0, NULL, NULL, 0 };
 
 // [texlow] Smaller and unfiltered textures, last on the Display page. LD_TEX_DETAIL and LD_TEX_FILTER in

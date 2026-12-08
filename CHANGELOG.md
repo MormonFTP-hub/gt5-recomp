@@ -9,6 +9,14 @@ release on the tested rig in [STATUS.md](STATUS.md) unless a day says otherwise.
 
 ## 7 Dec 2026
 
+🏷️ Released as **v0.1.206**
+
+🎥 **Look around with the right stick: the bumper, cockpit and roof views too** (6.2Destroyer)
+- With the right-stick camera on (`GT5_ORBIT_CAM`, renamed *Look around with the right stick* in the launcher and the F1 menu), the stick left or right now also turns the bumper, cockpit and roof views to that side, in place, as a head turns; let go and it turns back. The chase view swings around the car as before. Where the game doesn't use up and down (replays, or controls on the triggers), pulling the stick back looks behind. Tested on its own against a stand-in for the game's camera, not in a race here: to be confirmed by players.
+
+🐧 **Linux: the build links again after a re-lift** ([#112](https://github.com/MormonFTP-hub/gt5-recomp/issues/112), Caiosama120i)
+- Since v0.1.193 a Linux setup that lifts the game again (a new install, or switching to an update) stopped at the link with `undefined reference to cellPad_pad_steer_active`. The table of the runtime's functions lists every `cell...` function in the runtime's source files, including two pad-steering helpers that only the Windows build has. They now have empty versions on other systems. Windows is unchanged.
+
 🏷️ Released as **v0.1.205**
 
 🎮 **Time Trial with One Make Race checked: the second error goes to the game's own top-level catch** (JohnnyGusta)

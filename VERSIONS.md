@@ -6,6 +6,7 @@ the launcher's Updates page shows the newest one's notes.
 
 | Version | Date | What changed |
 |---|---|---|
+| [v0.1.206](https://github.com/MormonFTP-hub/gt5-recomp/releases/tag/v0.1.206) | 7 Dec 2026 | Right-stick camera also turns the bumper, cockpit and roof views (look in place); Linux: empty pad-steer helpers so the NID table links after a re-lift (#112) |
 | [v0.1.205](https://github.com/MormonFTP-hub/gt5-recomp/releases/tag/v0.1.205) | 7 Dec 2026 | Time Trial catch: second error to the game's top-level task catch, inject byte fix, own-cleanup registers; finish music at the line: no start at the final lap's beginning, lap record signs; orbit camera stops at the side, direction mode |
 | [v0.1.204](https://github.com/MormonFTP-hub/gt5-recomp/releases/tag/v0.1.204) | 7 Dec 2026 | No rear-view mirror no longer freezes the bumper view (second drawing drawn again); Time Trial catch reads the 64-bit saved lr; finish music at the line: two more finish signs and a per-lap log line |
 | [v0.1.203](https://github.com/MormonFTP-hub/gt5-recomp/releases/tag/v0.1.203) | 7 Dec 2026 | Replay recorder writes the video while recording, in real time (FFmpeg pipe); F10 works as a port key; Time Trial catch restores float/vector registers; v0.1.202 translations and help texts redone |

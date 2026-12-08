@@ -67,7 +67,8 @@
 //
 // [orbit]
 // GT5_ORBIT_CAM       1 = in the chase view the controller's right stick swings the camera around the car, and it
-//                     swings back when the stick is let go. Unset (or 0) = off. See "The orbit camera" below.
+//                     swings back when the stick is let go; in the bumper, cockpit and roof views it turns the view
+//                     to the side in place ([look]). Unset (or 0) = off. See "The orbit camera" below.
 #include <chrono>
 #include <math.h>
 #include <stdint.h>
@@ -721,8 +722,10 @@ void outside_probe(uint32_t self)
 //
 // It works on the same CameraOnboard update as the outside views' field of view above. After the game's update, a
 // copy of the chosen view's state whose mount is the chase view's (kind 3 in the game's table: mount 1, the only
-// one) is turned about the car. Other kinds (the cockpit, bumper and roof views) are left alone, and so are the
-// replay's TV cameras and the menus' cameras, which are other cameras and never in these copies.
+// one) is turned about the car. [look] (v0.1.206, the same player: "in bumper cam and interior cam use the right
+// stick to look left and right") The other kinds in the game's table (the bumper, cockpit and roof views) turn in
+// place instead, about the view's own up line through the eye, as a head turns: left and right only. The replay's
+// TV cameras and the menus' cameras are other cameras and never in these copies.
 // Where the car is: every camera state holds, at +0x40, the point its onboard view is built from (x, y, z; the
 // world's metres, y up). RigidCamera::apply starts the bumper and roof views' eye there (the car's angles at +0x50),
 // ChaseViewCamera::apply builds the chase view's frame on it (+0x1C0), and RoadCollisionCamera::apply makes the eye
@@ -834,6 +837,27 @@ bool orbit_turn(const float in[16], const float car[3], double yaw, double pitch
     for (int i = 0; i < 3; i++) out[12 + i] = (float)((double)car[i] + p[i]);
     return true;
 }
+
+// [look] The eye turned in place, about its own up row through its position (a head turning): yaw radians, + turns
+// the view left. The up row and the position stay. false (out untouched): not numbers, or no up row.
+bool look_turn(const float in[16], double yaw, float out[16])
+{
+    for (int i = 0; i < 15; i++)
+        if (!(fabs((double)in[i]) < 1e6)) return false;
+    double k[3] = {in[4], in[5], in[6]};
+    const double l = sqrt(k[0] * k[0] + k[1] * k[1] + k[2] * k[2]);
+    if (!(l > 0.5 && l < 2.0)) return false;
+    for (int i = 0; i < 3; i++) k[i] /= l;
+    double r[3] = {in[0], in[1], in[2]}, b[3] = {in[8], in[9], in[10]};
+    orbit_rot(k, yaw, r);
+    orbit_rot(k, yaw, b);
+    memcpy(out, in, 16 * sizeof(float));
+    for (int i = 0; i < 3; i++) {
+        out[i] = (float)r[i];
+        out[8 + i] = (float)b[i];
+    }
+    return true;
+}
 // [/orbit-math]
 
 volatile bool s_orbit_on;                 // GT5_ORBIT_CAM
@@ -842,7 +866,7 @@ volatile char s_orb_lock;                 // the onboard updates of a split scre
 double s_orb_yaw, s_orb_pitch;            // radians now
 double s_orb_t = -1.0;                    // seconds (steady clock) of the last step
 int s_orb_said_halves = -1, s_orb_lines;
-bool s_orb_said_turn, s_orb_said_far;
+bool s_orb_said_turn, s_orb_said_far, s_orb_said_look;
 
 // One copy of the chosen view's state, as last turned here.
 struct OrbitCopy {
@@ -918,7 +942,8 @@ void orbit_put(uint32_t st, const float m[16], uint32_t raw[16])
     }
 }
 
-// One copy (st): turned by the angles now when it is the chase view's, else left as the game made it.
+// One copy (st): turned by the angles now when it is the chase view's, turned in place by the angle across when it is
+// another race view's ([look]), else left as the game made it.
 void orbit_copy(uint32_t st)
 {
     OrbitCopy* c = nullptr;
@@ -944,11 +969,30 @@ void orbit_copy(uint32_t st)
     }
     c->turned = false;
     const double yaw = s_orb_yaw, pitch = s_orb_pitch;
-    if ((yaw == 0.0 && pitch == 0.0) || mount_kind((int32_t)rd32(st + kStateMount)) != kKindChase) {
+    const int32_t mount = (int32_t)rd32(st + kStateMount);
+    const int kind = mount_kind(mount);
+    const bool chase = kind == kKindChase, onboard = kind >= 0 && !chase;   // [look] bumper, cockpit, roof
+    if (chase ? yaw == 0.0 && pitch == 0.0 : !onboard || yaw == 0.0) {
         if (stale) orbit_put(st, eye, nullptr);   // the game's own back
         return;
     }
     float out[16];
+    if (onboard) {
+        if (!look_turn(eye, yaw, out)) {
+            if (stale) orbit_put(st, eye, nullptr);
+            return;
+        }
+        orbit_put(st, out, c->written);
+        memcpy(c->game, eye, sizeof eye);
+        memcpy(c->car, car, sizeof car);
+        c->turned = true;
+        if (!s_orb_said_look) {
+            s_orb_said_look = true;
+            fprintf(stderr, "[orbit] a view from the car (mount %d) turned for the first time: %.0f degrees\n", (int)mount,
+                    -yaw * 180.0 / kOrbitPi);
+        }
+        return;
+    }
     double dist = 0.0;
     if (!orbit_turn(eye, car, yaw, pitch, out, &dist)) {
         if (stale) orbit_put(st, eye, nullptr);
@@ -1004,8 +1048,8 @@ void orbit_refresh()
         s_ob_wrapped = true;
     }
     if (on)
-        fprintf(stderr, "[orbit] on: in the chase view the controller's right stick turns the camera about the car (race"
-                        " camera 0x%08X)\n", s_ob_code);
+        fprintf(stderr, "[orbit] on: in the chase view the controller's right stick turns the camera about the car, in the"
+                        " bumper, cockpit and roof views it turns the view to the side (race camera 0x%08X)\n", s_ob_code);
     else
         fprintf(stderr, "[orbit] off\n");
 }

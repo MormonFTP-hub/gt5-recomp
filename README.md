@@ -474,7 +474,7 @@ changes, except `PS3_OUTSIDE_FOV` and the chase view's two (Europe 1.00, and 2.1
 | `set "PS3_OUTSIDE_FOV=20"` | Bumper, roof and chase views 20° wider; negative is narrower |
 | `set "PS3_CHASE_DIST=70"` | Chase view camera 70 % as far behind the car as the game puts it (each car has its own); 25-300 |
 | `set "PS3_CHASE_HEIGHT=70"` | Chase view camera 70 % as high above the car; 25-300. `68` and `72` give the closer chase view made before by editing car files |
-| `set "GT5_ORBIT_CAM=1"` | In the chase view, the controller's right stick swings the camera around your car (left or right; all the way across shows the car's side); let go and it swings back. In replays, or if GT5's own controller settings don't use up and down (by default they accelerate and brake), the stick points the camera: pull it back to see the car's front. Windows |
+| `set "GT5_ORBIT_CAM=1"` | In the chase view, the controller's right stick swings the camera around your car (left or right; all the way across shows the car's side); in the bumper, cockpit and roof views it turns the view to that side. Let go and it swings back. In replays, or if GT5's own controller settings don't use up and down (by default they accelerate and brake), the stick points the camera: pull it back to look behind (in the chase view, at the car's front). Windows |
 
 `logs\play.err` has a `[cockpit]` line with the old and new values.
 
