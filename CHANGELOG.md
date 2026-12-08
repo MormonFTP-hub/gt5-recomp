@@ -9,6 +9,13 @@ release on the tested rig in [STATUS.md](STATUS.md) unless a day says otherwise.
 
 ## 7 Dec 2026
 
+🏷️ Released as **v0.1.209**
+
+🎵 **Finish music as FINISH shows, not when the results come up** (Keroppi)
+- Keroppi's v0.1.207 log showed the port switching to the finish folder within a second of the line, together with the game's own finish cue, yet he heard it only as the results came up. The reason is in the game: its music thread keeps about 2.5 seconds of decoded music queued ahead of what plays (a 0x74000-byte stream it keeps full), so a change inside the stream is heard that much later. On a PS3 the game never changes the music inside the stream at the finish; it fades its own volume and starts a separate fanfare.
+- At the finish, the port now has the game's music thread drop that queue, through the same step the game uses for "next track", and the finish folder starts at once, without the fade. The race music ends where the car crosses the line.
+- This works on the European 1.00 and 2.11 executables, where the music thread's code is known; elsewhere the finish music keeps the 0.75-second fade and comes the 2.5 seconds later, as before. A line in the log says which applies. Not raced here: to be confirmed by players.
+
 🏷️ Released as **v0.1.208**
 
 🖼️ **Vulkan: a full pipeline table no longer drops new drawings** ([#99](https://github.com/MormonFTP-hub/gt5-recomp/issues/99), Caiosama120i)

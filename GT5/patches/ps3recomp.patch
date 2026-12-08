@@ -88425,7 +88425,7 @@ diff --git a/libs/codec/music_host.c b/libs/codec/music_host.c
 new file mode 100644
 --- /dev/null
 +++ b/libs/codec/music_host.c
-@@ -0,0 +1,1597 @@
+@@ -0,0 +1,1635 @@
 +/*
 + * ps3recomp - the player's own music, decoded on the host (see music_host.h)
 + */
@@ -89377,7 +89377,11 @@ new file mode 100644
 +    int      saw_driving;       /* the car was seen in this race, not finished */
 +    uint64_t driving_frames;    /* latched: frames handed out with the car seen driving again */
 +    int      held;              /* [finish2] the title left its own fade at the finish out (music_host_finish_take) */
++    int      flush_req;         /* [finish-flush] the title should drop its queued music (music_host_flush_take) */
 +} s_fin;
++
++/* [finish-flush] The decode layer can have the title drop its queued music (said on every read). */
++static int s_flush_able;
 +
 +/* P.switch_to: fade out and stop ([finish2] music_host_finish_end) */
 +#define MUSIC_SWITCH_STOP        (-2)
@@ -89476,6 +89480,7 @@ new file mode 100644
 +    s_fin.saw_driving = 0;
 +    s_fin.driving_frames = 0;
 +    s_fin.held = 0;
++    s_fin.flush_req = 0;
 +}
 +
 +/* Folder k, scanned and in name order. Under s_lock. */
@@ -89656,12 +89661,27 @@ new file mode 100644
 +    else P.fade_len = P.fade_left = 0;
 +}
 +
-+/* The race is finished: fade the race music out, then the finish folder. Under s_lock. */
++/* The race is finished: fade the race music out, then the finish folder. Under s_lock.
++ * [finish-flush] When the title can drop its queued music, no fade: a fade here
++ * would only be heard once the queue (GT5: ~2.5 s of race music) had played,
++ * so the finish folder starts at once and the title drops the queue, which
++ * ends the race music where the car crosses the line. */
 +static void fin_latch(void)
 +{
-+    static int said_fin;
++    static int said_fin, said_flush;
 +    s_fin.latched = 1;
 +    s_fin.driving_frames = 0;
++    if (s_flush_able) {
++        P.switch_to = MUSIC_SIT_FINISH;
++        P.fade_len = P.fade_left = 0;
++        s_fin.flush_req = 1;
++        if (!said_flush) {
++            said_flush = 1;
++            fprintf(stderr, "[music] race finished: the race music the game has queued is dropped, %s plays now\n",
++                    s_f[s_chain[MUSIC_SIT_FINISH].f[0]].root);
++        }
++        return;
++    }
 +    fade_to(MUSIC_SIT_FINISH);
 +    if (!said_fin) {
 +        said_fin = 1;
@@ -89694,6 +89714,7 @@ new file mode 100644
 +        s_fin.latched = 0;
 +        s_fin.saw_driving = 1;
 +        s_fin.driving_frames = 0;
++        s_fin.flush_req = 0;
 +        fade_to(MUSIC_SIT_RACE);
 +        if (!said_again) {
 +            said_again = 1;
@@ -89765,6 +89786,7 @@ new file mode 100644
 +    if (s_fin.held) {
 +        s_fin.held = 0;
 +        s_fin.latched = 0;
++        s_fin.flush_req = 0;
 +        if (P.playing) fade_to(MUSIC_SWITCH_STOP);
 +        if (!said) {
 +            said = 1;
@@ -89773,6 +89795,22 @@ new file mode 100644
 +    }
 +    mh_unlock();
 +#endif
++}
++
++void music_host_flush_able(int able)
++{
++    mh_lock();
++    s_flush_able = able != 0;
++    mh_unlock();
++}
++
++int music_host_flush_take(void)
++{
++    mh_lock();
++    const int r = s_fin.flush_req && s_fin.latched && s_sit_game == MUSIC_SIT_RACE;
++    s_fin.flush_req = 0;
++    mh_unlock();
++    return r;
 +}
 +
 +int music_host_count(void)
@@ -90027,7 +90065,7 @@ diff --git a/libs/codec/music_host.h b/libs/codec/music_host.h
 new file mode 100644
 --- /dev/null
 +++ b/libs/codec/music_host.h
-@@ -0,0 +1,174 @@
+@@ -0,0 +1,185 @@
 +/*
 + * ps3recomp - the player's own music, decoded on the host
 + *
@@ -90172,6 +90210,17 @@ new file mode 100644
 + * fades out and the music stops. Nothing when the finish folder isn't playing. */
 +void music_host_finish_end(void);
 +
++/* [finish-flush] The title keeps decoded music queued ahead of what plays (GT5:
++ * a 0x74000-byte stream, about 2.5 s), so a change inside the stream is heard
++ * that much later -- the finish folder came about when the results showed, not
++ * at the line (Keroppi, 8 Dec). The decode layer says on each read whether it
++ * can have the title drop what it has queued (music_host_flush_able); while it
++ * can, the finish switches without a fade and asks for that drop:
++ * music_host_flush_take returns 1 once, when the decode layer should drop it
++ * now (only while that finish is on). */
++void music_host_flush_able(int able);
++int music_host_flush_take(void);
++
 +/* Files in the current selection (0 = nothing selected). */
 +int music_host_count(void);
 +
@@ -90206,7 +90255,7 @@ diff --git a/libs/misc/cellMusicDecode2_hle.c b/libs/misc/cellMusicDecode2_hle.c
 new file mode 100644
 --- /dev/null
 +++ b/libs/misc/cellMusicDecode2_hle.c
-@@ -0,0 +1,253 @@
+@@ -0,0 +1,332 @@
 +/*
 + * ps3recomp - cellMusicDecode2: the player's own music (custom soundtracks)
 + *
@@ -90418,6 +90467,71 @@ new file mode 100644
 +    md2_ret(ctx, MD2_OK);
 +}
 +
++/* [finish-flush] GT5's music player object, when this Read2 comes from its music
++ * thread in a release whose code is known, else 0. That thread keeps what it
++ * reads in a 0x74000-byte s16 stream (+0x204: a ring, capacity at +0x18; ~2.5 s
++ * at 48 kHz) that it keeps full, so whatever is read now is heard ~2.5 s later.
++ * Its command byte +0xD1 is taken and cleared under its lock at the top of each
++ * 25 ms pass (1.00 009775F0, 2.11 008F23F8); command 2 -- what its own start
++ * and "next" set -- stops its sound voice, empties that stream and the 16 KiB
++ * staging buffer (+0x1E8/+0x1EC, where Read2 writes) and makes a new voice
++ * (1.00 00975DAC, 2.11 008F20AC). State +0xD0: 1 = playing. At both call sites
++ * r31 holds the object (1.00: r25/r29/r31; 2.11: r24/r25/r31), and the return
++ * address is the call site's: Europe 1.00 00977740, Europe 2.11 008F26D0. */
++static uint32_t md2_gt5_player(const ppu_context* ctx, uint32_t buf)
++{
++    const uint32_t lr = (uint32_t)ctx->lr;
++    if (lr != 0x00977740u && lr != 0x008F26D0u) return 0;
++    static int said_ok, said_no;
++    const uint32_t obj = (uint32_t)ctx->gpr[31];
++    const char* no = NULL;
++    if (obj < 0x10000u || obj > 0xFFFF0000u - 0x420u) {
++        no = "no object in r31";
++    } else {
++        const uint32_t stage = vm_read32(obj + 0x1E8);
++        if (vm_read32(obj + 0x1EC) != 0x4000u || buf < stage || buf - stage >= 0x4000u)
++            no = "the read buffer is not its staging buffer";
++        else if (vm_read32(obj + 0x204 + 0x18) != 0x74000u)
++            no = "its stream is not 0x74000 bytes";
++    }
++    if (no) {
++        if (!said_no) {
++            said_no = 1;
++            fprintf(stderr, "[music] the game's music player not recognised (%s): a change at the finish comes "
++                    "after its queued music (~2.5 s)\n", no);
++        }
++        return 0;
++    }
++    if (!said_ok) {
++        said_ok = 1;
++        fprintf(stderr, "[music] the game's music player is at 0x%08X: its queued music can be dropped at the "
++                "finish\n", obj);
++    }
++    if (vm_read8(obj + 0xD0) != 1) return 0;
++    return obj;
++}
++
++/* [finish-flush] Have GT5's music thread drop what it has queued at its next
++ * pass (command 2), unless a command of the game's own is waiting (then that
++ * one stands; a waiting 2 does the same). Called on that thread, between its
++ * passes; the game writes the byte under its lock from other threads, hence
++ * the compare-and-swap. */
++static void md2_gt5_flush(uint32_t obj)
++{
++    static int said;
++    uint8_t* cmd = vm_base + obj + 0xD1;
++    uint8_t expect = 0;
++    const int set = __atomic_compare_exchange_n(cmd, &expect, (uint8_t)2, 0, __ATOMIC_SEQ_CST, __ATOMIC_SEQ_CST);
++    if (!said) {
++        said = 1;
++        if (set || expect == 2)
++            fprintf(stderr, "[music] the game drops the music it has queued (about 2.5 s), so the change is heard now\n");
++        else
++            fprintf(stderr, "[music] the game had a command of its own waiting (%u): its queued music is left as it is\n",
++                    (unsigned)expect);
++    }
++}
++
 +/* cellMusicDecodeRead2(buf, u32* startTime, u64 reqSize, u64* readSize, s32* position) */
 +static void hle_md2_read(ppu_context* ctx)
 +{
@@ -90433,9 +90547,23 @@ new file mode 100644
 +     * NO_LPCM_DATA would close GT5's music stream for good. */
 +    if (req < 8) { md2_ret(ctx, MD2_ERR_NO_LPCM_DATA); return; }
 +
++    /* [finish-flush] A drop asked for since the last read (the game's fade at
++     * the finish, on another thread): hand nothing out now, so the finish
++     * folder's first sound isn't dropped with the queue at the next pass. */
++    const uint32_t gt5 = md2_gt5_player(ctx, buf);
++    music_host_flush_able(gt5 != 0);
++    if (gt5 && music_host_flush_take()) {
++        md2_gt5_flush(gt5);
++        md2_ret(ctx, MD2_ERR_NO_LPCM_DATA);
++        return;
++    }
++
 +    int frames = 0, position = MUSIC_HOST_POS_NONE;
 +    uint32_t start_ms = 0;
 +    int r = music_host_read(vm_base + buf, (int)(req / 8), &frames, &position, &start_ms);
++    /* A drop asked for in this read (the finish seen in it): what it handed out
++     * is race music and goes with the queue. */
++    if (gt5 && music_host_flush_take()) md2_gt5_flush(gt5);
 +    switch (r) {
 +    case MUSIC_HOST_OK:
 +        if (st_ea)  vm_write32(st_ea, start_ms);
