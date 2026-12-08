@@ -9,6 +9,13 @@ release on the tested rig in [STATUS.md](STATUS.md) unless a day says otherwise.
 
 ## 7 Dec 2026
 
+🏷️ Released as **v0.1.208**
+
+🖼️ **Vulkan: a full pipeline table no longer drops new drawings** ([#99](https://github.com/MormonFTP-hub/gt5-recomp/issues/99), Caiosama120i)
+- The Vulkan renderer keeps up to 8,192 pipelines (one per combination of shaders and drawing state). Once the table was full, every drawing that needed a new one was skipped, with nothing in the log, until the game was restarted. The DirectX 12 renderer has released unused ones since v0.1.96. Vulkan now does the same: when the table is full, the pipelines no drawing has used lately are released and built again if they're needed later.
+- Caiosama120i's Linux log (render resolution x1.333) went black when a gift car was presented, late in a long session, with the game still running. A full table is the leading explanation but not a proven one: new `[ptab]` lines in the log now say when the table fills, and when a drawing is skipped for lack of a pipeline. To be confirmed by players.
+- For tests: `RSX_ENG_PIPE_CAP=<n>` makes the table smaller.
+
 🏷️ Released as **v0.1.207**
 
 🎮 **DualSense over Bluetooth: vibration** ([#114](https://github.com/MormonFTP-hub/gt5-recomp/discussions/114), lytvynenko98a)

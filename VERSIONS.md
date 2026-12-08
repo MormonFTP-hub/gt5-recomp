@@ -6,6 +6,7 @@ the launcher's Updates page shows the newest one's notes.
 
 | Version | Date | What changed |
 |---|---|---|
+| [v0.1.208](https://github.com/MormonFTP-hub/gt5-recomp/releases/tag/v0.1.208) | 7 Dec 2026 | Vulkan: release unused engine pipelines when the 8192 table is full instead of dropping new draws silently; [ptab] log lines; RSX_ENG_PIPE_CAP for tests (#99) |
 | [v0.1.207](https://github.com/MormonFTP-hub/gt5-recomp/releases/tag/v0.1.207) | 7 Dec 2026 | DualSense over Bluetooth vibrates (report 0x31 as Linux/RPCS3, #114); finish music at the line: the final lap's clock stopping while the car moves, lap record diff + clock trace in the log |
 | [v0.1.206](https://github.com/MormonFTP-hub/gt5-recomp/releases/tag/v0.1.206) | 7 Dec 2026 | Right-stick camera also turns the bumper, cockpit and roof views (look in place); Linux: empty pad-steer helpers so the NID table links after a re-lift (#112) |
 | [v0.1.205](https://github.com/MormonFTP-hub/gt5-recomp/releases/tag/v0.1.205) | 7 Dec 2026 | Time Trial catch: second error to the game's top-level task catch, inject byte fix, own-cleanup registers; finish music at the line: no start at the final lap's beginning, lap record signs; orbit camera stops at the side, direction mode |
