@@ -419,6 +419,7 @@ row and put the shifter in that gear. Otherwise add a line to `GT5\settings.bat`
 | Steering too quick or slow | Set the wheel to 900° in its software, or `set "PS3_WHEEL_RANGE=1080"` |
 | Pedals or buttons on their own USB device | `set "PS3_WHEEL_PEDAL_DEVICE=<name>"`, `set "PS3_WHEEL_BUTTON_DEVICE=<name>"`; per pedal: `PS3_WHEEL_THROTTLE_DEVICE`, `PS3_WHEEL_BRAKE_DEVICE`, `PS3_WHEEL_CLUTCH_DEVICE` |
 | H-shifter on its own USB device | `set "PS3_WHEEL_SHIFTER_DEVICE=<name>"` (gears 1-6 are its buttons 1-6, reverse its button 7; change them with `PS3_WHEEL_BUTTONS=gear1=..,gearr=..` and the shifter's own numbers) |
+| Paddles or a sequential shifter on their own USB device | The same `PS3_WHEEL_SHIFTER_DEVICE=<name>`. A device with 3 buttons or fewer is read as paddles: its button 1 shifts up, its button 2 down. Swap them in F1 (the R1 and L1 rows take a press on it) or with `PS3_WHEEL_BUTTONS=r1=s2,l1=s1` (`s` = a button of that device). `PS3_WHEEL_SHIFTER_PADDLES=1` or `0` sets paddles or H-shifter by hand |
 | A pedal does nothing or the wrong thing | `set "PS3_WHEEL_TRACE=1"`, see which axis moves in `play.err`, then e.g. `set "PS3_WHEEL_PEDALS=throttle=Y,brake=RZ,clutch=Z"` (`inv` reverses one: `brake=RZinv`) |
 | No clutch pedal | `set "PS3_WHEEL_PEDALS=throttle=Y,brake=RZ,clutch=none"` (usually detected automatically) |
 | Throttle and brake on one axis, swapped | `set "PS3_WHEEL_PEDALS=throttle=Yinv"` |
@@ -1252,7 +1253,7 @@ the launcher.
 | `PS3_WORLD_ROUGHEST=1` | On a track every model, the cars too, in its simplest form (launcher > Detail > Simplest models). |
 | `PS3_RACE_CARS=8` | At most this many cars in a race where the game makes up the opponents (2-16), from the next race; licence tests, missions and other events that name their own cars keep them; not in LAN play (launcher > Detail > Cars in a race). Outside career events on Europe 1.00 and 2.11 only. |
 | `PS3_NO_MIRROR=1` | No rear-view mirrors in the cockpit view (Europe 1.00, and 2.11); the bumper view's mirror stays. The log says `[mirror] the car's rear-view mirrors are left out` once it is. |
-| `PS3_NO_CROWD=1`, `PS3_NO_WINDOW_FX=1` | No spectators; no rain drops and dirt on the car windows in the cockpit view. |
+| `PS3_NO_CROWD=1`, `PS3_NO_WINDOW_FX=1` | No spectators: the game's own crowd drawing is left out (at Daytona, the waving flags on the stands); the people in the stands are part of the track's model and stay. No rain drops and dirt on the car windows in the cockpit view. |
 | `PS3_SHADOW_RATE=4`, `PS3_ENVMAP_RATE=4` | The sun's shadows / the reflections in the cars' paint redrawn at most 60/N times a second (2-8). Reflections: Europe 1.00 and 2.11. |
 | `PS3_NO_INTERIOR=1` | Cars enter a race without their cockpit interior (the game's own lighter setting; Europe 1.00 and 2.11, experimental). The log says `[race-cars] car interiors: left out as the cars enter the race` once it is. |
 | `GT5_ARRAY_GUARD=0` | Turns off the guard against impossible script list sizes (on by default). With it, a game script that asks for a list of -1 entries (Arcade Time Trial after *One Make Race* was ticked in a Single Race, on 2.11 with the Master Mod) gets an empty list, as the PS3 carries on there; without it the game closes. The log says `[array-guard]` when it acts. Europe 1.00 and 2.11. |

@@ -1757,18 +1757,21 @@ void wheel_screen(const PadEdges& pad)
     // a wait ends by itself
     if ((ui.bind == BIND_WHEEL_BUTTON || ui.bind == BIND_WHEEL_PEDAL) && now_s() - ui.bind_t0 > 10.0) bind_cancel();
     if (ui.bind == BIND_WHEEL_BUTTON && have) {
-        // [shifter] the gears (gear1..gear6, gearr) are all read from one device: the one the gear was put in on
+        // [shifter] the gears (gear1..gear6, gearr) are all read from one device: the one the gear was put in on.
+        // [paddles] R1 / L1 (shift up / down) can be on that device too: paddles on a USB cable of their own (#120).
         const bool gear = !strncmp(gt5_wheel_button(ui.bind_row), "gear", 4);
+        const bool paddle = !strcmp(gt5_wheel_button(ui.bind_row), "r1") || !strcmp(gt5_wheel_button(ui.bind_row), "l1");
         bool got = false;
         for (int i = 0; i < (int)sizeof w.button && !got; i++)
             if (w.button[i] && !ui.bind_wheel0.button[i]) {
                 ui.wheel.btn[ui.bind_row] = i + 1;
-                if (gear) gt5_setting_set("PS3_WHEEL_SHIFTER_DEVICE", "");
+                ui.wheel.sh[ui.bind_row] = 0;
+                if (gear && !w.shifter_paddles) gt5_setting_set("PS3_WHEEL_SHIFTER_DEVICE", "");
                 got = true;
             }
-        if (!got && gear) {
+        if (!got && (gear || paddle)) {
             // a button that went down on another game controller: a shifter on its own USB, or one plugged into the
-            // wheel while the buttons come from a box of their own (Buttons from)
+            // wheel while the buttons come from a box of their own (Buttons from); [paddles] or paddles of their own
             char bdev[128];
             gt5_setting_stored("PS3_WHEEL_BUTTON_DEVICE", bdev, sizeof bdev);
             for (int d = 0; d < w.devices && d < GT5_MENU_WHEEL_DEVICES && !got; d++) {
@@ -1779,6 +1782,7 @@ void wheel_screen(const PadEdges& pad)
                 for (int b = 0; b < 64 && !got; b++)
                     if (down & (1ull << b)) {
                         ui.wheel.btn[ui.bind_row] = b + 1;
+                        ui.wheel.sh[ui.bind_row] = (unsigned char)paddle;
                         gt5_setting_set("PS3_WHEEL_SHIFTER_DEVICE", is_wheel ? "wheel" : w.device[d]);
                         got = true;
                     }
@@ -1831,9 +1835,13 @@ void wheel_screen(const PadEdges& pad)
     char shifter_dev[96];
     gt5_setting_stored("PS3_WHEEL_SHIFTER_DEVICE", shifter_dev, sizeof shifter_dev);
     const bool shifter_own = shifter_dev[0] && _stricmp(shifter_dev, "wheel");
+    const bool sh_paddles = have && w.shifter_paddles;   // [paddles] that device gives R1 / L1, not the gears
     for (int i = 0; i < GT5_WHEEL_BUTTONS; i++) {
         const int n = ui.wheel.btn[i];
-        const bool on_shifter = shifter_own && !strncmp(gt5_wheel_button(i), "gear", 4);
+        const char* const bn = gt5_wheel_button(i);
+        const bool paddle_row = !strcmp(bn, "r1") || !strcmp(bn, "l1");
+        const bool on_shifter = shifter_own && (!strncmp(bn, "gear", 4) ? !sh_paddles
+                                                : n > 0 ? ui.wheel.sh[i] != 0 : paddle_row && sh_paddles);
         if (n < 0 && on_shifter) snprintf(btn_val[i], sizeof btn_val[i], "%s", T("As the shifter has it", "按排挡杆默认"));
         else if (n < 0) snprintf(btn_val[i], sizeof btn_val[i], "%s", T("As the wheel has it", "按方向盘默认"));
         else if (n == 0) snprintf(btn_val[i], sizeof btn_val[i], "%s", T("None", "无"));
@@ -1873,8 +1881,8 @@ void wheel_screen(const PadEdges& pad)
                                      &focused, &rclick);
         if (ui.bind == BIND_NONE) {
             if (pressed && have) bind_begin(BIND_WHEEL_BUTTON, i, false);
-            else if (rclick || (focused && (pad.square || ImGui::IsKeyPressed(ImGuiKey_Insert, false)))) { ui.wheel.btn[i] = 0; save_wheel(); }
-            else if (focused && (pad.triangle || ImGui::IsKeyPressed(ImGuiKey_Delete, false))) { ui.wheel.btn[i] = -1; save_wheel(); }
+            else if (rclick || (focused && (pad.square || ImGui::IsKeyPressed(ImGuiKey_Insert, false)))) { ui.wheel.btn[i] = 0; ui.wheel.sh[i] = 0; save_wheel(); }
+            else if (focused && (pad.triangle || ImGui::IsKeyPressed(ImGuiKey_Delete, false))) { ui.wheel.btn[i] = -1; ui.wheel.sh[i] = 0; save_wheel(); }
         }
         if (focused) set_help_text(help);
     }

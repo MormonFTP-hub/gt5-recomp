@@ -302,7 +302,7 @@ const char* gt5_wheel_pedal_label(int p, int zh)
 
 void gt5_wheel_parse(const char* buttons, const char* pedals, gt5_wheelmap* m)
 {
-    for (int i = 0; i < GT5_WHEEL_BUTTONS; i++) m->btn[i] = -1;
+    for (int i = 0; i < GT5_WHEEL_BUTTONS; i++) { m->btn[i] = -1; m->sh[i] = 0; }
     for (int p = 0; p < 3; p++) { m->pedal_axis[p] = -2; m->pedal_inv[p] = 0; }
     char buf[1024];
     snprintf(buf, sizeof buf, "%s", buttons ? buttons : "");
@@ -311,8 +311,15 @@ void gt5_wheel_parse(const char* buttons, const char* pedals, gt5_wheelmap* m)
         char* eq = strchr(tok, '=');
         if (!eq) continue;
         *eq = 0;
+        const char* v = eq + 1;
+        const int on_s = (*v == 's');   /* [paddles] "s<N>": the shifter's device's button N */
+        if (on_s) v++;
         for (int i = 0; i < GT5_WHEEL_BUTTONS; i++)
-            if (!strcmp(tok, k_wheel[i].name)) { const int n = atoi(eq + 1); m->btn[i] = n > 0 ? n : 0; }
+            if (!strcmp(tok, k_wheel[i].name)) {
+                const int n = atoi(v);
+                m->btn[i] = n > 0 ? n : 0;
+                m->sh[i] = (unsigned char)(on_s && n > 0 && strncmp(k_wheel[i].name, "gear", 4));
+            }
     }
     snprintf(buf, sizeof buf, "%s", pedals ? pedals : "");
     for (char* c = buf; *c; c++) *c = (char)tolower((unsigned char)*c);
@@ -344,7 +351,8 @@ size_t gt5_wheel_format_buttons(const gt5_wheelmap* m, char* buf, size_t cap)
     for (int i = 0; i < GT5_WHEEL_BUTTONS; i++) {
         if (m->btn[i] < 0) continue;
         char part[48];
-        const size_t pn = (size_t)snprintf(part, sizeof part, "%s%s=%d", n ? "," : "", k_wheel[i].name, m->btn[i]);
+        const size_t pn = (size_t)snprintf(part, sizeof part, "%s%s=%s%d", n ? "," : "", k_wheel[i].name,
+                                           m->sh[i] && m->btn[i] > 0 ? "s" : "", m->btn[i]);
         if (n + pn + 1 > cap) break;
         memcpy(buf + n, part, pn + 1);
         n += pn;

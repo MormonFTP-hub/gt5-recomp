@@ -61,6 +61,7 @@ typedef struct gt5_wheelmap {
     int btn[GT5_WHEEL_BUTTONS];   /* -1 = as the wheel's model has it (not written), 0 = none, N = button N */
     int pedal_axis[3];            /* throttle, brake, clutch: -2 = as the model has it, -1 = none, 0..7 */
     int pedal_inv[3];             /* 1 = "inv" */
+    unsigned char sh[GT5_WHEEL_BUTTONS];   /* [paddles] 1 = "s<N>": button N of the shifter's device (not for the gears) */
 } gt5_wheelmap;
 
 const char* gt5_wheel_button(int i);               /* "cross" ... "throttle" as PS3_WHEEL_BUTTONS spells it */

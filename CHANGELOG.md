@@ -7,6 +7,15 @@ release on the tested rig in [STATUS.md](STATUS.md) unless a day says otherwise.
 > or repeated frames (fixed on 4 Nov and 9 Nov), so treat them as rough before-and-after comparisons.
 > From 9 Nov on, numbers are the game's own frames.
 
+## 8 Dec 2026
+
+🏷️ Released as **v0.1.212**
+
+🎮 **Paddles on their own USB cable** ([#120](https://github.com/MormonFTP-hub/gt5-recomp/issues/120), rustyrussell84)
+- Paddles that plug in on their own, picked under **Shifter from**, were read as an H-shifter: their two buttons gave 1st and 2nd gear, and nothing else. A device picked there with 3 buttons or fewer is now read as paddles: its button 1 shifts up (R1) and its button 2 down (L1). The gears are not read from it.
+- In **F1** > **Controls** > **Wheel buttons and pedals**, the rows *R1 (right paddle: shift up)* and *L1 (left paddle: shift down)* now also take a press on a controller of its own, as the gear rows do, so paddles the wrong way round can be swapped there. In `settings.bat` that is `PS3_WHEEL_BUTTONS=r1=s1,l1=s2` (`s` = a button of the **Shifter from** device). `PS3_WHEEL_SHIFTER_PADDLES=1` or `0` reads that device as paddles or as an H-shifter whatever its buttons.
+- Not tried with real paddles here: to be confirmed by players.
+
 ## 7 Dec 2026
 
 🏷️ Released as **v0.1.211**
