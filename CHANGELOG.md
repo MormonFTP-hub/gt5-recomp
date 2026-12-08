@@ -9,6 +9,12 @@ release on the tested rig in [STATUS.md](STATUS.md) unless a day says otherwise.
 
 ## 7 Dec 2026
 
+🏷️ Released as **v0.1.211**
+
+🎵 **Finish music: "at the line" is a choice again; Europe 2.17 too** (Keroppi, ElGFAS)
+- v0.1.209 dropped the game's queued race music at the finish whether `GT5_MUSIC_FINISH_AT=line` was set or not, so Keroppi, turning it off to compare, heard no difference. The queue is now dropped only with `line`. Without it, the finish music comes as it did before v0.1.209: the queued race music (about 2.5 seconds) plays out, then the finish folder fades in as the results come up.
+- The finish change now works on Europe 2.17 as well, which has 2.11's music code a little further on. The American 2.11 has the same code in the same places as the European one (its players' logs show the port's 2.11 hooks taking), so it was covered already, and so are its folders per situation. Asia 2.01's music thread works differently and stays as before. On any other release, a line in the log now names the place its music thread reads from.
+
 🏷️ Released as **v0.1.210**
 
 🚗 **Car select: no more rainbow paint after a long session** (6.2Destroyer)

@@ -135,7 +135,8 @@ performance matters more than the graphics card.
 
 The last few days; the full history since 1 November is in [CHANGELOG.md](CHANGELOG.md).
 
-- **7 Dec 2026 (latest):** No more rainbow car paint on the car select screen after a long session: a full table of the game's pictures now frees the place of the one unused the longest instead of dropping the new car's paint (6.2Destroyer; to be confirmed by players).
+- **7 Dec 2026 (latest):** The finish music starts at the line only with `GT5_MUSIC_FINISH_AT=line` again; without it, as the results come up, as before (Keroppi). The finish change also works on Europe 2.17, and the American 2.11 shares 2.11's code (ElGFAS).
+- **7 Dec 2026 (v0.1.210):** No more rainbow car paint on the car select screen after a long session: a full table of the game's pictures now frees the place of the one unused the longest instead of dropping the new car's paint (6.2Destroyer; to be confirmed by players).
 - **7 Dec 2026 (v0.1.209):** Your finish music starts as FINISH shows: the game keeps about 2.5 seconds of music queued, which held the finish music back until the results came up; that queue is now dropped at the line (Keroppi; not raced here, to be confirmed by players).
 - **7 Dec 2026 (v0.1.208):** Vulkan releases unused pipelines when its table is full instead of skipping new drawings ([#99](https://github.com/MormonFTP-hub/gt5-recomp/issues/99); to be confirmed by players).
 - **7 Dec 2026 (v0.1.207):** A DualSense over Bluetooth vibrates ([#114](https://github.com/MormonFTP-hub/gt5-recomp/discussions/114); no Sony controller here, to be confirmed by players); the finish music at the line also starts when the final lap's clock stops while the car still moves, and logs more of the lap record (Keroppi; not raced here).

@@ -6,6 +6,7 @@ the launcher's Updates page shows the newest one's notes.
 
 | Version | Date | What changed |
 |---|---|---|
+| [v0.1.211](https://github.com/MormonFTP-hub/gt5-recomp/releases/tag/v0.1.211) | 7 Dec 2026 | Finish music: drop the game's queued music only with GT5_MUSIC_FINISH_AT=line (Keroppi); Europe 2.17 call site 008F4814; name an unknown music-thread caller in the log (ElGFAS) |
 | [v0.1.210](https://github.com/MormonFTP-hub/gt5-recomp/releases/tag/v0.1.210) | 7 Dec 2026 | Surface table: a texture read no longer marks every surface containing its address as used; a full table gives the least recently used slot (idle >= LD_SURF_MIN_IDLE, 120 frames) instead of dropping the new surface: rainbow car paint on the car list (6.2Destroyer) |
 | [v0.1.209](https://github.com/MormonFTP-hub/gt5-recomp/releases/tag/v0.1.209) | 7 Dec 2026 | Finish music: have GT5's music thread drop its ~2.5 s queue (command 2) at the finish so the finish folder is heard at the line, not at the results (Keroppi) |
 | [v0.1.208](https://github.com/MormonFTP-hub/gt5-recomp/releases/tag/v0.1.208) | 7 Dec 2026 | Vulkan: release unused engine pipelines when the 8192 table is full instead of dropping new draws silently; [ptab] log lines; RSX_ENG_PIPE_CAP for tests (#99) |

@@ -708,7 +708,7 @@ stereo.
 | `set "GT5_MUSIC_MENU_DIR=<folder>"`, `GT5_MUSIC_RACE_DIR`, `GT5_MUSIC_SLIDESHOW_DIR` | A folder for menus, races or slideshows (unset = the music folder) |
 | `set "GT5_MUSIC_PRERACE_DIR=<folder>"`, `GT5_MUSIC_POSTRACE_DIR` | A folder for the screens just before or after a race (unset = the menu one) |
 | `set "GT5_MUSIC_FINISH_DIR=<folder>"` | Played once your car has finished a race (unset = the race music plays on) |
-| `set "GT5_MUSIC_FINISH_AT=line"` | The finish music starts as your car goes over the finish line (unset: at the results screen, where the game's own finish music takes over) |
+| `set "GT5_MUSIC_FINISH_AT=line"` | The finish music starts as your car goes over the finish line: the game's queued race music (about 2.5 seconds) is dropped there (unset: the queued music plays out and the finish music fades in as the results come up) |
 
 **A folder per situation.** Below **Music folder**, menus, races and slideshows can each have a folder of
 their own, and so can the screens just before and after a race (the game plays its menu music there) and
@@ -716,7 +716,8 @@ the moment your car has finished a race (the race music fades out, then that fol
 game's own short finish tune). An empty row
 uses the music folder; before and after a race, the menu one. Each plays only where the game's own options
 use your own music for that choice: menus for the menus and the screens around a race, races for the race
-and its finish. Europe 1.00 and 2.11; on other releases the menu folder plays everywhere. The log's
+and its finish. Europe 1.00 and 2.11, and the American 2.11, which has the same code in the same places;
+on other releases the menu folder plays everywhere. The log's
 `[music] the game starts its music for ...` lines say which folder each one took.
 
 Reading and decoding the files was tested on its own with about thirty kinds of file. The game's side was

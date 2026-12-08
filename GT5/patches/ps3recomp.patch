@@ -88458,7 +88458,7 @@ diff --git a/libs/codec/music_host.c b/libs/codec/music_host.c
 new file mode 100644
 --- /dev/null
 +++ b/libs/codec/music_host.c
-@@ -0,0 +1,1635 @@
+@@ -0,0 +1,1652 @@
 +/*
 + * ps3recomp - the player's own music, decoded on the host (see music_host.h)
 + */
@@ -89830,8 +89830,25 @@ new file mode 100644
 +#endif
 +}
 +
++/* [finish-line] Only with GT5_MUSIC_FINISH_AT=line: unset, the finish folder comes as it did before v0.1.209,
++ * once the title's queued music has played (GT5: ~2.5 s after the line, as the results come up), after a fade.
++ * Keroppi turned "line" off to compare and v0.1.209 still started it at the line. */
 +void music_host_flush_able(int able)
 +{
++    static int at_line = -1;
++    if (at_line < 0) {
++        const char* e = getenv("GT5_MUSIC_FINISH_AT");
++        at_line = (e && strcmp(e, "line") == 0) ? 1 : 0;
++    }
++    if (able && !at_line) {
++        static int said;
++        if (!said) {
++            said = 1;
++            fprintf(stderr, "[music] GT5_MUSIC_FINISH_AT is not \"line\": at the finish the game's queued music plays "
++                    "out first (about 2.5 s), then the finish folder fades in\n");
++        }
++        able = 0;
++    }
 +    mh_lock();
 +    s_flush_able = able != 0;
 +    mh_unlock();
@@ -90288,7 +90305,7 @@ diff --git a/libs/misc/cellMusicDecode2_hle.c b/libs/misc/cellMusicDecode2_hle.c
 new file mode 100644
 --- /dev/null
 +++ b/libs/misc/cellMusicDecode2_hle.c
-@@ -0,0 +1,332 @@
+@@ -0,0 +1,346 @@
 +/*
 + * ps3recomp - cellMusicDecode2: the player's own music (custom soundtracks)
 + *
@@ -90510,11 +90527,25 @@ new file mode 100644
 + * staging buffer (+0x1E8/+0x1EC, where Read2 writes) and makes a new voice
 + * (1.00 00975DAC, 2.11 008F20AC). State +0xD0: 1 = playing. At both call sites
 + * r31 holds the object (1.00: r25/r29/r31; 2.11: r24/r25/r31), and the return
-+ * address is the call site's: Europe 1.00 00977740, Europe 2.11 008F26D0. */
++ * address is the call site's: Europe 1.00 00977740, Europe 2.11 008F26D0.
++ * [finish-us] The same code is at the same place in other copies of these two
++ * versions (Asia 1.00; the American 2.11, whose logs show the 2.11 pins taken),
++ * and Europe 2.17 has 2.11's code 0x2144 further on: call site 008F4814,
++ * command byte 008F453C, handler 008F41F0. Asia 2.01's music thread reads no
++ * command byte at +0xD1, so it is left out. Another caller is named in the log
++ * once (only the known ones are read: r31 is not known to be an object there). */
 +static uint32_t md2_gt5_player(const ppu_context* ctx, uint32_t buf)
 +{
 +    const uint32_t lr = (uint32_t)ctx->lr;
-+    if (lr != 0x00977740u && lr != 0x008F26D0u) return 0;
++    if (lr != 0x00977740u && lr != 0x008F26D0u && lr != 0x008F4814u) {
++        static int said_lr;
++        if (!said_lr) {
++            said_lr = 1;
++            fprintf(stderr, "[music] the game's music thread reads from 0x%08X, not a known place: a change at the "
++                    "finish comes after its queued music (~2.5 s)\n", lr);
++        }
++        return 0;
++    }
 +    static int said_ok, said_no;
 +    const uint32_t obj = (uint32_t)ctx->gpr[31];
 +    const char* no = NULL;
