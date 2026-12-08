@@ -27,7 +27,9 @@
 //
 // How: at build time scripts/ppu_native_patch.py gives the two functions of the game that hand out a row of a table
 // (by row ID and by index; both decode the row into the caller's buffer) a hook (src/native/ppu_natives.txt, "hook:"
-// lines, pinned to each release's lifted text). The first time the game reads a row, gt5_volread.cpp reads the
+// lines, pinned to each release's lifted text, or to the game's own code where two copies of the game lift the same
+// code to other text: North America 2.11). At load a line says whether both hooks are in this build (when a mod
+// with a "cars" part is on). The first time the game reads a row, gt5_volread.cpp reads the
 // database's files with the game's own file code (the game itself reads a table's labels only when it looks a row up
 // by name), and this waits for them (at most 15 s): each table's name, row length and row IDs, and its labels (car
 // label -> row ID). A table the game hands over is known by its row count, row length and row IDs (hashed); after
@@ -62,6 +64,35 @@ extern "C" void ps3_on_loaded(void (*fn)(void));
 extern "C" int gt5_volread_specdb(void (*got)(const char*, const unsigned char*, unsigned), unsigned wait_ms);
 #endif
 extern "C" int gt5_modfiles_count(void);   // gt5_modfiles.cpp: how many mod files replace the game's own
+
+// ---- which hooks of src/native/ppu_natives.txt are in this build ---------------------------------------------------
+// scripts/ppu_native_patch.py adds to each lifted file it gives a hook or wrap a static initializer that calls
+// gt5_ppu_hook_note before main. The list is zero-initialised data, so the order the files' initializers run in does
+// not matter.
+namespace {
+struct HookNote { const char* name; unsigned addr; int how; };
+HookNote g_hook_notes[64];
+int g_hook_n;
+}  // namespace
+
+extern "C" int gt5_ppu_hook_note(const char* name, unsigned addr, int how)
+{
+    if (g_hook_n < (int)(sizeof g_hook_notes / sizeof g_hook_notes[0])) g_hook_notes[g_hook_n++] = {name, addr, how};
+    return g_hook_n;
+}
+
+// 1 when the hook or wrap <name> is built in, with its address and how it was pinned (0 the lifted text, 1 the game's
+// code); 0 when it is not.
+extern "C" int gt5_ppu_hook_in_build(const char* name, unsigned* addr, int* how)
+{
+    for (int i = 0; i < g_hook_n; i++)
+        if (strcmp(g_hook_notes[i].name, name) == 0) {
+            if (addr) *addr = g_hook_notes[i].addr;
+            if (how) *how = g_hook_notes[i].how;
+            return 1;
+        }
+    return 0;
+}
 
 namespace {
 
@@ -376,6 +407,8 @@ void read_db()
     static std::once_flag once;
     std::call_once(once, [] {
 #ifdef _WIN32
+        fprintf(stderr, "[carstats] the game reads its first car database row: the database is read now (at most "
+                        "15 s)\n");
         if (gt5_volread_specdb(got_file, 15000) < 0) g_done = true;   // not read: the cars stay as they are
 #else
         fprintf(stderr, "[carstats] car stats work in the Windows build only for now: the cars are as they were\n");
@@ -628,6 +661,27 @@ void tag_name()
             name.c_str());
 }
 
+// At load, when a car-stats mod is on: whether the game's two row functions have their hooks in this build
+// (scripts/ppu_native_patch.py leaves a hook out when this copy's function is not the one it was pinned on; the build
+// log's "[ppu-native]" lines say which). Without them nothing here runs: the cars are as they were and
+// mods\car_labels.txt is not written.
+void hooks_said()
+{
+#ifdef _WIN32
+    unsigned a_id = 0, a_ix = 0;
+    int how_id = 0, how_ix = 0;
+    const bool id = gt5_ppu_hook_in_build("specdb_row_id", &a_id, &how_id) != 0;
+    const bool ix = gt5_ppu_hook_in_build("specdb_row_index", &a_ix, &how_ix) != 0;
+    if (id && ix)
+        fprintf(stderr, "[carstats] the car database hooks are in this build (rows by ID 0x%08X, by index 0x%08X; "
+                        "pinned by %s)\n", a_id, a_ix, how_id || how_ix ? "the game's code" : "the lifted text");
+    else
+        fprintf(stderr, "[carstats] the car database hooks are %s in this build for this copy of the game: car-stats "
+                        "mods change nothing and mods\\car_labels.txt is not written (the build log's \"[ppu-native]\" "
+                        "lines say why)\n", id || ix ? "only partly" : "not");
+#endif
+}
+
 void carstats_loaded()
 {
     const char* c = getenv("GT5_COLLECT");
@@ -635,6 +689,7 @@ void carstats_loaded()
     const char* l = getenv("GT5_CARSTATS_LOG");
     g_log = l && atoi(l) != 0;
     read_mods();
+    if (g_want || g_log) hooks_said();
     if (g_any || gt5_modfiles_count() > 0) tag_name();   // gt5_modfiles.cpp: a mod's files replace the game's own
 }
 

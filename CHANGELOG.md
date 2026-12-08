@@ -9,6 +9,18 @@ release on the tested rig in [STATUS.md](STATUS.md) unless a day says otherwise.
 
 ## 8 Dec 2026
 
+🏷️ Released as **v0.1.213**
+
+🏁 **Arcade Time Trial and Drift Trial start with One Make Race ticked** (JohnnyGusta, 6.2Destroyer)
+- The *One Make Race* box in an Arcade Single Race's Driving Options is saved, and the game's own scripts set it on every Arcade event, Time Trial and Drift Trial too. Those two never set how many cars race, so the One Make list asked for -1 cars and the event could not start: at first the game closed, and in recent versions it went back to the Arcade menu after a black screen.
+- When One Make Race is set on an event with no number of cars, the port now leaves it off for that event, so Time Trial and Drift Trial start exactly as with the box unticked. A Single Race keeps its One Make Race. The log says `[one-make]` the first time; `GT5_ONEMAKE_FIX=0` turns it off.
+- Europe 1.00 and 2.11, and North America 2.11 where its code at that place is the same as Europe's (pinned by the game's code; no North American copy here to check). Not raced here: to be confirmed by players.
+
+🚗 **Car stats on the North American 2.11** (6.2Destroyer)
+- On North America 2.11 a car-stats mod changed nothing and the Car stats window's list stayed empty. The two places the port reads the car database from were never built in: they were pinned to Europe 2.11's translated text, and the North American copy, with the same code at the same addresses, is translated to slightly different text.
+- A hook can now also be pinned to the game's own code (`elf:` lines in `GT5/src/native/ppu_natives.txt`), and the car database's two are, so they are built for North America 2.11 too. With a car-stats mod on, the log says whether the hooks are in the build.
+- After **Update now**, open a car list in the game once so `mods\car_labels.txt` is written. Not tried on a North American copy here: to be confirmed by players.
+
 🏷️ Released as **v0.1.212**
 
 🎮 **Paddles on their own USB cable** ([#120](https://github.com/MormonFTP-hub/gt5-recomp/issues/120), rustyrussell84)

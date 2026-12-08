@@ -56,6 +56,11 @@
 # Europe 2.11 (BCES00569 with update 2.11; pinned on the installer-test lift, not yet run here):
 00494BAC hook:specdb_row_id f239615ce589571e9656a7bac0d38d352c6e1ff4
 00494A4C hook:specdb_row_index d0964df012f28e33dc0b508310473c1579c24db1
+# North America 2.11 (BCUS98114 with update 2.11): the same code at the same addresses, but its lift has a few other
+# function starts and these two lift to other text, so they are pinned by the game's code (elf:<words>:<sha1>, the
+# whole function to its blr, from Europe 2.11's EBOOT.elf; not in 1.00, 2.17 or Asia 2.01 at any address).
+00494BAC hook:specdb_row_id elf:87:091f387a64664212b0b8adb4826792b5445d7368
+00494A4C hook:specdb_row_index elf:88:1128a98311676282fa16d266f169c6051b104de4
 
 # Mod files (src/gt5_modfiles.cpp): the file layer's load (kind wrap:<name>: gt5_pre_<name> is asked first, and when
 # it answers non-zero it has done the work and the lifted function does not run) and its stat (a hook, as above).
@@ -130,6 +135,19 @@
 # Europe 2.11 (US 2.11 has the same code; pinned on the installer-test lift, not yet run here). Europe 2.17 has the
 # same function at 00A3F580 (not pinned: no 2.17 lift).
 00A3D43C wrap:array_resize 2e3e7cd9d915762641a897c326855c1c6ba9a8f8
+
+# One Make Race left off where it cannot work (src/gt5_onemake.cpp, on unless GT5_ONEMAKE_FIX=0; Arcade Time Trial /
+# Drift Trial with the saved One Make Race box ticked, a player's report on 2.11 + Master Mod, 8 Dec 2026): the script
+# accessor of GTGame::EntryGenerate's generate_type (reads and writes: object r4, argument count r5). The arcade's
+# Driving Options OK writes ONE_MAKE for every arcade mode; a Time Trial or Drift Trial has no number of cars (0), and
+# the game's one-make entry builder then asks for Array(-1) (on a PS3 the event does not start).
+# gt5_pre_onemake_type / gt5_hook_onemake_type put the old value back after such a write, as if unticked. Europe 1.00:
+000CE608 wrap:onemake_type 276b2c3bf9f49e2d00649da14f61f7ce664dd8e8
+# Europe 2.11 (pinned on the installer-test lift, not yet run here), then the same function's first 45 words in the
+# game's code (to just before its one data address, the error text's), for North America 2.11, which has the same
+# code here but lifts it to another text. Europe 2.17 has the same function at 000CC100 (not pinned: no 2.17 lift).
+000CC108 wrap:onemake_type 73e251dbbee3db0953081612356737be5be1159c
+000CC108 wrap:onemake_type elf:45:b9eda33e031394773b1617695ba6db0663cbb3f3
 
 # Your own music per situation (src/gt5_music.cpp, GT5_MUSIC_MENU_DIR / _RACE_DIR / _SLIDESHOW_DIR / _PRERACE_DIR /
 # _POSTRACE_DIR / _FINISH_DIR): the script native MMusic::play(this r3, const char* name r4), which the sound script's

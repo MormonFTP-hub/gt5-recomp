@@ -4,16 +4,26 @@
     ppu_native_patch.py <lifted ppu_recomp_NNN.cpp> <patched copy> <ppu_natives.txt>
     ppu_native_patch.py --where <ppu_natives.txt> <generated folder>     (CMake: the files that get a copy)
     ppu_native_patch.py --pin <generated folder> <ADDR8>...               (list lines for these functions)
+    ppu_native_patch.py --elf <EBOOT.elf> <ADDR8>:<N>...                  (guest-code pins, see below)
 
 GT5/src/native/ppu_natives.txt lists the functions, one a line:
 
     <ADDR8> leaf <sha1>
     <ADDR8> hook:<name> <sha1>
     <ADDR8> wrap:<name> <sha1>
+    <ADDR8> hook:<name> elf:<N>:<sha1>
+    <ADDR8> wrap:<name> elf:<N>:<sha1>
 
 `hook:<name>`: the lifted function runs as it is, then gt5_hook_<name>(ctx, r3, r4, r5, r6) (src/gt5_*.cpp) sees
 its arguments as they were on entry and its result. `wrap:<name>`: the same, and gt5_pre_<name>(ctx) is asked
 first: when it answers non-zero it has done the function's work and the lifted function and the hook do not run.
+A hook or wrap leaves the lifted code as it is, so it can also be pinned to the game's own code instead of the
+lifted text: `elf:<N>:<sha1>` is the SHA-1 of the N instruction words (big-endian, as in the file) from <ADDR8> in
+the executable the lift was made from (GT5/input/EBOOT.elf beside GT5/generated). Two copies of the game with the
+same code there can lift it to different text (North America 2.11 and Europe 2.11: the lifter finds a few other
+function starts elsewhere, and the text of a function changes with them), and the text pin then leaves the hook
+out. Several lines may name one address: the first that matches is used. Each hook and wrap that is built in says
+so at start-up (gt5_ppu_hook_note, src/gt5_carstats.cpp), so a module can tell whether its hooks are in the build.
 
 `leaf`: the native form is made from this lift's own text of the function by src/native/gen_ppu_leaf.py
 (its registers held in C locals; see there). <sha1> is the SHA-1 of the lifted function's text (its
@@ -28,12 +38,72 @@ real, registers and stored bytes compared, the first differences logged). Every 
 table and the trampolines keep the old name, so nothing else changes. src/native/ppu_native.cpp has the
 switch, the counters (the "[ppu-native]" log line) and the compare.
 """
+import hashlib
 import importlib.util
 import os
 import re
+import struct
 import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+ELF_PIN = re.compile(r"elf:([0-9]{1,5}):([0-9a-f]{40})")
+_elf_cache = {}
+
+
+def elf_for(gdir):
+    """The executable a lift was made from: GT5/input/EBOOT.elf beside GT5/generated."""
+    return os.path.normpath(os.path.join(os.path.abspath(gdir), "..", "input", "EBOOT.elf"))
+
+
+def elf_segments(path):
+    """The loaded parts of a 64-bit big-endian ELF: [(address, bytes)]; [] when there is no such file."""
+    if path not in _elf_cache:
+        segs = []
+        try:
+            d = open(path, "rb").read()
+            if d[:4] == b"\x7fELF" and d[4] == 2 and d[5] == 2:
+                phoff, = struct.unpack(">Q", d[0x20:0x28])
+                phentsize, phnum = struct.unpack(">HH", d[0x36:0x3A])
+                for i in range(phnum):
+                    o = phoff + i * phentsize
+                    typ, _flags, off, vaddr, _paddr, filesz = struct.unpack(">IIQQQQ", d[o:o + 40])
+                    if typ == 1 and filesz:
+                        segs.append((vaddr, d[off:off + filesz]))
+        except OSError:
+            pass
+        _elf_cache[path] = segs
+    return _elf_cache[path]
+
+
+def elf_sha1(path, addr, n):
+    """SHA-1 of n instruction words from addr in the ELF, or None when they are not in it."""
+    for vaddr, blob in elf_segments(path):
+        if vaddr <= addr and addr + 4 * n <= vaddr + len(blob):
+            return hashlib.sha1(blob[addr - vaddr:addr - vaddr + 4 * n]).hexdigest()
+    return None
+
+
+def unpinned(gen, ftext, addr, pin, elf):
+    """None when the function is the one the line was made for; else why not."""
+    m = ELF_PIN.fullmatch(pin)
+    if m:
+        if elf_sha1(elf, int(addr, 16), int(m.group(1))) == m.group(2):
+            return None
+        return "the game's code there is not the one the hook was made for"
+    if gen.fn_sha1(ftext) == pin:
+        return None
+    return "its lifted text is not the one the native was proven on"
+
+
+def by_address(lines):
+    """The lines grouped by address, in the order the addresses first appear: [(addr, [(kind, pin), ...])]."""
+    order, groups = [], {}
+    for addr, kind, pin in lines:
+        if addr not in groups:
+            groups[addr] = []
+            order.append(addr)
+        groups[addr].append((kind, pin))
+    return [(a, groups[a]) for a in order]
 
 
 def load_gen(listing):
@@ -53,25 +123,35 @@ def read_list(listing):
         if not f:
             continue
         if len(f) != 3 or not (f[1] == "leaf" or re.fullmatch(r"(hook|wrap):[a-z0-9_]+", f[1])) \
-                or not re.fullmatch(r"[0-9A-Fa-f]{1,8}", f[0]) or not re.fullmatch(r"[0-9a-f]{40}", f[2]):
-            sys.exit(f"[ppu-native] {listing}:{n}: not `<ADDR8> leaf|hook:<name>|wrap:<name> <sha1>`: {line.strip()}")
+                or not re.fullmatch(r"[0-9A-Fa-f]{1,8}", f[0]) \
+                or not (re.fullmatch(r"[0-9a-f]{40}", f[2]) or (f[1] != "leaf" and ELF_PIN.fullmatch(f[2]))):
+            sys.exit(f"[ppu-native] {listing}:{n}: not `<ADDR8> leaf|hook:<name>|wrap:<name> <sha1>` or "
+                     f"`<ADDR8> hook:<name>|wrap:<name> elf:<N>:<sha1>`: {line.strip()}")
         out.append((f[0].upper().rjust(8, "0"), f[1], f[2]))
     return out
 
 
 def patch(src, dst, listing):
     gen = load_gen(listing)
+    elf = elf_for(os.path.dirname(os.path.abspath(src)))
     text = open(src, encoding="latin-1", newline="").read()
     nl = "\r\n" if "\r\n" in text else "\n"
     tail, done, kept = [], [], []
-    for addr, kind, sha in read_list(listing):
+    for addr, pins in by_address(read_list(listing)):
         name = f"func_{addr}"
         span = gen.find_function(text, name)
         if not span:
             continue                                   # in another file of this lift
         ftext = text[span[0]:span[1]]
-        if gen.fn_sha1(ftext) != sha:
-            kept.append(f"{addr} (its lifted text is not the one the native was proven on)")
+        kind = first_why = None
+        for k, p in pins:                              # the first line that matches is used
+            why = unpinned(gen, ftext, addr, p, elf)
+            if why is None:
+                kind, sha = k, p
+                break
+            first_why = first_why or why
+        if kind is None:
+            kept.append(f"{addr} ({first_why})")
             continue
         if kind.startswith("hook:") or kind.startswith("wrap:"):
             # A hook: the lifted function runs as it is, then gt5_hook_<name> (src/gt5_*.cpp) sees its arguments
@@ -93,7 +173,13 @@ def patch(src, dst, listing):
             tail += [f"    {name}_lifted(ctx);",
                      "    DRAIN_TRAMPOLINE(ctx);",
                      f"    {hook}(ctx, r3, r4, r5, r6);",
-                     "}", ""]
+                     "}",
+                     # Says at start-up that this hook is built in (how: 0 pinned by the lifted text, 1 by the game's
+                     # code); src/gt5_carstats.cpp keeps the list (gt5_ppu_hook_in_build).
+                     'extern "C" int gt5_ppu_hook_note(const char* name, unsigned addr, int how);',
+                     f'static const int gt5_ppu_hook_k_{addr} = gt5_ppu_hook_note("{kind[5:]}", 0x{addr}u, '
+                     f'{1 if ELF_PIN.fullmatch(sha) else 0});',
+                     ""]
             done.append(addr)
             continue
         nat, why = gen.generate(ftext.replace("\r\n", "\n"), name, f"gt5_ppu_native_{addr}", f"gt5_ppu_shadow_{addr}")
@@ -127,7 +213,8 @@ def patch(src, dst, listing):
 
 def where(listing, gdir):
     gen = load_gen(listing)
-    want = {f"func_{a}": s for a, k, s in read_list(listing)}
+    elf = elf_for(gdir)
+    want = {f"func_{a}": (a, pins) for a, pins in by_address(read_list(listing))}
     heads = re.compile(r"^void (func_[0-9A-F]{8})\(ppu_context\* ctx\) \{", re.M)
     files = []
     for fn in sorted(os.listdir(gdir)):
@@ -138,11 +225,21 @@ def where(listing, gdir):
         for m in heads.finditer(text):
             if m.group(1) in want:
                 span = gen.find_function(text, m.group(1))
-                if span and gen.fn_sha1(text[span[0]:span[1]]) == want[m.group(1)]:
+                addr, pins = want[m.group(1)]
+                if span and any(unpinned(gen, text[span[0]:span[1]], addr, p, elf) is None for k, p in pins):
                     hit = True
         if hit:
             files.append(fn)
     sys.stdout.write(";".join(files))
+
+
+def elf_pins(elf, specs):
+    """`<ADDR8> elf:<N>:<sha1>` for each <ADDR8>:<N> (N: the function's instruction words, to its last blr)."""
+    for s in specs:
+        a, n = s.split(":")
+        addr = a.upper().rjust(8, "0")
+        sha = elf_sha1(os.path.abspath(elf), int(addr, 16), int(n))
+        print(f"{addr} elf:{int(n)}:{sha}" if sha else f"# {addr}: {n} words are not in {elf}")
 
 
 def pin(gdir, addrs):
@@ -169,6 +266,8 @@ def main():
         where(a[1], a[2])
     elif a and a[0] == "--pin":
         pin(a[1], a[2:])
+    elif a and a[0] == "--elf" and len(a) >= 3:
+        elf_pins(a[1], a[2:])
     elif len(a) == 3:
         patch(*a)
     else:

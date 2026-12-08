@@ -6,6 +6,7 @@ the launcher's Updates page shows the newest one's notes.
 
 | Version | Date | What changed |
 |---|---|---|
+| [v0.1.213](https://github.com/MormonFTP-hub/gt5-recomp/releases/tag/v0.1.213) | 8 Dec 2026 | Arcade Time Trial and Drift Trial start with One Make Race ticked (left off where no car count is set); car-stats hooks also pinned by the game's code, so car stats work on North America 2.11 |
 | [v0.1.212](https://github.com/MormonFTP-hub/gt5-recomp/releases/tag/v0.1.212) | 8 Dec 2026 | Paddles on their own USB cable (Shifter from, 3 buttons or fewer) shift up and down instead of giving 1st and 2nd gear; F1 R1/L1 rows bind from that device (#120) |
 | [v0.1.211](https://github.com/MormonFTP-hub/gt5-recomp/releases/tag/v0.1.211) | 7 Dec 2026 | Finish music: drop the game's queued music only with GT5_MUSIC_FINISH_AT=line (Keroppi); Europe 2.17 call site 008F4814; name an unknown music-thread caller in the log (ElGFAS) |
 | [v0.1.210](https://github.com/MormonFTP-hub/gt5-recomp/releases/tag/v0.1.210) | 7 Dec 2026 | Surface table: a texture read no longer marks every surface containing its address as used; a full table gives the least recently used slot (idle >= LD_SURF_MIN_IDLE, 120 frames) instead of dropping the new surface: rainbow car paint on the car list (6.2Destroyer) |
