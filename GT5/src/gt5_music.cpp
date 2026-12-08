@@ -55,6 +55,7 @@
 // Pins: Europe 1.00 00AA7A78 play, 00AA77F0 fadeout, 00AA74D0 fadeinDirect; Europe 2.11 00971508, 00970E9C,
 // 00970F38 (found from the script method table "play" .. "fadeout" of pdistd::MMusic; 2.11 pinned on a lift, not
 // run). Other releases keep one folder for everything (the runtime says so in the log once).
+#include <math.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -167,14 +168,33 @@ int race_probe(void)
     // appearing. While on the final lap, a change of any of them (and of the override) is logged (at most 24 lines).
     // Every sign only well into the lap (5 s) and holds until the counter changes (the next race). One line per
     // counter change (at most 40 a session) says what the counter, the total and the record's fields were.
+    // [finish5] (v0.1.207, Keroppi's v0.1.205 report: a 3-lap race where none of the signs above came at the line, the
+    // car's data kept coming, and the finish folder started with the game's own finish cue a few seconds later.) Two
+    // more things on the final lap. A sign: its clock standing still for 0.3 s over 8 or more readings of the car while
+    // the car still moves (its speed or rpm change) -- the lap clock stops at the line; a pause stops the car's data or
+    // freezes all of it, so it can't look like this. And for the next report: every word of the lap record that changes
+    // once the lap is 10 s old (the clock's own word left out; words that changed more than twice in the first 10 s,
+    // or more than 3 times after, are named once and left out), and the clock, speed and rpm every half second from
+    // 8 s before the lap's expected end (the last lap's time), at most 40 lines, the finish included.
     if (finish_at_line()) {
         static int seen_lap = -1, lines = 0, dlines = 0;
         static uint32_t seen_ms = 0, seen_last = 0, seen_total = 0;
         static int32_t seen_word = 0, seen_over = 0, seen_max = 0;
         static bool crossed = false, own_clock = false;
+        static uint32_t f5_clock = 0, f5_seq = 0;                    // [finish5]
+        static double f5_since = 0.0, f5_trace = 0.0;
+        static float f5_speed = 0.0f, f5_rpm = 0.0f;
+        static bool f5_moved = false;
+        static uint32_t rec_prev[192];
+        static uint8_t rec_changes[192];
+        static int rec_n = 0, rec_lines = 0, trace_lines = 0;
         const bool tot = (st.valid & GT5T_LAPS_TOTAL) != 0;
         const bool final_lap = tot && st.laps_total >= 1 && st.lap == st.laps_total;
         if (st.lap != seen_lap) {
+            rec_n = 0;                                               // [finish5] a new lap: watched afresh
+            f5_clock = 0;
+            f5_trace = 0.0;
+            memset(rec_changes, 0, sizeof rec_changes);
             if (lines < 40) {
                 lines++;
                 fprintf(stderr, "[music] lap counter %d (the race's laps: %s%d; lap clock %u ms, last lap %u ms; record: "
@@ -210,6 +230,63 @@ int race_probe(void)
                 fprintf(stderr, "[music] final lap record: lap word %d, override %d, short %d, last lap %u ms, total %u ms "
                                 "(clock %u ms)\n", st.lap_word, st.lap_over, st.lap_max, st.last_lap_ms, st.total_any_ms,
                         st.lap_time_ms);
+            }
+            // [finish5] the clock standing still while the car moves
+            if (!crossed && final_lap && own_clock && st.lap_time_ms > 5000) {
+                if (st.lap_time_ms != f5_clock) {
+                    f5_clock = st.lap_time_ms;
+                    f5_since = st.host_time;
+                    f5_seq = st.seq;
+                    f5_speed = st.speed_ms;
+                    f5_rpm = st.rpm;
+                    f5_moved = false;
+                } else {
+                    if (fabsf(st.speed_ms - f5_speed) > 0.02f || fabsf(st.rpm - f5_rpm) > 2.0f) f5_moved = true;
+                    if (f5_moved && st.host_time - f5_since >= 0.3 && st.seq - f5_seq >= 8) {
+                        crossed = true;
+                        fprintf(stderr, "[music] the final lap (%d of %d) ended: its clock stopped at %u ms while the car "
+                                        "still moves (%.0f km/h); the finish folder starts at the line\n", st.lap,
+                                st.laps_total, st.lap_time_ms, st.speed_ms * 3.6f);
+                    }
+                }
+            }
+            // [finish5] the lap record's words that change, and the clock near the lap's end (for the next report)
+            if (final_lap && own_clock) {
+                uint32_t now[192];
+                int cw = -1;
+                const int n = gt5_lap_record_words(now, 192, &cw);
+                if (n > 0) {
+                    if (rec_n == n) {
+                        const bool learning = st.lap_time_ms < 10000;
+                        for (int i = 0; i < n; i++) {
+                            if (i == cw || now[i] == rec_prev[i] || rec_changes[i] == 255) continue;
+                            rec_changes[i]++;
+                            if (learning) {
+                                if (rec_changes[i] > 2) rec_changes[i] = 255;   // busy from the start: never logged
+                                continue;
+                            }
+                            if (rec_lines >= 48) continue;
+                            rec_lines++;
+                            if (rec_changes[i] > 3) {
+                                rec_changes[i] = 255;
+                                fprintf(stderr, "[music] final lap record +0x%03X keeps changing (now %08X): left out\n",
+                                        i * 4, now[i]);
+                            } else {
+                                fprintf(stderr, "[music] final lap record +0x%03X: %08X -> %08X (clock %u ms, %.0f km/h)\n",
+                                        i * 4, rec_prev[i], now[i], st.lap_time_ms, st.speed_ms * 3.6f);
+                            }
+                        }
+                    }
+                    memcpy(rec_prev, now, 4 * (size_t)n);
+                    rec_n = n;
+                }
+                const bool near_end = st.last_lap_ms ? st.lap_time_ms + 8000 > st.last_lap_ms : st.lap_time_ms > 20000;
+                if (near_end && trace_lines < 40 && st.host_time - f5_trace >= 0.5) {
+                    f5_trace = st.host_time;
+                    trace_lines++;
+                    fprintf(stderr, "[music] final lap: clock %u ms, %.0f km/h, %.0f rpm (car reading %u)\n",
+                            st.lap_time_ms, st.speed_ms * 3.6f, st.rpm, st.seq);
+                }
             }
         }
         seen_ms = st.lap_time_ms;

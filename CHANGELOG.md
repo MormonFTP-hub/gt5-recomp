@@ -9,6 +9,16 @@ release on the tested rig in [STATUS.md](STATUS.md) unless a day says otherwise.
 
 ## 7 Dec 2026
 
+🏷️ Released as **v0.1.207**
+
+🎮 **DualSense over Bluetooth: vibration** ([#114](https://github.com/MormonFTP-hub/gt5-recomp/discussions/114), lytvynenko98a)
+- A DualSense that the port reads itself (no Steam or DS4Windows in between) vibrated only over USB. Over Bluetooth it was left still, because the two published layouts of its Bluetooth report differ by a byte. The port now sends the layout that Sony's Linux driver and RPCS3 use. The game's vibration requests reached the port all along (the log's `[rumble]` lines).
+- The `[rumble]` lines now also say how many reports went to a DualSense or DualShock 4 read directly, and how many it refused. There is no Sony controller here: to be confirmed by players.
+
+🎵 **Finish music at the line: the lap clock stopping counts too** (Keroppi)
+- Keroppi's v0.1.205 log: on the final lap, none of the lap record's fields that the port read changed at the line, and the car's data kept coming. The finish folder started with the game's own finish music, 0 to 5 seconds after the line.
+- On the final lap, the finish folder now also starts when the lap clock stops while the car still moves. For the next report, the log on the final lap lists every word of the player's lap record that changes (words that change all the time are left out), and the clock and speed every half second from 8 seconds before the line. Not raced here.
+
 🏷️ Released as **v0.1.206**
 
 🎥 **Look around with the right stick: the bumper, cockpit and roof views too** (6.2Destroyer)

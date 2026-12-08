@@ -340,6 +340,7 @@ std::atomic<uint32_t> s_org{0};     // the Organizer seen last
 
 bool s_wrapped;
 std::atomic<bool> s_want{false};    // something asks for the data (an output or one of the menu's displays)
+std::atomic<uint32_t> s_lr_now{0};  // [finish5] the player's lap record as last found by read_race (0 = none)
 
 // Snapshot (all under s_mx)
 std::mutex s_mx;
@@ -514,6 +515,7 @@ void read_race(uint32_t vehicle, Gt5CarState* st)
         }
     if (idx < 0) return;
     const uint32_t lr = arr + (uint32_t)idx * s_stride + s_rec;   // the lap record
+    s_lr_now.store(lr, std::memory_order_relaxed);
 
     int32_t lap, lap_word, lap_over, lap_max = 0;
     if (L.lap_rule == 1) {
@@ -1443,6 +1445,20 @@ extern "C" int gt5_radar_read(Gt5Radar* out, float range_m)
     return 1;
 }
 // ---- [/radar] ---------------------------------------------------------------------------------------------------
+
+// [finish5] The player's lap record as last found (gt5_music.cpp watches it on a race's final lap): up to n of its
+// words as the game keeps them (big-endian values, read now), never past its race entry; *clock_word = the index of
+// the lap clock's word. 0 = none yet.
+extern "C" int gt5_lap_record_words(uint32_t* out, int n, int* clock_word)
+{
+    const uint32_t lr = s_lr_now.load(std::memory_order_relaxed);
+    if (!lr || !s_L || n <= 0 || !plausible(lr)) return 0;
+    if (s_stride > s_rec && (int)((s_stride - s_rec) / 4) < n) n = (int)((s_stride - s_rec) / 4);
+    if (!plausible(lr + 4u * (uint32_t)n)) return 0;
+    for (int i = 0; i < n; i++) out[i] = rd32(lr + 4u * (uint32_t)i);
+    if (clock_word) *clock_word = s_L->cur.disp / 4;
+    return n;
+}
 
 extern "C" int gt5_car_state_fresh(void)
 {

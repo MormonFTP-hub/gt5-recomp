@@ -77,6 +77,7 @@ int gt5_telemetry_found(void);                   // 1: the car's data can be rea
 int gt5_car_state_fresh(void);                   // 1: the player is driving right now (cheap; any thread)
 int gt5_car_state_read(Gt5CarState* out);        // 0: not driving, or nothing asked for the data
 void gt5_telemetry_steer_hint(float right);      // the controller's steering right now, -1 left .. +1 right
+int gt5_lap_record_words(uint32_t* out, int n, int* clock_word);   // [finish5] the player's lap record, n words max
 #ifdef __cplusplus
 }
 #endif

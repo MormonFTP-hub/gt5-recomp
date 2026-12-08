@@ -83252,7 +83252,7 @@ diff --git a/runtime/spu/spu_coherency.c b/runtime/spu/spu_coherency.c
  #endif
 +unsigned long long spu_coh_unmarked_count(void) { return s_coh_unmarked; }
 diff --git a/libs/input/cellPad.c b/libs/input/cellPad.c
-index afdd93d..69e6418 100644
+index afdd93d..336af4c 100644
 --- a/libs/input/cellPad.c
 +++ b/libs/input/cellPad.c
 @@ -20,6 +20,8 @@
@@ -83667,7 +83667,7 @@ index afdd93d..69e6418 100644
  static int pad_host_window_focused(void)
  {
      HWND fg = GetForegroundWindow();
-@@ -277,51 +590,789 @@ static int pad_host_window_focused(void)
+@@ -277,51 +590,800 @@ static int pad_host_window_focused(void)
      return pid == GetCurrentProcessId();
  }
  
@@ -84233,8 +84233,13 @@ index afdd93d..69e6418 100644
 + *                           [6] right, [7] left, [74-77] the CRC-32 of 0xA2 and bytes 0-73, low first.
 + *   DualSense, USB:         report 0x02, 48 bytes: [1] 0x03 (the motors as a DualShock 4's, haptics
 + *                           off), [3] right, [4] left.
-+ * As Sony's own Linux driver (hid-playstation) and SDL lay them out; the lights are left alone. A
-+ * DualSense over Bluetooth is left still: the two descriptions of its report disagree by a byte.
++ *   DualSense, Bluetooth:   report 0x31, 78 bytes: [1] a count 0-15 in the top four bits, [2] 0x10,
++ *                           then as USB one byte later: [3] 0x03, [5] right, [6] left; [74-77] the
++ *                           CRC-32 of 0xA2 and bytes 0-73, low first.
++ * As Sony's own Linux driver (hid-playstation) and RPCS3 lay them out; the lights are left alone. SDL
++ * puts the Bluetooth one a byte earlier ([1] 0x02, the motors from [2]); [ds-bt-rumble] (GitHub #114)
++ * follows Linux and RPCS3, until then a DualSense over Bluetooth was left still. Its first report also
++ * turns on the controller's full input reports (0x31), which ds_parse reads.
 + * Untried here (no Sony controller on the test PC). PAD_DS_RUMBLE=0 sends nothing. */
 +static u32 ds_crc32(u32 crc, const u8* p, size_t n)
 +{
@@ -84260,7 +84265,16 @@ index afdd93d..69e6418 100644
 +        buf[74] = (u8)crc; buf[75] = (u8)(crc >> 8); buf[76] = (u8)(crc >> 16); buf[77] = (u8)(crc >> 24);
 +        return 78;
 +    }
-+    return 0;
++    {   /* [ds-bt-rumble] DualSense, Bluetooth */
++        static u8 seq;   /* the rumble thread's only */
++        buf[0] = 0x31; buf[1] = (u8)(seq << 4); buf[2] = 0x10;
++        seq = (u8)((seq + 1) & 15);
++        buf[3] = 0x03; buf[5] = fast; buf[6] = slow;
++        const u8 hdr = 0xA2;
++        const u32 crc = ds_crc32(ds_crc32(0, &hdr, 1), buf, 74);
++        buf[74] = (u8)crc; buf[75] = (u8)(crc >> 8); buf[76] = (u8)(crc >> 16); buf[77] = (u8)(crc >> 24);
++        return 78;
++    }
 +}
 +
 +static HANDLE s_dsw = INVALID_HANDLE_VALUE;   /* the rumble's handle (the rumble thread's only) */
@@ -84308,10 +84322,7 @@ index afdd93d..69e6418 100644
 +    u8 rep[600];
 +    memset(rep, 0, sizeof rep);
 +    const int n = ds_rumble_report(s_ds_dualsense, s_ds_bt, fast, slow, rep);
-+    if (!n) {
-+        if (said++ < 3) fprintf(stderr, "[cellPad] a DualSense over Bluetooth doesn't rumble here\n");
-+        return 0;
-+    }
++    if (!n) return 0;
 +    /* Windows takes a report at the controller's own output length: the rest stays zero. */
 +    const DWORD len = s_dsw_len >= n && s_dsw_len <= sizeof rep ? s_dsw_len : (DWORD)n;
 +    DWORD wrote = 0;
@@ -84481,7 +84492,7 @@ index afdd93d..69e6418 100644
  }
  #endif
  
-@@ -333,6 +1384,8 @@ static void pad_poll_keyboard(void)
+@@ -333,6 +1395,8 @@ static void pad_poll_keyboard(void)
   * never pays for all of them. */
  #define PAD_EMPTY_RECHECK_MS 1000
  static unsigned long long s_pad_empty_until[PAD_MAX_HOST_PORTS];
@@ -84490,7 +84501,7 @@ index afdd93d..69e6418 100644
  
  static void pad_poll_xinput(void)
  {
-@@ -340,15 +1393,18 @@ static void pad_poll_xinput(void)
+@@ -340,15 +1404,18 @@ static void pad_poll_xinput(void)
      for (int i = 0; i < PAD_MAX_HOST_PORTS; i++) {
          if (s_pad_empty_until[i] && now < s_pad_empty_until[i]) {
              s_host_state[i].connected = 0;
@@ -84512,7 +84523,7 @@ index afdd93d..69e6418 100644
              s_pad_empty_until[i] = now + PAD_EMPTY_RECHECK_MS
                                   + (unsigned long long)i * (PAD_EMPTY_RECHECK_MS / PAD_MAX_HOST_PORTS);
              continue;
-@@ -356,7 +1412,8 @@ static void pad_poll_xinput(void)
+@@ -356,7 +1423,8 @@ static void pad_poll_xinput(void)
          s_pad_empty_until[i] = 0;
  
          s_host_state[i].connected = 1;
@@ -84522,7 +84533,7 @@ index afdd93d..69e6418 100644
  
          /* Map XInput buttons to PS3 CELL_PAD_CTRL_* */
          u16 btns = 0;
-@@ -378,15 +1435,27 @@ static void pad_poll_xinput(void)
+@@ -378,15 +1446,27 @@ static void pad_poll_xinput(void)
          if (gp->wButtons & XINPUT_GAMEPAD_X)              btns |= CELL_PAD_CTRL_SQUARE;
  
          s_host_state[i].buttons = btns;
@@ -84555,7 +84566,7 @@ index afdd93d..69e6418 100644
  
          /* Triggers */
          s_host_state[i].trigger_l2 = gp->bLeftTrigger;
-@@ -406,6 +1475,71 @@ static void pad_poll_xinput(void)
+@@ -406,6 +1486,73 @@ static void pad_poll_xinput(void)
      }
  }
  
@@ -84566,6 +84577,7 @@ index afdd93d..69e6418 100644
 +static u16     s_xi_sent_lo[PAD_MAX_HOST_PORTS], s_xi_sent_hi[PAD_MAX_HOST_PORTS];
 +static int     s_ds_sent;   /* small (fast) motor << 8 | large (slow) motor last sent to a DualSense / DualShock 4 */
 +static volatile unsigned s_xi_refused, s_xi_held;   /* for the [rumble] line: XInputSetState errors; sends of 0 for the guard */
++static volatile unsigned s_ds_wrote, s_ds_failed;   /* for the [rumble] line: reports to a DualSense / DualShock 4 */
 +
 +/* 1 while a motor turns or the game asks for one to. */
 +static int pad_rumble_sync(void)
@@ -84592,7 +84604,8 @@ index afdd93d..69e6418 100644
 +    const int ds_port0 = !s_xi_connected[0] && InterlockedCompareExchange(&s_ds_live, 0, 0);
 +    const int want = !ds_port0 || off || !s_cfg.ds_rumble ? 0 : ((s_rumble[0].hi >> 8) << 8) | (s_rumble[0].lo >> 8);
 +    if (want != s_ds_sent && (ds_port0 || s_ds_sent)) {
-+        ds_rumble_write((u8)(want >> 8), (u8)want);
++        if (ds_rumble_write((u8)(want >> 8), (u8)want)) s_ds_wrote++;
++        else s_ds_failed++;
 +        s_ds_sent = want;
 +    }
 +    for (int i = 0; i < PAD_MAX_HOST_PORTS; i++) if (s_xi_sent_lo[i] || s_xi_sent_hi[i]) busy = 1;
@@ -84627,7 +84640,7 @@ index afdd93d..69e6418 100644
  static void pad_init_backend(void)
  {
      /* XInput needs no explicit init, only the run-time load of the DLL */
-@@ -414,7 +1548,28 @@ static void pad_init_backend(void)
+@@ -414,7 +1561,28 @@ static void pad_init_backend(void)
  
  static void pad_shutdown_backend(void)
  {
@@ -84657,7 +84670,7 @@ index afdd93d..69e6418 100644
  }
  
  #endif /* PAD_BACKEND_XINPUT */
-@@ -425,15 +1580,6 @@ static void pad_shutdown_backend(void)
+@@ -425,15 +1593,6 @@ static void pad_shutdown_backend(void)
  
  #if PAD_BACKEND_SDL2
  
@@ -84673,7 +84686,7 @@ index afdd93d..69e6418 100644
  static u8 pad_sdl_trigger_to_u8(int raw)
  {
      /* SDL trigger: 0..32767 -> 0..255 */
-@@ -449,9 +1595,13 @@ static void pad_sdl_rumble_send(int i)
+@@ -449,9 +1608,13 @@ static void pad_sdl_rumble_send(int i)
      SDL_GameController* gc = s_sdl_controllers[i];
      if (!gc) return;
      PadRumble* r = &s_rumble[i];
@@ -84690,7 +84703,7 @@ index afdd93d..69e6418 100644
  }
  
  /* ---- hot-plug ------------------------------------------------------------
-@@ -527,6 +1677,8 @@ static void pad_sdl_scan(void)
+@@ -527,6 +1690,8 @@ static void pad_sdl_scan(void)
          memset(&s_rumble[port], 0, sizeof s_rumble[port]);   /* nothing left over from before */
          SDL_GameControllerRumble(gc, 0, 0, 0);
          const char* name = SDL_GameControllerName(gc);
@@ -84699,7 +84712,7 @@ index afdd93d..69e6418 100644
          fprintf(stderr, "[cellPad] SDL controller %s on port %d: %s (instance %d)%s\n",
                  back ? "reconnected" : "connected", port, name ? name : "?", (int)id,
                  SDL_GameControllerHasRumble(gc) ? "" : " (no rumble)");
-@@ -560,7 +1712,7 @@ static void pad_sdl_hotplug(int force)
+@@ -560,7 +1725,7 @@ static void pad_sdl_hotplug(int force)
      pad_sdl_scan();
  }
  
@@ -84708,7 +84721,7 @@ index afdd93d..69e6418 100644
  {
      SDL_GameControllerUpdate();
      pad_sdl_hotplug(0);
-@@ -603,11 +1755,19 @@ static void pad_poll_sdl2(void)
+@@ -603,11 +1768,19 @@ static void pad_poll_sdl2(void)
  
          s_host_state[i].buttons = btns;
  
@@ -84733,7 +84746,7 @@ index afdd93d..69e6418 100644
  
          /* Triggers */
          s_host_state[i].trigger_l2 = pad_sdl_trigger_to_u8(lt);
-@@ -627,9 +1787,362 @@ static void pad_poll_sdl2(void)
+@@ -627,9 +1800,362 @@ static void pad_poll_sdl2(void)
      }
  }
  
@@ -85096,7 +85109,7 @@ index afdd93d..69e6418 100644
          if (SDL_WasInit(SDL_INIT_GAMECONTROLLER) == 0) {
              /* The game is not always the focused app: on macOS its window
               * can belong to another process (the launcher in
-@@ -645,21 +2158,38 @@ static void pad_init_backend(void)
+@@ -645,21 +2171,38 @@ static void pad_init_backend(void)
              SDL_SetHint(SDL_HINT_JOYSTICK_ALLOW_BACKGROUND_EVENTS, "1");
              SDL_InitSubSystem(SDL_INIT_GAMECONTROLLER);
          }
@@ -85135,7 +85148,7 @@ index afdd93d..69e6418 100644
  #endif /* PAD_BACKEND_SDL2 */
  
  /* ---------------------------------------------------------------------------
-@@ -693,6 +2223,801 @@ static unsigned long long pad_now_ms(void)
+@@ -693,6 +2236,801 @@ static unsigned long long pad_now_ms(void)
  #endif
  }
  
@@ -85937,7 +85950,7 @@ index afdd93d..69e6418 100644
  static void pad_poll_backend(void)
  {
      static unsigned long long s_last_ms = 0;
-@@ -704,19 +3029,91 @@ static void pad_poll_backend(void)
+@@ -704,19 +3042,91 @@ static void pad_poll_backend(void)
       * changed, and libpad buffers them; a fresh sweep is a fresh report for
       * every port. cellPadGetData hands each one out exactly once. */
      for (int _i = 0; _i < PAD_MAX_HOST_PORTS; _i++) s_data_fresh[_i] = 1;
@@ -86030,7 +86043,7 @@ index afdd93d..69e6418 100644
  /* ---------------------------------------------------------------------------
   * API implementations
   * -----------------------------------------------------------------------*/
-@@ -738,12 +3135,17 @@ s32 cellPadInit(u32 max_connect)
+@@ -738,12 +3148,17 @@ s32 cellPadInit(u32 max_connect)
      s_pad_initialized = 1;
      s_max_connect = max_connect > CELL_PAD_MAX_PORT_NUM ? CELL_PAD_MAX_PORT_NUM : max_connect;
      memset(s_port_setting, 0, sizeof(s_port_setting));
@@ -86048,7 +86061,7 @@ index afdd93d..69e6418 100644
  
      /* Do an initial poll to detect connected controllers */
      pad_poll_backend();
-@@ -786,6 +3188,10 @@ void cellPad_poll(void)
+@@ -786,6 +3201,10 @@ void cellPad_poll(void)
   * were fixed.) These used to be redeclared here with a 64-bit address
   * parameter, which conflicts with the header now that it is included. */
  
@@ -86059,7 +86072,7 @@ index afdd93d..69e6418 100644
  s32 cellPadGetData(u32 port_no, CellPadData* data_guest)
  {
      { static int _once = 0;
-@@ -800,6 +3206,26 @@ s32 cellPadGetData(u32 port_no, CellPadData* data_guest)
+@@ -800,6 +3219,26 @@ s32 cellPadGetData(u32 port_no, CellPadData* data_guest)
      CellPadData _d; CellPadData* data = &_d;
      memset(data, 0, sizeof(CellPadData));
  
@@ -86086,7 +86099,7 @@ index afdd93d..69e6418 100644
      /* Poll fresh state */
      pad_poll_backend();
  
-@@ -854,7 +3280,15 @@ skip_inject: ;
+@@ -854,7 +3293,15 @@ skip_inject: ;
       * physical device, which yields no-buttons-pressed data below. */
  
      {
@@ -86102,7 +86115,7 @@ index afdd93d..69e6418 100644
      u32 setting = s_port_setting[port_no];
  
      /* Determine data length based on port settings */
-@@ -913,7 +3347,7 @@ skip_inject: ;
+@@ -913,7 +3360,7 @@ skip_inject: ;
       * LEFT 0x0080, RIGHT 0x0020, CROSS 0x4000, CIRCLE 0x2000, TRIANGLE 0x1000.
       * Legit input simulation on the same footing as PAD_AUTOPRESS/PAD_STICK. */
      { static int s_sc = -1;
@@ -86111,7 +86124,7 @@ index afdd93d..69e6418 100644
        static unsigned long long t0 = 0;   /* not ULONGLONG: this builds on POSIX too */
        if (s_sc < 0) {
            s_sc = 0;
-@@ -925,7 +3359,10 @@ skip_inject: ;
+@@ -925,7 +3372,10 @@ skip_inject: ;
                    double t = strtod(p, (char**)&p);
                    if (*p == ':') p++;
                    unsigned m = (unsigned)strtoul(p, (char**)&p, 0);
@@ -86123,7 +86136,7 @@ index afdd93d..69e6418 100644
                    while (*p == ',' || *p == ' ') p++;
                }
                printf("[cellPad] PAD_SCRIPT: %d event(s)%s\n", n_ev,
-@@ -941,8 +3378,11 @@ skip_inject: ;
+@@ -941,8 +3391,11 @@ skip_inject: ;
             * hold it for a fixed number of polls, which is what a real press
             * looks like regardless of poll rate. */
            static int fired[256], held[256];
@@ -86136,7 +86149,7 @@ index afdd93d..69e6418 100644
                if (held[i] > 0) {
                    held[i]--;
                    data->button[CELL_PAD_BTN_OFFSET_DIGITAL1] |= (u16)(ev[i].mask & 0xFF);
-@@ -966,22 +3406,33 @@ skip_inject: ;
+@@ -966,22 +3419,33 @@ skip_inject: ;
       *   echo 0x4000 > pad.txt    # CROSS
       *   echo 0x0040 4 > pad.txt  # DOWN for 4 reports (menus auto-repeat a
       *                            # long hold; the default is 40)
@@ -86173,7 +86186,7 @@ index afdd93d..69e6418 100644
                                 printf("[cellPad] PAD_FILE press 0x%04X\n", m); fflush(stdout); }
                    }
                    fclose(f);
-@@ -991,8 +3442,18 @@ skip_inject: ;
+@@ -991,8 +3455,18 @@ skip_inject: ;
            if (held_n > 0) {
                if (data->len > 0) held_n--;
                data->button[CELL_PAD_BTN_OFFSET_DIGITAL1] |= (u16)(held_mask & 0xFF);
@@ -86194,7 +86207,7 @@ index afdd93d..69e6418 100644
  
      /* Analog sticks */
      /* PAD_STICK="lx,ly,rx,ry" (0-255, 128 = centred): hold the analog sticks at
-@@ -1080,7 +3541,9 @@ skip_inject: ;
+@@ -1080,7 +3554,9 @@ skip_inject: ;
              { CELL_PAD_BTN_OFFSET_DIGITAL2, 0x01, CELL_PAD_BTN_OFFSET_PRESS_L2 },
              { CELL_PAD_BTN_OFFSET_DIGITAL2, 0x02, CELL_PAD_BTN_OFFSET_PRESS_R2 } };
          for (unsigned k = 0; k < sizeof pm / sizeof pm[0]; k++)
@@ -86205,7 +86218,7 @@ index afdd93d..69e6418 100644
                  data->button[pm[k].off] = 255;
      }
  
-@@ -1095,6 +3558,17 @@ skip_inject: ;
+@@ -1095,6 +3571,17 @@ skip_inject: ;
      }  /* end connected block */
  
  emit:
@@ -86223,7 +86236,7 @@ index afdd93d..69e6418 100644
      /* A non-zero len means "here is a CHANGE packet" -- the constant is literally
       * named CELL_PAD_LEN_CHANGE_DEFAULT. Hardware reports len = 0 once the port
       * has nothing new, and titles DRAIN on that: The Simpsons Arcade Game's
-@@ -1120,6 +3594,24 @@ emit:
+@@ -1120,6 +3607,24 @@ emit:
       * attack firing once.
       *
       * PAD_ALWAYS_CHANGE=1 restores the old always-a-packet behaviour. */
@@ -86248,7 +86261,7 @@ index afdd93d..69e6418 100644
      {
          unsigned int ea = (unsigned int)(uintptr_t)data_guest;
          vm_write32((unsigned long long)ea + 0, (unsigned int)data->len);   /* len (s32) */
-@@ -1157,8 +3649,8 @@ s32 cellPadGetInfo(CellPadInfo2* info)
+@@ -1157,8 +3662,8 @@ s32 cellPadGetInfo(CellPadInfo2* info)
       * it ever finished booting. Both entry points describe the same hardware
       * and have to answer the same way. */
      u32 connected = 0;
@@ -86259,7 +86272,7 @@ index afdd93d..69e6418 100644
  
      vm_write32(gaddr + 0x00, s_max_connect);
      vm_write32(gaddr + 0x04, connected);
-@@ -1168,10 +3660,11 @@ s32 cellPadGetInfo(CellPadInfo2* info)
+@@ -1168,10 +3673,11 @@ s32 cellPadGetInfo(CellPadInfo2* info)
       * Packed for 7 ports, status landed at 0x28 and GH3 -- which reads
       * info+0x208+port -- saw port 0 disconnected and never polled the pad. */
      for (u32 i = 0; i < CELL_PAD_MAX_PORT_NUM; i++) {
@@ -86275,7 +86288,7 @@ index afdd93d..69e6418 100644
          vm_write8(gaddr + 0x208 + i, (u8)((on ? CELL_PAD_STATUS_CONNECTED : 0) | pad_status_take(i)));
      }
      return CELL_OK;
-@@ -1194,7 +3687,21 @@ s32 cellPadGetInfo2(CellPadInfo2* info_guest)
+@@ -1194,7 +3700,21 @@ s32 cellPadGetInfo2(CellPadInfo2* info_guest)
      info->max_connect = s_max_connect;
  
      u32 connected = 0;
@@ -86298,7 +86311,7 @@ index afdd93d..69e6418 100644
          /* Always present a virtual pad on port 0 (standard emulator behavior) so
           * boot flows that block until a controller is connected can proceed even
           * with no physical device attached. */
-@@ -1251,6 +3758,17 @@ s32 cellPadPeriphGetInfo(CellPadPeriphInfo* info_guest)
+@@ -1251,6 +3771,17 @@ s32 cellPadPeriphGetInfo(CellPadPeriphInfo* info_guest)
  
      u32 connected = 0;
      for (u32 i = 0; i < s_max_connect && i < CELL_PAD_MAX_PORT_NUM; i++) {
@@ -86316,7 +86329,7 @@ index afdd93d..69e6418 100644
          /* Same virtual-pad-on-port-0 rule as cellPadGetInfo2, so both views of
           * the ports agree (a game that cross-checks them must see one truth). */
          if ((i < PAD_MAX_HOST_PORTS && s_host_state[i].connected) || i == 0) {
-@@ -1385,6 +3903,63 @@ s32 cellPadGetCapabilityInfo(u32 port_no, CellPadCapabilityInfo* info)
+@@ -1385,6 +3916,70 @@ s32 cellPadGetCapabilityInfo(u32 port_no, CellPadCapabilityInfo* info)
      return CELL_OK;
  }
  
@@ -86356,11 +86369,17 @@ index afdd93d..69e6418 100644
 +        PadRumbleStat* r = &s_rstat[p];
 +        if (r->calls && (r->nonzero || r->gaps_over) && s_rstat_lines < 20000) {
 +            s_rstat_lines++;
-+            char dev[96] = "";
++            char dev[192] = "";
 +#if PAD_BACKEND_XINPUT
 +            if (p < PAD_MAX_HOST_PORTS)
 +                snprintf(dev, sizeof dev," | XInput slot %u %s, %u sends refused, %u held still", p,
 +                         s_xi_connected[p] ? "connected" : "empty", s_xi_refused, s_xi_held);
++            if (p == 0 && !s_xi_connected[0] && InterlockedCompareExchange(&s_ds_live, 0, 0)) {   /* [ds-bt-rumble] */
++                const size_t used = strlen(dev);
++                snprintf(dev + used, sizeof dev - used, " | %s over %s read directly: %u reports sent, %u refused",
++                         s_ds_dualsense ? "DualSense" : "DualShock 4", s_ds_bt > 0 ? "Bluetooth" : "USB",
++                         s_ds_wrote, s_ds_failed);
++            }
 +#endif
 +            fprintf(stderr, "[rumble] %llu s, port %u: asked %u times (longest gap %llu ms, %u over %d ms), "
 +                    "large motor avg %llu max %u of 255, small motor on %u%%%s%s\n",
@@ -86374,13 +86393,14 @@ index afdd93d..69e6418 100644
 +    }
 +#if PAD_BACKEND_XINPUT
 +    s_xi_refused = s_xi_held = 0;
++    s_ds_wrote = s_ds_failed = 0;
 +#endif
 +}
 +
  s32 cellPadSetActDirect(u32 port_no, CellPadActParam* param)
  {
      if (!s_pad_initialized)
-@@ -1395,23 +3970,26 @@ s32 cellPadSetActDirect(u32 port_no, CellPadActParam* param)
+@@ -1395,23 +3990,26 @@ s32 cellPadSetActDirect(u32 port_no, CellPadActParam* param)
  
      param = GUEST_PTR(param, CellPadActParam*);
  
@@ -86414,7 +86434,7 @@ index afdd93d..69e6418 100644
  #endif
  
  #if PAD_BACKEND_SDL2
-@@ -1434,3 +4012,97 @@ s32 cellPadClearBuf(u32 port_no)
+@@ -1434,3 +4032,97 @@ s32 cellPadClearBuf(u32 port_no)
      /* Nothing to clear in our implementation -- state is polled fresh */
      return CELL_OK;
  }
