@@ -691,9 +691,11 @@ the port gives it a folder of your files instead.
 1. Launcher > **Game** > **Sound** > **Play my own music in the game**.
 2. Put music in the folder named `music` beside the game (**Open the music folder** makes and opens
    it), or name another folder in **Music folder**. Folders inside it are played too.
-3. In the game's own options, choose your own music where it offers it (the game calls it personal BGM;
-   on a PS3 that opened the console's music list). The port answers with the whole folder at once: there
-   is no list to pick from.
+3. In the game: **Options** > **Sound**. Menus, races and slideshows each have a row there for your own
+   music. Press its button to pick the music (on a PS3 that opened the console's music list; the port
+   takes the whole folder at once, with no list to pick from), then tick its box. The game keeps both in
+   your save. Until this is done the game plays its own music, and the log has no `[music] selected` or
+   `[music] saved selection` line.
 
 Files play in name order (`2 - song` before `10 - song`), or mixed with **Shuffle the music**, and begin
 again after the last one. MP3, M4A and AAC, FLAC, OGG, Opus, WAV, WMA and most other kinds FFmpeg reads
@@ -720,9 +722,9 @@ and its finish. Europe 1.00 and 2.11, and the American 2.11, which has the same 
 on other releases the menu folder plays everywhere. The log's
 `[music] the game starts its music for ...` lines say which folder each one took.
 
-Reading and decoding the files was tested on its own with about thirty kinds of file. The game's side was
-written from the game's code and has not been tried in the game yet: say in the
-[discussions](https://github.com/MormonFTP-hub/gt5-recomp/discussions) how it goes. On Linux the build
+Reading and decoding the files was tested on its own with about thirty kinds of file. Players have used
+the folders in menus, races and at the finish on Europe 2.11; say in the
+[discussions](https://github.com/MormonFTP-hub/gt5-recomp/discussions) how it goes on yours. On Linux the build
 needs FFmpeg's libavformat development files (Debian and Ubuntu: `libavformat-dev`, which
 `setup.sh --install` adds); without them the option does nothing.
 
