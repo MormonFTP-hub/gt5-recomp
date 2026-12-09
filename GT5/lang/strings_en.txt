@@ -2265,3 +2265,11 @@
 1131	Menu language
 # menu gt5_settings_table.h
 1132	Menu size
+# launcher vmode
+1133	Game's video mode
+# launcher vmode.help
+1134	On a screen wider than 16:9, the game's 720p mode draws races at the full width, so they are sharper across. Not every screen is drawn wide, and the screens before a race take more graphics card time. Resolution sets how sharp either mode is drawn.
+# launcher vmode.1080
+1135	1080p (default)
+# launcher vmode.720
+1136	720p, drawn wide on wide screens

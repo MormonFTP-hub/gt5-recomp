@@ -452,6 +452,10 @@ namespace Gt5Launcher
             { "shape", new[] { "Screen shape", "画面比例" } },
             { "shape.help", new[] { "", "" } },
             { "shape.auto", new[] { "Auto (your monitor)", "自动（跟随显示器）" } },
+            { "vmode", new[] { "Game's video mode", "游戏视频模式" } },
+            { "vmode.help", new[] { "On a screen wider than 16:9, the game's 720p mode draws races at the full width, so they are sharper across. Not every screen is drawn wide, and the screens before a race take more graphics card time. Resolution sets how sharp either mode is drawn.", "在比 16:9 更宽的屏幕上，游戏的 720p 模式会按全宽绘制比赛画面，横向更清晰。并非每个画面都按宽屏绘制，赛前画面也更占显卡。两种模式的清晰度都由“分辨率”决定。" } },
+            { "vmode.1080", new[] { "1080p (default)", "1080p（默认）" } },
+            { "vmode.720", new[] { "720p, drawn wide on wide screens", "720p（宽屏时按全宽绘制）" } },
             { "fill", new[] { "Fill the screen", "铺满画面" } },
             { "fill.on", new[] { "On (no black border)", "开（无黑边）" } },
             { "fill.off", new[] { "Off (sharper, black border)", "关（更清晰，有黑边）" } },
@@ -5844,9 +5848,11 @@ namespace Gt5Launcher
             // (DLSS's modes only: AMD FSR's run on any card.)
             if (!Gpu.Rtx && S.Get("LD_AA").StartsWith("dl", StringComparison.OrdinalIgnoreCase)) { S.Set("LD_AA", ""); changed = true; }
             if (S.Get("LD_FG_METHOD") == "dlss" && !(Gpu.Rtx && Gpu.RtxFrameGen)) { S.Set("LD_FG_METHOD", ""); changed = true; }
-            // One Resolution. The game is always told 1080p (its mode with the sharp HUD) and the renderer scales from
-            // there; an older "720p mode" setting becomes the 720p choice.
-            if (S.Get("PS3_VIDEO_MODE") == "720") { S.Set("PS3_VIDEO_MODE", "1080"); if (S.Get("LD_RES_TARGET") == "") S.Set("LD_RES_TARGET", "720"); changed = true; }
+            // The game's video mode (Display > Game's video mode, PS3_VIDEO_MODE): 1080p by default, 720p kept when it
+            // is chosen. Until v0.1.214 a 720 here was turned back into 1080, so a hand-set 720 never reached the game
+            // (#64); on a screen wider than 16:9 the 720p mode draws races at the full width, sharper across. Anything
+            // else the game can't be offered becomes the default.
+            { string vm = S.Get("PS3_VIDEO_MODE"); if (vm != "720" && vm != "1080") { S.Set("PS3_VIDEO_MODE", "1080"); changed = true; } }
             // Vulkan saved as the renderer but not in gt5.exe (an older launcher's choice, or a build that left it
             // out): DirectX 12, which is what play.bat starts then anyway.
             if (S.Get("GT5_RENDERER") == "vulkan" && !VulkanBuilt()) { S.Set("GT5_RENDERER", ""); changed = true; }
@@ -6517,6 +6523,7 @@ namespace Gt5Launcher
             var sb = new StringBuilder();
             sb.AppendLine(string.Format("{0}:  {1}", T.Get("renderer"), T.Get(vk ? "renderer.vk" : "renderer.dx12")));
             sb.AppendLine(string.Format("{0}:  {1}", T.Get("res"), res));
+            if (S.Get("PS3_VIDEO_MODE") == "720") sb.AppendLine(string.Format("{0}:  {1}", T.Get("vmode"), "720p"));
             sb.AppendLine(string.Format("{0}:  {1}", T.Get("window"), win));
             sb.AppendLine(string.Format("{0}:  {1}", T.Get("speed"), T.Get(S.Get("GT5_SPEED") == "30" ? "speed.30" : "speed.full")));
             sb.AppendLine(string.Format("{0}:  {1}", T.Get("wheel"), wheel));
@@ -6561,7 +6568,7 @@ namespace Gt5Launcher
                 y += 40;
             }
             // The rows in the game's order (its Display page, then its Performance page's Frame rate). One Resolution:
-            // the game is always told 1080p (its mode with the sharp HUD) and the renderer scales from there.
+            // the renderer scales the game's video mode (1080p unless Game's video mode, below, says 720p) to it.
             y = AddCombo(p, "res", null, "LD_RES_TARGET", new[] { new Choice("240", "240p"), new Choice("360", "360p"), new Choice("480", "480p"), new Choice("540", "540p"),
                 new Choice("720", "720p"), new Choice("", "1080p"), new Choice("1440", "1440p"), new Choice("2160", "4K"), new Choice("2880", "5K") }, y);
             // Anti-aliasing: the game's own SMAA on any PC, NVIDIA DLSS on a PC with an NVIDIA RTX card, AMD FSR on any
@@ -6610,6 +6617,10 @@ namespace Gt5Launcher
             y = AddCombo(p, "monitor", "monitor.help", "PS3_MONITOR", MonitorChoices(), y);
             y = AddCombo(p, "size", "size.help", "PS3_WINDOW_SIZE", WindowSizes(), y);
             y = AddCombo(p, "shape", "shape.help", "PS3_ASPECT", new[] { new Choice("auto", T.Get("shape.auto")), new Choice("16:9", "16:9"), new Choice("21:9", "21:9"), new Choice("32:9", "32:9") }, y);
+            // [vmode] (#64) The video mode the game is offered (PS3_VIDEO_MODE, libs\video\cellVideoOut.c). 1080p draws
+            // the race 1280 pixels across and, on a wider screen, stretches it; 720p draws it at the screen's shape
+            // (display_aspect.c, up to 1920x720), measured much sharper across at 21:9 (TacticalTurtleneck, 9 Dec).
+            y = AddCombo(p, "vmode", "vmode.help", "PS3_VIDEO_MODE", new[] { new Choice("1080", T.Get("vmode.1080")), new Choice("720", T.Get("vmode.720")) }, y);
             // [fill] LD_FILL (on unless 0): GT5 draws inside a 90 % frame with a black border; on, the window shows only
             // the part drawn in (enlarged by 1/0.9); off, the whole frame 1:1, border and all (JohnnyGusta, #ideas, 6 Dec).
             y = AddCombo(p, "fill", null, "LD_FILL", new[] { new Choice("", T.Get("fill.on")), new Choice("0", T.Get("fill.off")) }, y);

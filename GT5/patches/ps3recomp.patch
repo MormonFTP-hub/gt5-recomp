@@ -88512,7 +88512,7 @@ diff --git a/libs/codec/music_host.c b/libs/codec/music_host.c
 new file mode 100644
 --- /dev/null
 +++ b/libs/codec/music_host.c
-@@ -0,0 +1,1652 @@
+@@ -0,0 +1,1783 @@
 +/*
 + * ps3recomp - the player's own music, decoded on the host (see music_host.h)
 + */
@@ -89465,16 +89465,23 @@ new file mode 100644
 +    uint64_t driving_frames;    /* latched: frames handed out with the car seen driving again */
 +    int      held;              /* [finish2] the title left its own fade at the finish out (music_host_finish_take) */
 +    int      flush_req;         /* [finish-flush] the title should drop its queued music (music_host_flush_take) */
++    int      hold;              /* [bspec] the title left its fade out for a moment: is its fanfare next? */
++    uint64_t hold_frames;       /* [bspec] frames handed out since */
 +} s_fin;
 +
-+/* [finish-flush] The decode layer can have the title drop its queued music (said on every read). */
++/* [finish-flush] The decode layer can have the title drop its queued music (said on every read), and the
++ * finish may have it do so (GT5_MUSIC_FINISH_AT=line). [musicnext] s_flush_hw: the decode layer can, whatever
++ * the finish wants; s_skip_flush: the next-song key asked for that drop. */
 +static int s_flush_able;
++static int s_flush_hw;
++static int s_skip_flush;
 +
 +/* P.switch_to: fade out and stop ([finish2] music_host_finish_end) */
 +#define MUSIC_SWITCH_STOP        (-2)
 +
 +#define MUSIC_FADE_FRAMES        (MUSIC_HOST_RATE * 3 / 4)   /* the race music fades out over 0.75 s */
 +#define MUSIC_DRIVING_AGAIN      (2 * MUSIC_HOST_RATE)       /* driving again after the finish for 2 s = a new race */
++#define MUSIC_HOLD_FRAMES        MUSIC_HOST_RATE             /* [bspec] a held fade lets go after 1 s of music */
 +
 +static uint32_t rng_next(void)
 +{
@@ -89568,6 +89575,8 @@ new file mode 100644
 +    s_fin.driving_frames = 0;
 +    s_fin.held = 0;
 +    s_fin.flush_req = 0;
++    s_fin.hold = 0;
++    s_fin.hold_frames = 0;
 +}
 +
 +/* Folder k, scanned and in name order. Under s_lock. */
@@ -89833,6 +89842,22 @@ new file mode 100644
 +        P.playing = 1;
 +    }
 +}
++
++/* [bspec] A held fade lets go without a fanfare: the music stops, as the STOP the title's own fade sends would
++ * have stopped it (music_host_command); the title's next START goes on from there as after its own fade. Under
++ * s_lock. */
++static void hold_stop(const char* why)
++{
++    static int said;
++    s_fin.hold = 0;
++    s_fin.hold_frames = 0;
++    P.playing = 0;
++    if (!said) {
++        said = 1;
++        fprintf(stderr, "[music] no finish fanfare after the game's fade (%s): your music stops, as the game's fade "
++                        "would have stopped it\n", why);
++    }
++}
 +#endif /* MUSIC_HAVE_AVFORMAT */
 +
 +int music_host_finish_take(int state)
@@ -89884,6 +89909,70 @@ new file mode 100644
 +#endif
 +}
 +
++/* [bspec] Keroppi, 8 Dec: in B-Spec races the finish folder never played. Nobody drives the player's car there,
++ * so the probe never says "driving" or "finished" and music_host_finish_take refuses; the title's fade then
++ * stopped the race music and its fanfare played. The hold is asked for only where that take would have refused
++ * for want of the car (never seen driving in this race): wherever the probe works, as in A-Spec races, nothing
++ * changes. */
++int music_host_finish_hold(void)
++{
++#ifndef MUSIC_HAVE_AVFORMAT
++    return 0;
++#else
++    static int said;
++    mh_lock();
++    int ok = 0;
++    if (s_sit_game == MUSIC_SIT_RACE && P.sit == MUSIC_SIT_RACE && s_chain[MUSIC_SIT_FINISH].n > 0 && P.list.n > 0 &&
++        P.playing && P.switch_to < 0 && !s_fin.latched && !s_fin.held && !s_fin.saw_driving && !s_fin.hold) {
++        PathList l = scan_folder(s_chain[MUSIC_SIT_FINISH].f[0]);   /* as music_host_finish_take: only with music */
++        ok = l.n > 0;
++        list_free(&l);
++    }
++    if (ok) {
++        s_fin.hold = 1;
++        s_fin.hold_frames = 0;
++        if (!said) {
++            said = 1;
++            fprintf(stderr, "[music] the game fades the race music out in a race with no driver's data (B-Spec): held "
++                            "for a moment, so its finish fanfare, if that comes next, makes way for %s\n",
++                    s_f[s_chain[MUSIC_SIT_FINISH].f[0]].root);
++        }
++    }
++    mh_unlock();
++    return ok;
++#endif
++}
++
++int music_host_finish_fanfare(void)
++{
++#ifndef MUSIC_HAVE_AVFORMAT
++    return 0;
++#else
++    mh_lock();
++    const int ok = s_fin.hold && P.playing;
++    s_fin.hold = 0;
++    s_fin.hold_frames = 0;
++    if (ok) {
++        /* From here on as at an A-Spec finish: the latch holds while the probe reads nothing (fin_update lets go
++         * only after 2 s of "driving"), the finish folder plays until the title starts its music again or
++         * music_host_finish_end. */
++        if (!s_fin.latched) fin_latch();
++        s_fin.held = 1;
++    }
++    mh_unlock();
++    return ok;
++#endif
++}
++
++void music_host_hold_end(void)
++{
++#ifdef MUSIC_HAVE_AVFORMAT
++    mh_lock();
++    if (s_fin.hold) hold_stop("other music came next");
++    mh_unlock();
++#endif
++}
++
 +/* [finish-line] Only with GT5_MUSIC_FINISH_AT=line: unset, the finish folder comes as it did before v0.1.209,
 + * once the title's queued music has played (GT5: ~2.5 s after the line, as the results come up), after a fade.
 + * Keroppi turned "line" off to compare and v0.1.209 still started it at the line. */
@@ -89894,6 +89983,7 @@ new file mode 100644
 +        const char* e = getenv("GT5_MUSIC_FINISH_AT");
 +        at_line = (e && strcmp(e, "line") == 0) ? 1 : 0;
 +    }
++    const int hw = able != 0;                     /* [musicnext] the next-song key may, whatever the finish wants */
 +    if (able && !at_line) {
 +        static int said;
 +        if (!said) {
@@ -89905,14 +89995,17 @@ new file mode 100644
 +    }
 +    mh_lock();
 +    s_flush_able = able != 0;
++    s_flush_hw = hw;
++    if (!hw) s_skip_flush = 0;                    /* never a drop later, at some other moment */
 +    mh_unlock();
 +}
 +
 +int music_host_flush_take(void)
 +{
 +    mh_lock();
-+    const int r = s_fin.flush_req && s_fin.latched && s_sit_game == MUSIC_SIT_RACE;
++    const int r = (s_fin.flush_req && s_fin.latched && s_sit_game == MUSIC_SIT_RACE) || s_skip_flush;
 +    s_fin.flush_req = 0;
++    s_skip_flush = 0;
 +    mh_unlock();
 +    return r;
 +}
@@ -89989,6 +90082,40 @@ new file mode 100644
 +    default:
 +        ok = -1;
 +        break;
++    }
++    mh_unlock();
++    return ok;
++}
++
++/* [musicnext] KDBNR78 (8 Dec): "is it possible to change the music track during a session, while on the track
++ * during a race or a practice session?" GT5 itself goes on to the next song only between scenes (a START after
++ * 10 s of a file), so the port's key (gt5_menu.cpp, GT5_MUSIC_NEXT_KEY) comes here. The game is not told: to it
++ * the stream just goes on, as when a file ends. */
++int music_host_next_song(void)
++{
++    static int said_none, said_busy;
++    mh_lock();
++    int ok = 0;
++    if (P.list.n <= 0 || !P.playing) {
++        if (!said_none) {
++            said_none = 1;
++            fprintf(stderr, "[music] next song (key): none of your own music plays now (the game's own music, or "
++                            "none), so there is nothing to skip\n");
++        }
++    } else if (P.switch_to != -1 || s_fin.hold) {
++        if (!said_busy) {
++            said_busy = 1;
++            fprintf(stderr, "[music] next song (key): the music is changing to another folder right now: left as it "
++                            "is\n");
++        }
++    } else {
++        P.fresh = 0;
++        player_move(1);                               /* the shuffled order too, dealt again at its end */
++        if (s_flush_hw) s_skip_flush = 1;             /* the decode layer drops the queued music at its next read */
++        ok = 1;
++        fprintf(stderr, "[music] next song (key): %d/%d in %s (%s): %s%s\n", P.pos + 1, P.list.n, s_f[P.folder].root,
++                k_sit_name[P.sit], rel_name(P.list.v[P.order[P.pos]]),
++                s_flush_hw ? "" : " (heard once the music the game has queued has played, about 2.5 s)");
 +    }
 +    mh_unlock();
 +    return ok;
@@ -90154,6 +90281,10 @@ new file mode 100644
 +    mh_lock();
 +    int r = read_locked(dst, max_frames, frames, position, start_ms);
 +    if (state >= 0) fin_update(state, r == MUSIC_HOST_OK ? *frames : 0);
++    if (s_fin.hold) {                           /* [bspec] a held fade waits a second of music at most */
++        s_fin.hold_frames += (uint64_t)(r == MUSIC_HOST_OK && *frames > 0 ? *frames : 0);
++        if (s_fin.hold_frames >= MUSIC_HOLD_FRAMES) hold_stop("none came within a second");
++    }
 +    mh_unlock();
 +    return r;
 +#endif
@@ -90169,7 +90300,7 @@ diff --git a/libs/codec/music_host.h b/libs/codec/music_host.h
 new file mode 100644
 --- /dev/null
 +++ b/libs/codec/music_host.h
-@@ -0,0 +1,185 @@
+@@ -0,0 +1,212 @@
 +/*
 + * ps3recomp - the player's own music, decoded on the host
 + *
@@ -90194,7 +90325,8 @@ new file mode 100644
 + * probe the title registers (music_host_set_race_probe) says when the
 + * player's car has finished; the race music then fades out and the finish
 + * folder plays until the title starts other music. GT5 fades its music out at
-+ * the finish itself; its hooks there call music_host_finish_take ([finish2]).
++ * the finish itself; its hooks there call music_host_finish_take ([finish2]),
++ * or in a race nobody drives music_host_finish_hold and _fanfare ([bspec]).
 + *
 + * Decoding goes through FFmpeg, loaded at run time: libavcodec/libavutil via
 + * libs/codec/ffmpeg_runtime.c, plus libavformat (avformat-63.dll /
@@ -90314,6 +90446,32 @@ new file mode 100644
 + * fades out and the music stops. Nothing when the finish folder isn't playing. */
 +void music_host_finish_end(void);
 +
++/* [bspec] A race nobody drives (GT5's B-Spec) never gets a "finished" from the
++ * probe: it reads the player's car only while a person drives it. There the
++ * title's own fade of the race music, with its finish fanfare right after it,
++ * is the sign. The title is about to fade the player's race music out the way
++ * it does right before its fanfare: music_host_finish_hold returns 1 when the
++ * runtime holds the race music for that moment (the race folder plays, the
++ * finish folder has music, no finish is under way, and the probe has not seen
++ * the car driving in this race). The title then leaves its fade out and says
++ * what came next: music_host_finish_fanfare (its finish fanfare: the finish
++ * folder plays, as with music_host_finish_take; 1 = taken, the title leaves
++ * its fanfare out) or music_host_hold_end (anything else: the music stops, as
++ * the title's fade would have stopped it). With neither within a second of
++ * music, it stops by itself. */
++int music_host_finish_hold(void);
++int music_host_finish_fanfare(void);
++void music_host_hold_end(void);
++
++/* [musicnext] The player's key for the next song: the folder that plays goes
++ * on with its next file (the shuffled order when shuffled), and where the
++ * decode layer can, the title drops the music it has queued
++ * (music_host_flush_take), so the new song is heard at once. Nothing when no
++ * folder plays (the title's own music, or stopped), or while the music is
++ * changing to another folder. One log line for each song skipped. Returns 1
++ * when it moved on. */
++int music_host_next_song(void);
++
 +/* [finish-flush] The title keeps decoded music queued ahead of what plays (GT5:
 + * a 0x74000-byte stream, about 2.5 s), so a change inside the stream is heard
 + * that much later -- the finish folder came about when the results showed, not
@@ -90321,7 +90479,7 @@ new file mode 100644
 + * can have the title drop what it has queued (music_host_flush_able); while it
 + * can, the finish switches without a fade and asks for that drop:
 + * music_host_flush_take returns 1 once, when the decode layer should drop it
-+ * now (only while that finish is on). */
++ * now (only while that finish is on, or once after music_host_next_song). */
 +void music_host_flush_able(int able);
 +int music_host_flush_take(void);
 +

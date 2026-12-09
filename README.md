@@ -443,6 +443,12 @@ The launcher's Screen shape (or `PS3_ASPECT`) picks the shape:
 | `set "PS3_ASPECT=16:9"` | The PS3's picture |
 | `set "PS3_WINDOW_SIZE=2560x1080"` | Opens the window at that size |
 
+In the game's 1080p mode (the default), the race is drawn 1280 pixels across and widened to the screen, so on an
+ultrawide it is softer across than up and down. Display > **Game's video mode** > *720p, drawn wide on wide
+screens* (`set "PS3_VIDEO_MODE=720"`) has the game draw races at the screen's own shape instead, which is much
+sharper across at 21:9. Not every screen is drawn wide in that mode, and the screens before a race take more
+graphics card time; **Resolution** still sets how sharp it is drawn.
+
 GT5 draws its picture inside a black border for TVs that cut off the edges (1728x972 of 1920x1080). The port
 scales it up to fill the window. Display > **Fill the screen** (or F1 > Display, which switches at once):
 *Off* keeps the game's picture pixel for pixel with the black border round it, a little sharper
@@ -710,13 +716,15 @@ stereo.
 | `set "GT5_MUSIC_SHUFFLE=1"` | Mixed order |
 | `set "GT5_MUSIC_MENU_DIR=<folder>"`, `GT5_MUSIC_RACE_DIR`, `GT5_MUSIC_SLIDESHOW_DIR` | A folder for menus, races or slideshows (unset = the music folder) |
 | `set "GT5_MUSIC_PRERACE_DIR=<folder>"`, `GT5_MUSIC_POSTRACE_DIR` | A folder for the screens just before or after a race (unset = the menu one) |
-| `set "GT5_MUSIC_FINISH_DIR=<folder>"` | Played once your car has finished a race (unset = the race music plays on) |
+| `set "GT5_MUSIC_FINISH_DIR=<folder>"` | Played once your car has finished a race, in B-Spec too (unset = the race music plays on) |
+| `set "GT5_MUSIC_NEXT_KEY=F9"` | The key that skips to the next song of your own music, in races and menus (unset = F5, `none` = no key; never one of your driving keys) |
 | `set "GT5_MUSIC_FINISH_AT=line"` | The finish music starts as your car goes over the finish line: the game's queued race music (about 2.5 seconds) is dropped there (unset: the queued music plays out and the finish music fades in as the results come up) |
 
 **A folder per situation.** Below **Music folder**, menus, races and slideshows can each have a folder of
 their own, and so can the screens just before and after a race (the game plays its menu music there) and
 the moment your car has finished a race (the race music fades out, then that folder plays in place of the
-game's own short finish tune). An empty row
+game's own short finish tune; in B-Spec races, where nobody drives your car, it starts with the game's finish
+tune, which it replaces). An empty row
 uses the music folder; before and after a race, the menu one. Each plays only where the game's own options
 use your own music for that choice: menus for the menus and the screens around a race, races for the race
 and its finish. Europe 1.00 and 2.11, and the American 2.11, which has the same code in the same places;
@@ -739,7 +747,8 @@ Launcher > **Game** > **Sound** has **Photos folder** just under the music rows 
 
 **Q: What resolution does it render at?**
 
-The game runs its own 1080p mode (`PS3_VIDEO_MODE=1080`, the default) and the picture is drawn at the
+The game runs its own 1080p mode (`PS3_VIDEO_MODE=1080`, the default; Display > **Game's video mode** can pick
+its 720p mode, see [Widescreen and ultrawide](#faq)) and the picture is drawn at the
 launcher's **Resolution**: 720p, 1080p, 1440p, 4K or 5K. Higher costs only graphics card time. On a
 screen smaller than the picture it is scaled down, which smooths edges further. For slow graphics chips
 the list also goes down to 540p, 480p, 360p and 240p: the picture is drawn that small and stretched.
@@ -1224,7 +1233,7 @@ the launcher.
 
 | Variable | Effect |
 |---|---|
-| `PS3_VIDEO_MODE=1080` | The game's 1080p mode (default). |
+| `PS3_VIDEO_MODE=1080` | The game's 1080p mode (default). `720`: its 720p mode, which draws races at the screen's own shape on an ultrawide (launcher: Display > Game's video mode). |
 | `LD_RES_TARGET=2160` | Render resolution in lines (launcher: Resolution): `240`, `360`, `480`, `540`, `720`, `1440`, `2160`, `2880`; unset = 1080. |
 | `LD_A2C=0.5` | Hard edges on fences and tree leaves, as before v0.1.140 (`0`: drawn solid). |
 | `PAD_BACKGROUND=1` | Pads keep working when another window has focus. |

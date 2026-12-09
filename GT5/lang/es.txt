@@ -1136,3 +1136,7 @@ Recording stopped: encode_replays.ps1 in the scripts folder makes the video	Grab
 Recording not started: its folder can't be written	Grabación no iniciada: no se puede escribir en su carpeta
 No video: only with DirectX 12 and frame generation off	Sin vídeo: solo con DirectX 12 y la generación de fotogramas desactivada
 Recording stopped: video saved	Grabación detenida: vídeo guardado
+Game's video mode	Modo de vídeo del juego
+On a screen wider than 16:9, the game's 720p mode draws races at the full width, so they are sharper across. Not every screen is drawn wide, and the screens before a race take more graphics card time. Resolution sets how sharp either mode is drawn.	En una pantalla más ancha que 16:9, el modo 720p del juego dibuja las carreras a todo lo ancho, así que se ven más nítidas a lo ancho. No todas las pantallas se dibujan anchas, y las pantallas antes de una carrera piden más a la tarjeta gráfica. La resolución decide la nitidez de los dos modos.
+1080p (default)	1080p (predeterminado)
+720p, drawn wide on wide screens	720p, dibujado ancho en pantallas anchas

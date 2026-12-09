@@ -45,6 +45,10 @@ extern "C" void gt5_freecam_wheel(int notches);
 extern "C" void gt5_freecam_reset(void);
 extern "C" void gt5_freecam_pad(int connected, unsigned buttons, int lx, int ly, int rx, int ry, int l2, int r2);
 
+// [musicnext] Your own music (GT5/src/gt5_music.cpp): its key for the next song.
+extern "C" int  gt5_music_on(void);
+extern "C" void gt5_music_next_song(void);
+
 namespace gt5m {
 
 Ui ui;
@@ -135,6 +139,9 @@ struct State {
     ULONGLONG rec_start_tick = 0;         //        when it started (the time limit follows it)
     bool rec_auto = false;                //        this stop is the time limit's, not the player's
     int rec_max_min = 5;                  // GT5_REC_MAX_MIN, 0 = no limit
+    int music_vk = 0;                     // [musicnext] GT5_MUSIC_NEXT_KEY (F5 unless set), 0 = none
+    char music_key[32] = "";              //             its name, for the log
+    bool music_key_said = false;          //             the key's line went to the log once
     unsigned fc_keys = 0;                 // the flying keys held (gt5_freecam_keys)
     bool fc_mouse_fresh = true;           // the next mouse movement only centres the cursor
     int fc_last_x = 0, fc_last_y = 0;     // the last position, when the window isn't in front (no centring)
@@ -236,6 +243,30 @@ void refresh_settings()
         s.rec_vk = rk;
         if (rk) snprintf(s.rec_key, sizeof s.rec_key, "%s", b);
         else s.rec_key[0] = 0;
+    }
+    // [musicnext] GT5_MUSIC_NEXT_KEY: F5 unless set; "none" or "0" = no key. Only with your own music on
+    // (GT5_MUSIC=1). Never one of the keys above, F11, Esc, or a key the player drives with (PS3_KEYS). The log
+    // says which key it is at the start and whenever that changes.
+    gt5_setting_str("GT5_MUSIC_NEXT_KEY", b, sizeof b);
+    {
+        const bool none = !_stricmp(b, "none") || !strcmp(b, "0");
+        const int k = b[0] && !none ? gt5_kb_vk(b) : 0;
+        char name[64];
+        snprintf(name, sizeof name, "%s", k ? b : "F5");
+        int mk = none || !gt5_music_on() ? 0 : k ? k : VK_F5;
+        const bool taken = mk && (mk == s.menu_vk || mk == s.freecam_vk || mk == s.hud_vk || mk == s.shot_vk ||
+                                  mk == s.rec_vk || mk == VK_F11 || mk == VK_ESCAPE || key_in_game_map(name));
+        if (taken) mk = 0;
+        if ((mk != s.music_vk || !s.music_key_said) && gt5_music_on()) {
+            if (mk) fprintf(stderr, "[music] next song key: %s (GT5_MUSIC_NEXT_KEY): it skips to the next song of your "
+                                    "own music\n", name);
+            else if (taken) fprintf(stderr, "[music] no next song key: %s is taken (another of the port's keys, or one "
+                                            "you drive with in PS3_KEYS); GT5_MUSIC_NEXT_KEY can name another\n", name);
+            else fprintf(stderr, "[music] no next song key (GT5_MUSIC_NEXT_KEY=%s)\n", b);
+        }
+        s.music_key_said = true;
+        s.music_vk = mk;
+        snprintf(s.music_key, sizeof s.music_key, "%s", mk ? name : "");
     }
     s.rec_max_min = gt5_setting_int("GT5_REC_MAX_MIN", 5);
     if (s.rec_max_min < 0) s.rec_max_min = 0;
@@ -1352,6 +1383,13 @@ extern "C" int gt5_menu_wndproc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp, LRESU
             // [rec] its key
             if (plain && s.rec_vk && (int)wp == s.rec_vk) {
                 if (!repeat) rec_toggle(false);
+                s.swallow_up_vk = (int)wp;
+                return 1;
+            }
+            // [musicnext] its key: the next song of your own music (in a race too; nothing while the game's own
+            // music plays). Only reaches here with the window in front and the menu closed.
+            if (plain && s.music_vk && (int)wp == s.music_vk) {
+                if (!repeat) gt5_music_next_song();
                 s.swallow_up_vk = (int)wp;
                 return 1;
             }

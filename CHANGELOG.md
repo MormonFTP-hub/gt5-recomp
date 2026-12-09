@@ -7,7 +7,22 @@ release on the tested rig in [STATUS.md](STATUS.md) unless a day says otherwise.
 > or repeated frames (fixed on 4 Nov and 9 Nov), so treat them as rough before-and-after comparisons.
 > From 9 Nov on, numbers are the game's own frames.
 
+## 9 Dec 2026
+
+🎵 **Your own music: the after-race folder after a finished race, the finish folder in B-Spec, and a key for the next song** (Keroppi, KDBNR78)
+- After a finished race, A-Spec or B-Spec, the screen before the next race played the before-a-race folder; only a race quit midway gave the after-race one. The game's own finish tune and results music, which come once the car's data has stopped, counted as menu music. They no longer undo the race just run, so the after-race folder plays there.
+- In B-Spec races the finish folder never played: nobody drives the car there, so the port never read the race as finished, and the game faded the race music out and played its own finish tune. The game's own finish cue is now the sign: it cuts the race music with no fade and starts its tune at once. The tune is left out and the finish folder plays instead. A race quit midway fades over a second and plays nothing, so it never starts the finish folder. In B-Spec, `GT5_MUSIC_FINISH_AT=line` can't start it before that cue (the log says so). A-Spec races are unchanged. Europe 1.00 and 2.11.
+- **F5** skips to the next song of the folder of your own music that is playing, in races and menus, in the shuffled order when shuffled; the game's queued music is dropped, so the next song starts at once. It works with `GT5_MUSIC=1` while your own music plays, with the game window in front and the F1 menu closed. `set "GT5_MUSIC_NEXT_KEY=F9"` in `settings.bat` picks another key, `none` no key; a key you drive with is never taken. Each skip is one `[music] next song (key)` line in the log.
+- Not raced here (tried in a test program that runs the music code with test tones): to be confirmed by players.
+
+🖥️ **The game's 720p mode can be picked again, for ultrawide screens** ([#64](https://github.com/MormonFTP-hub/gt5-recomp/issues/64), TacticalTurtleneck)
+- In the game's 1080p mode the race is drawn 1280 pixels across and widened to the screen, so at 21:9 it is softer across than up and down. The game's 720p mode draws races at the screen's own shape instead. A `PS3_VIDEO_MODE=720` line in `settings.bat` was turned back into 1080 every time the launcher started, so it never reached the game.
+- Display > **Game's video mode**: *1080p* (the default, unchanged) or *720p, drawn wide on wide screens*, and the launcher keeps it. TacticalTurtleneck's 21:9 screenshots at the same spot measure much sharper across in the 720p mode: the finest detail across went from about 6 % of that up and down to about half.
+- In that mode not every screen is drawn wide (the 3D scene before a race can start at 16:9 and widen), and the screens before a race take more graphics card time at a high **Resolution**.
+
 ## 8 Dec 2026
+
+🏷️ Released as **v0.1.214**
 
 🏷️ Released as **v0.1.213**
 
