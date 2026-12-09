@@ -1016,7 +1016,7 @@ Custom	Personalizado
 Shadow distance	Distancia de las sombras
 How far from the camera a track's sun shadows reach. Lower: fewer things in the shadow pass, less work for the processor.	Hasta qué distancia de la cámara llegan las sombras del sol en un circuito. Más bajo: menos objetos en la pasada de sombras, menos trabajo para el procesador.
 Shadow layers	Capas de sombra
-A track's sun shadow is drawn in several layers, near to far. Fewer layers: less work, rougher shadows further away.	La sombra del sol de un circuito se dibuja en varias capas, de cerca a lejos. Menos capas: menos trabajo, sombras más toscas a lo lejos.
+A track's sun shadow is drawn in several layers, near to far. Fewer layers: less work, rougher shadows further away. Off: no sun shadows on the track, the least work.	La sombra del sol de un circuito se dibuja en varias capas, de cerca a lejos. Menos capas: menos trabajo, sombras más toscas a lo lejos. Desactivado: sin sombras del sol en el circuito, lo que menos trabajo da.
 Shadows from lamps	Sombras de las farolas
 How many of a track's own lamps cast shadows (night tracks). Fewer: less work for the processor.	Cuántas de las farolas propias de un circuito proyectan sombras (circuitos nocturnos). Menos: menos trabajo para el procesador.
 One lamp	Una farola
@@ -1024,7 +1024,7 @@ Simplest models	Modelos más simples
 On a track everything, the cars too, is drawn as its simplest model at any distance. The plainest picture, the least work.	En un circuito todo, también los coches, se dibuja con su modelo más simple a cualquier distancia. La imagen más sencilla, el menor trabajo.
 Cars in a race	Coches en carrera
 No rear-view mirror	Sin retrovisor
-The picture in the cockpit view's rear-view mirrors is not drawn, so the game no longer draws the track a second time looking back. The mirror housings are part of the car and still show, and so does the bumper view's mirror.	No se dibuja la imagen de los retrovisores en la vista de cabina, así el juego deja de dibujar el circuito una segunda vez mirando atrás. Las carcasas de los retrovisores son parte del coche y siguen visibles, igual que el retrovisor de la vista de parachoques.
+The picture in the rear-view mirrors of the cockpit view and the bumper view is not drawn, so the game no longer draws the track a second time looking back. The mirror housings are part of the car and still show.	No se dibuja la imagen de los retrovisores en la vista de cabina ni en la de parachoques, así el juego deja de dibujar el circuito una segunda vez mirando atrás. Las carcasas de los retrovisores son parte del coche y siguen visibles.
 No spectators	Sin espectadores
 The crowd at the trackside is not drawn.	No se dibuja el público junto a la pista.
 No rain and dirt on the glass	Sin lluvia ni suciedad en el cristal
@@ -1140,3 +1140,15 @@ Game's video mode	Modo de vídeo del juego
 On a screen wider than 16:9, the game's 720p mode draws races at the full width, so they are sharper across. Not every screen is drawn wide, and the screens before a race take more graphics card time. Resolution sets how sharp either mode is drawn.	En una pantalla más ancha que 16:9, el modo 720p del juego dibuja las carreras a todo lo ancho, así que se ven más nítidas a lo ancho. No todas las pantallas se dibujan anchas, y las pantallas antes de una carrera piden más a la tarjeta gráfica. La resolución decide la nitidez de los dos modos.
 1080p (default)	1080p (predeterminado)
 720p, drawn wide on wide screens	720p, dibujado ancho en pantallas anchas
+New car dealership music	Música del concesionario de coches nuevos
+Used car dealership music	Música del concesionario de segunda mano
+GT Auto music	Música de GT Auto
+Tuning shop music	Música de la tienda de tuning
+Car reward screen music	Música de la entrega de coche
+Keep the music playing at the new car dealerships	Seguir con la música en el concesionario de coches nuevos
+Keep the music playing at the used car dealership	Seguir con la música en el concesionario de segunda mano
+Keep the music playing at GT Auto	Seguir con la música en GT Auto
+Keep the music playing at the tuning shop	Seguir con la música en la tienda de tuning
+Keep the music playing on the car reward screen	Seguir con la música en la entrega de coche
+Your own music for this GT Mode screen instead of the game's. The car reward screen comes after buying a car or opening a car ticket. Empty: the game's own music there, as before. A folder with no music in it: the menu music folder. Needs your own music for menus in the game's options. Europe 1.00 and 2.11.	Tu propia música para esta pantalla del modo GT en lugar de la del juego. La entrega de coche aparece al comprar un coche o abrir un vale de coche. Vacío: la música del propio juego, como antes. Una carpeta sin música: la carpeta de música de los menús. Necesita tu propia música para los menús en las opciones del juego. Europa 1.00 y 2.11.
+The menu music that is playing goes on here instead of this screen's own music, and goes on after it. Wins over the folder above. At GT Auto, and on the car reward screen when you come from the GT Mode menu, it fades out while the game loads or shows the car, then comes back. Needs your own music for menus in the game's options. Europe 1.00 and 2.11.	La música de menús que suena sigue aquí en lugar de la música propia de esta pantalla, y también después. Tiene prioridad sobre la carpeta de arriba. En GT Auto, y en la entrega de coche cuando vienes del menú del modo GT, baja mientras el juego carga o muestra el coche y luego vuelve. Necesita tu propia música para los menús en las opciones del juego. Europa 1.00 y 2.11.

@@ -434,7 +434,7 @@ const gt5_choice k_ch_shadow_dist[] = {
 };
 const gt5_choice k_ch_shadow_layers[] = {
     { "",  "As in the game", "游戏原样", 0 },
-    { "2", "2", NULL, 0 }, { "1", "1", NULL, 0 },
+    { "2", "2", NULL, 0 }, { "1", "1", NULL, 0 }, { "0", "Off", "关", 0 },   // 0: gt5_envshadow.cpp [off]
 };
 const gt5_choice k_ch_light_shadows[] = {
     { "",  "As in the game", "游戏原样", 0 },
@@ -448,8 +448,8 @@ const gt5_setting_def k_world_rows[] = {
       NULL, NULL, 0, 0, 0, 0, NULL, k_ch_shadow_dist, (int)(sizeof k_ch_shadow_dist / sizeof k_ch_shadow_dist[0]) },
     { "PS3_SHADOW_CASCADES", GT5_SET_CHOICE, GT5_APPLY_LIVE, GT5_PAGE_PERFORMANCE, 0, "",
       "Shadow layers", "阴影层数",
-      "A track's sun shadow is drawn in several layers, near to far. Fewer layers: less work, rougher shadows further away.",
-      "赛道的太阳阴影由近到远分几层绘制。层数越少：负担越小，远处阴影越粗糙。",
+      "A track's sun shadow is drawn in several layers, near to far. Fewer layers: less work, rougher shadows further away. Off: no sun shadows on the track, the least work.",
+      "赛道的太阳阴影由近到远分几层绘制。层数越少：负担越小，远处阴影越粗糙。关：赛道上没有太阳阴影，负担最小。",
       NULL, NULL, 0, 0, 0, 0, NULL, k_ch_shadow_layers, (int)(sizeof k_ch_shadow_layers / sizeof k_ch_shadow_layers[0]) },
     { "PS3_WORLD_ROUGHEST", GT5_SET_BOOL, GT5_APPLY_LIVE, GT5_PAGE_PERFORMANCE, 0, "",
       "Simplest models", "最简模型",
@@ -478,8 +478,8 @@ const gt5_setting_def k_race_rows[] = {
       NULL, NULL, 0, 0, 0, 0, NULL, k_ch_race_cars, (int)(sizeof k_ch_race_cars / sizeof k_ch_race_cars[0]) },
     { "PS3_NO_MIRROR", GT5_SET_BOOL, GT5_APPLY_LIVE, GT5_PAGE_PERFORMANCE, 0, "",
       "No rear-view mirror", "无后视镜",
-      "The picture in the cockpit view's rear-view mirrors is not drawn, so the game no longer draws the track a second time looking back. The mirror housings are part of the car and still show, and so does the bumper view's mirror.",
-      "不绘制车内视角后视镜中的画面，游戏不必再向后把赛道绘制一遍。后视镜外壳属于车身，仍会显示；保险杠视角的后视镜也照常显示。",
+      "The picture in the rear-view mirrors of the cockpit view and the bumper view is not drawn, so the game no longer draws the track a second time looking back. The mirror housings are part of the car and still show.",
+      "不绘制车内视角和保险杠视角后视镜中的画面，游戏不必再向后把赛道绘制一遍。后视镜外壳属于车身，仍会显示。",
       "1", "", 0, 0, 0, 0, NULL, NULL, 0 },
     { "PS3_NO_CROWD", GT5_SET_BOOL, GT5_APPLY_LIVE, GT5_PAGE_PERFORMANCE, 0, "",
       "No spectators", "无观众",

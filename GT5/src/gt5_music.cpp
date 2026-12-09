@@ -76,6 +76,43 @@
 // [musicnext] (KDBNR78, 8 Dec: change the song during a race or practice.) gt5_menu.cpp's key (GT5_MUSIC_NEXT_KEY,
 // F5 unless set) calls gt5_music_next_song: the folder that plays goes on with its next song.
 //
+// [shops] (Keroppi, 9 Dec: his own music for the GT Mode shops, and a switch per shop that keeps the music that
+// plays.) Four GT Mode screens change the music: the new car dealerships, the used car dealership (with the
+// Master Mod its Online Collector's Dealership too, the same music), GT Auto and the tuning shop. Their music is
+// the game's own even where the menus play the player's: they are no choice in its options. Europe 2.11's
+// scripts (and the Master Mod's): CarDealerRoot / UsedCarDealerRoot call SoundUtil::MenuBGMCrossfadeGroup('dealer'
+// / 'dealer_used', 0.0, 3.0); the gtauto project 'tuning_shop' (0.0, 3.0) and 'gtauto' (0.0, 0.0), the last after
+// GT Mode faded the menu music out itself (BGMFadeout(3.0)) as it started loading GT Auto. 1.00's SoundUtil is
+// the same. MenuBGMCrossfadeGroup -> BGMPlayGroup fades the music that plays out (MMusic::fadeout on the player's
+// music) and, as none of these groups is a personal-music choice, starts the group's next song on the game's own
+// stream: MMusic::fadeinDirect(code). The codes (sound_gt/library/bgm.lib, Europe 1.00): 'dealer' GT5_Menu13 and
+// GT5_Menu28 (two menu songs, "After The Rain" and "Night birds"), 'dealer_used' GT5_Shop2, 'gtauto'
+// GT5_LangLang_Entertainer ("The Entertainer"), 'tuning_shop' GT5_Shop1.
+// Settings, each shop: GT5_MUSIC_DEALER_DIR / _USEDCAR_DIR / _GTAUTO_DIR / _TUNING_DIR (its own folder; unset =
+// the game's own music, as before; set but with no music in it = the menu folder) and GT5_MUSIC_DEALER_KEEP /
+// _USEDCAR_KEEP / _GTAUTO_KEEP / _TUNING_KEEP=1 (the music that plays goes on there; over the folder). With any
+// of them set, the game's fade of the player's menu music is held (music_host_shop_hold; the game's fade is left
+// out, so its music stream stays open) and the game's next music call decides: a shop's code -> the shop's
+// setting (music_host_shop: the game's shop music is left out), anything else -> the player's music fades out as
+// the game's fade would have (music_host_shop_end). Back from a kept shop, the game's new start of the menu music
+// is left out and the song plays on (music_host_shop_return). The dealer codes are menu songs too: they count as
+// the dealer's only right after the held fade of the player's menu music, where the game's menu choice never
+// goes through fadeinDirect.
+// The car reward screen (Keroppi, 9 Dec, later: a car bought or a car ticket opened) is handled as a fifth shop:
+// CarDeliveryRoot (Europe 2.11, the Master Mod and an older Europe script set alike) fades the music out as it
+// starts (BGMFadeout(1.0) in onInitialize), shows the car (the scene script menu_gift_car01), then plays a jingle
+// once: MenuBGMCrossfadeGroup('buy_car', or 'buy_car2' for a premium car, 0.0, 1.0, REPEAT_OFF) -> fadeinDirect
+// GT5_Car_Get / GT5_Goal_Win2_elec. As a car is shown for a few seconds first, the held music fades out after
+// its second and waits, and comes back (or the screen's folder starts) where the jingle would; bought at a
+// dealership whose music was taken over, there is no hold (the reward's fade is of the game's stream) and the
+// music plays on through. After the screen the game starts the menu music ('menu', 0.0, 3.0).
+// Settings: GT5_MUSIC_REWARD_DIR and GT5_MUSIC_REWARD_KEEP, as the shops'.
+// Only the player's music (GT5_MUSIC=1, menus set to it in the game's options) can be kept: the game's own menu
+// music isn't. Holding its fade would need the game's fade called later from here (no fade with nothing after
+// it could ever be let go of, GT Mode has several before loads), and when the kept song ended the game would go on
+// with the shop's songs anyway (its finish callback plays the shop group's next song through MMusic::playDirect,
+// which nothing here wraps).
+//
 // Pins: Europe 1.00 00AA7A78 play, 00AA77F0 fadeout, 00AA74D0 fadeinDirect; Europe 2.11 00971508, 00970E9C,
 // 00970F38 (found from the script method table "play" .. "fadeout" of pdistd::MMusic; 2.11 pinned on a lift, not
 // run). Other releases keep one folder for everything (the runtime says so in the log once).
@@ -101,10 +138,15 @@ extern "C" int music_host_finish_hold(void);       // [bspec]
 extern "C" int music_host_finish_fanfare(void);
 extern "C" void music_host_hold_end(void);
 extern "C" int music_host_next_song(void);         // [musicnext]
+extern "C" int music_host_shop_hold(void);         // [shops]
+extern "C" int music_host_shop(int sit, int keep);
+extern "C" void music_host_shop_end(void);
+extern "C" int music_host_shop_return(int sit);
 // gt5_freecam.cpp: milliseconds since the game last drew a race view (-1 = not known).
 extern "C" long long gt5_race_view_age_ms(void);
 enum {
     kSitMenu = 0, kSitRace = 1, kSitSlideshow = 2, kSitPrerace = 3, kSitPostrace = 4,
+    kSitDealer = 6, kSitUsedCar = 7, kSitGtAuto = 8, kSitTuning = 9, kSitReward = 10,
     kRaceUnknown = 0, kRaceDriving = 1, kRaceFinished = 2,
 };
 
@@ -142,6 +184,91 @@ const Group kGroups[] = {
     {"menu", kSitMenu}, {"racing", kSitRace}, {"slideshow", kSitSlideshow},
     {"quick_before", kSitPrerace}, {"quick_after", kSitPostrace},
 };
+
+// [shops] The GT Mode shops and their settings.
+enum { kShopDealer = 0, kShopUsedCar, kShopGtAuto, kShopTuning, kShopReward, kShopCount };
+struct Shop {
+    const char* name;
+    const char* keep_key;
+    const char* dir_key;
+    int sit;
+};
+const Shop kShops[kShopCount] = {
+    {"new car dealerships", "GT5_MUSIC_DEALER_KEEP", "GT5_MUSIC_DEALER_DIR", kSitDealer},
+    {"used car dealership", "GT5_MUSIC_USEDCAR_KEEP", "GT5_MUSIC_USEDCAR_DIR", kSitUsedCar},
+    {"GT Auto", "GT5_MUSIC_GTAUTO_KEEP", "GT5_MUSIC_GTAUTO_DIR", kSitGtAuto},
+    {"tuning shop", "GT5_MUSIC_TUNING_KEEP", "GT5_MUSIC_TUNING_DIR", kSitTuning},
+    {"car reward screen", "GT5_MUSIC_REWARD_KEEP", "GT5_MUSIC_REWARD_DIR", kSitReward},
+};
+// The game's own music for them (bgm.lib, Europe 1.00). `menu_too`: a menu song as well (see [shops] above).
+struct ShopCode {
+    const char* code;
+    int shop;
+    bool menu_too;
+};
+const ShopCode kShopCodes[] = {
+    {"GT5_Menu13", kShopDealer, true}, {"GT5_Menu28", kShopDealer, true}, {"GT5_Shop2", kShopUsedCar, false},
+    {"GT5_LangLang_Entertainer", kShopGtAuto, false}, {"GT5_Shop1", kShopTuning, false},
+    // the reward screen: 'buy_car' (and 'prize_car'), 'buy_car2' (and 'car_delivery', the X1 car's)
+    {"GT5_Car_Get", kShopReward, false}, {"GT5_Goal_Win2_elec", kShopReward, false},
+};
+const ShopCode* shop_code(const char* code)
+{
+    for (const ShopCode& c : kShopCodes)
+        if (strcmp(code, c.code) == 0) return &c;
+    return nullptr;
+}
+
+struct ShopCfg {
+    bool keep, dir;
+};
+// Read once, on the game's script thread (where the music hooks run).
+const ShopCfg* shop_cfg(bool* any)
+{
+    static ShopCfg cfg[kShopCount];
+    static bool done, any_set;
+    if (!done) {
+        done = true;
+        for (int i = 0; i < kShopCount; i++) {
+            const char* k = getenv(kShops[i].keep_key);
+            const char* d = getenv(kShops[i].dir_key);
+            cfg[i].keep = k && *k && strcmp(k, "0") != 0;
+            cfg[i].dir = d && *d;
+            any_set = any_set || cfg[i].keep || cfg[i].dir;
+        }
+    }
+    if (any) *any = any_set;
+    return cfg;
+}
+
+bool shops_any()
+{
+    bool any = false;
+    shop_cfg(&any);
+    return any;
+}
+
+// The settings, once in the log (only when one is set).
+void shops_describe()
+{
+    static bool said;
+    if (said || !shops_any()) return;
+    said = true;
+    const ShopCfg* cfg = shop_cfg(nullptr);
+    char line[512];
+    size_t o = 0;
+    line[0] = 0;
+    for (int i = 0; i < kShopCount && o < sizeof line; i++) {
+        const char* what = cfg[i].keep ? (cfg[i].dir ? "the music that plays goes on (its folder is not used)"
+                                                     : "the music that plays goes on")
+                         : cfg[i].dir ? "its own folder"
+                                      : "the game's own music";
+        const int w = snprintf(line + o, sizeof line - o, "%s%s: %s", i ? "; " : "", kShops[i].name, what);
+        if (w < 0) break;
+        o += (size_t)w;
+    }
+    fprintf(stderr, "[music] GT Mode shops and the car reward screen: %s\n", line);
+}
 
 // The race as gt5_telemetry.cpp last read it (any thread; it takes the telemetry's own lock).
 int race_probe(void)
@@ -339,6 +466,10 @@ int s_last_sit = -1;    // the situation the runtime last took
 bool s_finish_held;     // [finish2] the game's fade at the finish was left out; the finish folder plays
 bool s_hold;            // [bspec] the game's instant fade of the race music was held: is its fanfare next?
 bool s_fanfare_finish;  // [bspec] the finish folder came with the fanfare, in a race with no car data
+bool s_in_play;         // [shops] inside MMusic::play (its own stop of the last song may fade it: never held)
+bool s_shop_hold;       // [shops] the game's fade of the player's menu music was held: is a shop's music next?
+bool s_own_live;        // [shops] the player's music stream is still open (its fade held; no play of it since)
+int s_shop_cur = -1;    // [shops] the shop whose music the player's took over (kShop*), or -1
 
 // [bspec] The race the fanfare finished is still on: a race view was drawn in the last 2 s (the results are drawn
 // over the race). Not known (no race camera found): no, so the game's next music of its own ends the finish folder
@@ -403,6 +534,72 @@ void hold_drop()
     music_host_hold_end();
 }
 
+// [shops] The game starts music of its own (fadeinDirect, `code`) while the player's music stream is still open
+// (s_own_live). 1 = it is a shop's with a setting and is left out; 0 = it plays, and the player's music fades out
+// as the game's fade would have.
+int shop_music(const char* code)
+{
+    const bool after_hold = s_shop_hold;
+    s_shop_hold = false;
+    const ShopCode* sc = shop_code(code);
+    if (sc) {
+        const Shop& sh = kShops[sc->shop];
+        const ShopCfg& cfg = shop_cfg(nullptr)[sc->shop];
+        static bool said_take[kShopCount], said_none[kShopCount], said_empty[kShopCount];
+        if (cfg.keep || cfg.dir) {
+            if (music_host_shop(sh.sit, cfg.keep ? 1 : 0)) {
+                s_shop_cur = sc->shop;
+                if (!said_take[sc->shop]) {
+                    said_take[sc->shop] = true;
+                    if (cfg.keep)
+                        fprintf(stderr, "[music] %s: the game's own music for it ('%s') is left out; your music plays on "
+                                        "(%s=1)\n", sh.name, code, sh.keep_key);
+                    else
+                        fprintf(stderr, "[music] %s: the game's own music for it ('%s') is left out; %s plays\n",
+                                sh.name, code, sh.dir_key);
+                }
+                return 1;
+            }
+            if (!said_empty[sc->shop]) {
+                said_empty[sc->shop] = true;
+                fprintf(stderr, "[music] %s: none of your music to play there (%s): the game's own ('%s') plays\n",
+                        sh.name, cfg.keep ? "it had stopped" : "no music in its folder, the menu folder or GT5_MUSIC_DIR",
+                        code);
+            }
+        } else if (!said_none[sc->shop]) {
+            said_none[sc->shop] = true;
+            fprintf(stderr, "[music] %s: no setting of its own, so the game's own music for it ('%s') plays\n", sh.name,
+                    code);
+        }
+    } else if (after_hold) {
+        static int lines;
+        if (lines < 8) {   // for players' logs: a release whose shop music has other codes shows them here
+            lines++;
+            fprintf(stderr, "[music] the game's own music ('%s') right after your menu music: not a shop's, so yours "
+                            "fades out\n", code);
+        }
+    }
+    s_shop_cur = -1;
+    music_host_shop_end();
+    return 0;
+}
+
+// [shops] The settings need the player's own music: said once when one is set and the shop's music comes without
+// it (GT5_MUSIC unset, or the menus set to the game's own music in its options).
+void shop_without_own(const char* code)
+{
+    static bool said;
+    if (said || !shops_any()) return;
+    const ShopCode* sc = shop_code(code);
+    if (!sc || sc->menu_too) return;   // the dealer's songs are menu songs too: no sign of a shop here
+    const ShopCfg& cfg = shop_cfg(nullptr)[sc->shop];
+    if (!cfg.keep && !cfg.dir) return;
+    said = true;
+    fprintf(stderr, "[music] %s: its setting needs your own menu music playing as the shop opens (GT5_MUSIC=1, and "
+                    "the menus set to it in the game's options); it wasn't, so the game's own music for the shop ('%s') "
+                    "plays\n", kShops[sc->shop].name, code);
+}
+
 // A guest string for the log (up to 31 bytes; "?" when it isn't one).
 void guest_str(uint32_t ea, char* out, size_t size)
 {
@@ -435,6 +632,7 @@ extern "C" int gt5_music_wanted(void)
 extern "C" int gt5_pre_music_play(ppu_context* ctx)
 {
     if (!music_on()) return 0;
+    s_in_play = false;
     static bool first = true;
     if (first) {
         first = false;
@@ -445,6 +643,7 @@ extern "C" int gt5_pre_music_play(ppu_context* ctx)
                     finish_at_line() ? "at the line, when the lap counter passes the race's laps"
                                      : "at the results screen, as before",
                     finish_at_line() ? "line" : "results");
+        shops_describe();
     }
     const uint32_t self = (uint32_t)ctx->gpr[3];
     const uint32_t ea = (uint32_t)ctx->gpr[4];
@@ -476,8 +675,26 @@ extern "C" int gt5_pre_music_play(ppu_context* ctx)
                         fprintf(stderr, "[music] back on the screen before a race after one: the after-race folder plays\n");
                     }
                 }
+                if (s_own_live) {                 // [shops] the stream held open: play() ends it, or it plays on
+                    s_own_live = false;
+                    s_shop_hold = false;
+                    const int was = s_shop_cur;
+                    s_shop_cur = -1;
+                    if (music_host_shop_return(sit)) {
+                        s_last_sit = sit;
+                        static bool said;
+                        if (!said) {
+                            said = true;
+                            fprintf(stderr, "[music] back from a GT Mode screen (%s): your menu music played on there "
+                                            "and goes on; the game's new start of it ('%s') is left out\n",
+                                    was >= 0 ? kShops[was].name : "?", g.name);
+                        }
+                        return 1;                 // the stream that plays stays the game's (its handle never let go)
+                    }
+                }
                 s_last_sit = sit;                 // taken or not (the game's choice may be its own music)
                 music_host_situation(sit, after ? "quick_before after a race" : g.name);
+                s_in_play = true;
                 return 0;
             }
     }
@@ -486,7 +703,13 @@ extern "C" int gt5_pre_music_play(ppu_context* ctx)
         guest_str(ea, what, sizeof what);
         own_music_seen(what);
         own_music_starts("play", false);
+        if (s_own_live && (s_shop_hold || s_shop_cur >= 0)) {   // [shops] other music: the player's fades out
+            s_shop_hold = false;
+            s_shop_cur = -1;
+            music_host_shop_end();
+        }
     }
+    s_in_play = true;
     return 0;
 }
 
@@ -501,6 +724,16 @@ extern "C" int gt5_pre_music_fadeout(ppu_context* ctx)
     const uint32_t self = (uint32_t)ctx->gpr[3];
     if (!self || self != s_own_obj) return 0;
     if (s_finish_held || s_hold) return 1;        // a second fade of the same finish (or of the one held)
+    if (!s_in_play && shops_any()) {              // [shops] play() fading its last song out is never held
+        if (s_shop_hold) return 1;                // a second fade of the one held
+        const double fsecs = ctx->fpr[1];
+        if (!s_own_live && fsecs >= 0.01 && music_host_shop_hold()) {
+            s_shop_hold = true;
+            s_own_live = true;
+            s_shop_cur = -1;
+            return 1;
+        }
+    }
     if (!music_host_finish_wanted()) return 0;
     const int state = race_probe();
     if (music_host_finish_take(state)) {
@@ -534,7 +767,14 @@ extern "C" void gt5_hook_music_fadeout(ppu_context* ctx, uint64_t r3, uint64_t r
 // game's own music (__BGMFadeinGroup), its finish fanfare too. Returns nothing its caller uses.
 extern "C" int gt5_pre_music_fadein(ppu_context* ctx)
 {
-    if (!music_on()) return 0;
+    if (!music_on()) {
+        if (shops_any()) {                        // [shops] the settings need the player's own music
+            char c[32];
+            guest_str((uint32_t)ctx->gpr[4], c, sizeof c);
+            shop_without_own(c);
+        }
+        return 0;
+    }
     const uint32_t self = (uint32_t)ctx->gpr[3];
     if (self == s_own_obj) return 0;
     char code[32];
@@ -556,6 +796,8 @@ extern "C" int gt5_pre_music_fadein(ppu_context* ctx)
         }
         return 1;
     }
+    if (s_own_live) return shop_music(code);      // [shops] the player's music stream is still open
+    shop_without_own(code);                       // [shops] (once) a shop with a setting, but none of the player's music
     if (!s_finish_held) return 0;
     return own_music_starts(code, true);
 }
@@ -565,10 +807,11 @@ extern "C" void gt5_hook_music_fadein(ppu_context* ctx, uint64_t r3, uint64_t r4
     (void)ctx; (void)r3; (void)r4; (void)r5; (void)r6;
 }
 
-// After it: nothing (the wrap kind needs both).
+// After it: [shops] out of MMusic::play again.
 extern "C" void gt5_hook_music_play(ppu_context* ctx, uint64_t r3, uint64_t r4, uint64_t r5, uint64_t r6)
 {
     (void)ctx; (void)r3; (void)r4; (void)r5; (void)r6;
+    s_in_play = false;
 }
 
 // [musicnext] For gt5_menu.cpp's key (GT5_MUSIC_NEXT_KEY): 1 = your own music is on (GT5_MUSIC=1), so the key is

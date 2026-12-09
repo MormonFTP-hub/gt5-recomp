@@ -18,7 +18,8 @@
 //                     one for the whole picture, so the cars are roughest too. For the weakest machines.
 // PS3_SHADOW_DIST     percent of the sun shadow's far distance (shadowMap / OnBoard / Interior .far), 10..100.
 // PS3_SHADOW_CASCADES at most this many layers (cascades) for the sun shadow (.splitCount), 0..8; 0 = the game's
-//                     single-map path; unset = the game.
+//                     single-map path here, and sun shadows off in gt5_envshadow.cpp (v0.1.215: the single-map path
+//                     alone drew the casters as often as 1 layer); unset = the game.
 // PS3_LIGHT_SHADOWS   at most this many of the extra lights cast a shadow (light.addLight.enableShadowCount);
 //                     0 = none; unset = the game.
 // PS3_DRAW_DIST=N     N percent (10..100) of the track's own far distances, on tracks that set them: the push takes
@@ -91,6 +92,7 @@ extern "C" unsigned char* vm_base;
 extern "C" void ps3_on_loaded(void (*fn)(void));
 extern "C" void ppu_register_function(uint64_t addr, void (*fn)(ppu_context*));
 extern "C" PPU_THREAD_LOCAL void (*g_trampoline_fn)(void*);
+extern "C" void gt5_envshadow_refresh(void);   // gt5_envshadow.cpp [off]
 // The settings registry (ps3recomp runtime/settings/gt5_settings.h).
 extern "C" double gt5_setting_float(const char* key, double if_unset);
 extern "C" void gt5_settings_on_change(const char* key,
@@ -1063,7 +1065,11 @@ void carlod_refresh()
                 pc, m, s_calls_found, kCalls, s_k, s_t, s_how, s_small ? "" : "not found ", s_small);
 }
 
-void carlod_setting_changed(const char*, const char*, const char*, void*) { carlod_refresh(); }
+void carlod_setting_changed(const char*, const char*, const char*, void*)
+{
+    carlod_refresh();
+    gt5_envshadow_refresh();   // [off] PS3_SHADOW_CASCADES=0 is read there too, and has no callback of its own there
+}
 
 void gt5_carlod_loaded()
 {

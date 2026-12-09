@@ -138,6 +138,7 @@ extern "C" int gt5_headtrack_pose(float* out);
 extern "C" void gt5_telemetry_start(void);
 // The game on the player's Discord profile (gt5_discord.cpp): started here as well, after the car's data.
 extern "C" void gt5_discord_start(void);
+extern "C" int race_mirror_onboard_enter(uint32_t cam);   // gt5_mirror.cpp [bumper]: before the camera's update
 
 float player_steer()
 {
@@ -570,6 +571,7 @@ uint32_t s_ob_active;      // CameraOnboard: the chosen view's index (only logge
 uint32_t s_ob_out[2];      // CameraOnboard: the two copies of the chosen view's state
 bool s_ob_wrapped;
 bool s_ob_probe;           // GT5_OUTFOV_PROBE=1: wrapped from the start, and every change of view logged
+volatile bool s_ob_mirror; // [bumper] PS3_NO_MIRROR was on once: every update asks gt5_mirror.cpp first (stays)
 int32_t s_mount_id[kMounts], s_mount_kind[kMounts];
 
 // The kind of a mount by the game's table, or -1 when it isn't there.
@@ -1059,6 +1061,7 @@ void orbit_setting_changed(const char*, const char*, const char*, void*) { orbit
 void onboard_update(ppu_context* ctx)
 {
     const uint32_t self = (uint32_t)ctx->gpr[3];   // the CameraOnboard
+    if (s_ob_mirror && self) race_mirror_onboard_enter(self);   // [bumper] before the update builds the views' flags
     s_ob_update(ctx);
     while (g_trampoline_fn) {
         void (*tf)(void*) = g_trampoline_fn;
@@ -1192,6 +1195,9 @@ void chase_fix(uint32_t st, int32_t mount)
 
 void outside_find()
 {
+    static bool done;   // once: gt5_mirror.cpp's load hook can ask first (gt5_cockpit_nomirror_wrap)
+    if (done) return;
+    done = true;
     const char* probe = getenv("GT5_OUTFOV_PROBE");
     s_ob_probe = probe && probe[0] == '1';
     const uint32_t opd = find_onboard_update_opd();
@@ -1252,6 +1258,23 @@ extern "C" int gt5_outside_fov_found(void) { return s_ob_opd && s_ob_update ? 1 
 
 // [orbit] For the in-game menu: whether the chase view can be turned with the right stick in this executable.
 extern "C" int gt5_orbit_found(void) { return s_ob_opd && s_ob_update ? 1 : 0; }
+
+// [bumper] For gt5_mirror.cpp, the first time PS3_NO_MIRROR is on: points the race camera's update at the wrapper
+// (which then stays, as for PS3_OUTSIDE_FOV), and from then on the wrapper calls race_mirror_onboard_enter before
+// every update, so that the camera's own no-mirror byte is set before the views' flags are built. 1 = done, 0 = the
+// update isn't found in this executable, -1 = it isn't in the lifted code.
+extern "C" int gt5_cockpit_nomirror_wrap(void)
+{
+    outside_find();   // once
+    if (!s_ob_opd) return 0;
+    if (!s_ob_update) return -1;
+    s_ob_mirror = true;
+    if (!s_ob_wrapped) {
+        wr32(s_ob_opd, s_ob_opd);
+        s_ob_wrapped = true;
+    }
+    return 1;
+}
 
 // For the in-game menu: whether the cockpit view's head movement and level horizon can be set.
 extern "C" int gt5_cockpit_steady_found(void) { return s_opd && s_apply ? 1 : 0; }

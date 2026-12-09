@@ -9,6 +9,25 @@ release on the tested rig in [STATUS.md](STATUS.md) unless a day says otherwise.
 
 ## 9 Dec 2026
 
+🏷️ Released as **v0.1.215**
+
+🪞 **No rear-view mirror now covers the bumper view; sun shadows drawn less often no longer flicker; Shadow layers can be Off** (JohnnyGusta)
+- **No rear-view mirror** (`PS3_NO_MIRROR=1`) now also leaves out the bumper view's mirror, the second look at the track that made the bumper view slower than the roof view. It skips no drawing: it sets the race camera's own "no mirror" switch, the one the game's scripts use, before the game plans the frame, so the bumper view is built the way the roof view is. The v0.1.202 try left out a drawing after the frame had been planned with it, and the game waited for a signal that never came. The log says `[mirror] the bumper view's mirror is left out` once it acts. Europe and Asia 1.00, Asia 2.01, Europe 2.11 and 2.17.
+- **Sun shadows redrawn** set to anything but *Every frame* made the track's shadows flicker. On the frames in between, the game's own code had already unhooked the shadow picture, and only the shadow drawing hooked it up again. Those frames now hook the last shadow picture back up.
+- **Shadow layers: Off** (`PS3_SHADOW_CASCADES=0`) turns the track's sun shadows off and leaves the whole shadow drawing out, as the game does for a scene without sun shadows. Before, 0 picked the game's single-layer path, which draws as much as 1 layer does. Also in the F1 menu.
+- The port followed at most 32 settings while the game runs, and its own parts ask for about 40, so some later ones may not have applied live from the F1 menu. The limit is now 128, and the log says so if it is ever reached.
+- Not raced here: to be confirmed by players.
+
+🛒 **Your own music in the GT Mode shops and on the car reward screen** (Keroppi)
+- The new car dealerships, the used car dealership (with the Master Mod also the Online Collector's Dealership, which has the same music), GT Auto, the tuning shop and the car reward screen (after buying a car or opening a car ticket) can each have a folder of your own music: `GT5_MUSIC_DEALER_DIR`, `GT5_MUSIC_USEDCAR_DIR`, `GT5_MUSIC_GTAUTO_DIR`, `GT5_MUSIC_TUNING_DIR`, `GT5_MUSIC_REWARD_DIR`, also on the launcher's Game page under the music rows. Unset, the game's own music plays there as before; a folder with no music in it plays the menu folder.
+- Or the music that is playing just goes on there: `GT5_MUSIC_DEALER_KEEP=1` (and `_USEDCAR_KEEP`, `_GTAUTO_KEEP`, `_TUNING_KEEP`, `_REWARD_KEEP`), a tick box per screen in the launcher. The same song goes on when you leave, and the switch wins over the folder. At GT Auto, and on the car reward screen reached from the GT Mode menu, your music fades while the game loads or shows the car, then comes back where the game's music would start.
+- Both need `GT5_MUSIC=1` and your own music for menus in the game's options; the game's own menu music can't be kept this way. With any of them set, the game's fade of your menu music waits up to a second to see what comes next, so leaving the menus for a race fades your music about a second later. Nothing changes with none of them set. Europe 1.00 and 2.11.
+- Tried in a test program that runs the music code with the calls the game's scripts make, and the game started to its menus with all of them set; not tried in the shops here: to be confirmed by players.
+
+## 8 Dec 2026
+
+🏷️ Released as **v0.1.214**
+
 🎵 **Your own music: the after-race folder after a finished race, the finish folder in B-Spec, and a key for the next song** (Keroppi, KDBNR78)
 - After a finished race, A-Spec or B-Spec, the screen before the next race played the before-a-race folder; only a race quit midway gave the after-race one. The game's own finish tune and results music, which come once the car's data has stopped, counted as menu music. They no longer undo the race just run, so the after-race folder plays there.
 - In B-Spec races the finish folder never played: nobody drives the car there, so the port never read the race as finished, and the game faded the race music out and played its own finish tune. The game's own finish cue is now the sign: it cuts the race music with no fade and starts its tune at once. The tune is left out and the finish folder plays instead. A race quit midway fades over a second and plays nothing, so it never starts the finish folder. In B-Spec, `GT5_MUSIC_FINISH_AT=line` can't start it before that cue (the log says so). A-Spec races are unchanged. Europe 1.00 and 2.11.
@@ -19,10 +38,6 @@ release on the tested rig in [STATUS.md](STATUS.md) unless a day says otherwise.
 - In the game's 1080p mode the race is drawn 1280 pixels across and widened to the screen, so at 21:9 it is softer across than up and down. The game's 720p mode draws races at the screen's own shape instead. A `PS3_VIDEO_MODE=720` line in `settings.bat` was turned back into 1080 every time the launcher started, so it never reached the game.
 - Display > **Game's video mode**: *1080p* (the default, unchanged) or *720p, drawn wide on wide screens*, and the launcher keeps it. TacticalTurtleneck's 21:9 screenshots at the same spot measure much sharper across in the 720p mode: the finest detail across went from about 6 % of that up and down to about half.
 - In that mode not every screen is drawn wide (the 3D scene before a race can start at 16:9 and widen), and the screens before a race take more graphics card time at a high **Resolution**.
-
-## 8 Dec 2026
-
-🏷️ Released as **v0.1.214**
 
 🏷️ Released as **v0.1.213**
 

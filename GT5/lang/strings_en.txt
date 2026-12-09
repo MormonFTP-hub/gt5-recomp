@@ -50,7 +50,7 @@
 # launcher shadowlayers
 24	Shadow layers
 # launcher shadowlayers.help
-25	A track's sun shadow is drawn in several layers, near to far. Fewer layers: less work, rougher shadows further away.
+25	A track's sun shadow is drawn in several layers, near to far. Fewer layers: less work, rougher shadows further away. Off: no sun shadows on the track, the least work.
 # launcher lampshadows
 26	Shadows from lamps
 # launcher lampshadows.help
@@ -88,7 +88,7 @@
 # launcher nomirror
 43	No rear-view mirror
 # launcher nomirror.help
-44	The picture in the cockpit view's rear-view mirrors is not drawn, so the game no longer draws the track a second time looking back. The mirror housings are part of the car and still show, and so does the bumper view's mirror.
+44	The picture in the rear-view mirrors of the cockpit view and the bumper view is not drawn, so the game no longer draws the track a second time looking back. The mirror housings are part of the car and still show.
 # launcher nocrowd
 45	No spectators
 # launcher nocrowd.help
@@ -2273,3 +2273,27 @@
 1135	1080p (default)
 # launcher vmode.720
 1136	720p, drawn wide on wide screens
+# launcher musicdealer
+1137	New car dealership music
+# launcher musicused
+1138	Used car dealership music
+# launcher musicgtauto
+1139	GT Auto music
+# launcher musictuning
+1140	Tuning shop music
+# launcher musicreward
+1141	Car reward screen music
+# launcher musicdealerkeep
+1142	Keep the music playing at the new car dealerships
+# launcher musicusedkeep
+1143	Keep the music playing at the used car dealership
+# launcher musicgtautokeep
+1144	Keep the music playing at GT Auto
+# launcher musictuningkeep
+1145	Keep the music playing at the tuning shop
+# launcher musicrewardkeep
+1146	Keep the music playing on the car reward screen
+# launcher musicshop.help
+1147	Your own music for this GT Mode screen instead of the game's. The car reward screen comes after buying a car or opening a car ticket. Empty: the game's own music there, as before. A folder with no music in it: the menu music folder. Needs your own music for menus in the game's options. Europe 1.00 and 2.11.
+# launcher musickeep.help
+1148	The menu music that is playing goes on here instead of this screen's own music, and goes on after it. Wins over the folder above. At GT Auto, and on the car reward screen when you come from the GT Mode menu, it fades out while the game loads or shows the car, then comes back. Needs your own music for menus in the game's options. Europe 1.00 and 2.11.

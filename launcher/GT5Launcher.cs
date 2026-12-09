@@ -321,8 +321,8 @@ namespace Gt5Launcher
             { "shadowdist.help", new[] { "How far from the camera a track's sun shadows reach. Lower: fewer things in the shadow pass, less work for the processor.",
                                          "赛道上太阳阴影离镜头多远为止。越低：阴影绘制的物体越少，处理器负担越小。" } },
             { "shadowlayers", new[] { "Shadow layers", "阴影层数" } },
-            { "shadowlayers.help", new[] { "A track's sun shadow is drawn in several layers, near to far. Fewer layers: less work, rougher shadows further away.",
-                                           "赛道的太阳阴影由近到远分几层绘制。层数越少：负担越小，远处阴影越粗糙。" } },
+            { "shadowlayers.help", new[] { "A track's sun shadow is drawn in several layers, near to far. Fewer layers: less work, rougher shadows further away. Off: no sun shadows on the track, the least work.",
+                                           "赛道的太阳阴影由近到远分几层绘制。层数越少：负担越小，远处阴影越粗糙。关：赛道上没有太阳阴影，负担最小。" } },
             { "lampshadows", new[] { "Shadows from lamps", "灯光阴影" } },
             { "lampshadows.help", new[] { "How many of a track's own lamps cast shadows (night tracks). Fewer: less work for the processor.",
                                           "赛道自身的灯有多少盏投射阴影（夜间赛道）。越少：处理器负担越小。" } },
@@ -347,8 +347,8 @@ namespace Gt5Launcher
             { "racecars.help", new[] { "The most cars a race starts with: fewer cars is the biggest saving on a slow processor. From the next race. Licence tests, missions and other events that name their own cars keep them. Not in LAN play.",
                                        "一场比赛起步时最多有多少辆车：车越少，对慢速处理器的帮助越大。从下一场比赛起生效。驾照考试、任务等自带车辆名单的赛事保持原样。局域网对战中无效。" } },
             { "nomirror", new[] { "No rear-view mirror", "无后视镜" } },
-            { "nomirror.help", new[] { "The picture in the cockpit view's rear-view mirrors is not drawn, so the game no longer draws the track a second time looking back. The mirror housings are part of the car and still show, and so does the bumper view's mirror.",
-                                       "不绘制车内视角后视镜中的画面，游戏不必再向后把赛道绘制一遍。后视镜外壳属于车身，仍会显示；保险杠视角的后视镜也照常显示。" } },
+            { "nomirror.help", new[] { "The picture in the rear-view mirrors of the cockpit view and the bumper view is not drawn, so the game no longer draws the track a second time looking back. The mirror housings are part of the car and still show.",
+                                       "不绘制车内视角和保险杠视角后视镜中的画面，游戏不必再向后把赛道绘制一遍。后视镜外壳属于车身，仍会显示。" } },
             { "nocrowd", new[] { "No spectators", "无观众" } },
             { "nocrowd.help", new[] { "The crowd at the trackside is not drawn.", "不绘制赛道边的观众。" } },
             { "noglassfx", new[] { "No rain and dirt on the glass", "车窗无雨滴和污渍" } },
@@ -1158,6 +1158,18 @@ namespace Gt5Launcher
             { "musicsit.help", new[] { "Empty: the music folder above. Plays where the game's own options use your own music for this. Europe 1.00 and 2.11.", "留空：上面的音乐文件夹。仅在游戏自身选项中此项使用你自己的音乐时播放。欧版 1.00 和 2.11。" } },
             { "musicquick.help", new[] { "The screens just before or after a race, where the game plays its menu music. Empty: the menu music folder. Needs your own music for menus in the game's options. Europe 1.00 and 2.11.", "比赛前后的画面，游戏在此播放菜单音乐。留空：菜单音乐文件夹。需要在游戏选项中将菜单音乐设为你自己的音乐。欧版 1.00 和 2.11。" } },
             { "musicfinish.help", new[] { "Once your car has crossed the finish line the race music fades out and this folder plays. Empty: the race music plays on. Needs your own music for races in the game's options. Europe 1.00 and 2.11.", "你的车冲过终点线后，比赛音乐淡出并播放此文件夹。留空：比赛音乐继续播放。需要在游戏选项中将比赛音乐设为你自己的音乐。欧版 1.00 和 2.11。" } },
+            { "musicdealer", new[] { "New car dealership music", "新车经销商音乐" } },
+            { "musicused", new[] { "Used car dealership music", "二手车经销商音乐" } },
+            { "musicgtauto", new[] { "GT Auto music", "GT Auto 音乐" } },
+            { "musictuning", new[] { "Tuning shop music", "改装店音乐" } },
+            { "musicreward", new[] { "Car reward screen music", "获得车辆画面的音乐" } },
+            { "musicdealerkeep", new[] { "Keep the music playing at the new car dealerships", "在新车经销商处继续播放当前音乐" } },
+            { "musicusedkeep", new[] { "Keep the music playing at the used car dealership", "在二手车经销商处继续播放当前音乐" } },
+            { "musicgtautokeep", new[] { "Keep the music playing at GT Auto", "在 GT Auto 继续播放当前音乐" } },
+            { "musictuningkeep", new[] { "Keep the music playing at the tuning shop", "在改装店继续播放当前音乐" } },
+            { "musicrewardkeep", new[] { "Keep the music playing on the car reward screen", "在获得车辆画面继续播放当前音乐" } },
+            { "musicshop.help", new[] { "Your own music for this GT Mode screen instead of the game's. The car reward screen comes after buying a car or opening a car ticket. Empty: the game's own music there, as before. A folder with no music in it: the menu music folder. Needs your own music for menus in the game's options. Europe 1.00 and 2.11.", "在这个 GT 模式画面播放你自己的音乐，代替游戏的音乐。获得车辆画面出现在买车或打开车辆兑换券之后。留空：和以前一样播放游戏自己的音乐。文件夹里没有音乐：使用菜单音乐文件夹。需要在游戏选项中把菜单设为你自己的音乐。欧版 1.00 和 2.11。" } },
+            { "musickeep.help", new[] { "The menu music that is playing goes on here instead of this screen's own music, and goes on after it. Wins over the folder above. At GT Auto, and on the car reward screen when you come from the GT Mode menu, it fades out while the game loads or shows the car, then comes back. Needs your own music for menus in the game's options. Europe 1.00 and 2.11.", "正在播放的菜单音乐在这里继续播放，代替这个画面自己的音乐，离开后也继续。优先于上面的文件夹。在 GT Auto，以及从 GT 模式菜单进入获得车辆画面时，游戏加载或展示车辆期间音乐会淡出，然后恢复。需要在游戏选项中把菜单设为你自己的音乐。欧版 1.00 和 2.11。" } },
             { "mshuffle", new[] { "Shuffle the music", "随机播放音乐" } },
             { "musicopen", new[] { "Open the music folder", "打开音乐文件夹" } },
             { "photodir", new[] { "Photos folder", "照片文件夹" } },
@@ -1490,7 +1502,7 @@ namespace Gt5Launcher
             new[] { "PS3_COCKPIT_HEAD", "" }, new[] { "PS3_COCKPIT_LEVEL", "" }, new[] { "PS3_COCKPIT_LOOK", "" },
             new[] { "PS3_HEADTRACK", "" }, new[] { "PS3_HEADTRACK_PORT", "" },
             new[] { "GT5_LOOK", "" }, new[] { "GT5_LOOK_COLOUR", "" }, new[] { "GT5_LOOK_CONTRAST", "" }, new[] { "GT5_LOOK_BRIGHT", "" }, new[] { "GT5_LOOK_WARM", "" }, new[] { "GT5_LOOK_PIXELS", "" },
-            new[] { "GT5_MUSIC", "" }, new[] { "GT5_MUSIC_DIR", "" }, new[] { "GT5_MUSIC_SHUFFLE", "" }, new[] { "GT5_MUSIC_MENU_DIR", "" }, new[] { "GT5_MUSIC_RACE_DIR", "" }, new[] { "GT5_MUSIC_SLIDESHOW_DIR", "" }, new[] { "GT5_MUSIC_PRERACE_DIR", "" }, new[] { "GT5_MUSIC_POSTRACE_DIR", "" }, new[] { "GT5_MUSIC_FINISH_DIR", "" }, new[] { "GT5_PHOTO_DIR", "" },
+            new[] { "GT5_MUSIC", "" }, new[] { "GT5_MUSIC_DIR", "" }, new[] { "GT5_MUSIC_SHUFFLE", "" }, new[] { "GT5_MUSIC_MENU_DIR", "" }, new[] { "GT5_MUSIC_RACE_DIR", "" }, new[] { "GT5_MUSIC_SLIDESHOW_DIR", "" }, new[] { "GT5_MUSIC_PRERACE_DIR", "" }, new[] { "GT5_MUSIC_POSTRACE_DIR", "" }, new[] { "GT5_MUSIC_FINISH_DIR", "" }, new[] { "GT5_MUSIC_DEALER_DIR", "" }, new[] { "GT5_MUSIC_DEALER_KEEP", "" }, new[] { "GT5_MUSIC_USEDCAR_DIR", "" }, new[] { "GT5_MUSIC_USEDCAR_KEEP", "" }, new[] { "GT5_MUSIC_GTAUTO_DIR", "" }, new[] { "GT5_MUSIC_GTAUTO_KEEP", "" }, new[] { "GT5_MUSIC_TUNING_DIR", "" }, new[] { "GT5_MUSIC_TUNING_KEEP", "" }, new[] { "GT5_MUSIC_REWARD_DIR", "" }, new[] { "GT5_MUSIC_REWARD_KEEP", "" }, new[] { "GT5_PHOTO_DIR", "" },
             new[] { "GT5_HUD_INPUTS", "" }, new[] { "GT5_HUD_DELTA", "" }, new[] { "GT5_HUD_RADAR", "" }, new[] { "GT5_HUD_RADAR_RANGE", "" }, new[] { "GT5_HUD_RADAR_POS", "" }, new[] { "GT5_HUD_RADAR_SIZE", "" }, new[] { "GT5_HUD_RADAR_STYLE", "" }, new[] { "GT5_HUD_RADAR_X", "" }, new[] { "GT5_HUD_RADAR_Y", "" }, new[] { "GT5_TELEMETRY", "" }, new[] { "GT5_TELEMETRY_ADDR", "" },
             new[] { "PS3_OUTSIDE_FOV", "" }, new[] { "PS3_CHASE_DIST", "" }, new[] { "PS3_CHASE_HEIGHT", "" }, new[] { "GT5_ORBIT_CAM", "" }, new[] { "PS3_USER_NAME", "" }, new[] { "GT5_DISCORD_APP", "" },
             // The Detail page (BuildDetailPage): for slow PCs. "" = the game's own.
@@ -6738,7 +6750,7 @@ namespace Gt5Launcher
             y = AddCombo(p, "worlddetail", "worlddetail.help", "PS3_WORLD_DETAIL", percent("world"), y);
             y = AddCombo(p, "shadowdist", "shadowdist.help", "PS3_SHADOW_DIST", new[] { new Choice("", T.Get("cockpit.game")), new Choice("75", "75 %"),
                 new Choice("50", "50 %"), new Choice("25", "25 %"), new Choice("10", "10 %") }, y);
-            y = AddCombo(p, "shadowlayers", "shadowlayers.help", "PS3_SHADOW_CASCADES", new[] { new Choice("", T.Get("cockpit.game")), new Choice("2", "2"), new Choice("1", "1") }, y);
+            y = AddCombo(p, "shadowlayers", "shadowlayers.help", "PS3_SHADOW_CASCADES", new[] { new Choice("", T.Get("cockpit.game")), new Choice("2", "2"), new Choice("1", "1"), new Choice("0", T.Get("off")) }, y);
             y = AddCombo(p, "lampshadows", "lampshadows.help", "PS3_LIGHT_SHADOWS", new[] { new Choice("", T.Get("cockpit.game")), new Choice("1", T.Get("lampshadows.one")),
                 new Choice("0", T.Get("chead.none")) }, y);
             y = AddCombo(p, "shadowrate", "shadowrate.help", "PS3_SHADOW_RATE", new[] { new Choice("", T.Get("redraw.every")), new Choice("2", T.Get("redraw.30")), new Choice("4", T.Get("redraw.15")), new Choice("8", T.Get("redraw.8")) }, y);
@@ -7177,6 +7189,18 @@ namespace Gt5Launcher
             y = AddText(p, "musicpost", "musicquick.help", "GT5_MUSIC_POSTRACE_DIR", 240, y);
             y = AddText(p, "musicfinish", "musicfinish.help", "GT5_MUSIC_FINISH_DIR", 240, y);
             y = AddCheck(p, "musicfinishline", "musicfinishline.help", "GT5_MUSIC_FINISH_AT", "line", y);
+            // [shops] GT Mode shops and the car reward screen (gt5_music.cpp kShops): a folder of your own music and a
+            // switch that keeps the menu music playing there. "" = the game's own music, as before.
+            y = AddText(p, "musicdealer", "musicshop.help", "GT5_MUSIC_DEALER_DIR", 240, y);
+            y = AddCheck(p, "musicdealerkeep", "musickeep.help", "GT5_MUSIC_DEALER_KEEP", "1", y);
+            y = AddText(p, "musicused", "musicshop.help", "GT5_MUSIC_USEDCAR_DIR", 240, y);
+            y = AddCheck(p, "musicusedkeep", "musickeep.help", "GT5_MUSIC_USEDCAR_KEEP", "1", y);
+            y = AddText(p, "musicgtauto", "musicshop.help", "GT5_MUSIC_GTAUTO_DIR", 240, y);
+            y = AddCheck(p, "musicgtautokeep", "musickeep.help", "GT5_MUSIC_GTAUTO_KEEP", "1", y);
+            y = AddText(p, "musictuning", "musicshop.help", "GT5_MUSIC_TUNING_DIR", 240, y);
+            y = AddCheck(p, "musictuningkeep", "musickeep.help", "GT5_MUSIC_TUNING_KEEP", "1", y);
+            y = AddText(p, "musicreward", "musicshop.help", "GT5_MUSIC_REWARD_DIR", 240, y);
+            y = AddCheck(p, "musicrewardkeep", "musickeep.help", "GT5_MUSIC_REWARD_KEEP", "1", y);
             y = AddText(p, "photodir", "photodir.help", "GT5_PHOTO_DIR", 240, y);
             // Mods: the Mods page.
             y = AddHeading(p, T.Get("launcher"), y + 10);
