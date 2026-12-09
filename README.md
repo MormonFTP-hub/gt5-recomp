@@ -1237,6 +1237,7 @@ the launcher.
 |---|---|
 | `PS3_VIDEO_MODE=1080` | The game's 1080p mode (default). `720`: its 720p mode, which draws races at the screen's own shape on an ultrawide (launcher: Display > Game's video mode). |
 | `LD_RES_TARGET=2160` | Render resolution in lines (launcher: Resolution): `240`, `360`, `480`, `540`, `720`, `1440`, `2160`, `2880`; unset = 1080. |
+| `LD_CONV_FILTER=linear` | The game's last copy of the 3D picture to the screen is read smoothed, as RPCS3 reads it (launcher: Display > **Smooth the final picture (test)**). Off by default: read sharp, which can turn small bright details such as rain drops on the windscreen into hard squares. |
 | `LD_A2C=0.5` | Hard edges on fences and tree leaves, as before v0.1.140 (`0`: drawn solid). |
 | `PAD_BACKGROUND=1` | Pads keep working when another window has focus. |
 | `PAD_TRIGGERS=drive` | Triggers as analog throttle and brake while driving (launcher: Triggers). `PAD_TRACE=2` logs what the game reads. |

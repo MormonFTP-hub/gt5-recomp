@@ -459,6 +459,8 @@ namespace Gt5Launcher
             { "fill", new[] { "Fill the screen", "铺满画面" } },
             { "fill.on", new[] { "On (no black border)", "开（无黑边）" } },
             { "fill.off", new[] { "Off (sharper, black border)", "关（更清晰，有黑边）" } },
+            { "conv", new[] { "Smooth the final picture (test)", "平滑最终画面（测试）" } },
+            { "conv.help", new[] { "The game's last copy of the 3D picture to the screen is read smoothed, as RPCS3 reads it. Off reads it sharp, as before, which can turn small bright details such as rain drops on the windscreen into hard squares. A test: the picture may look a little softer. From the next start.", "游戏把 3D 画面最后复制到屏幕时进行平滑读取，与 RPCS3 相同。关闭则与以前一样锐利读取，挡风玻璃上的雨滴等细小明亮的细节可能变成硬方块。测试功能：画面可能稍微柔和一些。下次启动生效。" } },
             { "window", new[] { "Window", "窗口" } },
             { "window.help", new[] { "", "" } },
             { "window.windowed", new[] { "Window", "窗口模式" } },
@@ -1494,7 +1496,7 @@ namespace Gt5Launcher
             new[] { "GT5_LAUNCH_WINDOW", "borderless" }, new[] { "GT5_LAUNCHER_LANG", "" },
             new[] { "GT5_LAUNCHER_HIDE", "1" }, new[] { "GT5_LAUNCHER_AUTOCHECK", "1" },
             new[] { "GT5_SPEED", "" }, new[] { "PS3_SKIP_INTRO", "1" }, new[] { "LD_WATCH_DRAW", "" },
-            new[] { "LD_FG_METHOD", "" }, new[] { "LD_FRAMEGEN", "" }, new[] { "LD_FRAMEGEN_MULT", "" }, new[] { "LD_RES_TARGET", "" }, new[] { "LD_AA", "" }, new[] { "LD_FILL", "" }, new[] { "GT5_RENDERER", "" }, new[] { "PS3_TEX_DUMP", "" },
+            new[] { "LD_FG_METHOD", "" }, new[] { "LD_FRAMEGEN", "" }, new[] { "LD_FRAMEGEN_MULT", "" }, new[] { "LD_RES_TARGET", "" }, new[] { "LD_AA", "" }, new[] { "LD_FILL", "" }, new[] { "LD_CONV_FILTER", "" }, new[] { "GT5_RENDERER", "" }, new[] { "PS3_TEX_DUMP", "" },
             new[] { "PS3_MOUSE_STEER", "" }, new[] { "PS3_MOUSE_STEER_SENS", "" }, new[] { "PS3_MOUSE_STEER_CENTER", "" },
             new[] { "PS3_PAD_STEER", "" }, new[] { "PS3_PAD_STEER_LOCK", "" },
             new[] { "PS3_KEYS", "" },
@@ -6636,6 +6638,9 @@ namespace Gt5Launcher
             // [fill] LD_FILL (on unless 0): GT5 draws inside a 90 % frame with a black border; on, the window shows only
             // the part drawn in (enlarged by 1/0.9); off, the whole frame 1:1, border and all (JohnnyGusta, #ideas, 6 Dec).
             y = AddCombo(p, "fill", null, "LD_FILL", new[] { new Choice("", T.Get("fill.on")), new Choice("0", T.Get("fill.off")) }, y);
+            // [conv] The game's copy of the 3D scene to the screen sets the RSX kernel filter; read as point unless
+            // LD_CONV_FILTER=linear (rsx_live_draw.c decode_sampler; steiner_77's blocky rain drops, 9 Dec). A test.
+            y = AddCheck(p, "conv", "conv.help", "LD_CONV_FILTER", "linear", y);
             // Frame rate: 30 fps is the game's own 30 frames a second, at real speed (its half rate: the game's menu,
             // Performance page; libs\video\rsx_frame_rate.c). Frame generation, above, doubles either.
             y = AddCombo(p, "speed", null, "GT5_SPEED", new[] { new Choice("", T.Get("speed.full")), new Choice("30", T.Get("speed.30")) }, y);

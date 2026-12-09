@@ -9,6 +9,13 @@ release on the tested rig in [STATUS.md](STATUS.md) unless a day says otherwise.
 
 ## 9 Dec 2026
 
+🏷️ Released as **v0.1.216**
+
+🌧️ **Smooth the final picture: a test for blocky rain drops on the windscreen** (steiner_77)
+- When the game copies its finished 3D picture to the screen, it asks the graphics chip to smooth it (the RSX's kernel filter). The port read that filter as no smoothing, so in the 1080p mode only one of each pair of the picture's samples was kept, and small bright details such as rain drops on the windscreen came out as hard squares. RPCS3 reads it smoothed.
+- Display > **Smooth the final picture (test)** (`LD_CONV_FILTER=linear`) reads it smoothed, with DirectX 12 and Vulkan. Off by default while players try it: the whole 3D picture may look a little softer. The log says which way it is read in a `[conv]` line.
+- Not raced here: to be confirmed by players.
+
 🏷️ Released as **v0.1.215**
 
 🪞 **No rear-view mirror now covers the bumper view; sun shadows drawn less often no longer flicker; Shadow layers can be Off** (JohnnyGusta)

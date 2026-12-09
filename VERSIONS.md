@@ -6,6 +6,7 @@ the launcher's Updates page shows the newest one's notes.
 
 | Version | Date | What changed |
 |---|---|---|
+| [v0.1.216](https://github.com/MormonFTP-hub/gt5-recomp/releases/tag/v0.1.216) | 9 Dec 2026 | Smooth the final picture (test): a launcher switch for blocky rain drops on the windscreen |
 | [v0.1.215](https://github.com/MormonFTP-hub/gt5-recomp/releases/tag/v0.1.215) | 9 Dec 2026 | No rear-view mirror covers the bumper view; sun shadows drawn less often no longer flicker; Shadow layers Off; your own music in the GT Mode shops and on the car reward screen |
 | [v0.1.214](https://github.com/MormonFTP-hub/gt5-recomp/releases/tag/v0.1.214) | 8 Dec 2026 | Own music: the after-race folder after a finished race, the finish folder in B-Spec races, F5 for the next song; launcher: the game's 720p mode can be picked for ultrawide screens (#64) |
 | [v0.1.213](https://github.com/MormonFTP-hub/gt5-recomp/releases/tag/v0.1.213) | 8 Dec 2026 | Arcade Time Trial and Drift Trial start with One Make Race ticked (left off where no car count is set); car-stats hooks also pinned by the game's code, so car stats work on North America 2.11 |
