@@ -9,6 +9,14 @@ release on the tested rig in [STATUS.md](STATUS.md) unless a day says otherwise.
 
 ## 9 Dec 2026
 
+🏷️ Released as **v0.1.217**
+
+🌗 **Sun shadows redrawn less often: the second half of the flicker fix** (JohnnyGusta)
+- With **Sun shadows redrawn** set to less than every frame (`PS3_SHADOW_RATE`, also part of the lightest Detail step), the shadows still flickered in v0.1.215. The game clears its shadow settings for the view on every frame, such as which shadow object and how many shadow layers the track and cars use, and only the shadow redraw sets them again. v0.1.215 put the shadow map back on the frames in between, but not these settings. Now the frames in between get them back from the last redraw too. With every frame (the default) nothing changes.
+- Seen on the Arcade car screen: on each frame without the redraw the game had cleared them, and they are now put back. Not raced here: to be confirmed by players.
+- At low redraw rates and racing speed, shadows near the camera can still jump a little at each redraw, and the shadows of moving cars lag behind them: the shadow picture belongs to the moment of the last redraw.
+- `GT5_ENVSHADOW_PROBE=1` (a test switch) now reads the game's render context (before, it always showed -1) and also says what a frame without the redraw found and put back.
+
 🏷️ Released as **v0.1.216**
 
 🌧️ **Smooth the final picture: a test for blocky rain drops on the windscreen** (steiner_77)

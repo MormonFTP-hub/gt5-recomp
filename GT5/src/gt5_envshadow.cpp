@@ -19,17 +19,36 @@
 //   PS3_SHADOW_RATE=N: the pass runs at most 60/N times a second (each PassShadow object on its own clock). Between
 //   runs the shadow map keeps its last picture.
 //   [steady] v0.1.215: in v0.1.187-214 the sun shadows flickered at any rate but 1 (JohnnyGusta, 9 Dec, Europe 2.11).
-//   Why [V]: the receivers find the shadow map through one sampler of the game's render state (Europe 1.00: state
+//   The receivers find the shadow map through one sampler of the game's render state (Europe 1.00: state
 //   0x01939F30, word +0xB10, setter 0x00959EBC; Europe 2.11: 0x0182FFB0, +0xB10, 0x008D6644). PassShadowBase sets it
 //   to the game's "no shadow map" texture at its start (getter 0x00CC853C / 0x00B906D0) and to the map's texture at
-//   its end (0x0093914C / 0x008B9518). Other code clears it every frame and does not put it back (the setter is
-//   called with 0 at 0x0093523C and 0x0093A200 on 1.00, 0x008B5CDC and 0x008BA9A8 on 2.11; the render context's
-//   state reset too), so on a frame without the pass the receivers drew with no shadow map. Now a frame without
-//   the pass calls the game's setter with the texture the last run left there, at the moment the pass would have
-//   set it. The light matrices the receivers use are set only inside the pass (the setter 0x0095E168 has no other
-//   caller on 1.00), so they stay those of the last run: the map and its matrices match [V for the callers; I that
-//   nothing else overwrites them]. Found by shape in all five executables (perf214\tools\find_shadowtex.py); without
-//   it PS3_SHADOW_RATE is ignored.
+//   its end (0x0093914C / 0x008B9518). A frame without the pass calls the game's setter with the texture the last
+//   run left there. v0.1.216, how it gets lost [V for the code]: the other callers of the setter save the word, set
+//   0 and put the saved value back afterwards (2.11: 0x008B5CD8 / 0x008B5CDC / 0x008B5DEC; 0x008BA954 / 0x008BA9A8
+//   / 0x008BAD24; the car's mirror 0x002C6070 / 0x002C6268, 0x002C63C4 / 0x002C67AC; 1.00 the same at 0x00935238,
+//   0x0093A194, 0x00304C84, 0x00305060). One that encloses the passes brings the value from before the pass back
+//   after it, so the next frame starts without the map. The setter's stw is the only store to +0xB10, and the render
+//   state is cleared only once, at start-up (2.11 0x008D4330 -> 0x008D4190). Seen [V, 1.00, Arcade colour choice,
+//   PS3_SHADOW_RATE=4, GT5_ENVSHADOW_PROBE=1]: on 44 of 44 frames a second without the pass the sampler held 0
+//   there. So the put-back is needed, but it was not enough: [ctx] below. Found by shape in all five executables
+//   (perf214\tools\find_shadowtex.py); without it PS3_SHADOW_RATE is ignored.
+//   [ctx] v0.1.216: the render context (the pass's r4; its first word points at its data, "impl") is reset at the
+//   start of every view (2.11 0x00429590 -> 0x008A3E3C, every frame): impl+0x18 (the shadow object) = 0, +0x28 (the
+//   cascade count) = 0, +0x60 (the cascade last loaded) = -1, the split distances and fade values to defaults. Only
+//   PassShadow puts its values back: impl+0x18 = this + 0x20 at its very end (2.11 0x008B9FE0 -> 0x008A3BD8; 1.00
+//   0x00939AD0 -> 0x0091B6F4), +0x48/+0x4C, +0x20, +0x24 (2.11 0x008B9A18 / 24 / 30), and the splits +0x30.. clamped
+//   to the shadow distance, with the count lowered to match (0x008B9A9C -> 0x008A338C). The receivers load their
+//   cascade's matrix per object through the context (2.11 0x008A3920 / 0x008A3A4C / 0x008A3D50, called from the
+//   track 0x003E0880 and the cars 0x002C38D0 / 0x002C4CD0: nothing when +0x28 <= 1 or +0x18 is 0), so on a frame
+//   without the pass every object drew with whichever cascade matrix was loaded last [V for the code; I that this is
+//   the flicker seen]. Now each real run notes which context words in +0x18..+0x4F it changed, and a frame without
+//   the pass writes those back (+0x60 is left at -1, so the first object loads its matrix again). The shadow object
+//   is part of the pass object, so its pointer stays good while the pass lives; it is checked to lie in it.
+//   What stays between runs, and is in the nature of drawing the map less often: the map and its cascades are
+//   fitted to the camera of the last run, so while the camera moves fast the shadows nearest to it (the first
+//   cascade is short, more so with PS3_SHADOW_DIST) can be cut off or slide until the next run. If the game's
+//   shadow matrices map from eye space and not world space (not found out), all shadows would also slide with the
+//   camera between runs.
 //   [off] PS3_SHADOW_CASCADES=0 (v0.1.215): sun shadows off. The pass is left out on every frame and the sampler gets
 //   the game's "no shadow map" texture: what the game's own PassShadow does when its shadow object is disabled (1.00
 //   0x00939528: lbz +0x1D4; 0x00959F38 = the getter, then the setter; then its end) [V]. Before, a 0 there only
@@ -58,7 +77,8 @@
 // Settings: PS3_SHADOW_RATE (1..8), PS3_ENVMAP_RATE (1..8, where the wrap line applies): at most 60/N runs a second;
 // PS3_SHADOW_CASCADES=0: sun shadows off. They are read again when they change (the settings' callbacks, and the
 // shadow wrapper looks at the settings' change counter once a frame: the runtime keeps at most 32 callbacks).
-// GT5_ENVSHADOW_PROBE=1: a line a second with the pass counts, the context's cascade count and its pass type.
+// GT5_ENVSHADOW_PROBE=1: a line a second with the pass counts, the context's cascade count and its pass type; with
+// PS3_SHADOW_RATE above 1 also what a frame without the pass found and put back ([ctx], [steady]).
 
 #include <chrono>
 #include <math.h>
@@ -98,6 +118,9 @@ void wr64(uint32_t ea, uint64_t v) { wr32(ea, (uint32_t)(v >> 32)); wr32(ea + 4,
 int32_t s16(uint32_t w) { return (int16_t)(w & 0xFFFF); }
 bool in_image(uint32_t ea) { return ea >= kImageLo && ea < kImageHi && !(ea & 3); }
 bool data_ptr(uint32_t ea) { return ea >= kImageLo && ea < 0x40000000u && !(ea & 3); }
+// A guest object pointer worth reading through: the game's heap is at 0x60000000.. in this port (runtime vm.h), so
+// data_ptr's bound would turn the render context away (it did in v0.1.215's probe line); as gt5_carlod.cpp.
+bool heap_ptr(uint32_t ea) { return ea >= 0x00010000u && ea < 0xF0000000u && !(ea & 3); }
 
 uint32_t find_word(uint32_t value, uint32_t from)
 {
@@ -213,11 +236,24 @@ double s_env_last;
 long s_n_shadow_run, s_n_shadow_skip, s_n_env_run, s_n_env_skip, s_n_shadow_kept, s_n_shadow_off;
 unsigned s_gen_seen;                   // g_gt5_settings_gen when the settings were last read
 
-// [steady] Each PassShadow object (r3) on its own clock, with the texture its last run left in the sampler.
+// [ctx] The context words a run may leave changed: impl+0x18 (the shadow object) to +0x4F (fade values). Not +0x60
+// (the cascade whose matrix is loaded): the view's reset leaves -1 there, so the first object loads its own.
+const uint32_t kCtxLo = 0x18, kCtxHi = 0x50;
+const int kCtxWords = (int)((kCtxHi - kCtxLo) / 4);
+const uint32_t kCtxShadowObj = 0x18;   // the shadow object: this + 0x20 on 1.00 and 2.11 (checked: inside the pass)
+long s_n_ctx_put, s_n_ctx_was0, s_n_tex_differs;   // [probe] frames without the pass: context put back / its shadow
+                                                   // object was 0 / the sampler held another texture than kept
+bool s_ctx_bad_said;
+
+// [steady] Each PassShadow object (r3) on its own clock, with the texture its last run left in the sampler and the
+// context words it changed ([ctx]).
 struct ShadowRun {
     uint32_t pass;
     uint32_t tex;
     bool have_tex;
+    bool have_ctx;
+    uint32_t ctx_mask;              // bit k: word kCtxLo + 4k was changed by the last run
+    uint32_t ctx_val[kCtxWords];    // its value after that run
     double last, seen;
 };
 const int kRuns = 8;
@@ -231,6 +267,7 @@ ShadowRun* run_of(uint32_t pass, double t)
         if (s_runs[i].pass == pass) r = &s_runs[i];
     if (r && t - r->seen > 0.5) {   // not seen for half a second (another race, perhaps): runs at once, nothing kept
         r->have_tex = false;
+        r->have_ctx = false;
         r->last = 0.0;
     }
     if (!r) {
@@ -241,10 +278,57 @@ ShadowRun* run_of(uint32_t pass, double t)
             for (int i = 1; i < kRuns; i++)
                 if (s_runs[i].seen < r->seen) r = &s_runs[i];
         }
-        *r = ShadowRun{pass, 0, false, 0.0, 0.0};
+        *r = ShadowRun{};
+        r->pass = pass;
     }
     r->seen = t;
     return r;
+}
+
+// [ctx] The context's data (its first word), 0 when it does not look like one.
+uint32_t ctx_impl(const ppu_context* ctx)
+{
+    const uint32_t c = (uint32_t)ctx->gpr[4];
+    const uint32_t impl = heap_ptr(c) ? rd32(c) : 0;
+    return heap_ptr(impl) ? impl : 0;
+}
+
+void ctx_read(uint32_t impl, uint32_t* out)
+{
+    for (int k = 0; k < kCtxWords; k++) out[k] = rd32(impl + kCtxLo + 4u * (uint32_t)k);
+}
+
+// After a real run: the words it changed and their values. The shadow object must lie in the pass object (it is
+// this + 0x20 in the releases looked at); otherwise nothing is kept and the frames without the pass are as before.
+void ctx_note(ShadowRun* r, uint32_t impl, const uint32_t* before)
+{
+    uint32_t after[kCtxWords];
+    ctx_read(impl, after);
+    uint32_t mask = 0;
+    for (int k = 0; k < kCtxWords; k++)
+        if (after[k] != before[k]) mask |= 1u << k;
+    const uint32_t obj = after[(kCtxShadowObj - kCtxLo) / 4];
+    if (obj && (obj < r->pass || obj >= r->pass + 0x1000)) {
+        if (!s_ctx_bad_said) {
+            s_ctx_bad_said = true;
+            fprintf(stderr, "[envshadow] the render context's shadow object 0x%08X is not part of the pass 0x%08X: the"
+                            " context is not put back between redraws\n", obj, r->pass);
+        }
+        r->have_ctx = false;
+        return;
+    }
+    memcpy(r->ctx_val, after, sizeof after);
+    r->ctx_mask = mask;
+    r->have_ctx = true;
+}
+
+// A frame without the pass: the context as the last run left it (the words it changed).
+void ctx_put_back(const ShadowRun* r, uint32_t impl)
+{
+    if (!rd32(impl + kCtxShadowObj)) s_n_ctx_was0++;
+    for (int k = 0; k < kCtxWords; k++)
+        if (r->ctx_mask & (1u << k)) wr32(impl + kCtxLo + 4u * (uint32_t)k, r->ctx_val[k]);
+    s_n_ctx_put++;
 }
 
 // The game's setter of the shadow-map sampler, called from here on the render thread (a copy of the caller's
@@ -276,12 +360,38 @@ void probe_line(ppu_context* ctx)
     s_next = t + 1.0;
     // The context (r4): *(ctx) + 0x28 = the cascade count (0x00322E60), + 0x74 = the pass type (0x0091B748).
     const uint32_t c = (uint32_t)ctx->gpr[4];
-    const uint32_t impl = data_ptr(c) ? rd32(c) : 0;
+    const uint32_t impl = heap_ptr(c) ? rd32(c) : 0;
     fprintf(stderr, "[envshadow-probe] shadow passes run %ld, left out %ld (map put back %ld), off %ld | env cubes run"
-                    " %ld, left out %ld | context cascades %d, pass type %d\n", s_n_shadow_run, s_n_shadow_skip,
-            s_n_shadow_kept, s_n_shadow_off, s_n_env_run, s_n_env_skip, data_ptr(impl) ? (int)rd32(impl + 0x28) : -1,
-            data_ptr(impl) ? (int)rd32(impl + 0x74) : -1);
+                    " %ld, left out %ld | context cascades %d, pass type %d | between redraws: context put back %ld"
+                    " (its shadow object was 0 in %ld), sampler held another texture %ld | pass objects %d\n",
+            s_n_shadow_run, s_n_shadow_skip, s_n_shadow_kept, s_n_shadow_off, s_n_env_run, s_n_env_skip,
+            heap_ptr(impl) ? (int)rd32(impl + 0x28) : -1, heap_ptr(impl) ? (int)rd32(impl + 0x74) : -1, s_n_ctx_put,
+            s_n_ctx_was0, s_n_tex_differs, s_n_runs);
     s_n_shadow_run = s_n_shadow_skip = s_n_env_run = s_n_env_skip = s_n_shadow_kept = s_n_shadow_off = 0;
+    s_n_ctx_put = s_n_ctx_was0 = s_n_tex_differs = 0;
+}
+
+// [probe] The first runs and frames without the pass in detail (at most 12 lines of each kind in a session).
+void probe_run_line(const ShadowRun* r, uint32_t impl, const uint32_t* before)
+{
+    static int n;
+    if (n >= 12) return;
+    n++;
+    fprintf(stderr, "[envshadow-probe] run: pass 0x%08X context 0x%08X: shadow object 0x%08X -> 0x%08X, cascades %d ->"
+                    " %d, words changed 0x%08X (+0x18 = bit 0), sampler now 0x%08X\n", r->pass, impl, before[0],
+            rd32(impl + kCtxShadowObj), (int)before[(0x28 - kCtxLo) / 4], (int)rd32(impl + 0x28),
+            r->have_ctx ? r->ctx_mask : 0xFFFFFFFFu, rd32(s_tex_state + s_tex_slot));
+}
+
+void probe_skip_line(const ShadowRun* r, uint32_t impl, uint32_t obj_before, int cascades_before, uint32_t tex_before)
+{
+    static int n;
+    if (n >= 12) return;
+    n++;
+    fprintf(stderr, "[envshadow-probe] left out: pass 0x%08X context 0x%08X: shadow object was 0x%08X (now 0x%08X),"
+                    " cascades %d (now %d); sampler was 0x%08X, kept 0x%08X\n", r->pass, impl, obj_before,
+            impl ? rd32(impl + kCtxShadowObj) : 0, cascades_before, impl ? (int)rd32(impl + 0x28) : -1, tex_before,
+            r->tex);
 }
 
 // PassShadow::render(this r3, context r4). Left out: return (it returns nothing; its own early return when the
@@ -309,27 +419,47 @@ void shadow_render(ppu_context* ctx)
     const int rate = s_shadow_rate;   // the menu can change it on another thread
     const double t = rate > 1 ? now_s() : 0.0;
     ShadowRun* r = rate > 1 ? run_of((uint32_t)ctx->gpr[3], t) : nullptr;
+    const uint32_t impl = r ? ctx_impl(ctx) : 0;  // [ctx] read before the call: r4 does not survive it
     if (r && t - r->last < 0.8 * rate / 60.0) {   // [steady] left out: the last run's map stays bound
         s_n_shadow_skip++;
+        const uint32_t obj_before = impl ? rd32(impl + kCtxShadowObj) : 0;
+        const int casc_before = impl ? (int)rd32(impl + 0x28) : -1;
+        const uint32_t tex_before = rd32(s_tex_state + s_tex_slot);
+        if (r->have_ctx && impl) {                // [ctx] before the sampler, as the pass's own order
+            // Said once, at the 30th such frame after runs that left a shadow object there (past a race's first runs,
+            // not the menus' scenes, whose shadow object is off): what the context held before the put-back says
+            // whether the view's reset took the pass's values away (0 = it did; then bit 0 of the words is set).
+            static int n_said;
+            if (r->ctx_val[(kCtxShadowObj - kCtxLo) / 4] && n_said < 30 && ++n_said == 30)
+                fprintf(stderr, "[envshadow] sun shadows between redraws: the render context gets the last run's shadow"
+                                " values back each frame (words 0x%08X; shadow object 0x%08X, found 0x%08X there,"
+                                " cascades %d); the shadow map 0x%08X, found 0x%08X\n", r->ctx_mask,
+                        r->ctx_val[(kCtxShadowObj - kCtxLo) / 4], obj_before, casc_before, r->tex, tex_before);
+            ctx_put_back(r, impl);
+        }
         if (r->have_tex) {
-            static bool said;
-            if (!said) {
-                said = true;
-                fprintf(stderr, "[envshadow] sun shadows between redraws: the last shadow map (0x%08X) is put back each"
-                                " frame\n", r->tex);
-            }
+            if (tex_before != r->tex) s_n_tex_differs++;
             s_n_shadow_kept++;
             set_shadow_tex(ctx, r->tex);
         }
+        if (s_probe) probe_skip_line(r, impl, obj_before, casc_before, tex_before);
         return;
     }
     if (r) r->last = t;
     s_n_shadow_run++;
+    uint32_t before[kCtxWords];
+    if (impl) ctx_read(impl, before);
     s_shadow_fn(ctx);
     drain(ctx);
     if (r) {
         r->tex = rd32(s_tex_state + s_tex_slot);   // what the pass's end (or its own early return) left there
         r->have_tex = true;
+        if (impl) {
+            ctx_note(r, impl, before);
+            if (s_probe) probe_run_line(r, impl, before);
+        } else {
+            r->have_ctx = false;
+        }
     }
 }
 

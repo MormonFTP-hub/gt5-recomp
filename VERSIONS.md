@@ -6,6 +6,7 @@ the launcher's Updates page shows the newest one's notes.
 
 | Version | Date | What changed |
 |---|---|---|
+| [v0.1.217](https://github.com/MormonFTP-hub/gt5-recomp/releases/tag/v0.1.217) | 9 Dec 2026 | Sun shadows redrawn less often: the frames in between also get the shadow settings back |
 | [v0.1.216](https://github.com/MormonFTP-hub/gt5-recomp/releases/tag/v0.1.216) | 9 Dec 2026 | Smooth the final picture (test): a launcher switch for blocky rain drops on the windscreen |
 | [v0.1.215](https://github.com/MormonFTP-hub/gt5-recomp/releases/tag/v0.1.215) | 9 Dec 2026 | No rear-view mirror covers the bumper view; sun shadows drawn less often no longer flicker; Shadow layers Off; your own music in the GT Mode shops and on the car reward screen |
 | [v0.1.214](https://github.com/MormonFTP-hub/gt5-recomp/releases/tag/v0.1.214) | 8 Dec 2026 | Own music: the after-race folder after a finished race, the finish folder in B-Spec races, F5 for the next song; launcher: the game's 720p mode can be picked for ultrawide screens (#64) |
