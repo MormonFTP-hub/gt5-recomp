@@ -245,6 +245,16 @@ long s_n_ctx_put, s_n_ctx_was0, s_n_tex_differs;   // [probe] frames without the
                                                    // object was 0 / the sampler held another texture than kept
 bool s_ctx_bad_said;
 
+// [space] GT5_ENVSHADOW_PROBE=1 only: does the sun's light view follow the camera? About once a second at a run
+// (20 lines a session): the shadow object's cascade-0 light view (data + 0x90; data = *(object + D), D from the
+// game's getter "slwi r4,r4,8; lwz r0,D(r3); addi r4,r4,0x90; add r4,r4,r0; clrldi r3,r4,32; blr": 0 on 2.11,
+// 0x7F5C on 1.00) and the camera's (the matrix stack's MODELVIEW top G+0x11C8 and stored view G+0xC00; G from the
+// MatrixMode called after "li r3,0x1701" in PassShadowBase). Rows that turn when the camera turns: the light view
+// maps from the camera's space (the shadows would slide with the camera between redraws); rows that stay put while
+// the camera turns: from the world's.
+uint32_t s_obj_data_off = ~0u;         // D, ~0u = not found
+uint32_t s_gl;                         // G (0x01938E00 on 2.11, 0x01A39500 on 1.00), 0 = not found
+
 // [steady] Each PassShadow object (r3) on its own clock, with the texture its last run left in the sampler and the
 // context words it changed ([ctx]).
 struct ShadowRun {
@@ -352,21 +362,63 @@ void set_shadow_tex(const ppu_context* from, uint32_t tex)
 
 void envshadow_refresh();
 
+float rdf(uint32_t ea)
+{
+    const uint32_t w = rd32(ea);
+    float f;
+    memcpy(&f, &w, 4);
+    return f;
+}
+
+// [space] Words 0-11 of a matrix (the rotation part in either order, and one of its translations).
+void fmt12(char* out, size_t n, uint32_t ea)
+{
+    if (!heap_ptr(ea)) {
+        snprintf(out, n, "-");
+        return;
+    }
+    snprintf(out, n, "%.3f %.3f %.3f %.3f / %.3f %.3f %.3f %.3f / %.3f %.3f %.3f %.3f", rdf(ea), rdf(ea + 4),
+             rdf(ea + 8), rdf(ea + 12), rdf(ea + 16), rdf(ea + 20), rdf(ea + 24), rdf(ea + 28), rdf(ea + 32),
+             rdf(ea + 36), rdf(ea + 40), rdf(ea + 44));
+}
+
+void probe_space_line(uint32_t impl)
+{
+    static int n;
+    static double s_next;
+    // Only with cascades (a race; the menus' scenes have none and their shadow object's matrices are not set, as
+    // seen on 1.00's car screen), every 3 seconds: 30 lines = 90 s of a race.
+    if (n >= 30 || s_obj_data_off == ~0u || !impl || (int)rd32(impl + 0x28) <= 1) return;
+    const double t = now_s();
+    if (t < s_next) return;
+    const uint32_t obj = rd32(impl + kCtxShadowObj);
+    const uint32_t data = heap_ptr(obj) ? rd32(obj + s_obj_data_off) : 0;
+    if (!heap_ptr(data)) return;
+    s_next = t + 3.0;
+    n++;
+    char lv[200], mv[200], vw[200];
+    fmt12(lv, sizeof lv, data + 0x90);
+    fmt12(mv, sizeof mv, s_gl ? rd32(s_gl + 0x11C8) : 0);
+    fmt12(vw, sizeof vw, s_gl ? s_gl + 0xC00 : 0);
+    fprintf(stderr, "[envshadow-probe] space %d: light view %s | camera modelview %s | camera view %s | context +0x74"
+                    " %.3f %.3f %.3f\n", n, lv, mv, vw, rdf(impl + 0x74), rdf(impl + 0x78), rdf(impl + 0x7C));
+}
+
 void probe_line(ppu_context* ctx)
 {
     static double s_next;
     const double t = now_s();
     if (t < s_next) return;
     s_next = t + 1.0;
-    // The context (r4): *(ctx) + 0x28 = the cascade count (0x00322E60), + 0x74 = the pass type (0x0091B748).
+    // The context (r4): *(ctx) + 0x28 = the cascade count (0x00322E60). (+0x74 is not a pass type: on 2.11 it is
+    // the light direction the shadow update is handed, 0x008A31BC; printed by the [space] lines.)
     const uint32_t c = (uint32_t)ctx->gpr[4];
     const uint32_t impl = heap_ptr(c) ? rd32(c) : 0;
     fprintf(stderr, "[envshadow-probe] shadow passes run %ld, left out %ld (map put back %ld), off %ld | env cubes run"
-                    " %ld, left out %ld | context cascades %d, pass type %d | between redraws: context put back %ld"
+                    " %ld, left out %ld | context cascades %d | between redraws: context put back %ld"
                     " (its shadow object was 0 in %ld), sampler held another texture %ld | pass objects %d\n",
             s_n_shadow_run, s_n_shadow_skip, s_n_shadow_kept, s_n_shadow_off, s_n_env_run, s_n_env_skip,
-            heap_ptr(impl) ? (int)rd32(impl + 0x28) : -1, heap_ptr(impl) ? (int)rd32(impl + 0x74) : -1, s_n_ctx_put,
-            s_n_ctx_was0, s_n_tex_differs, s_n_runs);
+            heap_ptr(impl) ? (int)rd32(impl + 0x28) : -1, s_n_ctx_put, s_n_ctx_was0, s_n_tex_differs, s_n_runs);
     s_n_shadow_run = s_n_shadow_skip = s_n_env_run = s_n_env_skip = s_n_shadow_kept = s_n_shadow_off = 0;
     s_n_ctx_put = s_n_ctx_was0 = s_n_tex_differs = 0;
 }
@@ -456,7 +508,10 @@ void shadow_render(ppu_context* ctx)
         r->have_tex = true;
         if (impl) {
             ctx_note(r, impl, before);
-            if (s_probe) probe_run_line(r, impl, before);
+            if (s_probe) {
+                probe_run_line(r, impl, before);
+                probe_space_line(impl);
+            }
         } else {
             r->have_ctx = false;
         }
@@ -546,6 +601,34 @@ bool find_shadow_tex(uint32_t code, uint32_t toc)
     return true;
 }
 
+// [space] D and G (see s_obj_data_off). Probe only: a scan of the image for the getter.
+void find_space_bits(uint32_t bcode, uint32_t btoc)
+{
+    for (uint32_t ea = find_word(0x38840090u, kImageLo); ea; ea = find_word(0x38840090u, ea + 4)) {
+        const uint32_t w1 = rd32(ea - 4);
+        // ... and the receivers' getter (+0x50, 0x008E1AC8 on 2.11) right after it, with the same D.
+        if (rd32(ea - 8) == 0x5484402Eu && (w1 >> 16) == 0x8003u && rd32(ea + 4) == 0x7C840214u &&
+            rd32(ea + 8) == 0x78830020u && rd32(ea + 12) == 0x4E800020u && rd32(ea + 16) == 0x5484402Eu &&
+            rd32(ea + 20) == w1 && rd32(ea + 24) == 0x38840050u) {
+            s_obj_data_off = w1 & 0xFFFFu;
+            break;
+        }
+    }
+    for (uint32_t i = 0; i < 0x200 && !s_gl; i++) {
+        if (rd32(bcode + 4 * i) != 0x38601701u) continue;
+        for (uint32_t k = 1; k <= 3 && !s_gl; k++) {
+            const uint32_t x = call_target(bcode + 4 * (i + k));
+            if (!in_image(x) || rd32(x) != 0x7C641B78u) continue;   // mr r4,r3
+            const uint32_t a = rd32(x + 4), b = rd32(x + 8);
+            if ((a >> 16) == 0x3C60u && (b >> 16) == 0x3863u) s_gl = (a << 16) + (uint32_t)s16(b);   // lis; addi
+            else if ((a >> 16) == 0x8062u) s_gl = rd32(btoc + (uint32_t)s16(a));                      // lwz r3,d(r2)
+        }
+    }
+    if (s_gl && !data_ptr(s_gl)) s_gl = 0;
+    fprintf(stderr, "[envshadow-probe] light view space: shadow object data at +0x%X, matrix stack 0x%08X\n",
+            s_obj_data_off, s_gl);
+}
+
 bool find_shadow_pass()
 {
     uint32_t vts[4], vb[4];
@@ -570,6 +653,7 @@ bool find_shadow_pass()
     void (*fn)(ppu_context*) = lifted(code);
     if (!base_call || !fn) return false;
     find_shadow_tex(bcode, btoc);   // [steady] [off]
+    if (s_probe) find_space_bits(bcode, btoc);
     s_shadow_opd = opd;
     s_shadow_code = code;
     s_shadow_fn = fn;

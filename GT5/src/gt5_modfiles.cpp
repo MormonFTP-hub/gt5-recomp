@@ -61,6 +61,8 @@ extern "C" int gt5_modevents_apply(const char* key, unsigned char* buf, uint64_t
 extern "C" int gt5_modevents_count(void);
 extern "C" int race_cars_events_apply(const char* key, unsigned char* buf, uint64_t size);   // gt5_racecars.cpp
 extern "C" int race_cars_wanted(void);
+extern "C" int gt5_music_path_watch(void);                  // gt5_music.cpp [shops2]
+extern "C" void gt5_music_path_seen(const char* path);
 extern "C" const gt5_func_entry function_table[];
 extern "C" const uint64_t function_table_count;
 
@@ -522,6 +524,10 @@ extern "C" void gt5_hook_modfile_load(ppu_context* ctx, uint64_t r3, uint64_t r4
 extern "C" void gt5_hook_modfile_alias(ppu_context* ctx, uint64_t r3, uint64_t r4, uint64_t r5, uint64_t)
 {
     std::call_once(g_once, collect);
+    if (gt5_music_path_watch()) {   // [shops2] a held fade of the player's menu music watches for a screen's load
+        const std::string p = guest_path(ctx->gpr[3] ? r4 : r3);
+        if (!p.empty()) gt5_music_path_seen(p.c_str());
+    }
     if (!g_paths && !g_mirrored) return;
     const uint64_t asked = ctx->gpr[3] ? r4 : r3;   // what the game goes on with
     const std::string key = guest_path(asked);

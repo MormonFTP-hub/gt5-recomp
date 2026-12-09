@@ -9,6 +9,19 @@ release on the tested rig in [STATUS.md](STATUS.md) unless a day says otherwise.
 
 ## 9 Dec 2026
 
+🏷️ Released as **v0.1.218**
+
+🎵 **Smoother music in the GT Mode shops** (Keroppi)
+- With GT Auto or the car reward screen set to keep your menu music (`GT5_MUSIC_GTAUTO_KEEP`, `GT5_MUSIC_REWARD_KEEP`), your music now plays on while the game loads that screen instead of fading out and coming back. The game fades its music before these screens load and asks for their music only afterwards: about 2 seconds later at GT Auto, about a second on the reward screen. The port now sees the screen's files being loaded and holds the fade until then, for up to 8 seconds. The log says so in a `[music] GT Auto is loading` line.
+- With a folder of your own for a shop, your menu music now fades out without waiting first, the shop's music fades in, and leaving the shop fades back to your menu music instead of cutting to it. The change is still heard about 2.5 seconds after the screen changes: the game keeps that much music queued, and dropping it would be a cut.
+- With shop folders but nothing set to keep, the game's fade of your menu music no longer waits a second first.
+- A slight dip when leaving the car reward screen, also reported, has no cause found yet. Not tried in the shops here: to be confirmed by players.
+
+🌗 **Sun shadows redrawn: the help now says what fewer redraws do in a race** (JohnnyGusta)
+- His log from a full lap shows both earlier fixes (v0.1.215, v0.1.217) working, yet the shadows still flicker with **Sun shadows redrawn** below every frame. What is left comes from drawing them less often: the cars are drawn into the shadow picture, so between redraws each car's shadow stays where the car was at the last redraw and jumps forward at each one. There is no cheap way around that.
+- The setting's help, in the launcher and the F1 menu, now says so, and the lightest Detail step no longer lowers it. If you picked the lightest step before, pick it again to put the shadows back to every frame. For racing, leave it at Every frame.
+- `GT5_ENVSHADOW_PROBE=1` (a test switch) now also writes the sun's and the camera's views to the log every few seconds in a race, to tell whether the track's own shadows move with the camera.
+
 🏷️ Released as **v0.1.217**
 
 🌗 **Sun shadows redrawn less often: the second half of the flicker fix** (JohnnyGusta)

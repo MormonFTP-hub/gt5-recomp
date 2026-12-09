@@ -112,6 +112,28 @@
 // it could ever be let go of, GT Mode has several before loads), and when the kept song ended the game would go on
 // with the shop's songs anyway (its finish callback plays the shop group's next song through MMusic::playDirect,
 // which nothing here wraps).
+// [shops2] (Keroppi, 9 Dec, v0.1.217: with every _KEEP set, GT Auto's music faded away and came back with the
+// same song, and the reward screen dipped the volume; with the shop folders, the menu music went on for a while
+// before the shop's started, and came back with a cut, not a fade.) The game's music thread queues about 2.5 s of
+// what the runtime hands out, so any change made there is heard that much later; the game's own fade is of its
+// voice (heard at once), and its start of a music drops the queue (a cut).
+//  - GT Auto: GT Mode fades the menu music (BGMFadeout(3.0), right after SequenceUtil::startProject('gtauto',
+//    'workshop')) and GT Auto asks for its music only once loaded, about 2 s later: past the hold's second, so
+//    the music faded out and came back. Now, with GT Auto kept, the game's file lookups are watched while the fade
+//    is held (gt5_modfiles.cpp's path hook -> gt5_music_path_seen): the gtauto project's files
+//    (projects/gt5/gtauto/...) say GT Auto is loading, and the music plays on through the load (8 s at most; the
+//    held time is 1.5 s for that 3 s fade so the first files come within it). A race or anything else after the
+//    fade still ends it at once, as before.
+//  - The reward screen from GT Mode (a car ticket): its 1 s fade (CarDeliveryRoot.onInitialize) came a second and
+//    a bit before its jingle, so the music had started to fade when the jingle brought it back up. With the reward
+//    screen kept that fade is held 1.5 s, and the same watch looks for its gift scene (menu_gift_car01: a path
+//    that holds "gift_car"; that the scene is looked up by such a path is not confirmed).
+//  - With no shop set to keep the music, a held fade no longer waits its second: the music fades out at once
+//    (the game's stream is kept open all the same, for a shop's folder).
+//  - A shop's folder fades in; back in the menus, the shop's folder fades out and the menu folder fades in (the
+//    game's start of the menu music is left out, as after a kept shop; the menu folder starts one song on, where the
+//    game's start would have). A shop left while its folder is still being faded to keeps the menu song.
+// Still heard ~2.5 s late: a shop's folder starting and ending (the queue); only a drop of it (a cut) is sooner.
 //
 // Pins: Europe 1.00 00AA7A78 play, 00AA77F0 fadeout, 00AA74D0 fadeinDirect; Europe 2.11 00971508, 00970E9C,
 // 00970F38 (found from the script method table "play" .. "fadeout" of pdistd::MMusic; 2.11 pinned on a lift, not
@@ -121,6 +143,8 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+
+#include <atomic>
 
 #include "ppu_context.h"
 #include "gt5_telemetry.h"
@@ -138,7 +162,8 @@ extern "C" int music_host_finish_hold(void);       // [bspec]
 extern "C" int music_host_finish_fanfare(void);
 extern "C" void music_host_hold_end(void);
 extern "C" int music_host_next_song(void);         // [musicnext]
-extern "C" int music_host_shop_hold(void);         // [shops]
+extern "C" int music_host_shop_hold(int wait_ms);  // [shops]
+extern "C" void music_host_shop_wait_more(int wait_ms);   // [shops2]
 extern "C" int music_host_shop(int sit, int keep);
 extern "C" void music_host_shop_end(void);
 extern "C" int music_host_shop_return(int sit);
@@ -268,6 +293,37 @@ void shops_describe()
         o += (size_t)w;
     }
     fprintf(stderr, "[music] GT Mode shops and the car reward screen: %s\n", line);
+}
+
+// [shops2] Screens whose music comes only once they have loaded, watched from a held fade on (any thread reads it:
+// gt5_music_path_seen runs on the game's file thread).
+enum { kWatchGtAuto = 1, kWatchReward = 2 };
+std::atomic<int> s_watch{0};
+const int kLoadWaitMs = 8000;   // a watched screen seen loading: the music plays on this long at most for its music
+
+int watch_for(double fsecs)
+{
+    const ShopCfg* cfg = shop_cfg(nullptr);
+    int w = 0;
+    if (cfg[kShopGtAuto].keep && fsecs > 2.5 && fsecs < 3.5) w |= kWatchGtAuto;
+    if (cfg[kShopReward].keep && fsecs > 0.5 && fsecs < 1.5) w |= kWatchReward;
+    return w;
+}
+
+// [shops2] How long a held fade of the player's menu music lets it play on before it fades out and waits (ms of
+// music). No shop set to keep the music: not at all (it fades out at once, as the game's own fade starts at once;
+// the stream stays open for a shop's folder). Else a second, as before; a second and a half for the fade of a
+// kept screen that loads before its music (GT Auto's music kept and the game's 3 s fade, which GT Mode makes as GT
+// Auto starts loading; the reward screen's kept and its 1 s fade), so that the load's first files
+// (gt5_music_path_seen) can say which screen it is before the music fades, and a reward jingle that comes within
+// it (Keroppi's came within about that) needs no sign at all.
+int hold_wait_ms(double fsecs)
+{
+    const ShopCfg* cfg = shop_cfg(nullptr);
+    bool keep = false;
+    for (int i = 0; i < kShopCount; i++) keep = keep || cfg[i].keep;
+    if (!keep) return 0;
+    return watch_for(fsecs) ? 1500 : 1000;
 }
 
 // The race as gt5_telemetry.cpp last read it (any thread; it takes the telemetry's own lock).
@@ -541,6 +597,7 @@ int shop_music(const char* code)
 {
     const bool after_hold = s_shop_hold;
     s_shop_hold = false;
+    s_watch.store(0);
     const ShopCode* sc = shop_code(code);
     if (sc) {
         const Shop& sh = kShops[sc->shop];
@@ -678,16 +735,23 @@ extern "C" int gt5_pre_music_play(ppu_context* ctx)
                 if (s_own_live) {                 // [shops] the stream held open: play() ends it, or it plays on
                     s_own_live = false;
                     s_shop_hold = false;
+                    s_watch.store(0);
                     const int was = s_shop_cur;
                     s_shop_cur = -1;
-                    if (music_host_shop_return(sit)) {
+                    const int r = music_host_shop_return(sit);
+                    if (r) {
                         s_last_sit = sit;
-                        static bool said;
-                        if (!said) {
-                            said = true;
-                            fprintf(stderr, "[music] back from a GT Mode screen (%s): your menu music played on there "
-                                            "and goes on; the game's new start of it ('%s') is left out\n",
-                                    was >= 0 ? kShops[was].name : "?", g.name);
+                        static bool said[2];
+                        if (!said[r == 2]) {
+                            said[r == 2] = true;
+                            if (r == 2)   // [shops2] the shop's folder fades over to the menu folder: no cut
+                                fprintf(stderr, "[music] back from a GT Mode screen (%s): its music fades out and your "
+                                                "menu music fades in; the game's new start of it ('%s') is left out\n",
+                                        was >= 0 ? kShops[was].name : "?", g.name);
+                            else
+                                fprintf(stderr, "[music] back from a GT Mode screen (%s): your menu music played on "
+                                                "there and goes on; the game's new start of it ('%s') is left out\n",
+                                        was >= 0 ? kShops[was].name : "?", g.name);
                         }
                         return 1;                 // the stream that plays stays the game's (its handle never let go)
                     }
@@ -705,6 +769,7 @@ extern "C" int gt5_pre_music_play(ppu_context* ctx)
         own_music_starts("play", false);
         if (s_own_live && (s_shop_hold || s_shop_cur >= 0)) {   // [shops] other music: the player's fades out
             s_shop_hold = false;
+            s_watch.store(0);
             s_shop_cur = -1;
             music_host_shop_end();
         }
@@ -727,10 +792,11 @@ extern "C" int gt5_pre_music_fadeout(ppu_context* ctx)
     if (!s_in_play && shops_any()) {              // [shops] play() fading its last song out is never held
         if (s_shop_hold) return 1;                // a second fade of the one held
         const double fsecs = ctx->fpr[1];
-        if (!s_own_live && fsecs >= 0.01 && music_host_shop_hold()) {
+        if (!s_own_live && fsecs >= 0.01 && music_host_shop_hold(hold_wait_ms(fsecs))) {
             s_shop_hold = true;
             s_own_live = true;
             s_shop_cur = -1;
+            s_watch.store(watch_for(fsecs));      // [shops2] a kept screen that loads first may say so
             return 1;
         }
     }
@@ -826,4 +892,48 @@ extern "C" int gt5_music_on(void)
 extern "C" void gt5_music_next_song(void)
 {
     if (music_on()) music_host_next_song();
+}
+
+// [shops2] gt5_modfiles.cpp's hook on the game's path lookup (any thread): nonzero while a held fade of the player's
+// menu music watches for a kept screen loading; only then does the hook pass the paths on.
+extern "C" int gt5_music_path_watch(void)
+{
+    return s_watch.load(std::memory_order_relaxed);
+}
+
+// [shops2] A path the game looks up while a held fade watches (lower case, '/' between parts, as gt5_modfiles.cpp
+// makes them). GT Auto is the gtauto project (projects/gt5/gtauto...), which starts loading about a second after
+// GT Mode's fade and a second or more before GT Auto asks for its music; the reward screen's car is shown by the
+// scene script menu_gift_car01. Seen, the music plays on through the load (kLoadWaitMs at most) and the screen's
+// music request keeps it as before.
+extern "C" void gt5_music_path_seen(const char* path)
+{
+    const int w = s_watch.load();
+    if (!w || !path) return;
+    struct Sign {
+        int bit;
+        const char* text;
+        bool part;          // true: a path part that starts with `text`; false: `text` anywhere in the path
+        int shop;
+    };
+    static const Sign kSigns[] = {
+        {kWatchGtAuto, "gtauto", true, kShopGtAuto},
+        {kWatchReward, "gift_car", false, kShopReward},
+    };
+    for (const Sign& s : kSigns) {
+        if (!(w & s.bit)) continue;
+        bool hit = false;
+        if (!s.part)
+            hit = strstr(path, s.text) != nullptr;
+        else
+            for (const char* p = path; *p && !hit; p = strchr(p, '/') ? strchr(p, '/') + 1 : p + strlen(p))
+                hit = strncmp(p, s.text, strlen(s.text)) == 0;
+        if (!hit) continue;
+        if (!(s_watch.fetch_and(~s.bit) & s.bit)) continue;   // another thread took it
+        music_host_shop_wait_more(kLoadWaitMs);
+        static std::atomic<bool> said[kShopCount];
+        if (!said[s.shop].exchange(true))
+            fprintf(stderr, "[music] %s is loading (%s): your music plays on while it does\n", kShops[s.shop].name,
+                    path);
+    }
 }

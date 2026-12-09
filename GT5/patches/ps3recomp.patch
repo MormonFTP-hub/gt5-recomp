@@ -88573,7 +88573,7 @@ diff --git a/libs/codec/music_host.c b/libs/codec/music_host.c
 new file mode 100644
 --- /dev/null
 +++ b/libs/codec/music_host.c
-@@ -0,0 +1,2020 @@
+@@ -0,0 +1,2117 @@
 +/*
 + * ps3recomp - the player's own music, decoded on the host (see music_host.h)
 + */
@@ -89531,6 +89531,8 @@ new file mode 100644
 +    int      fade_left;     /* frames of it still to go */
 +    int      rise_len;      /* [shops] frames of a fade in (back after a wait; 0 = none) */
 +    int      rise_left;     /* frames of it still to go */
++    int      sw_rise;       /* [shops2] the folder switch_to selects fades in */
++    int      sw_next;       /* [shops2] and starts one song on, as the title's own start would have */
 +    Track    t;
 +} P = { .folder = F_BASE, .switch_to = -1 };
 +
@@ -89555,7 +89557,8 @@ new file mode 100644
 +static struct {
 +    int      hold;              /* held: is a shop's music next? */
 +    uint64_t hold_frames;       /* frames handed out since */
-+    int      waits;             /* nothing came within a second: faded out, waiting (the title's stream is open) */
++    uint64_t hold_limit;        /* [shops2] the frames it waits (music_host_shop_hold, music_host_shop_wait_more) */
++    int      waits;             /* nothing came in time: faded out, waiting (the title's stream is open) */
 +    int      kept;              /* a shop where the music that played goes on */
 +    int      through;           /* back from that shop: music_host_select left the music alone */
 +    int      sit;               /* the shop whose folder plays, or -1 */
@@ -89576,7 +89579,7 @@ new file mode 100644
 +#define MUSIC_FADE_FRAMES        (MUSIC_HOST_RATE * 3 / 4)   /* the race music fades out over 0.75 s */
 +#define MUSIC_DRIVING_AGAIN      (2 * MUSIC_HOST_RATE)       /* driving again after the finish for 2 s = a new race */
 +#define MUSIC_HOLD_FRAMES        MUSIC_HOST_RATE             /* [bspec] a held fade lets go after 1 s of music */
-+#define MUSIC_SHOP_HOLD_FRAMES   MUSIC_HOST_RATE             /* [shops] a held menu fade waits after 1 s of music */
++#define MUSIC_SHOP_HOLD_MAX_MS   15000                       /* [shops2] the longest a held menu fade waits */
 +
 +static uint32_t rng_next(void)
 +{
@@ -89662,6 +89665,7 @@ new file mode 100644
 +    P.switch_to = -1;
 +    P.fade_len = P.fade_left = 0;
 +    P.rise_len = P.rise_left = 0;
++    P.sw_rise = P.sw_next = 0;
 +}
 +
 +static void fin_reset(void)
@@ -89679,6 +89683,7 @@ new file mode 100644
 +{
 +    s_shop.hold = 0;
 +    s_shop.hold_frames = 0;
++    s_shop.hold_limit = 0;
 +    s_shop.waits = 0;
 +    s_shop.kept = 0;
 +    s_shop.through = 0;
@@ -89766,10 +89771,11 @@ new file mode 100644
 +    }
 +    mh_lock();
 +    cfg_load();
-+    if (s_shop.kept && P.playing && P.sit == MUSIC_SIT_MENU && P.list.n > 0 && P.switch_to == -1) {
-+        /* [shops] Back from a shop where the menu music played on: the title sets its menu selection again before
-+         * it starts that music; music_host_shop_return says whether the song goes on. (Kept music of a shop's own
-+         * folder -- the reward screen after a dealership with one -- gives way to the menus as always.) */
++    if ((s_shop.kept || s_shop.sit >= 0) && P.playing && P.list.n > 0 &&
++        (P.switch_to == -1 || P.switch_to >= MUSIC_SIT_DEALER)) {
++        /* [shops] Back from a shop where the menu music played on, or where a shop's folder plays (or is being
++         * faded to): the title sets its menu selection again before it starts that music; music_host_shop_return
++         * says whether the song goes on, or the shop's folder fades over to the menus' ([shops2]: no cut). */
 +        s_shop.through = 1;
 +        int kept_n = P.list.n;
 +        mh_unlock();
@@ -89828,6 +89834,7 @@ new file mode 100644
 +        P.sit = sit;                         /* the folder selected for it already */
 +        P.switch_to = -1;
 +        P.fade_len = P.fade_left = 0;
++        P.sw_rise = P.sw_next = 0;
 +    } else {
 +        select_sit(sit);
 +    }
@@ -89869,10 +89876,19 @@ new file mode 100644
 + * race again). Without a file playing, the change comes at the next read. */
 +static void fade_to(int sit)
 +{
++    /* [shops2] a fade out ends a fade in, from where the fade in stands (no jump up to full first) */
++    const int rising = P.rise_left > 0 && P.rise_len > 0;
++    const double g = rising ? 1.0 - (double)P.rise_left / (double)P.rise_len : 1.0;
 +    P.switch_to = sit;
-+    P.rise_len = P.rise_left = 0;          /* [shops] a fade out ends a fade in */
-+    if (P.is_open && P.sent_start) P.fade_len = P.fade_left = MUSIC_FADE_FRAMES;
-+    else P.fade_len = P.fade_left = 0;
++    P.sw_rise = P.sw_next = 0;
++    P.rise_len = P.rise_left = 0;
++    if (P.is_open && P.sent_start) {
++        P.fade_len = MUSIC_FADE_FRAMES;
++        P.fade_left = rising ? (int)(g * MUSIC_FADE_FRAMES) : MUSIC_FADE_FRAMES;
++        if (P.fade_left < 1) P.fade_left = 1;
++    } else {
++        P.fade_len = P.fade_left = 0;
++    }
 +}
 +
 +/* The race is finished: fade the race music out, then the finish folder. Under s_lock.
@@ -89943,6 +89959,7 @@ new file mode 100644
 +{
 +    static int said_empty;
 +    int to = P.switch_to;
++    const int rise = P.sw_rise, next = P.sw_next;   /* [shops2] (select_sit forgets them) */
 +    int n = select_sit(to);
 +    if (n == 0 && to == MUSIC_SIT_FINISH) {
 +        if (!said_empty) {
@@ -89954,10 +89971,11 @@ new file mode 100644
 +    }
 +    if (n > 0) {
 +        P.fresh = 0;
-+        P.pos = 0;
++        P.pos = next && n > 1 ? 1 : 0;   /* [shops2] the title's own start goes one on (its NEXT) before START */
 +        P.reopen = 1;
 +        P.frames_out = 0;
 +        P.playing = 1;
++        if (rise) P.rise_len = P.rise_left = MUSIC_FADE_FRAMES;
 +    }
 +}
 +
@@ -90092,24 +90110,28 @@ new file mode 100644
 +}
 +
 +#ifdef MUSIC_HAVE_AVFORMAT
-+/* [shops] The held fade waited a second of music for a shop's music: fade out and wait where the song is. GT5's
-+ * GT Auto comes this way: GT Mode fades the menu music out as it starts loading GT Auto, and GT Auto starts its
-+ * own music once loaded. Under s_lock. */
++/* [shops] The held fade waited its time for a shop's music: fade out and wait where the song is. GT5's GT Auto
++ * comes this way: GT Mode fades the menu music out as it starts loading GT Auto, and GT Auto starts its own music
++ * once loaded. [shops2] With no shop set to keep the music, that is at once (the title's own fade starts at once
++ * too). Under s_lock. */
 +static void shop_wait(void)
 +{
 +    static int said;
++    const int waited = s_shop.hold_frames > 0;
 +    s_shop.hold = 0;
 +    s_shop.hold_frames = 0;
++    s_shop.hold_limit = 0;
 +    s_shop.waits = 1;
 +    if (P.playing) fade_to(MUSIC_SWITCH_PAUSE);
 +    if (!said) {
 +        said = 1;
-+        fprintf(stderr, "[music] no shop's music came within a second of the held menu music: it fades out and waits "
-+                        "(a shop's music after a load goes on with it, anything else starts as the game has it)\n");
++        fprintf(stderr, "[music] %s: your menu music fades out and waits (a shop's music after a load goes on with "
++                        "it, anything else starts as the game has it)\n",
++                waited ? "no shop's music came while the menu music was held" : "no shop is set to keep the music");
 +    }
 +}
 +
-+/* [shops] The shop's folder: fade to it, or start it where nothing plays. Under s_lock. */
++/* [shops] The shop's folder: fade to it, or start it where nothing plays; [shops2] it fades in. Under s_lock. */
 +static void shop_switch(int sit)
 +{
 +    if (P.playing && P.fade_left > 0) P.switch_to = sit;          /* fading out already: the folder after it */
@@ -90117,6 +90139,8 @@ new file mode 100644
 +    else { P.switch_to = sit; P.fade_len = P.fade_left = 0; }
 +    P.playing = 1;
 +    P.rise_len = P.rise_left = 0;
++    P.sw_rise = 1;
++    P.sw_next = 0;
 +}
 +
 +/* [shops] A chain with music in one of its folders. Under s_lock. */
@@ -90132,9 +90156,10 @@ new file mode 100644
 +}
 +#endif
 +
-+int music_host_shop_hold(void)
++int music_host_shop_hold(int wait_ms)
 +{
 +#ifndef MUSIC_HAVE_AVFORMAT
++    (void)wait_ms;
 +    return 0;
 +#else
 +    static int said;
@@ -90144,15 +90169,59 @@ new file mode 100644
 +                   !s_shop.kept && s_shop.sit < 0;
 +    if (ok) {
 +        shop_reset();
-+        s_shop.hold = 1;
++        if (wait_ms > MUSIC_SHOP_HOLD_MAX_MS) wait_ms = MUSIC_SHOP_HOLD_MAX_MS;
 +        if (!said) {
 +            said = 1;
-+            fprintf(stderr, "[music] the game fades your menu music out: held for a moment, in case the music of a "
-+                            "shop with a setting of its own comes next\n");
++            fprintf(stderr, "[music] the game fades your menu music out: %s, in case the music of a shop with a "
++                            "setting of its own comes next\n",
++                    wait_ms > 0 ? "held for a moment" : "the music stream is kept open");
++        }
++        if (wait_ms > 0) {
++            s_shop.hold = 1;
++            s_shop.hold_limit = (uint64_t)wait_ms * MUSIC_HOST_RATE / 1000u;
++        } else {
++            shop_wait();                     /* [shops2] fades out now; the title's stream stays open */
 +        }
 +    }
 +    mh_unlock();
 +    return ok;
++#endif
++}
++
++void music_host_shop_wait_more(int wait_ms)
++{
++#ifndef MUSIC_HAVE_AVFORMAT
++    (void)wait_ms;
++#else
++    if (wait_ms <= 0) return;
++    if (wait_ms > MUSIC_SHOP_HOLD_MAX_MS) wait_ms = MUSIC_SHOP_HOLD_MAX_MS;
++    mh_lock();
++    if (s_shop.hold) {                          /* (the title says what it saw in the log) */
++        const uint64_t until = s_shop.hold_frames + (uint64_t)wait_ms * MUSIC_HOST_RATE / 1000u;
++        if (until > s_shop.hold_limit) s_shop.hold_limit = until;
++    } else if (s_shop.waits && P.list.n > 0 && !s_fin.hold && !s_fin.held && !s_fin.latched &&
++               (P.switch_to == MUSIC_SWITCH_PAUSE || (P.switch_to == -1 && !P.playing))) {
++        /* the sign came after the hold had run out: back up from where the fade stands (or back on from the
++         * wait, fading in), and hold again from now */
++        if (P.switch_to == MUSIC_SWITCH_PAUSE) {
++            const int len = P.fade_len, left = P.fade_left;
++            P.switch_to = -1;
++            P.fade_len = P.fade_left = 0;
++            if (P.playing && len > 0 && left < len) {
++                P.rise_len = len;
++                P.rise_left = len - left;
++            }
++        }
++        if (!P.playing) {
++            P.playing = 1;
++            P.rise_len = P.rise_left = MUSIC_FADE_FRAMES;
++        }
++        s_shop.waits = 0;
++        s_shop.hold = 1;
++        s_shop.hold_frames = 0;
++        s_shop.hold_limit = (uint64_t)wait_ms * MUSIC_HOST_RATE / 1000u;
++    }
++    mh_unlock();
 +#endif
 +}
 +
@@ -90227,6 +90296,10 @@ new file mode 100644
 +
 +int music_host_shop_return(int sit)
 +{
++#ifndef MUSIC_HAVE_AVFORMAT
++    (void)sit;
++    return 0;
++#else
 +    mh_lock();
 +    int r = 0;
 +    if (s_shop.through) {
@@ -90235,7 +90308,30 @@ new file mode 100644
 +            s_sit_game = sit;
 +            s_sit_seen = 1;
 +            fin_reset();
-+            r = 1;
++            if (P.sit == MUSIC_SIT_MENU) {
++                if (P.switch_to >= 0) {
++                    /* [shops2] still fading over to a shop's folder (in and out again quickly): back up, the
++                     * menu song goes on */
++                    const int len = P.fade_len, left = P.fade_left;
++                    P.switch_to = -1;
++                    P.sw_rise = P.sw_next = 0;
++                    P.fade_len = P.fade_left = 0;
++                    if (len > 0 && left < len) {
++                        P.rise_len = len;
++                        P.rise_left = len - left;
++                    }
++                }
++                r = 1;                   /* the song that plays goes on */
++            } else {
++                /* [shops2] A shop's folder plays: it fades out and the menu folder fades in, starting where the
++                 * title's own start would have (one song on), instead of the title's start cutting it off. */
++                if (P.switch_to >= 0 && P.fade_left > 0) P.switch_to = MUSIC_SIT_MENU;
++                else fade_to(MUSIC_SIT_MENU);
++                P.rise_len = P.rise_left = 0;
++                P.sw_rise = 1;
++                P.sw_next = 1;
++                r = 2;
++            }
 +        } else {
 +            fin_reset();
 +            select_sit(s_sit_game);      /* what music_host_select left out */
@@ -90244,6 +90340,7 @@ new file mode 100644
 +    shop_reset();
 +    mh_unlock();
 +    return r;
++#endif
 +}
 +
 +/* [finish-line] Only with GT5_MUSIC_FINISH_AT=line: unset, the finish folder comes as it did before v0.1.209,
@@ -90578,9 +90675,9 @@ new file mode 100644
 +        s_fin.hold_frames += (uint64_t)(r == MUSIC_HOST_OK && *frames > 0 ? *frames : 0);
 +        if (s_fin.hold_frames >= MUSIC_HOLD_FRAMES) hold_stop("none came within a second");
 +    }
-+    if (s_shop.hold) {                          /* [shops] so does a held menu fade */
++    if (s_shop.hold) {                          /* [shops] so does a held menu fade ([shops2] its own time) */
 +        s_shop.hold_frames += (uint64_t)(r == MUSIC_HOST_OK && *frames > 0 ? *frames : 0);
-+        if (s_shop.hold_frames >= MUSIC_SHOP_HOLD_FRAMES) shop_wait();
++        if (s_shop.hold_frames >= s_shop.hold_limit) shop_wait();
 +    }
 +    mh_unlock();
 +    return r;
@@ -90598,7 +90695,7 @@ diff --git a/libs/codec/music_host.h b/libs/codec/music_host.h
 new file mode 100644
 --- /dev/null
 +++ b/libs/codec/music_host.h
-@@ -0,0 +1,242 @@
+@@ -0,0 +1,248 @@
 +/*
 + * ps3recomp - the player's own music, decoded on the host
 + *
@@ -90792,21 +90889,27 @@ new file mode 100644
 +/* [shops] (Keroppi, 9 Dec) GT5 plays music of its own in four GT Mode shops and on the car reward screen even
 + * where the menus play the player's music: it fades the menu music out and starts its own there (no choice in its
 + * options covers them). "Shop" below is any of the five.
-+ * The title's hooks hold that fade: music_host_shop_hold returns 1 when the menu folder plays and is now held
-+ * (the title then leaves its fade out, so its music stream stays open). What comes next decides:
++ * The title's hooks hold that fade: music_host_shop_hold(wait_ms) returns 1 when the menu folder plays and is now
++ * held (the title then leaves its fade out, so its music stream stays open). [shops2] The music plays on for
++ * wait_ms of music (0: it fades out at once, the stream kept open all the same; at most 15 s);
++ * music_host_shop_wait_more(wait_ms) makes a hold that is still on wait that long from now, and brings one that
++ * has run out back up (from where its fade stands) to wait that long (the title knows the screen that is
++ * loading is one whose music is kept). What comes next decides:
 + *   music_host_shop(sit, keep): a shop's music starts and that shop has a setting. keep = 1: the music that
 + *     plays goes on there (back where it was, after a wait); else the shop's folder plays (its own, else the
 + *     menu folder). 1 = taken: the title leaves its shop music out. 0 = nothing to play: the title's plays.
 + *   music_host_shop_end: anything else (or a shop with no setting): the music fades out and stops, as the
 + *     title's fade would have stopped it.
-+ * With neither within a second of music, the music fades out and waits: a shop's music that comes after a load
-+ * (GT Auto's, the reward screen's after its car is shown) still goes on with it, through the stream the title
-+ * keeps open.
-+ * Back from a shop where the music was kept, the title sets its menu selection again and starts it:
-+ * music_host_select leaves the playing music alone then, and music_host_shop_return(sit) returns 1 when it is
-+ * the menus the title starts (the title leaves that start out: the same song plays on); 0 = as always (the
-+ * selection music_host_select left out is made now). */
-+int music_host_shop_hold(void);
++ * With neither within that time, the music fades out and waits: a shop's music that comes after a load (GT
++ * Auto's, the reward screen's after its car is shown) still goes on with it, through the stream the title keeps
++ * open. A shop's folder fades in ([shops2]).
++ * Back from a shop where the music was kept or a shop's folder plays, the title sets its menu selection again and
++ * starts it: music_host_select leaves the playing music alone then, and music_host_shop_return(sit) answers for
++ * the menus the title starts: 1 = the song that plays goes on, 2 = [shops2] the shop's folder fades out and the
++ * menu folder fades in (one song on, where the title's own start would have begun); the title leaves its start
++ * out for both. 0 = as always (the selection music_host_select left out is made now). */
++int music_host_shop_hold(int wait_ms);
++void music_host_shop_wait_more(int wait_ms);
 +int music_host_shop(int sit, int keep);
 +void music_host_shop_end(void);
 +int music_host_shop_return(int sit);

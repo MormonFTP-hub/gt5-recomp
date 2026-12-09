@@ -64,7 +64,7 @@
 # launcher shadowrate
 31	Sun shadows redrawn
 # launcher shadowrate.help
-32	How often the sun's shadows are redrawn. Less often: less work for the processor; the shadows of moving things lag a little.
+32	How often the sun's shadows are redrawn. Less often: less work for the processor, but in a race the shadows of moving cars jump at each redraw and can look like they flicker.
 # launcher envrate
 33	Reflections redrawn
 # launcher envrate.help
@@ -2296,7 +2296,7 @@
 # launcher musicshop.help
 1147	Your own music for this GT Mode screen instead of the game's. The car reward screen comes after buying a car or opening a car ticket. Empty: the game's own music there, as before. A folder with no music in it: the menu music folder. Needs your own music for menus in the game's options. Europe 1.00 and 2.11.
 # launcher musickeep.help
-1148	The menu music that is playing goes on here instead of this screen's own music, and goes on after it. Wins over the folder above. At GT Auto, and on the car reward screen when you come from the GT Mode menu, it fades out while the game loads or shows the car, then comes back. Needs your own music for menus in the game's options. Europe 1.00 and 2.11.
+1148	The menu music that is playing goes on here instead of this screen's own music, and goes on after it. Wins over the folder above. At GT Auto, and on the car reward screen when you come from the GT Mode menu, it plays on while the game loads that screen; if the load takes longer than usual it can still fade out and come back. Needs your own music for menus in the game's options. Europe 1.00 and 2.11.
 # launcher conv
 1149	Smooth the final picture (test)
 # launcher conv.help
