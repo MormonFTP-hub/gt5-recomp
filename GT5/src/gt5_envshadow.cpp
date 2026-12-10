@@ -80,6 +80,7 @@
 // GT5_ENVSHADOW_PROBE=1: a line a second with the pass counts, the context's cascade count and its pass type; with
 // PS3_SHADOW_RATE above 1 also what a frame without the pass found and put back ([ctx], [steady]).
 
+#include <atomic>
 #include <chrono>
 #include <math.h>
 #include <stdint.h>
@@ -228,6 +229,7 @@ uint32_t s_tex_none;                   // the game's "no shadow map" texture (wh
 
 // ---- settings and state ----------------------------------------------------------------------------------------
 volatile int s_shadow_rate = 1, s_env_rate = 1;
+std::atomic<int> s_gov_rate{1};        // [gov] automatic detail's least redraw interval (gt5_governor.cpp), 1 = none
 volatile bool s_shadow_off;            // [off] PS3_SHADOW_CASCADES=0 and the setter is found
 bool s_skip_test;                      // GT5_SHADOW_SKIP=1
 bool s_shadow_wrapped;
@@ -468,7 +470,9 @@ void shadow_render(ppu_context* ctx)
         set_shadow_tex(ctx, s_tex_none);
         return;
     }
-    const int rate = s_shadow_rate;   // the menu can change it on another thread
+    int rate = s_shadow_rate;         // the menu can change it on another thread
+    const int grate = s_gov_rate.load(std::memory_order_relaxed);   // [gov] the longer interval of the two
+    if (grate > rate) rate = grate;
     const double t = rate > 1 ? now_s() : 0.0;
     ShadowRun* r = rate > 1 ? run_of((uint32_t)ctx->gpr[3], t) : nullptr;
     const uint32_t impl = r ? ctx_impl(ctx) : 0;  // [ctx] read before the call: r4 does not survive it
@@ -755,6 +759,27 @@ extern "C" int gt5_envshadow_found(void)
 
 // For gt5_carlod.cpp's PS3_SHADOW_CASCADES callback: read the settings again ([off]; that key has no callback here).
 extern "C" void gt5_envshadow_refresh(void) { envshadow_refresh(); }
+
+// [gov] gt5_governor.cpp (automatic detail), on the race thread: the shadow pass pointed at shadow_render, as
+// PS3_SHADOW_RATE would (one aligned word; it stays, and at rate 1 only calls the game's pass). 0 = the rate can't act
+// here (the same test as gt5_envshadow_found's bit 0: without the sampler setter the shadows would flicker).
+extern "C" int gt5_envshadow_gov_attach(void)
+{
+    if (!s_shadow_opd || !s_tex_set_fn) return 0;
+    if (!s_shadow_wrapped) {
+        wr32(s_shadow_opd, s_shadow_opd);
+        s_shadow_wrapped = true;
+        fprintf(stderr, "[envshadow] automatic detail: the sun shadow pass is wrapped (pass 0x%08X, descriptor 0x%08X)\n",
+                s_shadow_code, s_shadow_opd);
+    }
+    return 1;
+}
+
+// [gov] The sun shadows redrawn at most every rate/60 s while the governor holds them down (1 = the player's own).
+extern "C" void gt5_envshadow_gov_rate(int rate)
+{
+    s_gov_rate.store(rate < 1 ? 1 : (rate > 8 ? 8 : rate), std::memory_order_relaxed);
+}
 
 // [env] src/native/ppu_natives.txt (wrap:env_render) puts these around the lifted DynamicEnvMapRender slot 0, so the
 // per-view render's direct call comes here first. Non-zero = left out: the function returns nothing, and its own

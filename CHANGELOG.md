@@ -9,6 +9,25 @@ release on the tested rig in [STATUS.md](STATUS.md) unless a day says otherwise.
 
 ## 10 Dec 2026
 
+🏷️ Released as **v0.1.220**
+
+🚗 **Car shadows only for your car and the nearest ones** (JohnnyGusta's logs)
+- On a slow processor the cars' shadows are the most expensive single thing in a race: every car is drawn again for each shadow layer, and each of those draws goes through the game's model code, its geometry jobs and the vertex conversion. On an i5-9400F with a GTX 1650 the first 85 seconds of a 12-car race ran at 20-21 fps, and at 30 with **Cars cast no shadows**, but then every car floats.
+- New on the F1 menu's Performance page and the launcher's Detail page, under that switch: **Car shadows** (every car, yours and the 5 / 3 / 1 nearest, only yours) and **Car shadow distance** (any, 80, 50, 30, 15 m). "Yours" is the car nearest the camera, so in every driving view your own car keeps its shadow. A car's shadow switches at most every 0.3 seconds, so it does not blink when two cars swap places. In `settings.bat`: `PS3_CAR_SHADOW_NEAR=<n>`, `PS3_CAR_SHADOW_DIST=<metres>`.
+- Found in all five releases (Europe 1.00, Asia 1.00 and 2.01, Europe / US 2.11, Europe 2.17). `GT5_CARSHADOW_PROBE=1` logs once a second how many shadow calls were left out and the nearest car's distance.
+
+🎚️ **Automatic detail (off unless you turn it on)**
+- **Automatic detail** on the F1 menu's Performance page and the launcher's Detail page (`GT5_AUTO_DETAIL=1`): while you drive, the game watches whether it keeps up with its 60 (or 30) pictures a second and, when it does not, lowers the least noticeable detail one step at a time (car detail, the shadows' distance and layers, car shadows for fewer cars, how often the sun shadows are redrawn). When there is room again it gives the detail back, slowly, so nothing pumps. It is meant for the start of a race, when the whole field is on screen.
+- It never changes your settings and never touches the frame rate mode: it only caps what is drawn, and a setting you already have lower is left alone. When you are not driving (menus, a paused game), full detail is back after 3 seconds.
+- The log says `[gov]` at each step and once per race. `GT5_AUTO_DETAIL_FLOOR`, `_CEIL` and `_START` limit the steps (1-12).
+
+🐢 **Small CPUs: shader compiles step back during a race** (JohnnyGusta's logs)
+- On a 4- or 6-thread CPU the start of a race could drop to 9-12 fps for a few seconds while new shaders were compiled: the compile threads ran at the same priority as the game, on a CPU with nothing to spare. While a 3D scene is on screen and no frame is waiting for a shader, they now run below normal priority, and on 8 logical processors or fewer only one or two compile at a time. Loading screens and 2D menus are unchanged, and the moment a frame waits for a shader every compile thread is back at full speed.
+- `LD_CPOOL_QUIET=0` in `settings.bat` gives the old behaviour; `LD_CPOOL_QUIET_MAX=<n>` sets how many compile at once in a race.
+- The drawing thread's helper threads for large vertex runs now follow the CPU (one up to 4 logical processors, two up to 6, three up to 8, six as before above that) instead of always six. `LD_VERTEX_THREADS=6` gives the old count.
+
+Checked here: the game starts with each of these on; the log shows the shadow hook found (Europe 1.00), the camera distance to the car on the menu car screen (11 m), the compile threads running lowered on 4 processors, and automatic detail attached with no step taken in the menus. Not tried: a race with any of them, the 2.xx releases, and how much each gives on a small CPU. A log from a race start with **Car shadows** set to "Yours and the nearest", and one with **Automatic detail** on, would tell us.
+
 🏷️ Released as **v0.1.219**
 
 🔦 **Car lamps no longer show an old photo** (paradana, #128)

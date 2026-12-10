@@ -39,12 +39,14 @@ extern "C" int gt5_orbit_found(void);
 // [carlod] GT5/src/gt5_carlod.cpp
 extern "C" int gt5_car_detail_found(void);
 extern "C" int gt5_car_passes_found(void);
+extern "C" int gt5_carshadow_found(void);   // gt5_carshadow.cpp [near]
 extern "C" int gt5_world_detail_found(void);
 extern "C" int gt5_world_shadow_found(void);
 extern "C" int gt5_skip_found(void);
 extern "C" int gt5_mirror_found(void);
 extern "C" int gt5_envshadow_found(void);
 extern "C" int gt5_interior_found(void);
+extern "C" int gt5_governor_found(void);   // gt5_governor.cpp [gov]
 
 namespace gt5m {
 
@@ -353,6 +355,14 @@ const gt5_setting_def k_detail_row = {
     "How much of the picture to give up for speed, in one step. Lighter: simpler cars sooner, plain shadows. Light: also a simpler track, shorter shadows, no cars in reflections, no spectators. Very light: also no car shadows, fewer shadow layers, no rain on the glass, reflections redrawn less often, 720p, half-size textures, the 30 fps game. 1999: the lowest of everything, no mirror, 240p, big pixels. Each step sets the other rows; change one of them and this says Custom.",
     "一步决定为速度放弃多少画面。较轻：车辆更早简化，普通阴影。轻：赛道也简化，阴影更短，反射中不显示车辆，无观众。很轻：车辆不投射阴影，阴影层更少，车窗无雨滴，反射重绘更少，720p，贴图减半，30 帧模式。1999：一切最低，无后视镜，240p，大像素。每一档都会设置其他各项；改动其中任何一项后，这里显示“自定义”。",
     NULL, NULL, 0, 0, 0, 0, NULL, k_ch_detail, (int)(sizeof k_ch_detail / sizeof k_ch_detail[0]) };
+// [gov] Automatic detail, under Detail. GT5_AUTO_DETAIL in settings.bat, read by gt5_governor.cpp at its next pass.
+// Shown only when the executable has a lever it uses and the car's data that tells when the player drives.
+const gt5_setting_def k_auto_detail_row = {
+    "GT5_AUTO_DETAIL", GT5_SET_BOOL, GT5_APPLY_LIVE, GT5_PAGE_PERFORMANCE, 0, "",
+    "Automatic detail", "自动细节",
+    "While you drive, the game lowers the least noticeable detail for a while when your PC can't keep up, and brings it back when it can. Your own settings stay as they are.",
+    "驾驶时，如果电脑跟不上，游戏会暂时降低最不显眼的细节，跟得上时再恢复。你自己的设置保持不变。",
+    "1", "", 0, 0, 0, 0, NULL, NULL, 0 };
 
 int detail_step_of(const char* v)
 {
@@ -534,6 +544,31 @@ const gt5_setting_def k_car_pass_rows[] = {
       "Other cars don't show in a car's paint and glass: less work for the processor. The track still does.",
       "车漆和玻璃的反射中不再出现其他车辆：减轻处理器负担。赛道仍会反射。",
       "1", "", 0, 0, 0, 0, NULL, NULL, 0 },
+};
+// [near] Which cars cast shadows, under "Cars cast no shadows" (PS3_CAR_SHADOW_NEAR, PS3_CAR_SHADOW_DIST;
+// gt5_carshadow.cpp through gt5_carlod.cpp, at once). Shown only when the executable has what it reads.
+const gt5_choice k_ch_car_shadow_near[] = {
+    { "",  "Every car", "所有车辆", 0 },
+    { "5", "Yours and the 5 nearest", "你的车和最近的 5 辆", 0 },
+    { "3", "Yours and the 3 nearest", "你的车和最近的 3 辆", 0 },
+    { "1", "Yours and the nearest", "你的车和最近的 1 辆", 0 },
+    { "0", "Only yours", "只有你的车", 0 },
+};
+const gt5_choice k_ch_car_shadow_dist[] = {
+    { "",   "Any distance", "任何距离", 0 },
+    { "80", "80 m", NULL, 0 }, { "50", "50 m", NULL, 0 }, { "30", "30 m", NULL, 0 }, { "15", "15 m", NULL, 0 },
+};
+const gt5_setting_def k_car_shadow_rows[] = {
+    { "PS3_CAR_SHADOW_NEAR", GT5_SET_CHOICE, GT5_APPLY_LIVE, GT5_PAGE_PERFORMANCE, 0, "",
+      "Car shadows", "车辆阴影",
+      "Which cars cast a shadow. Fewer: less work for the processor. Your car keeps its shadow; the cars furthest away lose theirs first.",
+      "哪些车辆投射阴影。越少：处理器负担越小。你的车始终保留阴影；离得最远的车最先失去阴影。",
+      NULL, NULL, 0, 0, 0, 0, NULL, k_ch_car_shadow_near, (int)(sizeof k_ch_car_shadow_near / sizeof k_ch_car_shadow_near[0]) },
+    { "PS3_CAR_SHADOW_DIST", GT5_SET_CHOICE, GT5_APPLY_LIVE, GT5_PAGE_PERFORMANCE, 0, "",
+      "Car shadow distance", "车辆阴影距离",
+      "Cars further from the camera than this cast no shadow. Your car keeps its shadow.",
+      "比这更远的车辆不投射阴影。你的车始终保留阴影。",
+      NULL, NULL, 0, 0, 0, 0, NULL, k_ch_car_shadow_dist, (int)(sizeof k_ch_car_shadow_dist / sizeof k_ch_car_shadow_dist[0]) },
 };
 
 // [csteady] The cockpit view's head movement and level horizon, under its seat height on the Game page.
@@ -1430,6 +1465,8 @@ void settings_page(int page, const PadEdges& pad)
     if (page == GT5_PAGE_DISPLAY)                                 // [texlow]
         for (const gt5_setting_def& d : k_tex_rows) setting_row(&d, pad);
     if (page == GT5_PAGE_PERFORMANCE) setting_row(&k_detail_row, pad);   // [detail]
+    if (page == GT5_PAGE_PERFORMANCE && gt5_governor_found())   // [gov]
+        setting_row(&k_auto_detail_row, pad);
     if (page == GT5_PAGE_PERFORMANCE && gt5_car_detail_found())   // [carlod]
         setting_row(&k_car_detail_row, pad);
     if (page == GT5_PAGE_PERFORMANCE && gt5_world_detail_found()) // [world]
@@ -1447,8 +1484,11 @@ void settings_page(int page, const PadEdges& pad)
         if (gt5_interior_found()) setting_row(&k_rate_rows[2], pad);
     }
     if (page == GT5_PAGE_PERFORMANCE)                             // [carpass]
-        for (int i = 0; i < 2; i++)
+        for (int i = 0; i < 2; i++) {
             if (gt5_car_passes_found() & (1 << i)) setting_row(&k_car_pass_rows[i], pad);
+            if (i == 0 && (gt5_car_passes_found() & 1) && gt5_carshadow_found())   // [near] under "Cars cast no shadows"
+                for (const gt5_setting_def& r : k_car_shadow_rows) setting_row(&r, pad);
+        }
     pending_note();
 }
 

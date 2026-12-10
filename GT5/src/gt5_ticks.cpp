@@ -45,6 +45,9 @@
 //                        runtime's PS3_PPU_PRIO_MAP / SPURS_WORKER_PRIO keys) a "[ticks-ab] on|off" line per
 //                        segment gives the clock of each half.
 //
+// [gov] Once GT5_AUTO_DETAIL has been on, each pass also hands its time to gt5_governor.cpp (automatic detail);
+// before that the pass pays one load for it.
+//
 // Releases: the class is found by its type name and the holder field by the slot-0x3C code itself
 // (addis/lwz/cmpwi/bne at its start); checked statically in EU 01.00, Asia 01.00, Asia 2.01, EU 2.17
 // (perf19\ticks\check_releases.py): field 0x1BF6C / 0x1BF6C / 0x2E3C4 / 0x34F94.
@@ -52,6 +55,7 @@
 #include <stdint.h>
 #include <stdio.h>
 #include <string.h>
+#include <atomic>
 #include <chrono>
 
 #include "ppu_context.h"
@@ -75,6 +79,7 @@ extern "C" void gt5_settings_on_change(const char* key,
 extern "C" unsigned cellGcm_refresh_us(void);   // 16683 unless PS3_REFRESH_HZ (cellGcmSys.c)
 extern "C" int ps3_ab_on(const char* what);      // PS3_AB_PERIOD / PS3_AB_WHAT (sys_ppu_thread.c): -1 = not listed
 extern "C" void gt5_telemetry_org_seen(uint32_t self);   // gt5_telemetry.cpp: the race data's Organizer [radar-org]
+extern "C" void gt5_governor_pass(double now_us, double beat_us, int held);   // gt5_governor.cpp: automatic detail [gov]
 
 struct gt5_func_entry {
     uint64_t addr;
@@ -104,6 +109,7 @@ void (*s_step)(ppu_context*);
 void (*s_vblank)(ppu_context*);
 bool s_wrapped;
 bool s_wrap_asked;             // gt5_telemetry.cpp wants the Organizer (radar, lap data): wrapped whatever the settings
+std::atomic<bool> s_gov{false};   // [gov] GT5_AUTO_DETAIL has been on: each pass calls gt5_governor_pass (set elsewhere)
 
 volatile int s_cap = 1;        // GT5_TICK_CATCHUP
 volatile int s_idle_only = 1;  // GT5_TICK_CATCHUP_IDLE
@@ -426,6 +432,7 @@ void org_update(ppu_context* ctx)
     const double t1 = now_us();
     if (cyc) cyc_now(&c1, &w1);
     if (s_prio == 3) tick_auto(t0, t1, beat);
+    if (s_gov.load(std::memory_order_relaxed)) gt5_governor_pass(t1, beat, held ? 1 : 0);   // [gov] off: this one load
 
     // Log.
     s_passes++;
@@ -515,6 +522,15 @@ const int s_registered = (ps3_on_loaded(gt5_ticks_apply), 0);
 // gt5_ticks_apply has run: it wraps then).
 extern "C" void gt5_ticks_wrap_for_telemetry(void)
 {
+    s_wrap_asked = true;
+    ticks_refresh();
+}
+
+// [gov] gt5_governor.cpp, when GT5_AUTO_DETAIL is on at load or switched on: keep the update wrapped and call the
+// governor from each pass from now on (it returns at once while the setting is off again).
+extern "C" void gt5_ticks_wrap_for_governor(void)
+{
+    s_gov.store(true, std::memory_order_relaxed);
     s_wrap_asked = true;
     ticks_refresh();
 }

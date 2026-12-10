@@ -6,6 +6,7 @@ the launcher's Updates page shows the newest one's notes.
 
 | Version | Date | What changed |
 |---|---|---|
+| [v0.1.220](https://github.com/MormonFTP-hub/gt5-recomp/releases/tag/v0.1.220) | 10 Dec 2026 | For slow PCs: car shadows only for your car and the nearest ones; automatic detail (opt-in); shader compiles step back during a race on small CPUs |
 | [v0.1.219](https://github.com/MormonFTP-hub/gt5-recomp/releases/tag/v0.1.219) | 10 Dec 2026 | Car lamps no longer show an old photo (#128); helmet colours on the 3D driver; crash breadcrumbs after a graphics card stop (#129) |
 | [v0.1.218](https://github.com/MormonFTP-hub/gt5-recomp/releases/tag/v0.1.218) | 9 Dec 2026 | Smoother music in the GT Mode shops; the Sun shadows redrawn help says what fewer redraws do in a race |
 | [v0.1.217](https://github.com/MormonFTP-hub/gt5-recomp/releases/tag/v0.1.217) | 9 Dec 2026 | Sun shadows redrawn less often: the frames in between also get the shadow settings back |

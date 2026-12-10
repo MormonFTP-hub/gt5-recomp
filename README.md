@@ -1274,6 +1274,9 @@ the launcher.
 | `GT5_DETAIL=light` | The step picked in the launcher's Detail list (`lighter`, `light`, `vlight`, `1999`, or `custom` after a change by hand). The launcher and the F1 menu write the step's settings next to it; on its own in `settings.bat` it changes nothing. |
 | `LD_TEX_DETAIL=half`, `LD_TEX_FILTER=sharp` | Textures of cars and tracks read one (`half`), two (`quarter`) or three (`eighth`) sizes down, and unsmoothed. From the next start. |
 | `PS3_CAR_NO_SHADOW=1`, `PS3_CAR_NO_REFLECT=1` | For slow processors: the cars are left out of the shadow pass (they cast no shadow) and out of the reflection pass (other cars don't show in a car's paint and glass). Also in the F1 menu, Performance page. |
+| `PS3_CAR_SHADOW_NEAR=<n>`, `PS3_CAR_SHADOW_DIST=<m>` | For slow processors: only your car (the one nearest the camera) and the n nearest others cast shadows (`0` = only yours), and no car further than m metres does. Unset: every car. Changes at once (F1 menu: **Car shadows**, **Car shadow distance**). |
+| `GT5_AUTO_DETAIL=1` | Automatic detail: while you drive, lowers the least noticeable detail when the PC can't keep up and gives it back when it can. Your settings and the frame rate mode are not changed. Off by default. |
+| `LD_CPOOL_QUIET=0`, `LD_VERTEX_THREADS=6` | The old behaviour of two things that now follow the CPU: shader compiles at normal priority during a race, and six vertex helper threads on any CPU. |
 | `GT5_LOOK_PIXELS=240` | [Old-console picture](#colour-look): big square pixels and fewer colours; `480`, `360`, `240` or `144` lines. Only a look. DirectX 12. |
 | `LD_WATCH=1` (or **F9**) | Watch mode for B-Spec and replays: draws every other frame, nothing while minimized, lower priority. Turns on after 10 s without input. |
 | `LD_SHADERS=wait` | Asynchronous shader loading off. |

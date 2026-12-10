@@ -308,6 +308,9 @@ namespace Gt5Launcher
             { "detail.light", new[] { "Light", "轻" } },
             { "detail.vlight", new[] { "Very light", "很轻" } },
             { "detail.custom", new[] { "Custom", "自定义" } },
+            { "autodetail", new[] { "Automatic detail", "自动细节" } },
+            { "autodetail.help", new[] { "While you drive, the game lowers the least noticeable detail for a while when your PC can't keep up, and brings it back when it can. Your own settings stay as they are.",
+                                         "驾驶时，如果电脑跟不上，游戏会暂时降低最不显眼的细节，跟得上时再恢复。你自己的设置保持不变。" } },
             { "det.200", new[] { "200 % (more detail)", "200 %（更多细节）" } },
             { "det.50", new[] { "50 % (faster)", "50 %（更快）" } },
             { "det.10", new[] { "10 % (simplest)", "10 %（最简）" } },
@@ -354,6 +357,18 @@ namespace Gt5Launcher
             { "noglassfx", new[] { "No rain and dirt on the glass", "车窗无雨滴和污渍" } },
             { "noglassfx.help", new[] { "The cockpit view's rain drops and dirt on the car windows are not run: less work for the processor in that view. The glass itself is still drawn, wet tracks included.",
                                         "不运行座舱视角车窗上的雨滴和污渍效果：该视角下处理器负担更小。车窗玻璃本身照常绘制，湿滑赛道上也一样。" } },
+            { "carshadownear", new[] { "Car shadows", "车辆阴影" } },
+            { "carshadownear.help", new[] { "Which cars cast a shadow. Fewer: less work for the processor. Your car keeps its shadow; the cars furthest away lose theirs first.",
+                                            "哪些车辆投射阴影。越少：处理器负担越小。你的车始终保留阴影；离得最远的车最先失去阴影。" } },
+            { "carshadowdist", new[] { "Car shadow distance", "车辆阴影距离" } },
+            { "carshadowdist.help", new[] { "Cars further from the camera than this cast no shadow. Your car keeps its shadow.",
+                                            "比这更远的车辆不投射阴影。你的车始终保留阴影。" } },
+            { "csn.all", new[] { "Every car", "所有车辆" } },
+            { "csn.5", new[] { "Yours and the 5 nearest", "你的车和最近的 5 辆" } },
+            { "csn.3", new[] { "Yours and the 3 nearest", "你的车和最近的 3 辆" } },
+            { "csn.1", new[] { "Yours and the nearest", "你的车和最近的 1 辆" } },
+            { "csn.0", new[] { "Only yours", "只有你的车" } },
+            { "csd.any", new[] { "Any distance", "任何距离" } },
             { "carnoshadow", new[] { "Cars cast no shadows", "车辆不投射阴影" } },
             { "carnoshadow.help", new[] { "The cars are left out of the shadow pass: less work for the processor. The track's own shadows stay.",
                                           "车辆不参与阴影绘制：减轻处理器负担。赛道自身的阴影保留。" } },
@@ -1508,8 +1523,8 @@ namespace Gt5Launcher
             new[] { "GT5_HUD_INPUTS", "" }, new[] { "GT5_HUD_DELTA", "" }, new[] { "GT5_HUD_RADAR", "" }, new[] { "GT5_HUD_RADAR_RANGE", "" }, new[] { "GT5_HUD_RADAR_POS", "" }, new[] { "GT5_HUD_RADAR_SIZE", "" }, new[] { "GT5_HUD_RADAR_STYLE", "" }, new[] { "GT5_HUD_RADAR_X", "" }, new[] { "GT5_HUD_RADAR_Y", "" }, new[] { "GT5_TELEMETRY", "" }, new[] { "GT5_TELEMETRY_ADDR", "" },
             new[] { "PS3_OUTSIDE_FOV", "" }, new[] { "PS3_CHASE_DIST", "" }, new[] { "PS3_CHASE_HEIGHT", "" }, new[] { "GT5_ORBIT_CAM", "" }, new[] { "PS3_USER_NAME", "" }, new[] { "GT5_DISCORD_APP", "" },
             // The Detail page (BuildDetailPage): for slow PCs. "" = the game's own.
-            new[] { "PS3_CAR_DETAIL", "" }, new[] { "PS3_WORLD_DETAIL", "" }, new[] { "PS3_CAR_NO_SHADOW", "" }, new[] { "PS3_CAR_NO_REFLECT", "" },
-            new[] { "LD_TEX_DETAIL", "" }, new[] { "LD_TEX_FILTER", "" }, new[] { "GT5_DETAIL", "" },
+            new[] { "PS3_CAR_DETAIL", "" }, new[] { "PS3_WORLD_DETAIL", "" }, new[] { "PS3_CAR_NO_SHADOW", "" }, new[] { "PS3_CAR_SHADOW_NEAR", "" }, new[] { "PS3_CAR_SHADOW_DIST", "" }, new[] { "PS3_CAR_NO_REFLECT", "" },
+            new[] { "LD_TEX_DETAIL", "" }, new[] { "LD_TEX_FILTER", "" }, new[] { "GT5_DETAIL", "" }, new[] { "GT5_AUTO_DETAIL", "" },
             new[] { "PS3_SHADOW_DIST", "" }, new[] { "PS3_SHADOW_CASCADES", "" }, new[] { "PS3_LIGHT_SHADOWS", "" }, new[] { "PS3_WORLD_ROUGHEST", "" },
             new[] { "PS3_RACE_CARS", "" }, new[] { "PS3_NO_MIRROR", "" }, new[] { "PS3_NO_CROWD", "" }, new[] { "PS3_NO_WINDOW_FX", "" },
             new[] { "PS3_SHADOW_RATE", "" }, new[] { "PS3_ENVMAP_RATE", "" }, new[] { "PS3_NO_INTERIOR", "" },
@@ -6743,6 +6758,7 @@ namespace Gt5Launcher
                 DetailApply(i); SaveQuiet();
                 BeginInvoke((MethodInvoker)RefreshControls);
             };
+            y = AddCheck(p, "autodetail", "autodetail.help", "GT5_AUTO_DETAIL", "1", y + 2);   // [gov] not in DetailTable
             y += 6;
             Func<string, Choice[]> percent = delegate (string key)
             {
@@ -6766,6 +6782,10 @@ namespace Gt5Launcher
             y = AddCheck(p, "noglassfx", "noglassfx.help", "PS3_NO_WINDOW_FX", "1", y);
             y = AddCheck(p, "nointerior", "nointerior.help", "PS3_NO_INTERIOR", "1", y);
             y = AddCheck(p, "carnoshadow", "carnoshadow.help", "PS3_CAR_NO_SHADOW", "1", y);
+            y = AddCombo(p, "carshadownear", "carshadownear.help", "PS3_CAR_SHADOW_NEAR", new[] { new Choice("", T.Get("csn.all")), new Choice("5", T.Get("csn.5")),
+                new Choice("3", T.Get("csn.3")), new Choice("1", T.Get("csn.1")), new Choice("0", T.Get("csn.0")) }, y);
+            y = AddCombo(p, "carshadowdist", "carshadowdist.help", "PS3_CAR_SHADOW_DIST", new[] { new Choice("", T.Get("csd.any")), new Choice("80", "80 m"),
+                new Choice("50", "50 m"), new Choice("30", "30 m"), new Choice("15", "15 m") }, y);
             y = AddCheck(p, "carnoreflect", "carnoreflect.help", "PS3_CAR_NO_REFLECT", "1", y);
             y = AddCombo(p, "texdetail", "texdetail.help", "LD_TEX_DETAIL", new[] { new Choice("", T.Get("texdetail.full")), new Choice("half", T.Get("texdetail.half")),
                 new Choice("quarter", T.Get("texdetail.quarter")), new Choice("eighth", T.Get("texdetail.eighth")) }, y + 4);

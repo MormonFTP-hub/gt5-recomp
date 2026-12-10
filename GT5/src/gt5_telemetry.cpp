@@ -92,6 +92,8 @@ extern "C" int gt5_music_wanted(void);
 #ifdef _WIN32
 // gt5_ticks.cpp: keep the Organizer's per-vblank update wrapped (it then calls gt5_telemetry_org_seen). [radar-org]
 extern "C" void gt5_ticks_wrap_for_telemetry(void);
+// gt5_governor.cpp: 1 when automatic detail is on, which wants to know when the player drives. [gov]
+extern "C" int gt5_governor_wanted(void);
 #endif
 extern "C" void gt5_settings_on_change(const char* key,
                                        void (*fn)(const char* key, const char* old_value, const char* new_value, void* user),
@@ -1359,7 +1361,11 @@ void refresh()
     s_radar_want.store(radar && s_radar_ok);
     // [/radar]
     const bool want = fmt != FMT_OFF || hud || (radar && s_radar_ok) || gt5_discord_wanted() != 0 ||   // [radar] + radar
-                      gt5_music_wanted() != 0;
+                      gt5_music_wanted() != 0
+#ifdef _WIN32
+                      || gt5_governor_wanted() != 0   // [gov]
+#endif
+                      ;
     if (want && !gt5_telemetry_found()) {
         static bool said;
         if (!said) {
@@ -1414,6 +1420,7 @@ extern "C" void gt5_telemetry_start(void)
     gt5_settings_on_change("GT5_HUD_INPUTS", setting_changed, nullptr);
     gt5_settings_on_change("GT5_HUD_DELTA", setting_changed, nullptr);
     gt5_settings_on_change("GT5_HUD_RADAR", setting_changed, nullptr);   // [radar]
+    gt5_settings_on_change("GT5_AUTO_DETAIL", setting_changed, nullptr); // [gov] (refresh asks only on Windows)
 }
 
 extern "C" int gt5_telemetry_found(void) { return s_L ? 1 : 0; }

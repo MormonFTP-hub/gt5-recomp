@@ -1154,3 +1154,17 @@ Your own music for this GT Mode screen instead of the game's. The car reward scr
 The menu music that is playing goes on here instead of this screen's own music, and goes on after it. Wins over the folder above. At GT Auto, and on the car reward screen when you come from the GT Mode menu, it plays on while the game loads that screen; if the load takes longer than usual it can still fade out and come back. Needs your own music for menus in the game's options. Europe 1.00 and 2.11.	Die laufende Menümusik spielt hier weiter statt der eigenen Musik dieses Bildschirms, und auch danach. Hat Vorrang vor dem Ordner darüber. Bei GT Auto und bei der Fahrzeugübergabe aus dem Menü des GT-Modus spielt sie weiter, während das Spiel diesen Bildschirm lädt; dauert das Laden länger als sonst, kann sie trotzdem ausgeblendet werden und zurückkommen. Braucht deine eigene Musik für Menüs in den Optionen des Spiels. Europa 1.00 und 2.11.
 Smooth the final picture (test)	Endbild glätten (Test)
 The game's last copy of the 3D picture to the screen is read smoothed, as RPCS3 reads it. Off reads it sharp, as before, which can turn small bright details such as rain drops on the windscreen into hard squares. A test: the picture may look a little softer. From the next start.	Die letzte Kopie des 3D-Bildes auf den Bildschirm wird geglättet gelesen, wie RPCS3 es tut. Aus liest sie scharf wie bisher; dabei können kleine helle Details wie Regentropfen auf der Windschutzscheibe zu harten Quadraten werden. Ein Test: Das Bild kann etwas weicher wirken. Ab dem nächsten Start.
+# car shadows by distance (PS3_CAR_SHADOW_NEAR / PS3_CAR_SHADOW_DIST)
+Car shadows	Autoschatten
+Car shadow distance	Entfernung der Autoschatten
+Which cars cast a shadow. Fewer: less work for the processor. Your car keeps its shadow; the cars furthest away lose theirs first.	Welche Autos einen Schatten werfen. Weniger: weniger Arbeit für den Prozessor. Dein Auto behält seinen Schatten; die am weitesten entfernten Autos verlieren ihn zuerst.
+Cars further from the camera than this cast no shadow. Your car keeps its shadow.	Autos, die weiter als das von der Kamera entfernt sind, werfen keinen Schatten. Dein Auto behält seinen Schatten.
+Every car	Alle Autos
+Yours and the 5 nearest	Deins und die 5 nächsten
+Yours and the 3 nearest	Deins und die 3 nächsten
+Yours and the nearest	Deins und das nächste
+Only yours	Nur deins
+Any distance	Jede Entfernung
+# automatic detail (GT5_AUTO_DETAIL)
+Automatic detail	Automatisches Detail
+While you drive, the game lowers the least noticeable detail for a while when your PC can't keep up, and brings it back when it can. Your own settings stay as they are.	Während du fährst, senkt das Spiel für eine Weile das am wenigsten auffällige Detail, wenn dein PC nicht mitkommt, und stellt es wieder her, wenn er es schafft. Deine eigenen Einstellungen bleiben, wie sie sind.
