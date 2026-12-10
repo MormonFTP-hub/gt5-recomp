@@ -7,6 +7,24 @@ release on the tested rig in [STATUS.md](STATUS.md) unless a day says otherwise.
 > or repeated frames (fixed on 4 Nov and 9 Nov), so treat them as rough before-and-after comparisons.
 > From 9 Nov on, numbers are the game's own frames.
 
+## 10 Dec 2026
+
+🏷️ Released as **v0.1.219**
+
+🔦 **Car lamps no longer show an old photo** (paradana, #128)
+- Photo Travel and Photo Mode: after taking a photo, car headlights and taillights could show part of an old picture or look dark, in the photo itself, in the view afterwards and in the garage. The lamp glass reads the picture it is drawn into, and after a photo the port kept an older picture at the same place in memory and could hand the glass that one. When the picture being drawn into is the newest at that place, it is now always the one used. Fixed on DX12; Vulkan keeps one picture per place and did not have it. `LD_OWN_FIRST=0` turns the change off for comparison.
+- Seen right in a Photo Travel shot here, before, in and after the photo. To be confirmed by players.
+
+🪖 **Helmet and suit colours on the 3D driver** (Keroppi)
+- With game updates 2.00 and later, racing helmets and suits on the 3D driver (My Home, races, replays) showed their colours in the wrong places: on Masquerade-22 the magenta dome came out teal and the teal band round the visor white. The game sharpens the edges of each colour area with two screen-space derivative instructions (DDX and DDY) that the port's shader translator did not handle, which turned the colour areas inside out. They are now translated.
+- About 40 of the game's shaders use them, among them some shadow shaders, so other small picture changes may come with this. Say so if something looks different.
+- Seen right here on EU 2.11 (Masquerade-22 from eight angles, and the Double Stripe-06 suit). Not raced: to be confirmed by players.
+
+🩺 **Graphics card stopped responding: the next start records more** (Miichi5, #129)
+- DX12: after a start where the graphics card stopped responding, the next start turns on Direct3D's crash breadcrumbs (DRED) once, and its problem report then says which operation the card was on and which of the port's pictures and buffers were involved. `LD_DRED=1` keeps them on for every start, `LD_DRED=0` never.
+- Without the breadcrumbs, the report now says in one line that they were off instead of printing empty values.
+- No cause found yet for #129 (RX 6600 XT): both times the card stopped a moment after the game first scaled a picture to the Resolution setting.
+
 ## 9 Dec 2026
 
 🏷️ Released as **v0.1.218**
