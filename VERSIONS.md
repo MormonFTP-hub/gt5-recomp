@@ -6,6 +6,7 @@ the launcher's Updates page shows the newest one's notes.
 
 | Version | Date | What changed |
 |---|---|---|
+| [v0.1.224](https://github.com/MormonFTP-hub/gt5-recomp/releases/tag/v0.1.224) | 11 Dec 2026 | Detail: Original puts every detail setting back; Speed Wheel settings in the docs |
 | [v0.1.223](https://github.com/MormonFTP-hub/gt5-recomp/releases/tag/v0.1.223) | 11 Dec 2026 | A busy drive no longer freezes the game through its log; the driving signal holds after a hitch; log lines for Hide the HUD (F7) |
 | [v0.1.222](https://github.com/MormonFTP-hub/gt5-recomp/releases/tag/v0.1.222) | 10 Dec 2026 | The PC check catches processors that calculate wrongly; no false freeze report in a slow start; car shadows for the cars you see first; a benchmark line; smaller logs; the README split into pages |
 | [v0.1.221](https://github.com/MormonFTP-hub/gt5-recomp/releases/tag/v0.1.221) | 10 Dec 2026 | Freeze reports, update channels and going back, the launcher with a controller, installer checks, wheel profiles, 5.1 / 7.1, HDR, mods order |

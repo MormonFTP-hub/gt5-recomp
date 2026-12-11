@@ -9,6 +9,15 @@ release on the tested rig in [STATUS.md](STATUS.md) unless a day says otherwise.
 
 ## 11 Dec 2026
 
+🏷️ Released as **v0.1.224**
+
+🎚️ **Detail: Original puts every detail setting back** (JohnnyGusta)
+- Picking **Original** on the launcher's Detail page or in the F1 menu now also puts these back to the game's: **Detail distance**, **Far shadows redrawn**, **No car interiors**, **Car shadows**, **Car shadow distance** and **Simplest cars in shadows**. They came after the Detail steps and were left out of them. The lighter steps leave these six as you set them.
+- With one of the six set, the Detail row now shows **Custom** instead of **Original**, until you pick a step.
+- Checked here: the launcher and the F1 menu's file compile, and the launcher's and the menu's tables are made from the same list. Not tried in the launcher's window or the game: to be confirmed by players.
+
+📚 **Docs**: the controls page has a player's settings for the Xbox 360 Wireless Speed Wheel with stick steering (StefMel, #86).
+
 🏷️ Released as **v0.1.223**
 
 📝 **A busy drive no longer freezes the game through its log**

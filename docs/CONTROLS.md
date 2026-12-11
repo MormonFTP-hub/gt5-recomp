@@ -94,6 +94,11 @@ same time.
 |---|---|---|
 | Stick steering lock, `PS3_PAD_STEER_LOCK` | 100 | Percent (10-100): how far the wheel turns with the stick pushed all the way. Lower is gentler, but never reaches full lock. |
 
+A wheel that Windows sees as a controller, such as the Xbox 360 Wireless Speed Wheel, steers through these
+settings too. A player's settings for that wheel, for karts, road cars and race cars alike
+([#86](https://github.com/MormonFTP-hub/gt5-recomp/issues/86)): `PS3_PAD_STEER=1`, `PS3_PAD_STEER_LOCK=35`
+(at 30 it did not reach full left and right), `PAD_STICK_DEADZONE=1`, `PAD_STICK_RANGE=70`.
+
 <a id="input-profiles"></a>
 
 ## Profiles for a wheel or controller
