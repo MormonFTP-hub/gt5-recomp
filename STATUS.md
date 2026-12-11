@@ -173,6 +173,7 @@ your own music at the B-Spec finish and after a race, and your own music in the 
 
 The last few releases; all of them are in [CHANGELOG.md](CHANGELOG.md) and [VERSIONS.md](VERSIONS.md).
 
+- **v0.1.223** (11 Dec): the game's log is written by a thread of its own, so a busy drive no longer freezes the game; the driving signal holds after a hitch; log lines for Hide the HUD (F7)
 - **v0.1.222** (10 Dec): the PC check catches processors that calculate wrongly under load, and the game keeps off them; no false freeze report during a slow start; car shadows "yours and the nearest" go to the cars you can see first; a benchmark log line (`GT5_BENCH=1`); much smaller update and game logs; the README split into pages under `docs/`.
 - **v0.1.221** (10 Dec): a report file when the game freezes or crashes; update channels (Newest, Weekly,
   Stable) and **Back to** the version before; the launcher with a controller, a big-screen layout, a Basics

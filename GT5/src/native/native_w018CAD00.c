@@ -89,6 +89,12 @@ void rsx_cull_tag_put(uint32_t index_addr, uint32_t index_count, uint32_t first3
 /* GT5_DRAWLESS (ps3recomp libs/video/rsx_cull_tags.c): a draw's batch vertex count for the walker's vertex blocks
  * kept by content (rsx_live_draw.c, ld_dl_take). A hint only: see there. Called only in the game build (NATIVE_HOOKED). */
 void rsx_drawless_tag_put(uint32_t index_addr, uint32_t index_count, uint32_t vertices, uint32_t type);
+/* ... and with the batch's identity (GT5_DRAWLESS diagnostics: 0 = not followed) */
+void rsx_drawless_tag_put_batch(uint32_t index_addr, uint32_t index_count, uint32_t vertices, uint32_t type, uint32_t batch);
+/* GT5_DRAWLESS, the job's own half: its counters live in the runtime (rsx_cull_tags.c), which prints them. */
+unsigned long long* rsx_drawless_job_counters(void);
+/* ... and its table of op 42's programs (32 rows of 24 words: DLB_* below) */
+unsigned long long* rsx_drawless_job_programs(void);
 
 #define NC_LSM (SPU_LS_SIZE - 1u)
 #define NC_LIKELY(x)   __builtin_expect(!!(x), 1)
@@ -754,11 +760,14 @@ static inline void np_leave(const spu_context* ctx) { (void)ctx; }
  * 400 dumps of R1b: no data in these ranges). Checked at a function's first calls in the process (the code
  * is in local store then: it is running); after 16 that differ the lifted code stays for the run:
  * "[cull-code] ... lifted". The direct branches need no such check: they take this lift's own entries. */
-enum { NCC_ALLOC, NCC_COPY, NCC_LOOP, NCC_N };
+enum { NCC_ALLOC, NCC_COPY, NCC_LOOP, NCC_IMAGE, NCC_N };
 static const struct { uint32_t a, e; uint64_t h; const char* what; } k_ncc[NCC_N] = {
     { 0x40A0u, 0x4848u, 0x3127E29A340EAC36ull, "allocator (0x40A0-0x4848)" },
     { 0x8F40u, 0x9080u, 0x53742DE88AE21ACFull, "copy (0x8F40-0x9080)" },
     { 0xAB00u, 0xB5D8u, 0x224606AA954AFDFCull, "cull (0xAB00-0xB5D8)" },
+    /* GT5_DRAWLESS=3/4: the whole image but its job manager table at 0x118A0 (the same in the entry and exit local
+     * store of all 24 jcap_race2 captures and in n_cad00\img\w018CAD00.bin) */
+    { 0x4000u, 0x11800u, 0xFD61010A3CA308F7ull, "image (0x4000-0x11800)" },
 };
 static volatile int g_ncc[NCC_N];            /* 0 not checked yet, 1 the same, -n differed n times (-16: lifted) */
 static __attribute__((noinline)) int ncc_check(const spu_context* ctx, int k)
@@ -2003,20 +2012,29 @@ SPU_SV void nc_f6c0_entry(spu_context* ctx)
  * gets. */
 
 /* ---- GT5_DRAWLESS: each draw's batch vertex count, for the walker -----------------------------------
- * GT5_DRAWLESS=1 or 2 (read once; 0, the default, puts nothing): at the emitter the batch's vertex count
+ * GT5_DRAWLESS=1 to 4 (read once; 0, the default, puts nothing): at the emitter the batch's vertex count
  * (ctx+0x104, the cull line's "vertices") goes out with the draw's index address (ctx+0x11C, final there) and
- * index count. The job writes ALL of its batch's vertices whatever it culls (jcap captures of a real race:
- * wip_v0102\overhaul\drawless\DESIGN.md), so the walker can keep the whole block by its content and convert it
+ * index count. The job writes ALL of its batch's vertices whatever it culls (jcap captures: the process's first
+ * jobs, wip_v0102\overhaul\drawless\DESIGN.md), so the walker can keep the whole block by its content and convert it
  * once instead of every frame and pass. Read-only here: nothing the job computes, writes or returns changes,
- * and a wrong count can only cost the walker a miss. GT5_CULL, GT5_ALLOC and the lifted code are untouched. */
-static int g_dl_on = -1;
-static SPU_THREAD_LOCAL struct { const spu_context* ctx; uint32_t base; } t_dl;
+ * and a wrong count can only cost the walker a miss. GT5_CULL, GT5_ALLOC and the lifted code are untouched.
+ * With the batch's identity when the diagnostics follow it (t_bid: dlb_job below). */
+static int g_dl_on = -1;                 /* GT5_DRAWLESS 0..4 (-1: not read yet); 3 and 4 add the job's own half below */
+static SPU_THREAD_LOCAL struct { const spu_context* ctx; uint32_t base, bid; } t_dl;   /* bid: GT5_DRAWLESS diagnostics below */
+static SPU_THREAD_LOCAL uint32_t t_bid;  /* the batch op 42 just followed (dlb_job), for the tag; 0: not followed */
+static void dls_setup(int m);
 static __attribute__((noinline)) int dl_init(void)
 {
+    static volatile long once;                 /* several SPU threads can get here first: one sets up, the rest wait */
     const char* e = getenv("GT5_DRAWLESS");
-    const int on = e && (e[0] == '1' || e[0] == '2') && e[1] == 0;
-    g_dl_on = on;
-    return on;
+    const int m = e && e[0] >= '1' && e[0] <= '4' && e[1] == 0 ? e[0] - '0' : 0;
+    if (__atomic_exchange_n(&once, 1L, __ATOMIC_ACQ_REL) == 0) {
+        if (m) dls_setup(m);
+        __atomic_store_n(&g_dl_on, m, __ATOMIC_RELEASE);
+    } else {
+        while (__atomic_load_n(&g_dl_on, __ATOMIC_ACQUIRE) < 0) _mm_pause();
+    }
+    return m;
 }
 static inline int dl_on(void)
 {
@@ -2034,15 +2052,370 @@ static __attribute__((noinline)) void dl_put(const spu_context* ctx)
     const uint32_t verts = nc_be32(ls, t_dl.base + 0x104u);
     if (!verts || verts > 0x10000u) return;                   /* 16-bit indices */
 #ifdef NATIVE_HOOKED
-    rsx_drawless_tag_put(nc_be32(ls, t_dl.base + 0x11Cu), count, verts, 1u);
+    rsx_drawless_tag_put_batch(nc_be32(ls, t_dl.base + 0x11Cu), count, verts, 1u, t_dl.bid);
 #else
     (void)ls;                                                  /* the harness build has no walker: nothing to tell */
 #endif
 }
 
+/* ---- GT5_DRAWLESS=3 / 4, the job's own half: op 42's vertex conversion kept by the job's input ---------------
+ * Op 42 (handler 0x5AE0) allocates the batch's output block (0x4650: the vertices rounded up to 4 times the
+ * stride, in the staging buffer; its ring offset goes to ctx+0x300+4*slot) and calls 0x57D8 once per vertex
+ * attribute, which converts the attribute from the decoded table (ctx+0x260) into the interleaved block
+ * (registers: drawless_key.h). Nothing after reads what 0x57D8 computes but the block, and the command writer
+ * (op 0, 0x1036C) PUTs the block to the ring as it is. The block depends only on the job's static input: in the
+ * 24 captured jobs (wip_v0102\native_round\jcap_race2: the process's first w018CAD00 jobs, a car on show, NOT a
+ * lap -- see the diagnostics below; the tools in wip_v0102\overhaul\drawless\tools)
+ *   - spu_taint.py replays each job bit for bit (every PUT, the final local store) with every byte labelled by
+ *     where it came from: the vertex stream comes only from the program and the static input (none of it from
+ *     the camera block, the batch matrix, the flags or the mirror records op 43 copies), and the only branch in
+ *     op 42 that per-frame data decides is the allocator's "buffer full: flush first" (0x4720);
+ *   - key_check.py (one label per input quadword): every input byte the stream comes from is in the key below
+ *     (the job with ops 20 and 35 also reads the flags block: not a known program);
+ *   - perturb.py: random or nudged cameras, batch matrices and flags change the triangles kept, never the block;
+ *     one changed vertex byte does;
+ *   - skip_sim.py / perturb.py: 0x57D8 not run and the block copied in at its first call gives the same PUTs and
+ *     the same final local store.
+ * Key (drawless_key.h): the program, input [op 7's argument, op 12's argument + 16), the vertex map and the
+ * attribute descriptors, XXH64 chained, + size, stride, attributes. Then:
+ *   3: at the first attribute call (r82 = 1) a kept block with that key is copied into the block and every
+ *      attribute call of this op 42 returns at once; with none the job converts as always and the block is kept
+ *      at the command writer's entry (where it is still what op 42 left);
+ *   4: the job always converts; a kept block with the key is compared at the writer's entry ("same", or
+ *      "[drawless] DIFFERENT (job)" for the first 8 and the entry replaced by the fresh block); else it is kept.
+ * The ordinary job runs (and nothing is kept) when: an interrupt is pending, an LS diagnostic is on, the caller is
+ * not op 42's loop (r0 = 0x5C90), the image is not the one this was written for (NCC_IMAGE), the program is not
+ * one of the two known (drawless_key.h), r13 != 0 (a converter of the program's own), a pointer or size is out of
+ * range, the block is over 32 KB, PS3_AB_WHAT=drawless is in an "off" period; nothing is kept or compared unless
+ * the key taken again at the writer's entry is the same (op 42 writes none of the keyed bytes). Kept blocks: 64 MB, 64 stripes of a
+ * 1 MB ring with 256 slots each, a spin lock a stripe: a new block overwrites the oldest bytes of its stripe, an
+ * entry whose bytes were overwritten is gone (a miss). Every mode 1-4 counts op 42's conversions and those of jobs
+ * that keep no triangle (no draw in their hole, yet every vertex converted and written to the ring). The counters
+ * print in the walker's "[drawless] w018CAD00 job:" line (rsx_live_draw.c, D3D12). */
+#include "drawless_key.h"
+#ifdef NATIVE_HOOKED
+SPU_SV void gt5_w018CAD00_spu_func_000057D8_orig_sv(spu_context* ctx);
+#else
+SPU_SV void NC_LIFTED(000057D8)(spu_context* ctx);
+#endif
+enum { DLS_CONV, DLS_CONV_BYTES, DLS_ZERO, DLS_ZERO_BYTES, DLS_KEYED, DLS_HIT, DLS_HIT_BYTES, DLS_STORED, DLS_NOROOM,
+       DLS_NOT_PROG, DLS_NOT_GUARD, DLS_SAME, DLS_DIFF, DLS_HASH_T, DLS_HASH_BYTES, DLS_COPY_T,
+       DLS_PROG_FULL, DLS_DIAG_T, DLS_N };   /* rsx_live_draw.c prints them in this order (32 words there) */
+static unsigned long long g_dls_local[32];
+static unsigned long long* g_dls_c = g_dls_local;
+#define DLS_ADD(k, n) __atomic_fetch_add(&g_dls_c[k], (unsigned long long)(n), __ATOMIC_RELAXED)
+#define DLS_STRIPES 64u                                   /* 64 x DLK_RING (1 MB) of kept blocks; the store: drawless_key.h */
+static dlk_stripe* g_dls;
+static int g_dls_mode, g_dls_ab;
+enum { DLS_NONE, DLS_SKIP, DLS_RECORD, DLS_CHECK };
+static SPU_THREAD_LOCAL struct { const spu_context* ctx; uint32_t base, out, size, n, state; uint64_t k0, k1; dlk_regs r; } t_dls;
+
+/* ---- GT5_DRAWLESS=1-4 diagnostics: what a race's jobs run, and whether a batch's block repeats --------------
+ * The first rig lap with GT5_DRAWLESS=4 (11 Dec 2026, Europe 1.00, Arcade): "check: same" 517803 and DIFFERENT 0,
+ * but all of it on the car page and at the grid; once the race drove, every op 42 ran a program the skip does
+ * not know (~900 a second) and the walker kept seeing new content for its draws. jcap_race2's w018CAD00 captures
+ * are the process's first 2232 jobs (every 97th, in one second: a car on show), not a lap. One of them (ops 20
+ * and 35) blends 300 of its 626 vertices with op 20's second vertex set by a float in op 19's per-frame block
+ * (tools\frame_cols.py). These say what a lap runs, cheaply:
+ *   - every op 42: its op sequence, in a table of 32 programs in the runtime (rsx_drawless_job_programs): jobs,
+ *     block bytes, jobs that keep no triangle; the walker prints the busiest of the last 5 s;
+ *   - a quarter of the batches, always the same ones (dlk_sample): the batch's identity (dlk_hash: the program,
+ *     the static range, the vertex map, the descriptors -- no per-frame byte) and, at the command writer's entry,
+ *     a hash of the block op 42 left. 64K batches remembered: per program, a batch not followed before, the same
+ *     block as its last one, or another block -- and for both whether op 19's block, the camera block (op 14) or
+ *     the batch matrix (op 15) changed since (the same block under another camera: the block does not depend on
+ *     it); the first 8 other blocks print with op 19's 16 bytes;
+ *   - the identity's low 32 bits (never 0) go with the walker's tag (rsx_drawless_tag_put_batch), so the walker
+ *     can say what differed from that batch's last draw when a draw is a first sighting (rsx_live_draw.c).
+ * Modes 3 and 4 work as before. Mode 0: none of it (the hook's first test). */
+#define DLB_ROWS 32u
+#define DLB_W 24u                                         /* words a row (rsx_cull_tags.c keeps 32 x 24) */
+enum { DLB_SIG, DLB_OPS0, DLB_OPS1, DLB_OPS2, DLB_OPS3, DLB_NOPS, DLB_JOBS, DLB_BYTES, DLB_ZERO, DLB_SAMPLED, DLB_NOID,
+       DLB_NEW, DLB_SAME, DLB_OTHER, DLB_O19, DLB_OVIEW, DLB_OBMAT, DLB_ONONE, DLB_KNOWN,
+       DLB_S19, DLB_SVIEW, DLB_SBMAT };   /* the same block although op 19's block / the camera / the matrix changed;
+                                             rsx_live_draw.c reads them */
+#define DLB_MEMO (1u << 16)
+typedef struct { uint64_t bid, content, h19, hview, hbmat; uint8_t op19[16]; uint64_t pad; } dlb_ent;
+static unsigned long long g_dlb_local[DLB_ROWS * DLB_W];
+static unsigned long long* g_dlb_rows = g_dlb_local;
+static dlb_ent* g_dlb_memo;
+static volatile long g_dlb_lock[256];
+static SPU_THREAD_LOCAL struct {
+    const spu_context* ctx; uint32_t base, out, size; unsigned long long* row;
+    uint64_t bid, h19, hview, hbmat; uint8_t op19[16]; uint8_t ops[32]; uint32_t nops;
+} t_dlb;
+
+static void dls_setup(int m)
+{
+#ifdef NATIVE_HOOKED
+    g_dls_c = rsx_drawless_job_counters();
+    g_dlb_rows = rsx_drawless_job_programs();
+#endif
+    g_dlb_memo = (dlb_ent*)calloc(DLB_MEMO, sizeof(dlb_ent));   /* without it: the programs are counted, no batch followed */
+    if (m >= 3) {
+        dlk_stripe* s = (dlk_stripe*)calloc(DLS_STRIPES, sizeof(dlk_stripe));
+        uint8_t* ring = s ? (uint8_t*)malloc((size_t)DLS_STRIPES * DLK_RING) : NULL;
+        if (!ring) { free(s); s = NULL; }
+        for (uint32_t i = 0; s && i < DLS_STRIPES; i++) s[i].ring = ring + (size_t)i * DLK_RING;
+        g_dls = s;
+        g_dls_ab = ps3_ab_on("drawless") >= 0;
+    }
+    g_dls_mode = g_dls ? m : 0;
+    fprintf(stderr, "[drawless] GT5_DRAWLESS=%d, the job's half: %s; op 42's programs counted, %s\n", m,
+            m < 3 ? "op 42's vertex conversions counted" :
+            !g_dls ? "no memory for the kept blocks: counted only" :
+            m == 3 ? "op 42 skips its vertex conversion when its input key was seen before (64 MB of kept blocks)" :
+                     "op 42 converts and compares with the block a skip would have copied (64 MB of kept blocks)",
+            g_dlb_memo ? "a quarter of the batches followed (4 MB)" : "no batch followed (no memory)");
+    fflush(stderr);
+}
+static inline unsigned long long dls_ticks(void)
+{
+#ifdef _WIN32
+    LARGE_INTEGER t; QueryPerformanceCounter(&t); return (unsigned long long)t.QuadPart;
+#else
+    return 0;
+#endif
+}
+static inline dlk_stripe* dls_stripe_of(uint64_t k0) { return &g_dls[k0 >> 58]; }
+
+/* the diagnostics' program row (claimed once per op sequence; NULL: the 32 rows are taken) */
+static unsigned long long* dlb_row(const dlk_job* j)
+{
+    const uint64_t sig = dlk_xxh64(j->ops, j->nops, 0x4F5053u) | 1u;
+    for (uint32_t i = 0; i < DLB_ROWS; i++) {
+        unsigned long long* r = g_dlb_rows + (size_t)((sig + i) % DLB_ROWS) * DLB_W;
+        unsigned long long s = __atomic_load_n(&r[DLB_SIG], __ATOMIC_ACQUIRE);
+        if (s == 0) {
+            if (__atomic_compare_exchange_n(&r[DLB_SIG], &s, sig, 0, __ATOMIC_ACQ_REL, __ATOMIC_ACQUIRE)) {
+                memcpy(&r[DLB_OPS0], j->ops, 32);
+                __atomic_store_n(&r[DLB_KNOWN], (unsigned long long)dlk_known(j), __ATOMIC_RELAXED);
+                __atomic_store_n(&r[DLB_NOPS], (unsigned long long)j->nops | (1ull << 32), __ATOMIC_RELEASE);   /* ready */
+                return r;
+            }                                                    /* s: the signature that won the row */
+        }
+        if (s == sig) return r;
+    }
+    return NULL;
+}
+static inline uint64_t dlb_hblock(const uint8_t* ls, uint32_t in, uint32_t a, uint32_t len, uint32_t c)
+{
+    return a && in + a + len <= c ? dlk_xxh64(ls + in + a, len, 0x5046u) : 0;
+}
+#define DLB_ADD(row, k, n) __atomic_fetch_add(&(row)[k], (unsigned long long)(n), __ATOMIC_RELAXED)
+
+/* op 42's first attribute call, modes 1-4 (after dlk_block): the program's row; for a followed batch its
+ * identity and the per-frame blocks' hashes (t_dlb, t_bid) */
+static __attribute__((noinline)) void dlb_job(spu_context* ctx, const dlk_regs* r, dlk_job* j)
+{
+    const unsigned long long t0 = dls_ticks();
+    const uint8_t* ls = ctx->ls;
+    const int pe = dlk_prog(ls, j);
+    if (pe == DLK_PROGRAM && j->nops < 32u) j->ops[j->nops++] = 0xFFu;   /* "?": not read past here */
+    unsigned long long* row = pe != DLK_GUARD ? dlb_row(j) : NULL;
+    if (!row) { DLS_ADD(DLS_PROG_FULL, 1); DLS_ADD(DLS_DIAG_T, dls_ticks() - t0); return; }
+    DLB_ADD(row, DLB_JOBS, 1); DLB_ADD(row, DLB_BYTES, j->size);
+    if (j->icount == 0) DLB_ADD(row, DLB_ZERO, 1);
+    if (pe == DLK_OK && g_dlb_memo && (dlk_sample(ls, r, j) & 3u) == 0) {
+        DLB_ADD(row, DLB_SAMPLED, 1);
+        dlk_job b = *j;
+        if (dlk_hash(ls, r, &b) != DLK_OK) {
+            DLB_ADD(row, DLB_NOID, 1);                          /* no op 7 / op 12 range: no identity */
+        } else {
+            const uint32_t c = j->ctx, in = dlk_be32(ls, c + 0x90u);
+            t_dlb.ctx = ctx; t_dlb.base = c; t_dlb.out = j->out; t_dlb.size = j->size; t_dlb.row = row;
+            t_dlb.bid = (b.k0 ^ (b.k1 * 0x9E3779B97F4A7C15ull)) | 1u;
+            t_dlb.h19 = dlb_hblock(ls, in, j->a19, 16u, c);
+            t_dlb.hview = dlb_hblock(ls, in, j->a14, 112u, c);
+            t_dlb.hbmat = dlb_hblock(ls, in, j->a15, 64u, c);
+            if (t_dlb.h19) memcpy(t_dlb.op19, ls + in + j->a19, 16); else memset(t_dlb.op19, 0, 16);
+            memcpy(t_dlb.ops, j->ops, 32); t_dlb.nops = j->nops;
+            t_bid = (uint32_t)t_dlb.bid | 1u;
+        }
+    }
+    DLS_ADD(DLS_DIAG_T, dls_ticks() - t0);
+}
+static void dlb_ops_str(const uint8_t* ops, uint32_t n, char* out, size_t cap)
+{
+    size_t k = 0;
+    out[0] = 0;
+    for (uint32_t i = 0; i < n && k + 6 < cap; i++)
+        k += (size_t)(ops[i] == 0xFFu ? snprintf(out + k, cap - k, i ? " ?" : "?")
+                                       : snprintf(out + k, cap - k, i ? " %u" : "%u", ops[i]));
+}
+static void dlb_q_str(const uint8_t* q, char* out, size_t cap)
+{
+    float f[4];
+    for (int i = 0; i < 4; i++) { const uint32_t u = ((uint32_t)q[4 * i] << 24) | ((uint32_t)q[4 * i + 1] << 16) | ((uint32_t)q[4 * i + 2] << 8) | q[4 * i + 3]; memcpy(&f[i], &u, 4); }
+    snprintf(out, cap, "%02x%02x%02x%02x %02x%02x%02x%02x %02x%02x%02x%02x %02x%02x%02x%02x = %.7g %.7g %.7g %.7g",
+             q[0], q[1], q[2], q[3], q[4], q[5], q[6], q[7], q[8], q[9], q[10], q[11], q[12], q[13], q[14], q[15],
+             (double)f[0], (double)f[1], (double)f[2], (double)f[3]);
+}
+/* the command writer's entry for a followed batch: the block op 42 left, against the batch's last one */
+static __attribute__((noinline)) void dlb_writer(spu_context* ctx)
+{
+    t_dlb.ctx = NULL;
+    if ((ctx->gpr[3]._u32[0] & NC_LSM & ~15u) != t_dlb.base) return;
+    const unsigned long long t0 = dls_ticks();
+    const uint64_t content = dlk_xxh64(ctx->ls + t_dlb.out, t_dlb.size, 0x424C4Bu);
+    const uint32_t slot = (uint32_t)(t_dlb.bid >> 7) & (DLB_MEMO - 1u);
+    dlb_ent* e = &g_dlb_memo[slot];
+    volatile long* lk = &g_dlb_lock[slot & 255u];
+    while (__atomic_exchange_n(lk, 1L, __ATOMIC_ACQUIRE))
+        while (__atomic_load_n(lk, __ATOMIC_RELAXED)) _mm_pause();
+    int kind = 0;                                                /* 0 not followed before, 1 same block, 2 another */
+    unsigned chg = 0;
+    uint8_t before[16];
+    if (e->bid == t_dlb.bid) {
+        kind = e->content == content ? 1 : 2;
+        chg = (e->h19 != t_dlb.h19 ? 1u : 0u) | (e->hview != t_dlb.hview ? 2u : 0u) | (e->hbmat != t_dlb.hbmat ? 4u : 0u);
+        memcpy(before, e->op19, 16);
+    }
+    e->bid = t_dlb.bid; e->content = content; e->h19 = t_dlb.h19; e->hview = t_dlb.hview; e->hbmat = t_dlb.hbmat;
+    memcpy(e->op19, t_dlb.op19, 16);
+    __atomic_store_n(lk, 0L, __ATOMIC_RELEASE);
+    unsigned long long* row = t_dlb.row;
+    if (kind == 0) DLB_ADD(row, DLB_NEW, 1);
+    else if (kind == 1) {
+        DLB_ADD(row, DLB_SAME, 1);                               /* ... and what did not matter to it */
+        if (chg & 1u) DLB_ADD(row, DLB_S19, 1);
+        if (chg & 2u) DLB_ADD(row, DLB_SVIEW, 1);
+        if (chg & 4u) DLB_ADD(row, DLB_SBMAT, 1);
+    } else {
+        DLB_ADD(row, DLB_OTHER, 1);
+        if (chg & 1u) DLB_ADD(row, DLB_O19, 1);
+        if (chg & 2u) DLB_ADD(row, DLB_OVIEW, 1);
+        if (chg & 4u) DLB_ADD(row, DLB_OBMAT, 1);
+        if (!chg) DLB_ADD(row, DLB_ONONE, 1);
+        static volatile long said;
+        if (__atomic_add_fetch(&said, 1L, __ATOMIC_RELAXED) <= 8) {
+            char ops[160], q0[96], q1[96];
+            dlb_ops_str(t_dlb.ops, t_dlb.nops, ops, sizeof ops);
+            dlb_q_str(before, q0, sizeof q0);
+            dlb_q_str(t_dlb.op19, q1, sizeof q1);
+            fprintf(stderr, "[drawless] job: batch %08X (program %s) made another block (%u bytes) than the last time; "
+                            "since then op 19's block %s (%s -> %s), the camera block %s, the batch matrix %s\n",
+                    (unsigned)t_dlb.bid, ops, t_dlb.size, (chg & 1u) ? "changed" : "is the same", q0, q1,
+                    (chg & 2u) ? "changed" : "is the same", (chg & 4u) ? "changed" : "is the same");
+            fflush(stderr);
+        }
+    }
+    DLS_ADD(DLS_DIAG_T, dls_ticks() - t0);
+}
+
+/* op 42's first attribute call: count, and with 3 / 4 the key and the kept block (sets t_dls) */
+static __attribute__((noinline)) void dls_first(spu_context* ctx, int m)
+{
+    const uint8_t* ls = ctx->ls;
+    dlk_regs r;
+    r.r0 = ctx->gpr[0]._u32[0]; r.r3 = ctx->gpr[3]._u32[0]; r.r4 = ctx->gpr[4]._u32[0]; r.r8 = ctx->gpr[8]._u32[0];
+    r.r9 = ctx->gpr[9]._u32[0]; r.r10 = ctx->gpr[10]._u32[0]; r.r11 = ctx->gpr[11]._u32[0]; r.r12 = ctx->gpr[12]._u32[0];
+    r.r13 = ctx->gpr[13]._u32[0]; r.r82 = ctx->gpr[82]._u32[0]; r.r91 = ctx->gpr[91]._u32[0];
+    dlk_job j;
+    if (dlk_block(ls, &r, &j) != DLK_OK) { DLS_ADD(DLS_CONV, 1); DLS_ADD(DLS_NOT_GUARD, m >= 3); return; }
+    DLS_ADD(DLS_CONV, 1); DLS_ADD(DLS_CONV_BYTES, j.size);
+    if (j.icount == 0) { DLS_ADD(DLS_ZERO, 1); DLS_ADD(DLS_ZERO_BYTES, j.size); }
+    dlb_job(ctx, &r, &j);                                        /* the diagnostics (1-4) */
+    if (g_dls_mode < 3) return;
+    if (NC_UNLIKELY(g_dls_ab)) {
+        static SPU_THREAD_LOCAL unsigned n;
+        static SPU_THREAD_LOCAL int on;
+        if ((n++ & 63u) == 0) on = ps3_ab_on("drawless") == 1;
+        if (!on) return;
+    }
+    if (NATIVE_GEO_IRQ_PENDING(ctx) || (g_spu_ls_rdiag | g_spu_ls_wdiag) != 0 || !ncc_ok(ctx, NCC_IMAGE)) { DLS_ADD(DLS_NOT_GUARD, 1); return; }
+    const unsigned long long t0 = dls_ticks();
+    const int e = dlk_key(ls, &r, &j);
+    const unsigned long long t1 = dls_ticks();
+    DLS_ADD(DLS_HASH_T, t1 - t0);
+    if (e != DLK_OK) { DLS_ADD(e == DLK_PROGRAM ? DLS_NOT_PROG : DLS_NOT_GUARD, 1); return; }
+    DLS_ADD(DLS_KEYED, 1); DLS_ADD(DLS_HASH_BYTES, j.prog_len + (j.in_hi - j.in_lo) + 2u * r.r12 + 4u + 4u * r.r91);
+    t_dls.ctx = ctx; t_dls.base = j.ctx; t_dls.out = j.out; t_dls.size = j.size; t_dls.n = r.r91;
+    t_dls.k0 = j.k0; t_dls.k1 = j.k1; t_dls.r = r; t_dls.state = DLS_RECORD;
+    dlk_stripe* s = dls_stripe_of(j.k0);
+    dlk_lock(s);
+    const dlk_ent* hit = dlk_find(s, j.k0, j.k1);
+    if (hit && m == 3) {
+        memcpy(ctx->ls + j.out, dlk_bytes(s, hit), j.size);
+        t_dls.state = DLS_SKIP;
+    } else if (hit) {
+        t_dls.state = DLS_CHECK;
+    }
+    dlk_unlock(s);
+    if (t_dls.state == DLS_SKIP) { DLS_ADD(DLS_HIT, 1); DLS_ADD(DLS_HIT_BYTES, j.size); DLS_ADD(DLS_COPY_T, dls_ticks() - t1); }
+}
+
+/* the command writer's entry (0x1036C, r3 = the job's context): keep or check what op 42 left in the block.
+ * The key is taken again from the local store as it is now (the same bytes: op 42 writes none of them, the unit
+ * test checks it on the 24 jobs), so a state left over from a job that never got here keeps nothing wrong. */
+static __attribute__((noinline)) void dls_writer(spu_context* ctx)
+{
+    const uint32_t state = t_dls.state;
+    t_dls.ctx = NULL; t_dls.state = DLS_NONE;
+    if ((ctx->gpr[3]._u32[0] & NC_LSM & ~15u) != t_dls.base || (state != DLS_RECORD && state != DLS_CHECK)) return;
+    const uint8_t* blk = ctx->ls + t_dls.out;
+    const uint32_t len = t_dls.size;
+    if (len > DLK_MAX) { DLS_ADD(DLS_NOROOM, 1); return; }
+    {
+        dlk_job j;
+        const unsigned long long t0 = dls_ticks();
+        const int e = dlk_key(ctx->ls, &t_dls.r, &j);
+        DLS_ADD(DLS_HASH_T, dls_ticks() - t0);
+        if (e != DLK_OK || j.k0 != t_dls.k0 || j.k1 != t_dls.k1) { DLS_ADD(DLS_NOT_GUARD, 1); return; }
+    }
+    dlk_stripe* s = dls_stripe_of(t_dls.k0);
+    int differs = -1;
+    dlk_lock(s);
+    if (state == DLS_CHECK) {
+        const dlk_ent* e = dlk_find(s, t_dls.k0, t_dls.k1);
+        if (e) {
+            const uint8_t* kept = dlk_bytes(s, e);
+            differs = 0;
+            if (memcmp(kept, blk, len)) { uint32_t i = 0; while (kept[i] == blk[i]) i++; differs = (int)i + 1; }
+        }
+    }
+    if (differs != 0) { dlk_store(s, t_dls.k0, t_dls.k1, blk, len); DLS_ADD(DLS_STORED, 1); }
+    dlk_unlock(s);
+    if (differs == 0) DLS_ADD(DLS_SAME, 1);
+    else if (differs > 0) {
+        const unsigned long long n = __atomic_add_fetch(&g_dls_c[DLS_DIFF], 1ull, __ATOMIC_RELAXED);
+        if (n <= 8) {
+            fprintf(stderr, "[drawless] DIFFERENT (job): op 42's block of %u bytes (stride %u, %u attributes) is not the one kept "
+                    "under its key %016llX from byte %d on; the fresh one is kept\n", len, (unsigned)(t_dls.k1 >> 32) & 0xFFFFu,
+                    (unsigned)(t_dls.k1 >> 48), (unsigned long long)t_dls.k0, differs - 1);
+            fflush(stderr);
+        }
+    }
+}
+
+/* 0x57D8: one vertex attribute of op 42 into the interleaved block */
+static SPU_SV void dls_57D8(spu_context* ctx)
+{
+    const int m = dl_on();
+    if (m && ctx->gpr[0]._u32[0] == 0x5C90u) {
+        const uint32_t k = ctx->gpr[82]._u32[0];
+        if (k == 1u) {
+            t_dls.ctx = NULL; t_dls.state = DLS_NONE;
+            t_dlb.ctx = NULL; t_bid = 0;
+            dls_first(ctx, m);
+            if (t_dls.ctx == ctx && t_dls.state == DLS_SKIP) SPU_RET(ctx);
+        } else if (t_dls.ctx == ctx && t_dls.state == DLS_SKIP && k <= t_dls.n && ctx->gpr[9]._u32[0] == t_dls.out) {
+            SPU_RET(ctx);                                      /* the block is in place: no conversion */
+        }
+    }
+    __attribute__((musttail)) return NC_ORIG(000057D8)(ctx);
+}
+SPU_SV void NC_NATIVE(000057D8)(spu_context* ctx)
+{
+    if (NC_LIKELY(g_dl_on == 0)) { __attribute__((musttail)) return NC_ORIG(000057D8)(ctx); }
+    __attribute__((musttail)) return dls_57D8(ctx);
+}
+
 static SPU_SV void nc_0001036C(spu_context* ctx)
 {
-    if (NC_UNLIKELY(dl_on())) { t_dl.ctx = ctx; t_dl.base = ctx->gpr[3]._u32[0] & NC_LSM & ~15u; }
+    if (NC_UNLIKELY(t_dls.ctx == ctx)) dls_writer(ctx);      /* GT5_DRAWLESS=3 / 4: keep or check op 42's block */
+    if (NC_UNLIKELY(t_dlb.ctx == ctx)) dlb_writer(ctx);      /* GT5_DRAWLESS diagnostics: a followed batch's block */
+    if (NC_UNLIKELY(dl_on())) { t_dl.ctx = ctx; t_dl.base = ctx->gpr[3]._u32[0] & NC_LSM & ~15u; t_dl.bid = t_bid; t_bid = 0; }
     if (NC_UNLIKELY(t_f6.ctx == ctx)) nc_f6_done(ctx);
     /* no mode test: a batch culled in an "on" period of PS3_AB_WHAT=cull still gets its tag in an "off" one */
     if (NC_LIKELY(t_pend.ctx != ctx)) {

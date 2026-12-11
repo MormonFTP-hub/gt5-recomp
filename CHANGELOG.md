@@ -7,6 +7,29 @@ release on the tested rig in [STATUS.md](STATUS.md) unless a day says otherwise.
 > or repeated frames (fixed on 4 Nov and 9 Nov), so treat them as rough before-and-after comparisons.
 > From 9 Nov on, numbers are the game's own frames.
 
+## 11 Dec 2026
+
+🏷️ Released as **v0.1.223**
+
+📝 **A busy drive no longer freezes the game through its log**
+- A test race here stood still for 27 seconds, and the freeze report it wrote named the cause: the game's threads were all waiting to write a line to the log file (`logs\play.err`), and the drive, busy with other work and the antivirus, was not taking the write. Every line the game prints was written on the spot by the thread that printed it. On a hard disk, a full drive or with an antivirus scanning each write, that is a hitch or a "freeze" that has nothing to do with the game.
+- The log is now written by a thread of its own (Windows): the game hands a line over and goes on. Lines are in the same order as before. A crash report, a freeze report and a normal quit wait until the log is on the drive. If the drive takes nothing for so long that 16 MB of lines pile up, lines are dropped and the log says how many. `PS3_LOG_ASYNC=0` writes as before.
+- A freeze report whose cause is the drive now says so: "the log file's drive has not taken a write for N s; the game does not wait for it".
+
+🎮 **The driving signal no longer flickers after a hitch**
+- The game uses one signal ("a race view is drawn") to tell driving from the menus: the trigger layout on 2.xx, the pad steering options and `GT5_BENCH` go by it. After a hitch the game's clock catches up with many input updates at once, and the signal dropped for a fraction of a second each time (132 switches in one test race here). It now holds until the game has gone a number of updates and pictures without a race view. The same race has 2 switches now: into the race and out of it.
+- `GT5_BENCH=1`: the line says "paused for N s of it" only when the race was paused for a second or more (it said "paused at times" in nearly every line), and no line is printed for a stretch without a picture.
+
+🙈 **Hide the HUD (F7): the log says what it did**
+- A player wrote that F7 hid less than before on a paused race. Checked here on Europe 1.00 and on 2.11 with the Master Mod: F7 on a paused race hides everything, the pause menu too, as the FAQ says, and no version since v0.1.218 changed that code. To find out what differs on their setup, the log now has a `[hudoff]` line each time what F7 leaves out of a frame changes (race running or paused, whether the 3D picture was found, how many draws were left out and kept).
+- If the key for it is taken (F7 is one of your keyboard driving keys, or the same as the menu's or the free camera's key), the log now says so in one `[menu]` line. Until now the key just did nothing. `GT5_HUD_KEY` picks another; the menu's Game page still hides the HUD.
+
+🧪 **For testers: draw-less, second half (off by default)**
+- `GT5_DRAWLESS=3` lets the car geometry job skip converting a vertex block it has made before; `GT5_DRAWLESS=4` converts anyway and compares. A whole lap in compare mode found no difference in 517,803 blocks. It does not make a race faster yet: the reuse works on the car selection page, and in a race it is still missed (the race's cars run another form of the job, and the blocks of parts that do not move were not recognised a frame later; both are being worked on). Nothing changes unless you set it.
+
+**Checked here:** the log thread in a test race on Europe 1.00 (the start line, a clean quit as the last line, no stray bytes) and in its own test program (8 threads printing while the drive stands still for 5 s: no print waits more than a millisecond, every line arrives in order); the driving signal in six test races; F7 with a pause in a test race on Europe 1.00 and on 2.11 with the Master Mod, pictures looked at; the compare-mode lap; a short race on the Vulkan renderer and one with 7.1 sound set.
+**Not tried:** the log thread on a real slow drive, on Linux (nothing changes there) or with the video recorder; F7 on a race that was paused first and then given the free camera (with the free camera on first, Start does not pause); anything here in a race on a player's PC.
+
 ## 10 Dec 2026
 
 🏷️ Released as **v0.1.222**

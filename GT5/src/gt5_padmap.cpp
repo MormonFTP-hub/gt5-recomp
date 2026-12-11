@@ -77,6 +77,7 @@ extern "C" unsigned long long cellPad_now_ms(void);
 extern "C" void cellPad_race_pause(int state);   // 1 paused, 0 running, -1 not known
 // gt5_freecam.cpp: ms since GT5 last asked for a race view, -1 not known
 extern "C" long long gt5_race_view_age_ms(void);
+extern "C" uint32_t cellGcm_flip_request_count(void);   // libs/video: the pictures the game has asked for
 // [bench] the runtime's rsx_bench.c (libs/video/rsx_bench.h): GT5_BENCH=1's "[benchmark]" line
 extern "C" int rsx_bench_on(void);
 extern "C" void rsx_bench_begin(int what);
@@ -99,6 +100,14 @@ const uint32_t kImageLo = 0x00010000;
 const uint32_t kImageHi = 0x02000000;
 // [raceview] a race view asked for within this long: GT5 is drawing a race (it asks every frame, more than once)
 const long long kRaceViewMs = 1000;   // (a long frame mid-race mustn't drop the layout)
+// [raceview-hold] ... and the game's own input updates since: a second on the clock is one frame on a PC that
+// stalls (frames of 0.4 to 8 s seen 10 Dec 2026 on a busy disk: 132 "driving" / "not driving" lines in one race
+// start, each one switching the trigger layout). The race view is gone only after this many of the player's
+// input updates in a row with no race view asked for in between, as well as the time above. At 60 a second
+// that is a third of a second, so the menus still take over within the same second as before.
+const unsigned kRaceViewUpdates = 20;
+// A replay: its controller read within this many of the player's input updates (it reads every frame).
+const unsigned kReplayUpdates = 4;
 
 // CELL_PAD_CTRL_* (cellPad.h)
 enum : uint16_t {
@@ -606,11 +615,33 @@ void note(uint32_t self, uint32_t mode, uint32_t input)
     // a race never shows one, PAD_DRIVE_DUMP's caller lines), so one of those in the last half second: not driving.
     static int s_view_said = -1;
     static volatile unsigned long long s_replay_ms;
-    if (mode == 2) s_replay_ms = cellPad_now_ms();
+    static volatile unsigned s_since_replay = ~0u;   // [raceview-hold] the player's input updates since a replay's read
+    if (mode == 2) { s_replay_ms = cellPad_now_ms(); s_since_replay = 0; }
     if (mode == 2) __atomic_store_n(&s_orbit_replay_ms, s_replay_ms, __ATOMIC_RELAXED);   // [orbit]
     const long long view_age = gt5_race_view_age_ms();
-    const bool view_drawn = (view_age < 0 || view_age <= kRaceViewMs) &&
-                            !(s_replay_ms && cellPad_now_ms() - s_replay_ms < 500);
+    // [raceview-hold] the player's input updates in a row with no race view asked for since the one before
+    // ... and the pictures the game asked for since (its flips): after a stall the game's clock catches up with
+    // many input updates in one frame (seen 11 Dec 2026: the signal still dropped for 0.4 s at a time), but it
+    // asks for no picture meanwhile. The menus ask for 60 a second.
+    static volatile unsigned s_view_gone = kRaceViewUpdates;
+    static volatile uint32_t s_view_flips;
+    static volatile bool s_view_seen;       // a race view was asked for at all (before one: the menus)
+    static volatile unsigned long long s_prev_update_ms;
+    if (mode == 1 || mode == 3) {
+        const unsigned long long t = cellPad_now_ms();
+        const long long since = s_prev_update_ms ? (long long)(t - s_prev_update_ms) : 0;
+        s_prev_update_ms = t;
+        if (view_age >= 0 && view_age <= since + 20) {                         // one was asked for in between
+            s_view_gone = 0;
+            s_view_flips = cellGcm_flip_request_count();
+            s_view_seen = true;
+        } else if (s_view_gone < kRaceViewUpdates) s_view_gone = s_view_gone + 1;
+        if (s_since_replay < kReplayUpdates) s_since_replay = s_since_replay + 1;
+    }
+    const bool view_here = view_age < 0 || view_age <= kRaceViewMs || s_view_gone < kRaceViewUpdates ||
+                           (s_view_seen && (uint32_t)(cellGcm_flip_request_count() - s_view_flips) < kRaceViewUpdates);
+    const bool replay_now = s_replay_ms && (cellPad_now_ms() - s_replay_ms < 500 || s_since_replay < kReplayUpdates);
+    const bool view_drawn = view_here && !replay_now;
     // [bench] GT5_BENCH=1 (rsx_bench.c): a "[benchmark]" line for each stretch from the "the game is driving" line
     // below until the race view goes away (none drawn for kRaceViewMs, the [pad] line's own test; the end is put
     // back to the last one), the next "driving" line, or the game closing. A replay in the stretch (after the race,
@@ -631,7 +662,7 @@ void note(uint32_t self, uint32_t mode, uint32_t input)
         }
     }
     if (s_bench_open) {                                        // [bench]
-        if (view_age > kRaceViewMs) {
+        if (!view_here) {
             s_bench_open = 0;
             rsx_bench_end(view_age);
         } else if (mode == 2) {

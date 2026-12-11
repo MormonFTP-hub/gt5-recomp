@@ -66,6 +66,10 @@ w018CAD00 00008F40 - native_w018CAD00.c hooked
 w018CAD00 00008880 - native_w018CAD00.c hooked
 w018CAD00 000072A0 - native_w018CAD00.c hooked
 w018CAD00 00008E80 - native_w018CAD00.c hooked
+# Op 42's per-attribute vertex conversion 0x57D8 (GT5_DRAWLESS=3 skips it when the job's input key was seen
+# before and copies the block kept then; 4 converts and compares; 1-4 count it). Unset or 0: a load and a branch
+# a call, then the lifted function.
+w018CAD00 000057D8 - native_w018CAD00.c hooked
 # Each image's native functions were written against exactly this lifted file (lift-sha1): with any
 # other, the image is left as lifted code.
 jD58063CD lift-sha1 f0ac19ba3adbcde465340abe99842c50a2d626d5

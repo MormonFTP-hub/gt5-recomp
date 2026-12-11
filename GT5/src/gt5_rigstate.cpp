@@ -24,8 +24,10 @@
 //                    whether a tick entry holds the Organizer (menu / transition mode) -- all releases with the class
 //   race view        gt5_freecam.cpp's gt5_race_view_age_ms() (reused, on by default): a race camera was drawn
 //   car, lap, place  gt5_telemetry.cpp (reused; this file asks for it like the music and Discord parts do)
-//   paused           cellPad_race_pause_state() (reused, from gt5_padmap.cpp's read of the race's pause getter)
+//   paused           cellPad_race_pause_state() (reused, from gt5_padmap.cpp's read of the race's pause getter), held
+//                    through slow frames; since version 4 read whether or not the car's data is fresh
 //   F1 menu open     gt5_menu_is_open() (reused)
+//   HUD, free camera g_gt5_hud_hidden (F7) and gt5_freecam_state() (F6), reused (version 4)
 //   project          the file layer's path lookup (gt5_modfiles.cpp's hook, reused): "projects/gt5/<name>/..." is
 //                    loaded when the game starts a project (gttop = the top menu, arcade, ...). Where that hook is
 //                    pinned: Europe 1.00 and Europe 2.11 (US 2.11 and 2.17: no project, the pages still come).
@@ -92,6 +94,8 @@ extern "C" uint32_t cellGcm_flip_present_count(void);   // cellGcmSys.c: frames 
 extern "C" int cellPad_race_pause_state(void);          // cellPad.c: 1 paused, 0 running, -1 not known
 extern "C" long long gt5_race_view_age_ms(void);        // gt5_freecam.cpp: -1 not known
 extern "C" int gt5_menu_is_open(void);                  // menu/gt5_menu.cpp
+extern "C" volatile long g_gt5_hud_hidden;              // menu/gt5_menu.cpp: [hudoff] the HUD switched off
+extern "C" int gt5_freecam_state(void);                 // gt5_freecam.cpp: 0 off, 1 asked for, 2 on
 extern "C" void gt5_ticks_wrap_for_rig(void);           // gt5_ticks.cpp
 
 struct gt5_func_entry {
@@ -181,7 +185,10 @@ struct RigShared {
     int32_t entry;               // 840  the player's race entry, -1 not known
     float world_pos[16][3];      // 844  the other cars in the world
     int32_t world_entry[16];     // 1036 their race entries (the same car all race)
-    uint32_t reserved[32];       // 1100
+    // version 4: the port's own switches, for rig.py's steps (its keys: F7, F6)
+    int32_t hud_hidden;          // 1100  1: the HUD is switched off (g_gt5_hud_hidden: F7 or the Game page's row)
+    int32_t freecam;             // 1104  the free camera (F6): 0 off, 1 asked for, 2 on (gt5_freecam_state)
+    uint32_t reserved[30];       // 1108
 };
 #pragma pack(pop)
 static_assert(offsetof(RigShared, host_ms) == 24 && offsetof(RigShared, phase_ms) == 72, "layout");
@@ -194,12 +201,13 @@ static_assert(offsetof(RigShared, gpb) == 736 && offsetof(RigShared, gpb_seq) ==
 static_assert(offsetof(RigShared, window_ptr) == 788 && offsetof(RigShared, car_update) == 792, "layout");
 static_assert(offsetof(RigShared, me_pos) == 812 && offsetof(RigShared, entry) == 840, "layout");
 static_assert(offsetof(RigShared, world_pos) == 844 && offsetof(RigShared, world_entry) == 1036, "layout");
-static_assert(offsetof(RigShared, reserved) == 1100, "layout");
+static_assert(offsetof(RigShared, hud_hidden) == 1100 && offsetof(RigShared, reserved) == 1108, "layout");
 static_assert(sizeof(RigShared) <= 4096, "layout");
 
 namespace {
 
-const uint32_t kMagic = 0x52355447u, kVersion = 3;   // 2: gpb, gpb_seq, window_ptr; 3: car_update .. world_entry
+// 2: gpb, gpb_seq, window_ptr; 3: car_update .. world_entry; 4: hud_hidden, freecam, and paused read whatever the car
+const uint32_t kMagic = 0x52355447u, kVersion = 4;
 // A slow frame (seconds, on a loaded PC) is not the end of the race: the car's data, the cars around it and the race
 // view are held until this many frames have been put on the display without them (the game's own clock, not the
 // host's: in run 204707 the phase went racing -> race_stopped -> menu and back every few seconds at 0-30 fps).
@@ -1177,7 +1185,8 @@ void writer()
     bool drove = false, fin = false, view_on = false;
     uint64_t fresh_ms = 0;
     bool have_car = false, have_radar = false, have_view = false;
-    uint32_t car_frame = 0, radar_frame = 0, view_frame = 0;
+    uint32_t car_frame = 0, radar_frame = 0, view_frame = 0, pause_frame = 0;
+    w.paused = -1;
     w.world_count = -1;
     w.entry = -1;
     uint32_t focus_last = 0;
@@ -1213,8 +1222,20 @@ void writer()
         const bool car_held = !fresh && have_car && w.frames - car_frame < kHoldFrames;
         w.driving = fresh || car_held;
         w.car_held = car_held ? 1 : 0;
-        if (fresh) w.paused = cellPad_race_pause_state();
-        else if (!car_held) w.paused = -1;
+        // The race's pause (version 4): read whatever the car's data does. GT5's pause screen stops the race engine,
+        // and with it, it may be, the car's updates; its race input runs on there (D54), so cellPad still knows. Not
+        // known (-1: no race input lately, as in a slow frame) is held for kHoldFrames frames, as the car is.
+        {
+            const int ps = cellPad_race_pause_state();
+            if (ps >= 0) {
+                w.paused = ps;
+                pause_frame = w.frames;
+            } else if (w.frames - pause_frame >= kHoldFrames) {
+                w.paused = -1;
+            }
+        }
+        w.hud_hidden = g_gt5_hud_hidden ? 1 : 0;
+        w.freecam = gt5_freecam_state();
         if (fresh) {
             have_car = true;
             car_frame = w.frames;

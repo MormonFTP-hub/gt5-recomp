@@ -220,7 +220,18 @@ void refresh_settings()
         s.hud_vk = hk ? hk : VK_F7;
         snprintf(s.hud_key, sizeof s.hud_key, "%s", hk ? b : "F7");
         if (s.hud_vk == s.menu_vk || s.hud_vk == s.freecam_vk || s.hud_vk == VK_F11 || s.hud_vk == VK_ESCAPE ||
-            key_in_game_map(s.hud_key)) { s.hud_vk = 0; s.hud_key[0] = 0; }
+            key_in_game_map(s.hud_key)) {
+            // Said once per key: a player whose F7 "did nothing" had no line to go by (11 Dec 2026).
+            static char s_said[sizeof s.hud_key];
+            if (strcmp(s_said, s.hud_key)) {
+                snprintf(s_said, sizeof s_said, "%s", s.hud_key);
+                fprintf(stderr, "[menu] the Hide the HUD key (%s) is taken (%s): it has no key now; GT5_HUD_KEY picks"
+                                " another, and the menu's Game page still hides the HUD\n", s.hud_key,
+                        key_in_game_map(s.hud_key) ? "one of the keyboard keys you drive with, PS3_KEYS"
+                                                   : "the menu's key, the free camera's, F11 or Esc");
+            }
+            s.hud_vk = 0; s.hud_key[0] = 0;
+        }
     }
     // [shot] GT5_SHOT_KEY: F8 unless set; "none" = no key. Never one of the keys above, and never a key the
     // player drives with (PS3_KEYS).
