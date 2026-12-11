@@ -116,10 +116,13 @@ off or change the key.
 
 Yes: **F7**, and F7 again to bring it back (or **Hide the HUD** on the F1 menu's Game page). While it is
 hidden, nothing is drawn over the 3D picture: the speedometer, map and lap times go, and so do the game's
-own menus over a race or replay, so bring it back before you pause. Screens without a 3D picture are not
-touched. It is never saved: the HUD is there again at the next start. `set "GT5_HUD_KEY=F9"` in
-`settings.bat` picks another key, `none` no key. If F7 is one of your driving keys, it stays yours.
-Together with the [free camera](#free-camera) it gives clean replay shots.
+own menus over a race or replay, its pause bar too. Pausing is not the same thing: the game's own pause
+screen takes away only the dials at the bottom and keeps the times, map, standings and pause bar. For a
+clean picture of a paused race, pause first and then press F7; F7 again brings the pause screen back.
+Screens without a 3D picture are not touched. It is never saved: the HUD is there again at the next
+start. `set "GT5_HUD_KEY=F9"` in `settings.bat` picks another key, `none` no key. If F7 is one of your
+driving keys, it stays yours. Together with the [free camera](#free-camera) it gives clean replay shots
+and clean shots of a paused race.
 
 <a id="screenshots"></a>
 **Q: How do I take a screenshot?**
