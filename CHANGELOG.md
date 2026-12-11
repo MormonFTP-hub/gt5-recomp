@@ -9,6 +9,17 @@ release on the tested rig in [STATUS.md](STATUS.md) unless a day says otherwise.
 
 ## 11 Dec 2026
 
+🏷️ Released as **v0.1.225**
+
+🎮 **G29 and G923: +, -, the red dial, Enter and PS can reach the game** (naki)
+- GT5 reads these buttons only from a Logitech Driving Force GT. The port shows every wheel to the game as a G27, so they did nothing. New setting: **F1** > **Controls** > **Wheel the game sees** > **Driving Force GT** (or `set "PS3_WHEEL_MODEL=dfgt"` in `GT5\settings.bat`), then restart the game. Each click of the dial is one step.
+- With Driving Force GT chosen, the clutch and the H-shifter do nothing, as on a real Driving Force GT. The default stays G27.
+- The F1 menu's wheel page has rows for Enter and PS, so they can be given other jobs. With the G27 default, the first press of +, -, the dial, Enter or PS writes one `[wheel]` line in `logs\play.err` naming the new setting.
+- Checked here: a stand-alone test of the wheel's reports for both wheels (the G27 one is the same as before, byte for byte), the runtime's wheel self-test, and a start of the game with a test wheel shown as a Driving Force GT. Not tried on a real wheel or on the button screen: to be confirmed by players.
+
+📚 **FAQ: moving a save from RPCS3** (Day_dreamer1217)
+- The pictures of your garage's cars are not in the save folder: they are in RPCS3's `dev_hdd0\game\<title ID>\USRDIR\car`. Without that folder the cars show only their maker's badge in car lists. The FAQ now says to copy it too, to set the port to the game version RPCS3 used first, and to keep a copy of the save.
+
 🏷️ Released as **v0.1.224**
 
 🎚️ **Detail: Original puts every detail setting back** (JohnnyGusta)

@@ -579,6 +579,8 @@ Shifter: reverse	Schaltung: Rückwärtsgang
 - button	Taste -
 Dial, clockwise	Drehregler, im Uhrzeigersinn
 Dial, anticlockwise	Drehregler, gegen den Uhrzeigersinn
+Enter (middle of the dial)	Enter (Mitte des Drehreglers)
+PS button	PS-Taste
 Throttle on a button	Gas auf einer Taste
 Brake on a button	Bremse auf einer Taste
 Clutch on a button	Kupplung auf einer Taste
@@ -639,6 +641,10 @@ More can help on CPUs with many cores.	Mehr kann bei CPUs mit vielen Kernen helf
 Threads waiting for work	Wartende Threads
 Short naps in wait loops	Kurze Pausen in Warteschleifen
 Set it to what your wheel is set to.	Stell denselben Wert wie an deinem Lenkrad ein.
+Wheel the game sees	Lenkrad, das das Spiel sieht
+GT5 reads some parts of a wheel only from the model that has them. As a G27 it uses the clutch and the H-shifter; as a Driving Force GT it uses +, -, the red dial, Enter and the PS button instead.	GT5 liest manche Teile eines Lenkrads nur bei dem Modell, das sie hat. Als G27 nutzt es Kupplung und H-Schaltung; als Driving Force GT stattdessen +, -, den roten Drehregler, Enter und die PS-Taste.
+Logitech G27: clutch and H-shifter	Logitech G27: Kupplung und H-Schaltung
+Driving Force GT: +, -, dial, Enter and PS	Driving Force GT: +, -, Drehregler, Enter und PS
 Invert force feedback	Force Feedback umkehren
 Wheel pedals	Lenkradpedale
 Throttle from	Gas von

@@ -1121,7 +1121,7 @@ const char* row_idle_reason(const char* key)
         if (gt5_setting_bool("PS3_MOUSE_STEER", 0))
             return T("not used while the mouse steers", "鼠标转向时不使用");
     } else if (!strcmp(key, "PS3_WHEEL_RANGE") || !strcmp(key, "PS3_WHEEL_FFB") || !strcmp(key, "PS3_WHEEL_FFB_INVERT") ||
-               !strcmp(key, "PS3_WHEEL_BUTTONS")) {
+               !strcmp(key, "PS3_WHEEL_BUTTONS") || !strcmp(key, "PS3_WHEEL_MODEL")) {
         gt5_setting_stored("PS3_WHEEL", v, sizeof v);
         if (!_stricmp(v, "off") || !_stricmp(v, "0") || !_stricmp(v, "no"))
             return T("the steering wheel is switched off above", "上方已关闭方向盘");

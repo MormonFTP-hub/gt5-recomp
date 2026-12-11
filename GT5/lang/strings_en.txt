@@ -2606,162 +2606,174 @@
 # menu gt5_binds.c
 1302	Dial, anticlockwise
 # menu gt5_binds.c
-1303	Throttle on a button
+1303	Enter (middle of the dial)
 # menu gt5_binds.c
-1304	Brake on a button
+1304	PS button
 # menu gt5_binds.c
-1305	Clutch on a button
+1305	Throttle on a button
 # menu gt5_binds.c
-1306	Throttle
+1306	Brake on a button
 # menu gt5_binds.c
-1307	Clutch
+1307	Clutch on a button
+# menu gt5_binds.c
+1308	Throttle
+# menu gt5_binds.c
+1309	Clutch
 # menu gt5_settings_table.h
-1308	1080p (sharper)
+1310	1080p (sharper)
 # menu gt5_settings_table.h
-1309	720p (faster on slow graphics)
+1311	720p (faster on slow graphics)
 # menu gt5_settings_table.h
-1310	K (best picture)
+1312	K (best picture)
 # menu gt5_settings_table.h
-1311	M (faster)
+1313	M (faster)
 # menu gt5_settings_table.h
-1312	J (less ghosting, more flicker)
+1314	J (less ghosting, more flicker)
 # menu gt5_settings_table.h
-1313	L (for Ultra Performance)
+1315	L (for Ultra Performance)
 # menu gt5_settings_table.h
-1314	As the screen reports
+1316	As the screen reports
 # menu gt5_settings_table.h
-1315	1 frame in 2
+1317	1 frame in 2
 # menu gt5_settings_table.h
-1316	1 frame in 3 (laptops)
+1318	1 frame in 3 (laptops)
 # menu gt5_settings_table.h
-1317	1 frame in 4 (weakest PCs)
+1319	1 frame in 4 (weakest PCs)
 # menu gt5_settings_table.h
-1318	Sleep (recommended)
+1320	Sleep (recommended)
 # menu gt5_settings_table.h
-1319	Spin (busy-wait)
+1321	Spin (busy-wait)
 # menu gt5_settings_table.h
-1320	Automatic (CPUs with 12 threads or fewer)
+1322	Automatic (CPUs with 12 threads or fewer)
 # menu gt5_settings_table.h
-1321	Always
+1323	Always
 # menu gt5_settings_table.h
-1322	Never
+1324	Never
 # menu gt5_settings_table.h
-1323	Select + Start, held
+1325	Logitech G27: clutch and H-shifter
 # menu gt5_settings_table.h
-1324	L3 + R3 (both sticks pressed)
+1326	Driving Force GT: +, -, dial, Enter and PS
 # menu gt5_settings_table.h
-1325	Xbox button (PS button)
+1327	Select + Start, held
 # menu gt5_settings_table.h
-1326	None (keyboard only)
+1328	L3 + R3 (both sticks pressed)
 # menu gt5_settings_table.h
-1327	30 cm back
+1329	Xbox button (PS button)
 # menu gt5_settings_table.h
-1328	20 cm back
+1330	None (keyboard only)
 # menu gt5_settings_table.h
-1329	10 cm back
+1331	30 cm back
 # menu gt5_settings_table.h
-1330	5 cm back
+1332	20 cm back
 # menu gt5_settings_table.h
-1331	5 cm forward
+1333	10 cm back
 # menu gt5_settings_table.h
-1332	10 cm forward
+1334	5 cm back
 # menu gt5_settings_table.h
-1333	20 cm forward
+1335	5 cm forward
 # menu gt5_settings_table.h
-1334	30 cm forward
+1336	10 cm forward
 # menu gt5_settings_table.h
-1335	10 cm lower
+1337	20 cm forward
 # menu gt5_settings_table.h
-1336	5 cm lower
+1338	30 cm forward
 # menu gt5_settings_table.h
-1337	5 cm higher
+1339	10 cm lower
 # menu gt5_settings_table.h
-1338	10 cm higher
+1340	5 cm lower
 # menu gt5_settings_table.h
-1339	ja
+1341	5 cm higher
 # menu gt5_settings_table.h
-1340	zh-t
+1342	10 cm higher
 # menu gt5_settings_table.h
-1341	zh-s
+1343	ja
 # menu gt5_settings_table.h
-1342	Same as the launcher
+1344	zh-t
 # menu gt5_settings_table.h
-1343	zh
+1345	zh-s
 # menu gt5_settings_table.h
-1344	Very large (TV)
+1346	Same as the launcher
 # menu gt5_settings_table.h
-1345	PS3 video mode
+1347	zh
 # menu gt5_settings_table.h
-1346	DLSS model
+1348	Very large (TV)
 # menu gt5_settings_table.h
-1347	DLSS custom scale
+1349	PS3 video mode
 # menu gt5_settings_table.h
-1348	Extra frames for a smoother picture.
+1350	DLSS model
 # menu gt5_settings_table.h
-1349	Auto picks the best one available.
+1351	DLSS custom scale
 # menu gt5_settings_table.h
-1350	3x and 4x: built-in generator only.
+1352	Extra frames for a smoother picture.
 # menu gt5_settings_table.h
-1351	F11 switches full screen.
+1353	Auto picks the best one available.
 # menu gt5_settings_table.h
-1352	For a screen with Windows HDR switched on. Frame generation is not used while HDR is on.
+1354	3x and 4x: built-in generator only.
 # menu gt5_settings_table.h
-1353	HDR white level
+1355	F11 switches full screen.
 # menu gt5_settings_table.h
-1354	How bright white is, menus and HUD included.
+1356	For a screen with Windows HDR switched on. Frame generation is not used while HDR is on.
 # menu gt5_settings_table.h
-1355	HDR peak brightness
+1357	HDR white level
 # menu gt5_settings_table.h
-1356	How bright the sun, lights and reflections may get.
+1358	How bright white is, menus and HUD included.
 # menu gt5_settings_table.h
-1357	Save textures (for texture packs)
+1359	HDR peak brightness
 # menu gt5_settings_table.h
-1358	For making texture packs.
+1360	How bright the sun, lights and reflections may get.
 # menu gt5_settings_table.h
-1359	Show the frame rate on screen
+1361	Save textures (for texture packs)
 # menu gt5_settings_table.h
-1360	Watch mode by itself
+1362	For making texture packs.
 # menu gt5_settings_table.h
-1361	For slow PCs: draws fewer frames when it can't keep up.
+1363	Show the frame rate on screen
 # menu gt5_settings_table.h
-1362	Watch mode draws
+1364	Watch mode by itself
 # menu gt5_settings_table.h
-1363	Extra SPU threads
+1365	For slow PCs: draws fewer frames when it can't keep up.
 # menu gt5_settings_table.h
-1364	More can help on CPUs with many cores.
+1366	Watch mode draws
 # menu gt5_settings_table.h
-1365	Threads waiting for work
+1367	Extra SPU threads
 # menu gt5_settings_table.h
-1366	Short naps in wait loops
+1368	More can help on CPUs with many cores.
 # menu gt5_settings_table.h
-1367	Set it to what your wheel is set to.
+1369	Threads waiting for work
 # menu gt5_settings_table.h
-1368	Invert force feedback
+1370	Short naps in wait loops
 # menu gt5_settings_table.h
-1369	Raise it if a pedal reads a little pressed with your foot off.
+1371	Set it to what your wheel is set to.
 # menu gt5_settings_table.h
-1370	Wheel pedals
+1372	Wheel the game sees
 # menu gt5_settings_table.h
-1371	Throttle from
+1373	GT5 reads some parts of a wheel only from the model that has them. As a G27 it uses the clutch and the H-shifter; as a Driving Force GT it uses +, -, the red dial, Enter and the PS button instead.
 # menu gt5_settings_table.h
-1372	Brake from
+1374	Invert force feedback
 # menu gt5_settings_table.h
-1373	Clutch from
+1375	Raise it if a pedal reads a little pressed with your foot off.
 # menu gt5_settings_table.h
-1374	In races the left stick turns an emulated wheel, which the game follows at once.
+1376	Wheel pedals
 # menu gt5_settings_table.h
-1375	How far the wheel turns with the stick pushed all the way. Lower is gentler.
+1377	Throttle from
 # menu gt5_settings_table.h
-1376	Menu key
+1378	Brake from
 # menu gt5_settings_table.h
-1377	Menu buttons on a controller
+1379	Clutch from
 # menu gt5_settings_table.h
-1378	Cockpit view: field of view
+1380	In races the left stick turns an emulated wheel, which the game follows at once.
 # menu gt5_settings_table.h
-1379	Cockpit view: seat forward / back
+1381	How far the wheel turns with the stick pushed all the way. Lower is gentler.
 # menu gt5_settings_table.h
-1380	Cockpit view: seat height
+1382	Menu key
 # menu gt5_settings_table.h
-1381	Menu language
+1383	Menu buttons on a controller
 # menu gt5_settings_table.h
-1382	Menu size
+1384	Cockpit view: field of view
+# menu gt5_settings_table.h
+1385	Cockpit view: seat forward / back
+# menu gt5_settings_table.h
+1386	Cockpit view: seat height
+# menu gt5_settings_table.h
+1387	Menu language
+# menu gt5_settings_table.h
+1388	Menu size

@@ -150,6 +150,13 @@ T-GT and a Genius Speed Wheel 3. Buttons and pedals are preset for Logitech G29 
 Thrustmaster wheels get Thrustmaster's pedal layout. A wheel without a d-pad moves through the menus with
 the rim (left / right) and pedals (down / up).
 
+GT5 reads the +, - and Enter buttons, the red dial and the PS button only from a Logitech Driving Force
+GT, and the clutch and H-shifter only from a G27. With the wheel shown as a G27 (the default), the + / -
+buttons and the dial of a G29 or G923 reach the game only as four extra G27 buttons, not as + / - and a
+dial, and Enter and PS not at all. To use them, set **F1** > **Controls** > **Wheel the game sees** to
+**Driving Force GT** (or `set "PS3_WHEEL_MODEL=dfgt"`) and restart the game; the clutch and the H-shifter
+then do nothing, as on a real Driving Force GT. Each click of the dial is one step.
+
 Most fixes are in the game's menu: **F1** > **Controls** > **Wheel buttons and pedals** (pedals and buttons
 on separate USB devices, per-pedal devices, a shifter on its own USB, a reverse button). For a gear, pick its
 row and put the shifter in that gear. Otherwise add a line to `GT5\settings.bat`:
@@ -167,7 +174,8 @@ row and put the shifter in that gear. Otherwise add a line to `GT5\settings.bat`
 | A pedal does nothing or the wrong thing | `set "PS3_WHEEL_TRACE=1"`, see which axis moves in `play.err`, then e.g. `set "PS3_WHEEL_PEDALS=throttle=Y,brake=RZ,clutch=Z"` (`inv` reverses one: `brake=RZinv`) |
 | No clutch pedal | `set "PS3_WHEEL_PEDALS=throttle=Y,brake=RZ,clutch=none"` (usually detected automatically) |
 | Throttle and brake on one axis, swapped | `set "PS3_WHEEL_PEDALS=throttle=Yinv"` |
-| Buttons wrong or missing | `set "PS3_WHEEL_BUTTONS=cross=1,circle=3,start=10"` with the numbers Windows' `joy.cpl` shows. Names: cross square circle triangle r1 l1 r2 l2 select start r3 l3 gear1..gear6 gearr plus minus dialcw dialccw up down left right, and throttle / brake / clutch to use a button as a pedal |
+| Buttons wrong or missing | `set "PS3_WHEEL_BUTTONS=cross=1,circle=3,start=10"` with the numbers Windows' `joy.cpl` shows. Names: cross square circle triangle r1 l1 r2 l2 select start r3 l3 gear1..gear6 gearr plus minus dialcw dialccw enter ps up down left right, and throttle / brake / clutch to use a button as a pedal (enter, ps, and plus, minus and the dial as such, only with `PS3_WHEEL_MODEL=dfgt`) |
+| +, -, the red dial or Enter do nothing | `set "PS3_WHEEL_MODEL=dfgt"` (F1 > Controls > Wheel the game sees): the game is shown a Driving Force GT, which has them (no clutch or H-shifter then) |
 | No H-shifter, need reverse | `set "PS3_WHEEL_BUTTONS=gearr=6"` (manual gearbox: hold it with a little throttle) |
 | Don't use the wheel | `set "PS3_WHEEL=off"` |
 

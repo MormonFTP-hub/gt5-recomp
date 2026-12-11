@@ -579,6 +579,8 @@ Shifter: reverse	Câmbio: ré
 - button	Botão -
 Dial, clockwise	Seletor, sentido horário
 Dial, anticlockwise	Seletor, sentido anti-horário
+Enter (middle of the dial)	Enter (centro do seletor)
+PS button	Botão PS
 Throttle on a button	Acelerador em um botão
 Brake on a button	Freio em um botão
 Clutch on a button	Embreagem em um botão
@@ -639,6 +641,10 @@ More can help on CPUs with many cores.	Mais threads podem ajudar em CPUs com mui
 Threads waiting for work	Threads à espera de trabalho
 Short naps in wait loops	Pausas curtas nos laços de espera
 Set it to what your wheel is set to.	Use o mesmo valor configurado no seu volante.
+Wheel the game sees	Volante que o jogo vê
+GT5 reads some parts of a wheel only from the model that has them. As a G27 it uses the clutch and the H-shifter; as a Driving Force GT it uses +, -, the red dial, Enter and the PS button instead.	O GT5 só lê algumas partes de um volante no modelo que as tem. Como G27 ele usa a embreagem e o câmbio em H; como Driving Force GT usa no lugar +, -, o seletor vermelho, Enter e o botão PS.
+Logitech G27: clutch and H-shifter	Logitech G27: embreagem e câmbio em H
+Driving Force GT: +, -, dial, Enter and PS	Driving Force GT: +, -, seletor, Enter e PS
 Invert force feedback	Inverter force feedback
 Wheel pedals	Pedais do volante
 Throttle from	Acelerador de

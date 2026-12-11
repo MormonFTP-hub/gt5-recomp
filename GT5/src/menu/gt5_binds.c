@@ -277,6 +277,8 @@ static const struct { const char* name; const char* en; const char* zh; } k_whee
     { "gearr", "Shifter: reverse", "排挡杆：倒挡" },
     { "plus", "+ button", "+ 按钮" }, { "minus", "- button", "- 按钮" },
     { "dialcw", "Dial, clockwise", "旋钮顺时针" }, { "dialccw", "Dial, anticlockwise", "旋钮逆时针" },
+    /* [g29btn] the game reads these two (and +, - and the dial) only as a Driving Force GT's: PS3_WHEEL_MODEL */
+    { "enter", "Enter (middle of the dial)", "Enter（旋钮中间）" }, { "ps", "PS button", "PS 键" },
     { "up", "D-pad up", "十字键上" }, { "right", "D-pad right", "十字键右" },
     { "down", "D-pad down", "十字键下" }, { "left", "D-pad left", "十字键左" },
     { "throttle", "Throttle on a button", "用按钮代替油门" }, { "brake", "Brake on a button", "用按钮代替刹车" },
