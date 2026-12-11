@@ -6,6 +6,7 @@ the launcher's Updates page shows the newest one's notes.
 
 | Version | Date | What changed |
 |---|---|---|
+| [v0.1.227](https://github.com/MormonFTP-hub/gt5-recomp/releases/tag/v0.1.227) | 11 Dec 2026 | v0.1.226 was missing src/gt5_savever.cpp: updates to it could not compile the game |
 | [v0.1.226](https://github.com/MormonFTP-hub/gt5-recomp/releases/tag/v0.1.226) | 11 Dec 2026 | On 1.00 the game says when the save is from a later version (a 2.11 save from RPCS3 leaves GT Mode without input) |
 | [v0.1.225](https://github.com/MormonFTP-hub/gt5-recomp/releases/tag/v0.1.225) | 11 Dec 2026 | G29 and G923: +, -, the red dial, Enter and PS reach the game with Wheel the game sees = Driving Force GT |
 | [v0.1.224](https://github.com/MormonFTP-hub/gt5-recomp/releases/tag/v0.1.224) | 11 Dec 2026 | Detail: Original puts every detail setting back; Speed Wheel settings in the docs |

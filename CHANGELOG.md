@@ -9,6 +9,11 @@ release on the tested rig in [STATUS.md](STATUS.md) unless a day says otherwise.
 
 ## 11 Dec 2026
 
+🏷️ Released as **v0.1.227**
+
+🔧 **v0.1.226 was missing a file**
+- v0.1.226 went out without the new source file for the save check, so updating to it stopped when the game was compiled. This version has it. The ship script now checks that every source file the game's build lists name is in the published code before anything goes out.
+
 🏷️ Released as **v0.1.226**
 
 💾 **A save from a later version of the game is named on 1.00** (Day_dreamer1217)
