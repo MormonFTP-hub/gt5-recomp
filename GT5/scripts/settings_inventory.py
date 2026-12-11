@@ -10,7 +10,7 @@ Reads only. Standard library only. For every switch it records:
   - the in-game F1 menu: the runtime's registry (runtime/settings/gt5_settings_table.h) and the rows the menu
     adds itself (GT5/src/menu/gt5_menu_ui.cpp): page, live or next start, shown as a row or not, the renderer
     calls that enable or hide it;
-  - README (share_docs/README.md): table rows and other mentions;
+  - README (share_docs/README.md and its pages, share_docs/docs/*.md): table rows and other mentions;
   - play.bat (C:/Games/GT5/play.bat is the one players get; GT5/play.bat in this tree is an old copy) and play.sh;
   - which renderer reads it (by the file it is read in: DirectX 12 files, Vulkan files, or code both use);
   - for every launcher and menu text of it: the five translations (GT5/lang/<code>.txt) and Chinese.
@@ -1035,6 +1035,13 @@ def collect(runtime=None, playbat=None):
     scan_menu(rt, DEV, keys)
     readme = os.path.join(DEV, "share_docs", "README.md")
     patterns = scan_readme(readme, keys, "README.md")
+    # the README's long parts are pages in share_docs/docs (the Switches table is docs/SETTINGS.md): a switch
+    # named on one of them is documented just as on the front page
+    docs = os.path.join(DEV, "share_docs", "docs")
+    for f in sorted(os.listdir(docs)) if os.path.isdir(docs) else []:
+        if f.endswith(".md"):
+            for pat, where in scan_readme(os.path.join(docs, f), keys, "docs/" + f).items():
+                patterns.setdefault(pat, []).extend(where)
     scan_playbat(playbat, keys, "play.bat")
     dev_bat = os.path.join(DEV, "GT5", "play.bat")
     if os.path.abspath(dev_bat) != os.path.abspath(playbat):
@@ -1043,7 +1050,8 @@ def collect(runtime=None, playbat=None):
     scripts = [os.path.join(DEV, "share_docs", f) for f in os.listdir(os.path.join(DEV, "share_docs"))
                if f.endswith((".ps1", ".bat", ".sh")) and f != "play.bat"]
     scripts += [os.path.join(DEV, "share_docs", "launcher", "build-launcher.ps1"), os.path.join(DEV, "GT5", "CMakeLists.txt"),
-                os.path.join(DEV, "GT5", "scripts", "build.cmd"), os.path.join(DEV, "ship.ps1")]
+                os.path.join(DEV, "GT5", "scripts", "build.cmd"), os.path.join(DEV, "GT5", "scripts", "build_run.ps1"),
+                os.path.join(DEV, "ship.ps1")]
     scan_scripts(scripts, DEV, keys)
     langs = {c: read_lang(os.path.join(DEV, "GT5", "lang", c + ".txt")) for c in LANGS}
     check_translations(keys, langs)
@@ -1058,7 +1066,8 @@ def collect(runtime=None, playbat=None):
             del keys[key]; continue
         summarize(key, keys[key])
     meta = {"when": datetime.datetime.now().strftime("%Y-%m-%d %H:%M"),
-            "sources": {"dev tree": DEV, "runtime": rt, "play.bat": playbat, "README": readme, "launcher": launcher}}
+            "sources": {"dev tree": DEV, "runtime": rt, "play.bat": playbat, "README": readme, "docs pages": docs,
+                        "launcher": launcher}}
     return keys, patterns, meta
 
 

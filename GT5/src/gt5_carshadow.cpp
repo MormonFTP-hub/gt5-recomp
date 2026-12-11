@@ -1,11 +1,18 @@
-// gt5_carshadow.cpp - DRAFT, NOT BUILT, NOT RUN (wip_v0102/lowend60/designs/carshadow/DESIGN.md).
-// Meant for GT5/src/ next to gt5_carlod.cpp; it needs the small changes in PATCHES.md (same folder) to be called.
+// gt5_carshadow.cpp - car shadows only for the nearest cars (design: wip_v0102/lowend60/designs/carshadow/DESIGN.md;
+// the in-view rule: wip_v0102/overhaul/fb). Called from gt5_carlod.cpp's car_render.
 //
 // [near] Car shadows only for the car nearest the camera (yours, in the driving views) and the next nearest:
 //   PS3_CAR_SHADOW_NEAR=<n>   your car and the n nearest others cast shadows; unset or negative = every car
 //                             (the game as it is, the default); 0 = only your car.
 //   PS3_CAR_SHADOW_DIST=<m>   no shadow from cars further than m metres from the camera (your car always keeps
 //                             its own); unset or 0 = any distance.
+// [view] Which n (10 Dec 2026, a player's report: cars in front lost or got their shadow whenever a car came up from
+// behind): the cars the camera sees come first, nearest first; a car behind the camera gets a shadow only when
+// places are left over (it can still show in a mirror, small). Seen = in front of the camera by the camera's own
+// direction, so looking back, a replay's TV camera and any other view rank the cars that view shows. [sticky] A car
+// keeps its shadow until a car taking its place is clearly nearer (15 %) or in view while it isn't, and each change
+// waits 0.3 s, as before. [cut] When the camera jumps (looking back, a replay's next camera, a new view) the new
+// answers apply at once: the picture changes completely then, so nothing is seen to pop.
 // Both are read at once (in-game menu, settings callbacks in gt5_carlod.cpp). PS3_CAR_NO_SHADOW=1 still wins:
 // gt5_carlod.cpp leaves every car out before it asks here.
 // [gov] GT5_AUTO_DETAIL (gt5_governor.cpp) can lower the count for a while (gt5_carshadow_gov_near: the fewer of the
@@ -199,7 +206,6 @@ std::atomic<float> s_dist{0.0f};   // 0: no distance limit
 std::atomic<int> s_gov_near{-1};   // [gov] automatic detail's count (gt5_governor.cpp via gt5_carlod.cpp), -1: none
 bool s_ab;                         // PS3_AB_WHAT lists "carshadow"
 bool s_probe;
-bool s_ahead;                      // GT5_CARSHADOW_AHEAD=1 (test): cars behind the camera rank after those ahead
 
 // ---- The ranking, per view (the render context in r4: the sun's shadow pass has its own) -------------------------
 
@@ -207,11 +213,29 @@ const int kMaxCars = 64;
 const int kViews = 4;
 const double kHold = 0.3;          // a car's shadow goes on or off only after the new answer held this long
 const double kForget = 2.0;        // a car not seen for this long is dropped (race over, car gone)
-const float kBehind = 10.0f;       // [ahead] metres behind the camera that count as "behind"
+// [view] In view = in front of the camera. The game's eye space looks down -z as GL's does: the probe's nearest
+// car in the car-select view sits at eye z -11 straight ahead (x 0), and the free camera reads the game's view rows
+// as right / up / back (gt5_freecam.cpp). A car counts as in view while its centre is less than kSeenIn metres
+// behind the camera's plane (in front, or beside the camera: a car drawing level is ranked as in view just before it
+// shows, so its shadow is already there when it comes into the picture), and stops counting kSeenOut behind it.
+const float kSeenIn = 3.0f;
+const float kSeenOut = 5.0f;
+const float kClearly = 0.85f;      // [sticky] a newcomer takes a shadow only when 15 % nearer (or in view, the other not)
+// [cut] A camera jump since the view's last ranking: turned more than about 45 degrees (back axes' dot product under
+// kCutTurn), moved more than kCutMove metres, or no ranking for kCutGap seconds (a view's first ranking too). More
+// than kCutMax jumps in a second in one view means two cameras take turns in it (a mirror's pass on the same
+// context, say): for kUnsteady seconds that view is then ranked by distance alone, with the hold, as before [view].
+const float kCutTurn = 0.7f;
+const float kCutMove = 25.0f;
+const double kCutGap = 0.5;
+const int kCutMax = 6;
+const double kUnsteady = 2.0;
 
 struct Car {
     uint32_t impl;
     uint8_t keep;                  // 1: its shadow is drawn
+    uint8_t ahead;                 // [view] in view (in front of the camera, or beside it) at the last ranking
+    uint8_t fresh;                 // new to the table: its first ranking applies at once
     float d;                       // distance to the camera at the last ranking, metres; -1 = not readable
     double seen, pending;          // last call; since when the ranking disagrees with keep (0 = it agrees)
 };
@@ -219,6 +243,8 @@ struct View {
     uint32_t key;                  // the render context word (r4)
     double used, rank_t;
     float cam[16];
+    double cut_t0, unsteady_until; // [cut] this second's jumps since cut_t0; ranked by distance alone until then
+    int cut_n;
     int n;
     Car car[kMaxCars];
 };
@@ -232,9 +258,10 @@ thread_local char t_tag;           // its address tells the threads apart
 std::atomic<const void*> s_owner{nullptr};
 
 // Probe counters (the owning thread only).
-int s_n_calls, s_n_out, s_n_other, s_n_ranks, s_n_flips, s_n_badcam;
+int s_n_calls, s_n_out, s_n_other, s_n_ranks, s_n_flips, s_n_badcam, s_n_cuts;
 float s_p_near = -1, s_p_lastkept = -1, s_p_firstout = -1, s_p_scale = 0, s_p_eye[3];
-int s_p_cars, s_p_kept;
+int s_p_cars, s_p_kept, s_p_ahead, s_p_behind;
+bool s_p_unsteady;
 double s_p_t;
 
 // The current matrix of the stack: the camera's view while the shadow pass runs (column-major, translation in
@@ -269,6 +296,31 @@ void eye_pos(const float* m, const float* p, float scale, float* v)
 }
 
 float col_len(const float* m, int c) { return sqrtf(m[4 * c] * m[4 * c] + m[4 * c + 1] * m[4 * c + 1] + m[4 * c + 2] * m[4 * c + 2]); }
+float cam_scale(const float* m) { return (col_len(m, 0) + col_len(m, 1) + col_len(m, 2)) / 3.0f; }
+
+// [cut] The camera's place in the world, metres: the view is R p + t with R = s Q (Q a rotation), so the eye is at
+// -Q^T t / s = -R^T t / s^2 (column-major: R[i][c] = m[4c + i]).
+void cam_eye(const float* m, float s, float* p)
+{
+    for (int c = 0; c < 3; c++) p[c] = -(m[4 * c] * m[12] + m[4 * c + 1] * m[13] + m[4 * c + 2] * m[14]) / (s * s);
+}
+
+// [cut] Whether the camera jumped since the view's last ranking (kCutTurn, kCutMove, kCutGap).
+bool camera_cut(const View* v, const float* cam, float scale, double t)
+{
+    if (t - v->rank_t >= kCutGap) return true;
+    const float* p = v->cam;
+    const float ps = cam_scale(p);
+    if (!(ps > 0.01f && ps < 100.0f)) return true;
+    // the two cameras' back axes in the world: each matrix's third row
+    const float dot = (p[2] * cam[2] + p[6] * cam[6] + p[10] * cam[10]) / (ps * scale);
+    if (!(dot > kCutTurn)) return true;
+    float a[3], b[3];
+    cam_eye(p, ps, a);
+    cam_eye(cam, scale, b);
+    const float dx = a[0] - b[0], dy = a[1] - b[1], dz = a[2] - b[2];
+    return !(dx * dx + dy * dy + dz * dz < kCutMove * kCutMove);
+}
 
 View* view_of(uint32_t key, double t)
 {
@@ -312,7 +364,9 @@ Car* car_of(View* v, uint32_t impl, double t)
     if (v->n >= kMaxCars) return nullptr;   // full: this car is drawn
     Car* c = &v->car[v->n++];
     c->impl = impl;
-    c->keep = 1;                            // a car seen for the first time is drawn until the next ranking
+    c->keep = 1;                            // a car seen for the first time is drawn until the next ranking,
+    c->fresh = 1;                           // which then decides it at once (no hold: it has only just come)
+    c->ahead = 0;
     c->d = -1.0f;
     c->seen = t;
     c->pending = 0.0;
@@ -321,6 +375,26 @@ Car* car_of(View* v, uint32_t impl, double t)
 
 void rank(View* v, const float* cam, double t, int near_n, float dist)
 {
+    const float scale = cam_scale(cam);
+    const bool scale_ok = scale > 0.01f && scale < 100.0f;
+    // [cut] Against the view's last camera, before it is replaced. A view's first ranking is a cut too (its rank_t
+    // starts far back) but not counted as a jump.
+    bool cut = scale_ok && camera_cut(v, cam, scale, t);
+    if (cut && v->rank_t > -1e8) {
+        s_n_cuts++;
+        if (t - v->cut_t0 > 1.0) {
+            v->cut_t0 = t;
+            v->cut_n = 0;
+        }
+        if (++v->cut_n > kCutMax) {
+            if (t >= v->unsteady_until && s_probe)
+                fprintf(stderr, "[carshadow-probe] more than %d camera jumps a second in one view: two cameras take turns"
+                                " there, ranked by distance alone for a while\n", kCutMax);
+            v->unsteady_until = t + kUnsteady;
+        }
+    }
+    const bool steady = t >= v->unsteady_until;   // [cut] one camera: the in-view rule and cuts apply
+    if (!steady) cut = cut && t - v->rank_t >= kCutGap;
     memcpy(v->cam, cam, sizeof v->cam);
     v->rank_t = t;
     s_n_ranks++;
@@ -328,14 +402,13 @@ void rank(View* v, const float* cam, double t, int near_n, float dist)
     for (int i = 0; i < v->n; i++)
         if (t - v->car[i].seen < kForget) v->car[w++] = v->car[i];
     v->n = w;
-    const float scale = (col_len(cam, 0) + col_len(cam, 1) + col_len(cam, 2)) / 3.0f;
-    if (!(scale > 0.01f && scale < 100.0f)) {
-        for (int i = 0; i < v->n; i++) v->car[i].keep = 1, v->car[i].pending = 0.0;
+    if (!scale_ok) {
+        for (int i = 0; i < v->n; i++) v->car[i].keep = 1, v->car[i].pending = 0.0, v->car[i].fresh = 0;
         return;
     }
-    int order[kMaxCars];
-    float key[kMaxCars];
-    int n = 0;
+    // Where each car is. "Yours" = the nearest car, in or out of view (in the cockpit and bumper views the camera
+    // sits in or ahead of your car's middle).
+    int nearest = -1;
     for (int i = 0; i < v->n; i++) {
         Car& c = v->car[i];
         float p[3], e[3];
@@ -343,15 +416,29 @@ void rank(View* v, const float* cam, double t, int near_n, float dist)
             c.d = -1.0f;
             c.keep = 1;
             c.pending = 0.0;
+            c.fresh = 0;
             continue;
         }
         eye_pos(cam, p, scale, e);
         c.d = sqrtf(e[0] * e[0] + e[1] * e[1] + e[2] * e[2]);
-        // [ahead] (test only, GT5_CARSHADOW_AHEAD=1): a car well behind the camera ranks after every car ahead.
-        // GL's eye space looks down -z; that the game's does too is not checked yet (the probe prints the nearest
-        // car's eye position: in the chase view it must have z < 0).
-        float k = c.d;
-        if (s_ahead && e[2] > kBehind) k += 100000.0f;
+        // [view] -z is ahead; a car in view stays so until kSeenOut behind the camera's plane (not across a cut)
+        const bool was = c.ahead && !cut && !c.fresh;
+        c.ahead = e[2] < (was ? kSeenOut : kSeenIn) ? 1 : 0;
+        if (nearest < 0 || c.d < v->car[nearest].d) {
+            nearest = i;
+            memcpy(s_p_eye, e, sizeof e);
+        }
+    }
+    // The others in order: [view] in view first (by distance alone while two cameras take turns), nearest first.
+    int order[kMaxCars];
+    float key[kMaxCars];
+    int n = 0, n_ahead = 0, n_behind = 0;
+    for (int i = 0; i < v->n; i++) {
+        const Car& c = v->car[i];
+        if (c.d < 0.0f || i == nearest) continue;
+        if (c.ahead) n_ahead++;
+        else n_behind++;
+        const float k = steady && !c.ahead ? c.d + 1e6f : c.d;
         int j = n++;
         while (j > 0 && key[j - 1] > k) {
             order[j] = order[j - 1];
@@ -360,45 +447,71 @@ void rank(View* v, const float* cam, double t, int near_n, float dist)
         }
         order[j] = i;
         key[j] = k;
-        if (j == 0) memcpy(s_p_eye, e, sizeof e);
     }
-    const int want = near_n < 0 ? kMaxCars : 1 + near_n;
+    // The ones that would get the places with nothing kept from before: the first near_n within the distance
+    // (10 % past it for a car that has its shadow, so a car on the line doesn't blink).
+    const int places = near_n < 0 ? kMaxCars : near_n;
+    int pick[kMaxCars], rest[kMaxCars];
+    int np = 0, nr = 0;
+    for (int r = 0; r < n; r++) {
+        const Car& c = v->car[order[r]];
+        const float lim = dist > 0.0f ? (c.keep && !c.fresh ? dist * 1.1f : dist) : 1e30f;
+        if (!(c.d <= lim)) continue;
+        if (np < places) pick[np++] = order[r];
+        else rest[nr++] = order[r];
+    }
+    // [sticky] A car that has its shadow but is no longer among them (best first) takes back the place of the weakest
+    // car that would newly get one, unless that car is clearly better: in view while it isn't, or 15 % nearer.
+    // Not at a cut: then the new answers stand.
+    if (!cut) {
+        int k = np - 1;
+        for (int r = 0; r < nr; r++) {
+            const Car& h = v->car[rest[r]];
+            if (!h.keep || h.fresh) continue;
+            while (k >= 0 && v->car[pick[k]].keep && !v->car[pick[k]].fresh) k--;   // skip the ones keeping theirs
+            if (k < 0) break;
+            const Car& c = v->car[pick[k]];
+            const bool better = steady && c.ahead != h.ahead ? c.ahead != 0 : c.d < h.d * kClearly;
+            if (better) break;               // and every newcomer before it is better still
+            pick[k--] = rest[r];
+        }
+    }
+    bool on[kMaxCars] = {};
+    if (nearest >= 0) on[nearest] = true;    // yours: never left out
+    for (int k = 0; k < np; k++) on[pick[k]] = true;
     int kept = 0;
     float lastkept = -1.0f, firstout = -1.0f;
-    for (int r = 0; r < n; r++) {
-        Car& c = v->car[order[r]];
-        bool on;
-        if (r == 0) {
-            on = true;                       // the nearest car: yours in the driving views, never left out
-        } else {
-            // 10 % past the distance before a shadow goes, so a car on the line doesn't blink
-            const float lim = dist > 0.0f ? (c.keep ? dist * 1.1f : dist) : 1e30f;
-            on = r < want && c.d <= lim;
-        }
-        if (on == (c.keep != 0)) {
+    for (int i = 0; i < v->n; i++) {
+        Car& c = v->car[i];
+        if (c.d < 0.0f) continue;            // not readable: drawn (above)
+        if (on[i] == (c.keep != 0)) {
             c.pending = 0.0;
-        } else if (r == 0) {
-            c.keep = 1;
+        } else if ((i == nearest && on[i]) || cut || c.fresh) {
+            c.keep = on[i] ? 1 : 0;          // at once: your car's own shadow, a camera jump, a car just come
             c.pending = 0.0;
             s_n_flips++;
         } else {
             if (c.pending == 0.0) c.pending = t;
             if (t - c.pending >= kHold) {
-                c.keep = on ? 1 : 0;
+                c.keep = on[i] ? 1 : 0;
                 c.pending = 0.0;
                 s_n_flips++;
             }
         }
+        c.fresh = 0;
         if (c.keep) {
             kept++;
-            lastkept = c.d;
-        } else if (firstout < 0.0f) {
+            if (c.d > lastkept) lastkept = c.d;
+        } else if (firstout < 0.0f || c.d < firstout) {
             firstout = c.d;
         }
     }
     s_p_cars = v->n;
     s_p_kept = kept;
-    s_p_near = n ? v->car[order[0]].d : -1.0f;
+    s_p_ahead = n_ahead;
+    s_p_behind = n_behind;
+    s_p_unsteady = !steady;
+    s_p_near = nearest >= 0 ? v->car[nearest].d : -1.0f;
     s_p_lastkept = lastkept;
     s_p_firstout = firstout;
     s_p_scale = scale;
@@ -410,11 +523,13 @@ void probe_tick(double t)
     if (t - s_p_t < 1.0) return;
     fprintf(stderr, "[carshadow-probe] %.1f s: shadow calls %d, left out %d (%.0f %%), from another thread %d, camera not"
                     " readable %d; rankings %d, shadows switched %d; views %d%s; cars %d, kept %d; nearest %.1f m (eye"
-                    " %.1f %.1f %.1f), furthest kept %.1f m, nearest left out %.1f m; camera scale %.3f\n",
+                    " %.1f %.1f %.1f), furthest kept %.1f m, nearest left out %.1f m; camera scale %.3f; others in view"
+                    " %d, behind %d; camera jumps %d%s\n",
             t - s_p_t, s_n_calls, s_n_out, s_n_calls ? 100.0 * s_n_out / s_n_calls : 0.0, s_n_other, s_n_badcam, s_n_ranks,
             s_n_flips, s_nview, s_shared ? " (shared)" : "", s_p_cars, s_p_kept, s_p_near, s_p_eye[0], s_p_eye[1],
-            s_p_eye[2], s_p_lastkept, s_p_firstout, s_p_scale);
-    s_n_calls = s_n_out = s_n_other = s_n_ranks = s_n_flips = s_n_badcam = 0;
+            s_p_eye[2], s_p_lastkept, s_p_firstout, s_p_scale, s_p_ahead, s_p_behind, s_n_cuts,
+            s_p_unsteady ? " (two cameras: by distance alone)" : "");
+    s_n_calls = s_n_out = s_n_other = s_n_ranks = s_n_flips = s_n_badcam = s_n_cuts = 0;
     s_p_t = t;
 }
 
@@ -438,8 +553,6 @@ extern "C" void gt5_carshadow_init(uint32_t code, uint32_t toc)
 {
     const char* p = getenv("GT5_CARSHADOW_PROBE");
     s_probe = p && p[0] == '1';
-    const char* a = getenv("GT5_CARSHADOW_AHEAD");
-    s_ahead = a && a[0] == '1';
     s_ab = ps3_ab_on("carshadow") >= 0;
     s_code = code;
     const bool mat = in_image(code) && find_car_matrix(code, toc);
@@ -477,8 +590,11 @@ extern "C" void gt5_carshadow_refresh(void)
         else if (near_n == 0) snprintf(who, sizeof who, "only yours");
         else if (dist <= 0.0f) snprintf(who, sizeof who, "yours and the %d nearest", near_n);
         else snprintf(who, sizeof who, "yours and the %d nearest within %.0f m", near_n, dist);
-        fprintf(stderr, "[carshadow] car shadows: %s (\"yours\" = the car nearest the camera; shadow call 0x%08X, car"
-                        " matrix +0x%X, matrix stack 0x%08X +0x%X)\n", who, s_code, s_mat_off, s_gl, s_top_off);
+        // [view] the rule, in a few words, when a count picks the cars
+        const char* rule = near_n > 0 ? "; cars in view first, behind the camera only with places left; a car keeps"
+                                        " its shadow until another is clearly nearer" : "";
+        fprintf(stderr, "[carshadow] car shadows: %s (\"yours\" = the car nearest the camera%s; shadow call 0x%08X, car"
+                        " matrix +0x%X, matrix stack 0x%08X +0x%X)\n", who, rule, s_code, s_mat_off, s_gl, s_top_off);
         said_near = near_n;
         said_dist = dist;
     }

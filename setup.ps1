@@ -223,9 +223,25 @@ else {
     else { Todo "Visual Studio 2022 with 'Desktop development with C++' and 'C++ Clang tools for Windows'" "Install the free Community edition (https://visualstudio.microsoft.com), choose that workload and tick the Clang tools under Individual components. Not much space on C:? Run get-toolchain.ps1 instead (README.md: No Visual Studio)." }
 }
 
+# ---- Processors that calculate wrongly --------------------------------------------------------------------
+# are left out of everything from here on (pc-check.ps1 says why): git fetching and patching ps3recomp, pip, the
+# code generation and the compiler. The check runs when it is due; it needs this environment's Python.
+$pcCheck = Join-Path $base "pc-check.ps1"
+$pcNote = ""
+if ((Test-Path -LiteralPath $pcCheck) -and (Test-Path -LiteralPath $py)) {
+    . $pcCheck
+    $pcNote = Use-GoodProcessors -Base $base -Py $py
+    if ($pcNote) { Write-Host "            $pcNote" -ForegroundColor Yellow }
+}
+
 # ---- ps3recomp, patched for this version (the same step update.ps1 uses) --------------------------------
 $out = & powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $base "update.ps1") -Here 2>&1
-if ($LASTEXITCODE -ne 0) { $out | ForEach-Object { Write-Host "            $_" }; Stop-Setup "the game's tools couldn't be fetched (is the internet connection up?)." }
+if ($LASTEXITCODE -ne 0) {
+    $out | ForEach-Object { Write-Host "            $_" }
+    # update.ps1 says so when git found the download damaged twice: this PC calculating wrongly, not the internet
+    if ("$out" -match 'came out damaged') { Stop-Setup "the game's tools came out damaged on this PC (see above): a processor calculating wrongly, not the internet. README.md, 'A processor that calculates wrongly', says what helps." }
+    Stop-Setup "the game's tools couldn't be fetched (is the internet connection up?)."
+}
 Ok "ps3recomp, patched"
 # The packages at the versions the tools are tested with (requirements.txt gives only lower bounds, so each install
 # got whatever was newest that day). A later version of one of these comes with an update that names it here.
@@ -352,12 +368,12 @@ if ($script:todo -gt 0) {
 if ($NoBuild) { Write-Host "Everything is in place. Run setup.ps1 without -NoBuild to build the game." -ForegroundColor Green; exit 0 }
 
 # ---- Generate the game code (only when it's missing or out of date), then build --------------------------
-# Processors that calculate wrongly are left out of everything from here on (pc-check.ps1 says why).
-$pcCheck = Join-Path $base "pc-check.ps1"
+# Processors that calculate wrongly are left out of everything from here on (pc-check.ps1 says why): done before
+# ps3recomp was fetched; here again for a check that couldn't run then.
 if (Test-Path -LiteralPath $pcCheck) {
     . $pcCheck
-    $pcNote = Use-GoodProcessors -Base $base -Py $py
-    if ($pcNote) { Write-Host $pcNote -ForegroundColor Yellow }
+    $pcNow = Use-GoodProcessors -Base $base -Py $py
+    if ($pcNow -and $pcNow -ne $pcNote) { Write-Host $pcNow -ForegroundColor Yellow }
 }
 Push-Location $gt5
 & $py "scripts\lift_stamp.py" --check | Out-Null

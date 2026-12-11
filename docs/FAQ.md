@@ -1,0 +1,534 @@
+# Questions and answers
+
+Part of the [GT5 Recomp README](../README.md#contents).
+
+- **The picture:** [Widescreen and ultrawide](#widescreen) · [More than one monitor](#monitors) · [Resolution](#resolution) · [Vulkan](#vulkan) · [Colour look](#colour-look) · [A slow PC or laptop](#slow-pc)
+- **Cameras, screenshots and video:** [The cockpit view](#cockpit-view) · [Head tracking](#head-tracking) · [Free camera](#free-camera) · [Hiding the HUD](#hide-hud) · [Screenshots](#screenshots) · [A replay as a video file](#replay-video) · [Photo Mode pictures](#photo-export)
+- **In a race:** [Pedals, lap time difference, radar](#race-displays) · [Car data for other programs](#car-data) · [Discord](#discord)
+- **Sound:** [Your own music](#own-music) · [5.1 and 7.1 sound](#surround) · [Sound gaps on a busy processor](#sound-gaps)
+- **The game and its files:** [Game updates, DLC and the Master Mod](#update-dlc) · [A ready-made download](#download) · [Moving the game to another drive](#move) · [Clearing the shader cache](#shader-cache) · [Preparing shaders and asynchronous shader loading](#shaders) · [Player name](#player-name) · [Trophies](#trophies) · [Saves, and saves from RPCS3](#saves)
+- **Problems:** [Setup errors](#setup-errors) · [A black window](#black-window) · [The picture froze](#picture-froze) · [Attaching a log](#attach-log)
+
+<a id="widescreen"></a>
+**Q: Widescreen and ultrawide?**
+
+GT5 is a 16:9 game, so 16:9 monitors are filled as on a PS3. On ultrawide monitors the port draws a wider
+3D view (more of the track, nothing stretched) and keeps the HUD and menus as a 16:9 block in the middle.
+The launcher's Screen shape (or `PS3_ASPECT`) picks the shape:
+
+| Setting | Result |
+|---|---|
+| `set "PS3_ASPECT=auto"` | Your monitor's shape (default) |
+| `set "PS3_ASPECT=21:9"` (or `32:9`, `3440x1440`, `2.37`) | That shape |
+| `set "PS3_ASPECT=16:9"` | The PS3's picture |
+| `set "PS3_WINDOW_SIZE=2560x1080"` | Opens the window at that size |
+
+In the game's 1080p mode (the default), the race is drawn 1280 pixels across and widened to the screen, so on an
+ultrawide it is softer across than up and down. Display > **Game's video mode** > *720p, drawn wide on wide
+screens* (`set "PS3_VIDEO_MODE=720"`) has the game draw races at the screen's own shape instead, which is much
+sharper across at 21:9. Not every screen is drawn wide in that mode, and the screens before a race take more
+graphics card time; **Resolution** still sets how sharp it is drawn.
+
+GT5 draws its picture inside a black border for TVs that cut off the edges (1728x972 of 1920x1080). The port
+scales it up to fill the window. Display > **Fill the screen** (or F1 > Display, which switches at once):
+*Off* keeps the game's picture pixel for pixel with the black border round it, a little sharper
+(`set "LD_FILL=0"`).
+
+If a release isn't supported, the picture stays 16:9 and `logs\play.err` says so in a `[widescreen]` line.
+
+<a id="monitors"></a>
+**Q: More than one monitor?**
+
+The game opens on the monitor the mouse is on when Play is pressed, and a window opens where it was last.
+To always use one monitor, pick it in the launcher's **Display** page, **Monitor**: the list shows each
+monitor's number and size, the main one marked (`set "PS3_MONITOR=2"` is the one Windows calls `DISPLAY2`;
+this number can differ from the one Settings > System > Display shows). If that monitor isn't connected, the
+game opens as before and `logs\play.err` says so in a `[mon]` line.
+
+<a id="cockpit-view"></a>
+**Q: Can I change the cockpit view?**
+
+Yes: launcher, **Game**, **Camera** (or the F1 menu). Everything is off by default. Only the cockpit view
+changes, except `PS3_OUTSIDE_FOV` and the chase view's two (Europe 1.00, and 2.11).
+
+| Setting | Effect |
+|---|---|
+| `set "PS3_COCKPIT_FOV=20"` | 20° wider view (default 52.4° top to bottom); negative is narrower |
+| `set "PS3_COCKPIT_SEAT=10"` | Eye 10 cm forward; negative is back |
+| `set "PS3_COCKPIT_HEIGHT=5"` | Eye 5 cm up; negative is down |
+| `set "PS3_COCKPIT_LEVEL=1"` | Horizon stays level (the cockpit tilts around you); removes the sideways shake |
+| `set "PS3_COCKPIT_LOOK=30"` | View turns toward the steering, up to 30° at full lock; follows a wheel, mouse steering or the left stick |
+| `set "PS3_COCKPIT_HEAD=0"` | Percent of the driver's head movement kept (unset = all) |
+| `set "PS3_OUTSIDE_FOV=20"` | Bumper, roof and chase views 20° wider; negative is narrower |
+| `set "PS3_CHASE_DIST=70"` | Chase view camera 70 % as far behind the car as the game puts it (each car has its own); 25-300 |
+| `set "PS3_CHASE_HEIGHT=70"` | Chase view camera 70 % as high above the car; 25-300. `68` and `72` give the closer chase view made before by editing car files |
+| `set "GT5_ORBIT_CAM=1"` | In the chase view, the controller's right stick swings the camera around your car (left or right; all the way across shows the car's side); in the bumper, cockpit and roof views it turns the view to that side. Let go and it swings back. In replays, or if GT5's own controller settings don't use up and down (by default they accelerate and brake), the stick points the camera: pull it back to look behind (in the chase view, at the car's front). Windows |
+
+`logs\play.err` has a `[cockpit]` line with the old and new values.
+
+**Camera preset** at the top of the launcher's Camera settings applies a set of them at once: a few
+starting points (a narrow steady view for a steering wheel, a wide view, a steady view, look into turns for a
+controller) and your own. Type a name next to **Save** to keep the settings as they are now; your presets
+are kept in `GT5\camera_presets.txt`, one per line, and can be passed on to others.
+
+<a id="head-tracking"></a>
+**Q: Does head tracking work (OpenTrack, TrackIR, a webcam, a phone)?**
+
+Yes, in the cockpit view: your own head turns and moves the driver's. Launcher, **Game**, **Camera**,
+**Head tracking** (or the F1 menu); off by default.
+
+1. Install [OpenTrack](https://github.com/opentrack/opentrack) and pick your tracker as its input (a webcam
+   with its neuralnet tracker, TrackIR, a phone app such as SmoothTrack, AITrack).
+2. Set OpenTrack's output to **UDP over network**, address `127.0.0.1`, port `4242`, and press Start.
+3. In the launcher choose **On: a tracker on this PC**, start a race and pick the cockpit view.
+
+A phone app that sends OpenTrack's UDP data itself can skip OpenTrack: choose **On: from the network too**
+and give the app this PC's address and port 4242. Windows asks once whether the game may use the network.
+
+| Setting | Effect |
+|---|---|
+| `set "PS3_HEADTRACK=1"` | Head tracking from a tracker on this PC; `2` also listens on the network |
+| `set "PS3_HEADTRACK_PORT=4242"` | The UDP port to listen on (unset = 4242) |
+
+A direction that comes out backwards is turned round in OpenTrack (Options, Output, the Invert boxes);
+how far the view turns for how far your head turns is OpenTrack's Mapping. When the tracker stops, the view
+eases back to straight ahead. `logs\play.err` has `[headtrack]` lines: the port it listens on and the first
+sample that arrived. Not tried with a real tracker here yet: say in the
+[discussions](https://github.com/MormonFTP-hub/gt5-recomp/discussions) how it does with yours.
+
+<a id="free-camera"></a>
+**Q: Is there a free camera?**
+
+Yes: **F6** in a race or replay, F6 again to return. It starts where the game's camera was; the car gets
+no input while it's on. Pause first to look around a frozen moment. The F1 menu's Game page can turn it
+off or change the key.
+
+| | Keyboard and mouse | Controller |
+|---|---|---|
+| Move | `W` `A` `S` `D`, `Q` / `E` down / up | Left stick, triggers down / up |
+| Look | Mouse | Right stick |
+| Faster / slower | `Shift` / `Ctrl` | R1 / L1 |
+| Zoom | Mouse wheel, `+` / `-` | D-pad up / down |
+| Reset zoom | Middle button, `R` | R3 |
+
+<a id="hide-hud"></a>
+**Q: Can I hide the HUD for a video or a screenshot?**
+
+Yes: **F7**, and F7 again to bring it back (or **Hide the HUD** on the F1 menu's Game page). While it is
+hidden, nothing is drawn over the 3D picture: the speedometer, map and lap times go, and so do the game's
+own menus over a race or replay, so bring it back before you pause. Screens without a 3D picture are not
+touched. It is never saved: the HUD is there again at the next start. `set "GT5_HUD_KEY=F9"` in
+`settings.bat` picks another key, `none` no key. If F7 is one of your driving keys, it stays yours.
+Together with the [free camera](#free-camera) it gives clean replay shots.
+
+<a id="screenshots"></a>
+**Q: How do I take a screenshot?**
+
+**F8** saves the picture as a PNG file in the folder named `screenshots` beside the game, named by date
+and time (`GT5_2026-12-04_18-30-05.png`); nothing is ever overwritten, and a few words in the corner say
+that it was saved. The file is the finished picture at the size of the window's picture (a 4K window gives
+a 4K file), with the colour look if you use one and without the port's own menu and notices. For a clean
+shot hide the HUD first ([F7](#hide-hud)); in a race or a replay the [free camera](#free-camera) puts the
+camera where you want it. `set "GT5_SHOT_KEY=F9"` in `settings.bat` picks another key, `none` no key, and
+`GT5_SHOT_DIR` names another folder. If F8 is one of your driving keys, it stays yours. DirectX 12 only for
+now, and not while frame generation is on: a notice says so. Photo Mode's own pictures are another thing
+([where those go](#photo-export)).
+
+<a id="replay-video"></a>
+**Q: Can I turn a replay (or a race) into a video file?**
+
+Yes, off until you ask for it. GT5's replays are not video files — they are the race's instructions, which
+the game rebuilds on the fly — so there is no folder of replay videos to find, and the game's own "export as
+a video" needs the PS3's recorder, which this port does not have (it is told at once that it failed). The
+port can make the video for you instead:
+
+1. `set "GT5_REC_KEY=F10"` in `settings.bat` (or any key that is not one of your driving keys; `none` for
+   no key).
+2. In the game, watch the replay (or race), and press the key: a corner notice says the recording started.
+   Press it again to stop. It also stops by itself after `GT5_REC_MAX_MIN` minutes (5 unless you set
+   another; `0` = no limit).
+3. The video is `GT5\screenshots\replays\<date>_<time>\<date>_<time>.mp4`, with a `rec_info.txt` beside it.
+   The game writes it while you record, with the FFmpeg the install already has, so there is nothing to do
+   afterwards.
+
+The video is the window's picture at its own size (scaled down if it is bigger than 4K), with the colour look
+if you use one and without the port's menu and notices (as a screenshot's is), at 30 pictures a second
+(`GT5_REC_FPS`, 5 to 60). It runs in real time: when the game draws fewer pictures than that, a picture is
+shown twice. It is H.264 at about 12 Mbit/s for 1080p, roughly 90 MB a minute (more for a bigger window),
+made by the processor at below-normal priority. `GT5_REC_CODEC=nvenc` (NVIDIA), `amf` (AMD) or `qsv`
+(Intel) has the graphics card make it instead, which leaves the processor more for the game; if that does not
+start, the processor makes it. Below 1 GB free the recorder stops taking pictures and says so. DirectX 12
+only, and not while frame generation is on (a notice says so, as for screenshots). The video has no sound.
+
+When no FFmpeg is found (`GT5_REC_FFMPEG` can name an `ffmpeg.exe`), or with `GT5_REC_CODEC=png`, a recording
+is PNG pictures (`frame_000001.png` and so on) instead, and from the GT5 folder
+`powershell -ExecutionPolicy Bypass -File scripts\encode_replays.ps1 -All` makes them into a video afterwards
+(`-List` shows the recordings, `-DeleteFrames` takes the pictures away after a good encode). Pictures are
+slow to write, so at 1080p and above a picture recording repeats more pictures than a video one.
+
+`logs\play.err` has `[rec]` lines: recording started (the folder, the frame rate), the encoder, stopped (the
+pictures, the seconds, the repeats), and anything that went wrong. FFmpeg's own messages are in
+`ffmpeg.log` beside the video. Tried here in the menus, not yet in a race or replay: say how it does in the
+discussions.
+
+<a id="discord"></a>
+**Q: Can the game show on my Discord profile ("Playing Gran Turismo 5")?**
+
+Yes, as an option. Discord wants every game that does this to have an application ID, and the port has
+none of its own yet, so you make one (free, a minute):
+
+1. On [discord.com/developers/applications](https://discord.com/developers/applications) press
+   **New Application** and name it. The name is what Discord shows after "Playing", so `Gran Turismo 5`
+   is the obvious one.
+2. Copy its **Application ID** (on the General Information page).
+3. Paste it into launcher > **Game** > **Discord application ID**
+   (or `set "GT5_DISCORD_APP=<the id>"` in `settings.bat`).
+
+From the next start of the game, with Discord running on the same PC, your profile shows the game and the
+time played, and while you drive "On track" with the lap and your position (where the
+[car's data](#car-data) can be read). A picture named `gt5` among the application's Rich Presence art
+assets is shown with it. The port only talks to the Discord program on your PC, and Discord's own
+Activity Privacy setting still decides who sees it. Windows only for now. Empty box: off, and nothing of
+this runs. Not yet tried with the real Discord: say how it does.
+
+<a id="car-data"></a>
+**Q: Can dashboards, rev lights or bass shakers read the car (SimHub and the like)?**
+
+Yes, as an option: launcher > **Game** > **In a race** > **Send car data to other programs** (or the Game
+page of the F1 menu). GT5 has no such feed of its own, so the port reads the car from the game while you
+drive and sends it over UDP in a format those programs already know:
+
+| Choice | What is sent | Set the other program to |
+|---|---|---|
+| DiRT Rally format | 264 bytes, the "extradata 3" packet, to port 20777 | DiRT Rally 2.0 (in SimHub: that game, UDP port 20777) |
+| OutGauge format | 92 bytes, Live for Speed's OutGauge packet, to port 4444 | Live for Speed / OutGauge |
+
+It carries revs, speed, gear, the pedals, steering, sideways and forward acceleration, the shift light and
+its revs, fuel, and in a race the lap, lap times and position. The game keeps no plain numbers for the
+car's place on the track, tyres, suspension or wheel speeds, so those stay zero: dashboards, rev lights and
+engine or gear shakers have what they need, motion rigs only the accelerations. Nothing is sent outside a
+race, in a replay or in B-Spec, and with the setting off nothing is read and no socket is opened.
+
+It goes to this PC unless **Send it to** names another address on your network (a second PC, a phone or
+tablet with a dashboard app): `192.168.1.20`, or `192.168.1.20:20777` for another port.
+
+| `settings.bat` | Effect |
+|---|---|
+| `set "GT5_TELEMETRY=dirt"` | Send the DiRT Rally format; `outgauge` for OutGauge; unset = off |
+| `set "GT5_TELEMETRY_ADDR=192.168.1.20"` | Where to (unset = this PC, the format's usual port) |
+
+`logs\play.err` has `[telemetry]` lines: whether the car's data was found in your game version, where it
+goes, and the first packet. Lap times and position are not there on the Asian 2.01 game. Not tried with
+SimHub or a real device here yet: say in the
+[discussions](https://github.com/MormonFTP-hub/gt5-recomp/discussions) what yours shows.
+
+<a id="race-displays"></a>
+**Q: Can it show my pedals, how this lap compares with my best, or the cars around me?**
+
+Yes, all off until switched on: launcher > **Game** > **In a race**, or the Game page of the F1 menu.
+
+- **Show pedals and steering**: bottom right, two bars that grow from the middle. Above, the steering to
+  the left and right; under it the brake to the left and the accelerator to the right. They show what the
+  car got, after the game's own assists and smoothing. The steering bar's end is the most the wheel has
+  turned in this race, so turn fully each way once before judging it.
+- **Show lap time difference**: top centre, this lap against your best whole lap of this drive at the same
+  place on the track; green when ahead, amber when behind. It needs one whole lap first (from the line to
+  the line, so not the lap of a standing start) and shows from the lap after it. A restart begins again.
+- **Radar**: a small view from above, your car in the middle and the cars around it out to the range (20, 30,
+  50 or 80 m), each turned the way it points. Three styles: *Standard* (your car red, the others blue, amber
+  while one is beside you, rings at half the range and at the range), *Crosshair* (lines crossing at your car,
+  faint rings, light grey cars and an orange cone toward any car close beside, behind or ahead of you, stronger
+  the closer it is) and *Minimal* (no background, only the cars and a red cone). Left, right, bottom middle,
+  top middle (under the game's lap time) or *Own place*, set in percent of the picture from the left and from
+  the top; the whole radar always stays on the picture. *Only with a car close by* shows it only then.
+  `GT5_HUD_RADAR=1` (or `near`), `GT5_HUD_RADAR_STYLE=cross` (or `minimal`), `GT5_HUD_RADAR_RANGE=30`,
+  `GT5_HUD_RADAR_POS=right` (`bottom`, `top` or `custom`), `GT5_HUD_RADAR_X=50` and `GT5_HUD_RADAR_Y=30`
+  (both set, they win over the position), `GT5_HUD_RADAR_SIZE=140`. Not on the Asian 2.01 game. Cars more
+  than about 6 m above or below the road you're on (a bridge) are left out.
+
+They are drawn by the port over the game's picture, like the F1 menu, and go away with the HUD
+([F7](#hide-hud)), in replays and in the menus. Which way is left is taken from your controller the first
+time you steer; with a wheel it starts with a guess, so tell us if the steering bar is mirrored.
+
+<a id="colour-look"></a>
+**Q: Can I change the colours of the picture?**
+
+Yes: launcher > **Display** > **Colours**, or the end of the Display page of the F1 menu, where a change
+shows at once. Nothing is changed until you pick something.
+
+- **Colour look**: Vivid, Warm, Cool, Soft or Black and white.
+- **Colour strength**, **Contrast**, **Brightness** and **Warmth**: four numbers that work on top of the
+  look, or on their own. 100 (the first two) and 0 (the last two) are the game's own picture.
+
+It is one pass over the finished picture, so the game's HUD and menus change with it; the F1 menu does
+not. It works with DirectX 12 and not together with frame generation; with Vulkan the launcher greys the
+rows. Screenshots the game saves itself (Photo Mode) keep the game's own colours. In `settings.bat` the
+keys are `GT5_LOOK` (`vivid`, `warm`, `cool`, `soft`, `mono`), `GT5_LOOK_COLOUR`, `GT5_LOOK_CONTRAST`,
+`GT5_LOOK_BRIGHT` and `GT5_LOOK_WARM`.
+
+**Old-console picture** in the same place cuts the finished picture into big square pixels (480, 360, 240
+or 144 lines) with fewer colours, like a late-1990s console: `GT5_LOOK_PIXELS`. It is only a look; the game
+draws what it drew and does not run faster with it.
+
+<a id="own-music"></a>
+**Q: Can the game play my own music?**
+
+Yes, as an option. On a PS3, GT5 could play songs from the console's music library in races and menus;
+the port gives it a folder of your files instead.
+
+1. Launcher > **Game** > **Sound** > **Play my own music in the game**.
+2. Put music in the folder named `music` beside the game (**Open the music folder** makes and opens
+   it), or name another folder in **Music folder**. Folders inside it are played too.
+3. In the game: **Options** > **Sound**. Menus, races and slideshows each have a row there for your own
+   music. Press its button to pick the music (on a PS3 that opened the console's music list; the port
+   takes the whole folder at once, with no list to pick from), then tick its box. The game keeps both in
+   your save. Until this is done the game plays its own music, and the log has no `[music] selected` or
+   `[music] saved selection` line.
+
+Files play in name order (`2 - song` before `10 - song`), or mixed with **Shuffle the music**, and begin
+again after the last one. MP3, M4A and AAC, FLAC, OGG, Opus, WAV, WMA and most other kinds FFmpeg reads
+work; a file that can't be read is skipped and named in the log. Surround files are mixed down to
+stereo.
+
+| In `GT5\settings.bat` | What it does |
+|---|---|
+| `set "GT5_MUSIC=1"` | Your own music is on (unset = the game is told there is none, as before) |
+| `set "GT5_MUSIC_DIR=<folder>"` | The folder, with its full path (unset = `music` beside the game) |
+| `set "GT5_MUSIC_SHUFFLE=1"` | Mixed order |
+| `set "GT5_MUSIC_MENU_DIR=<folder>"`, `GT5_MUSIC_RACE_DIR`, `GT5_MUSIC_SLIDESHOW_DIR` | A folder for menus, races or slideshows (unset = the music folder) |
+| `set "GT5_MUSIC_PRERACE_DIR=<folder>"`, `GT5_MUSIC_POSTRACE_DIR` | A folder for the screens just before or after a race (unset = the menu one) |
+| `set "GT5_MUSIC_FINISH_DIR=<folder>"` | Played once your car has finished a race, in B-Spec too (unset = the race music plays on) |
+| `set "GT5_MUSIC_NEXT_KEY=F9"` | The key that skips to the next song of your own music, in races and menus (unset = F5, `none` = no key; never one of your driving keys) |
+| `set "GT5_MUSIC_FINISH_AT=line"` | The finish music starts as your car goes over the finish line: the game's queued race music (about 2.5 seconds) is dropped there (unset: the queued music plays out and the finish music fades in as the results come up) |
+| `set "GT5_MUSIC_DEALER_DIR=<folder>"`, `GT5_MUSIC_USEDCAR_DIR`, `GT5_MUSIC_GTAUTO_DIR`, `GT5_MUSIC_TUNING_DIR`, `GT5_MUSIC_REWARD_DIR` | A folder for the new car dealerships, the used car dealership (with the Master Mod also the Online Collector's Dealership), GT Auto, the tuning shop, and the car reward screen (after buying a car or opening a car ticket). Unset = the game's own music there; a folder with no music in it = the menu one. Needs your own music for menus in the game's options |
+| `set "GT5_MUSIC_DEALER_KEEP=1"`, `GT5_MUSIC_USEDCAR_KEEP`, `GT5_MUSIC_GTAUTO_KEEP`, `GT5_MUSIC_TUNING_KEEP`, `GT5_MUSIC_REWARD_KEEP` | The menu music that is playing goes on there instead of that screen's own music, and the same song goes on after it (wins over the folder). At GT Auto, and on the car reward screen reached from the GT Mode menu, it plays on while the game loads that screen; if the load takes longer than usual it can still fade and come back. Only your own music can be kept, not the game's |
+
+**A folder per situation.** Below **Music folder**, menus, races and slideshows can each have a folder of
+their own, and so can the screens just before and after a race (the game plays its menu music there) and
+the moment your car has finished a race (the race music fades out, then that folder plays in place of the
+game's own short finish tune; in B-Spec races, where nobody drives your car, it starts with the game's finish
+tune, which it replaces). An empty row
+uses the music folder; before and after a race, the menu one. Each plays only where the game's own options
+use your own music for that choice: menus for the menus and the screens around a race, races for the race
+and its finish. Europe 1.00 and 2.11, and the American 2.11, which has the same code in the same places;
+on other releases the menu folder plays everywhere. The log's
+`[music] the game starts its music for ...` lines say which folder each one took.
+
+Reading and decoding the files was tested on its own with about thirty kinds of file. Players have used
+the folders in menus, races and at the finish on Europe 2.11; say in the
+[discussions](https://github.com/MormonFTP-hub/gt5-recomp/discussions) how it goes on yours. On Linux the build
+needs FFmpeg's libavformat development files (Debian and Ubuntu: `libavformat-dev`, which
+`setup.sh --install` adds); without them the option does nothing.
+
+<a id="surround"></a>
+**Q: Does it play 5.1 or 7.1 surround sound?**
+
+Launcher > **Game** > **Sound** > **Speakers** (also on the F1 menu's Sound page; it counts from the next start).
+**Stereo** is the default and suits headphones and two speakers. **5.1** or **7.1** tells the game that the
+console's output has that many channels, as a PS3 on a surround receiver would: the game then mixes its sound
+for those speakers, and the PC gets all of them. Set your speakers up in Windows first (Sound settings > your
+output > Speaker setup). If the output has fewer channels than you chose, the sound is mixed down for it
+(7.1 to 5.1, or to stereo).
+
+The game's own Sound options have a speaker setting too. As far as the game's code reads, with **7.1** it puts
+sound on the back speakers only when that setting includes them; otherwise it mixes for 5.1 and the back
+speakers stay quiet. Not tried with real surround speakers yet: if the side and back speakers sound swapped on 7.1, set
+`AUDIO_SWAP_SIDE_BACK=1` in `GT5\settings.bat` and say so in the
+[discussions](https://github.com/MormonFTP-hub/gt5-recomp/discussions).
+
+<a id="sound-gaps"></a>
+**Q: The sound has short gaps or crackles when the processor is busy.**
+
+The game makes its sound in small blocks, one every 5.3 ms. When the processor is too busy, a block comes
+late and the sound waits for it. The log (`GT5\logs\play.err`) has one line a minute about it:
+`[audio] late 31, longest gap 16 ms, ring 30 ms (...)`: how many blocks were late, the longest wait, and how far
+ahead of the speakers the sound was. Settings that can help, all off unless you set them in `GT5\settings.bat`:
+
+- `AUDIO_LEAD_ADAPT=1`: the speakers play on through a short wait instead of a gap. When a long wait still
+  gets through, the sound runs a little further ahead (up to 48 ms more, `AUDIO_LEAD_MAX_MS`), and comes back
+  when the gaps stop. If the game's sound work is slower than real time all along (the `ring` figure stays
+  well under 30 ms), running further ahead can't help: the processor needs to be less busy.
+- `AUDIO_CONCEAL=1`: a gap that does get through starts with the last bit of sound played backwards and is
+  faded at both edges, so it doesn't click.
+- `AUDIO_CHAIN_PRIO=2`: the game's sound work runs ahead of the other busy parts of the port (on 4-core
+  processors). `AUDIO_CHAIN_CORE=3` asks Windows to prefer that processor for it.
+
+<a id="photo-export"></a>
+**Q: Where do exported Photo Mode pictures go?**
+
+Photo Mode's export (to the PS3's photo library) saves the picture as a file in the folder named `photos`
+beside the game, named by date and time (`GT5_2026-12-04_18-30-05.jpg`); nothing is ever overwritten.
+Launcher > **Game** > **Sound** has **Photos folder** just under the music rows to put them elsewhere
+(`GT5_PHOTO_DIR`). Not tried in the game yet.
+
+<a id="resolution"></a>
+**Q: What resolution does it render at?**
+
+The game runs its own 1080p mode (`PS3_VIDEO_MODE=1080`, the default; Display > **Game's video mode** can pick
+its 720p mode, see [Widescreen and ultrawide](#widescreen)) and the picture is drawn at the
+launcher's **Resolution**: 720p, 1080p, 1440p, 4K or 5K. Higher costs only graphics card time. On a
+screen smaller than the picture it is scaled down, which smooths edges further. For slow graphics chips
+the list also goes down to 540p, 480p, 360p and 240p: the picture is drawn that small and stretched.
+
+<a id="vulkan"></a>
+**Q: Vulkan instead of DirectX 12?**
+
+Launcher > **Display** > **Renderer**. DirectX 12 is the default and is faster on Windows; Vulkan is what
+the Linux build uses. A few settings are DirectX 12 only, and the launcher greys them with Vulkan. Both
+renderers are built by default; if Vulkan's parts couldn't be downloaded, the next update retries.
+`add_vulkan.ps1` adds Vulkan by hand, `add_vulkan.ps1 -Remove` leaves it out.
+
+<a id="update-dlc"></a>
+**Q: My copy has a game update (2.xx). What about DLC and the Master Mod?**
+
+Updates up to 2.17 work. Launcher > **Help** > **Game version and DLC** brings the game to any version
+from Sony's servers, and **Help** > **GT5 Master Mod** installs the Master Mod. See
+[Game updates](GAME-VERSIONS.md#game-updates), [Game mods](GAME-VERSIONS.md#game-mods) and [DLC](GAME-VERSIONS.md#dlc).
+
+<a id="download"></a>
+**Q: Is there a ready-made download?**
+
+No, and there can't be: a built `gt5.exe` contains GT5's code, so sharing it would mean sharing the game.
+Please don't ask for builds or share them. The [installer](../README.md#install) builds it for you.
+
+<a id="slow-pc"></a>
+**Q: It's slow on my PC or laptop.**
+
+On most PCs the CPU sets the pace, so lower graphics settings rarely help. The launcher's **Detail** page
+has what takes work off the CPU (the same rows are in the F1 menu). Its first row, **Detail**, sets the
+others in one step: Lighter, Light, Very light and 1999 each give up more of the picture, and Original
+puts everything back. In races with many cars,
+**Car detail** at 50 % does most: on one 6-core processor a
+16-car race went from 19 to 39 fps; it goes down to 10 %. **Track detail** does the same for the track's
+own objects, **Shadow distance**, **Shadow layers** and **Shadows from lamps** shrink the track's shadow
+passes, **Simplest models** draws everything in its simplest form, and **Cars cast no shadows** and
+**No cars in reflections** leave the cars out of two of the game's passes. **Cars in a race** starts races
+with fewer cars (12, 8, 6 or 4; licence tests and missions keep their own), **No rear-view mirror** stops the second drawing of the track for the
+cockpit view's mirrors, and **No spectators** and **No rain and dirt on the glass** leave those out. **Sun shadows
+redrawn** and **Reflections redrawn** make the game redraw those two extra pictures of the scene less often
+(30, 15 or 8 times a second), and **No car interiors** loads the cars without their cockpits. **Texture detail** and the lower **Resolution** steps (down to 240p, on the Display page)
+help a slow graphics chip. **Frame rate: 30 fps** (Display page) runs the game at its own 30 frames a second
+at full speed and takes about a third of the work off the CPU: a steady 30 instead of a rate that swings
+below 60. **Frame generation**, the row under it, can make a picture between each two so the screen shows 60
+again (DirectX 12 and Vulkan). On a laptop, plug it in and set Windows' power mode to
+*Best performance* (and the maker's performance mode): a tester's laptop CPU was held at 2.9 GHz instead of
+4.2 by its power limit. On a CPU with few cores the race itself keeps real time: when it falls behind, its
+thread is put first.
+
+<a id="setup-errors"></a>
+**Q: Setup says "venv\Scripts\python.exe is not recognized" or "cannot find analysis\version.json".**
+
+Setup hasn't finished. Run `powershell -ExecutionPolicy Bypass -File setup.ps1` in the install folder (the
+one with `setup.ps1`): it lists anything missing and builds once everything is there.
+
+<a id="black-window"></a>
+**Q: The window stays black.**
+
+Look in `GT5\logs\play.err` for `open FAIL '/dev_bdvd/PS3_GAME/USRDIR/GT.VOL'`: the game's 12 GB data file
+isn't in `GT5\vfs\PS3_GAME\USRDIR`. Copy it from your dump (pieces from a FAT32 drive, `GT.VOL.66600` and
+so on, are joined automatically). Otherwise, [report it](https://github.com/MormonFTP-hub/gt5-recomp/issues/new?template=2-problem.yml)
+with `play.err`.
+
+<a id="picture-froze"></a>
+**Q: The picture froze, but the menu sounds still react.**
+
+Restart, then attach that run's log to [issue #10](https://github.com/MormonFTP-hub/gt5-recomp/issues/10)
+with your graphics card. After a restart it's `GT5\logs\play.prev.err`. Its `[d3d-fail]`, `[HANG]` or
+`[SLOW]` lines say what happened.
+
+When the game stops for more than 12 seconds, crashes, or loses the graphics card, it also writes one
+report file, `GT5\logs\freeze_<date>-<time>.txt` (or `crash_...`): what every thread of the game was doing
+and waiting for, the graphics state, your settings and the last lines of the log, with your user name
+removed. The launcher then shows one line with a **Make a report** button that puts it in a `.zip` for
+you to attach; nothing is sent anywhere by itself. A report that ends with `== after` was only a long
+stall: the game went on.
+
+<a id="attach-log"></a>
+**Q: How do I attach my log? GitHub won't take it.**
+
+Launcher > **Help** > **Save logs for a report** (or **Make a report** / **Save a report** after a crash or a
+freeze) makes a `.zip` on the desktop that GitHub accepts, with your user name, PC name and folders removed.
+For a graphics problem, say the mode, track and weather too.
+
+<a id="move"></a>
+**Q: Can I move the game to another drive?**
+
+Yes. Close the launcher and game, move the whole install folder, and start `GT5Launcher.exe` from the new
+place once (it fixes the desktop shortcut). The next update rebuilds the parts that remember the old path.
+
+<a id="shader-cache"></a>
+**Q: How do I clear the shader cache?**
+
+Launcher > **Help** > **Clear the shader cache**, or `ClearShaders.bat` (close the game first). Shaders are
+cached in `GT5\scratch\rsx_shader_cache_v2` (Linux: `GT5/shadercache`) so they're built once. Clearing frees
+space; the first visit to each car and track then stutters again. A stale cache can't cause a wrong
+picture. Saves and settings are untouched.
+
+<a id="shaders"></a>
+**Q: What are "Preparing shaders" and "Asynchronous shader loading"?**
+
+Two ways to keep new shaders from pausing the game.
+
+- **Preparing shaders:** after an update or a setting that changes shaders, the launcher builds the shaders
+  your game has used before, in a short step before the game starts (`GT5\logs\prepare.log`). Shaders used
+  with other settings are made for the new ones too. Display > **Prepare shaders before playing** > **Off**
+  skips the step (DirectX 12; Vulkan keeps its own list).
+- **Asynchronous shader loading** (Display, on by default, DirectX 12): a part whose shader isn't ready is
+  drawn with a stand-in until it is, instead of pausing. **Off** waits. Vulkan always works this way.
+
+<a id="player-name"></a>
+**Q: The game calls me "User". Can I change it?**
+
+Launcher > **Game** > **Player name** (up to 16 characters, from the next start), or
+`set "PS3_USER_NAME=Jess"` in `settings.bat`. It changes what GT Life and races show, not your save.
+With DLC installed the game shows it as an online name: only letters, digits, `-` and `_` (3 to 16),
+starting with a letter, so "Jess K." shows as "JessK"; a name that can't be written that way shows as
+"PS3Player".
+
+<a id="trophies"></a>
+**Q: Does the game still give trophies?**
+
+Yes. It hands them out as on the console and they are kept on this PC, in `GT5\gamedata\trophies`. Nothing
+is sent to PlayStation Network. The launcher's **Play** page says how many you have, and **Trophies...**
+lists all of them with their pictures, grades and the day you earned each; hidden ones stay hidden until
+you earn them. In the game, **Trophy earned** and the trophy's name show in the top right corner for a few
+seconds (`set "GT5_NOTICES=0"` in `settings.bat` for no corner notices). The platinum comes with the last of
+the others. Updates never touch them.
+
+<a id="saves"></a>
+**Q: Where are my saves? Can I use an RPCS3 save?**
+
+```
+GT5\gamedata\dev_hdd0\home\00000001\savedata\BCES00569-GAME     (Europe)
+GT5\gamedata\dev_hdd0\home\00000001\savedata\BCUS98114-GAME     (US)
+```
+
+Same layout as a PS3 and RPCS3. To bring a save over, close the game, back up the port's folder, and copy
+the whole `<title ID>-GAME` folder (and `-BKUP` if there is one) from RPCS3's
+`dev_hdd0\home\00000001\savedata`. Copy the folder, not the files in it; the title ID must match your disc.
+Updates never touch `GT5\gamedata`.
+
+<a id="processor-check"></a>
+**Q: The launcher says some processors gave wrong answers. What does that mean?**
+
+The install checks the PC before it builds: every logical processor does the same small jobs (git packing
+files, the compiler compiling one file, Python work like the code conversion) while the others are busy too,
+and all must give the same answer. One that doesn't is calculating wrongly. On such a PC git says a download
+is damaged ("inflate: data stream error", "bad object"), a tool stops with an error that makes no sense, or
+the compiler crashes. It happens most on Intel's 13th and 14th generation desktop processors.
+
+The port then keeps off those processors (each with the other half of its core): the install, updates, the
+build and the game all run on the rest, and nothing else changes. The check runs again every 30 days, and at
+once when git or the compiler fails that way. **Check again** on the launcher's Play page runs it afresh
+(under a minute); when they pass, they are used again. `GT5\logs\play.err` names them in a `[cpu]` line, and
+`set "GT5_USE_ALL_CPUS=1"` in `settings.bat` lets the game use them anyway. To run the check by hand:
+`powershell -ExecutionPolicy Bypass -File pc-check.ps1` in the install folder.
+
+The fault is in the PC, and these usually cure it:
+
+- the newest BIOS for your motherboard (for Intel's 13th and 14th generation it includes Intel's fix),
+- the processor maker's default settings: no overclock, no raised power limits or "multi-core enhancement",
+  and the memory at its standard speed (XMP or EXPO off, as a test),
+- if it stays: the processor maker's warranty (Intel extended it for 13th and 14th generation desktop
+  processors because of this fault).
+

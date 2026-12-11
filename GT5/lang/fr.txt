@@ -491,7 +491,6 @@ Performance	Performances
 About	À propos
 Up and Down pick a page; Right, Enter or Cross goes into it.	Haut et Bas : choisir une page. Droite, Enter ou Croix : y entrer.
 Enter or Cross on a row, then press the key you want (Esc cancels). Insert or Square adds a second key; Delete or Triangle clears the row.	Enter ou Croix sur une ligne, puis appuyez sur la touche voulue (Esc annule). Insert ou Carré ajoute une deuxième touche. Delete ou Triangle vide la ligne.
-Enter or Cross on a row, then press the wheel's button or push the pedal down (Esc cancels). Insert or Square: none (a pedal: reversed). Delete or Triangle: as the wheel has it.	Enter ou Croix sur une ligne, puis appuyez sur le bouton du volant ou enfoncez la pédale (Esc annule). Insert ou Carré : aucun (pour une pédale : inversée). Delete ou Triangle : comme sur le volant.
 Opens the page in your web browser.	Ouvre la page dans votre navigateur web.
 The game's log files. Add them when you report a problem.	Les fichiers journaux du jeu. Joignez-les quand vous signalez un problème.
 Not in this version yet.	Pas encore dans cette version.
@@ -531,7 +530,6 @@ The menu is drawn with	Le menu utilise
 The rows are GT5's own pad buttons: change a button's job in the game's options and its key follows. Left View, Right View and Flash Lights have no button at first: give them one in the game, then a key here.	Les lignes sont les boutons de manette de GT5 : changez le rôle d'un bouton dans les options du jeu et sa touche suit. Left View, Right View et Flash Lights n'ont pas de bouton au départ : attribuez-leur-en un dans le jeu, puis une touche ici.
 Pedals from	Pédales depuis
 Buttons from	Boutons depuis
-Only for pedals or wheel buttons that plug in with their own USB cable. Enter or Cross: the next device found. Delete or Triangle: the wheel's own. Then set the pedals and buttons below.	Uniquement pour les pédales ou boutons de volant branchés avec leur propre câble USB. Enter ou Croix : l'appareil suivant trouvé. Delete ou Triangle : ceux du volant. Réglez ensuite les pédales et les boutons ci-dessous.
 The wheel	Le volant
 %s (not connected)	%s (non connecté)
 Wheel buttons and pedals	Boutons et pédales du volant
@@ -671,7 +669,6 @@ Texture packs	Packs de textures
 No texture packs yet. A pack is a folder of pictures in GT5\\textures\\replace.	Aucun pack de textures pour l'instant. Un pack est un dossier d'images dans GT5\\textures\\replace.
 Install a texture pack (.zip)...	Installer un pack de textures (.zip)...
 Open the textures folder	Ouvrir le dossier des textures
-Ticked packs are used the next time you start the game, with the DirectX 12 renderer. To make your own, tick Save the game's textures: what the game draws is saved in GT5\\textures\\dump, named the way a pack needs.	Les packs cochés sont utilisés au prochain lancement du jeu, avec le moteur de rendu DirectX 12. Pour faire le vôtre, cochez Enregistrer les textures du jeu : ce que le jeu affiche est enregistré dans GT5\\textures\\dump, avec les noms dont un pack a besoin.
 Build the game again?	Recompiler le jeu ?
 Mods that change the game's code are built into it. This takes about 10 minutes; the launcher closes and opens again when it's done.	Les mods qui modifient le code du jeu y sont intégrés. Cela prend environ 10 minutes ; le lanceur se ferme et se rouvre à la fin.
 Build now	Recompiler maintenant
@@ -1388,3 +1385,16 @@ Big screen	Grand écran
 Normal window	Fenêtre normale
 Close the launcher?	Fermer le lanceur ?
 Keep it open	Le garder ouvert
+Each part on its own	Chaque élément séparément
+Updated to {0}.	Mis à jour vers {0}.
+What changed	Ce qui a changé
+What needs a tester	Ce qui reste à essayer
+Not tried here yet. If your PC can try one of these, a short note on GitHub or Discord helps.	Pas encore essayé ici. Si votre PC peut essayer l'un de ces points, un petit mot sur GitHub ou Discord aide.
+# The processor check (launcher, Play page)
+Processors {0} gave wrong answers in a check on {1}: the game and the build tools keep off them.	Les processeurs {0} ont donné de mauvais résultats lors d'une vérification le {1} : le jeu et les outils de compilation ne les utilisent plus.
+Processor {0} gave wrong answers in a check on {1}: the game and the build tools keep off it.	Le processeur {0} a donné de mauvais résultats lors d'une vérification le {1} : le jeu et les outils de compilation ne l'utilisent plus.
+{0} and {1}	{0} et {1}
+Check again	Vérifier à nouveau
+What to do	Que faire
+Checking the processors	Vérification des processeurs
+The processors were checked again.	Les processeurs ont été vérifiés à nouveau.

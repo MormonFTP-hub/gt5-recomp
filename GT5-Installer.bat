@@ -773,6 +773,8 @@ function Get-KeyLine([string[]]$lines) {
 $FixTable = @(
     @{ Re = 'no space left|not enough space|disk is full|ERROR_DISK_FULL|WinError 112|0x80070070|There is not enough space'
        Fix = "The drive ran out of space. Free some space on it (the first page says how much is needed), then press Try again." }
+    @{ Re = 'inflate: data stream error|inflate returned|pack has bad object|invalid distance too far back|incorrect data check|delta replay|serious inflate inconsistency|came out damaged'
+       Fix = "Git found what it downloaded or unpacked damaged on this PC: that points at a processor calculating wrongly, not at the internet. Press Try again; if it stops the same way, see 'A processor that calculates wrongly' in README.md (a BIOS update usually helps)." }
     @{ Re = 'not a SELF|encrypted disc image'
        Fix = "Your game looks like an encrypted disc image (a 'Redump' .iso). Decrypt it first, or use a folder dump of the disc, then press Try again." }
     @{ Re = 'dubious ownership'
@@ -1062,6 +1064,13 @@ function Read-GitProgress([string]$l) {
     if ($l -match '^ \* \[new (tag|branch)\]') { return $true }   # one line per version: only noise here
     return $false
 }
+# Git checks what it downloads as it unpacks it. These are its words for data that arrived whole but came out wrong
+# on this PC (a processor calculating wrongly, pc-check.ps1), as against a lost connection.
+function Test-DamagedDownload([string[]]$lines) {
+    $t = ($lines | Where-Object { $_ }) -join "`n"
+    if ($t -match '(?i)inflate: data stream error|inflate returned|invalid distance too far back|incorrect data check|incorrect header check|pack has bad object|is corrupt|hash mismatch|delta replay|serious inflate inconsistency|unknown object type') { return $true }
+    return ($t -match '(?i)index-pack failed|invalid index-pack output' -and $t -notmatch '(?i)early EOF|unexpected disconnect|Could not resolve host|Failed to connect|timed out|Connection (was )?(reset|refused)|SSL|schannel|RPC failed|remote end hung up|unable to access|HTTP [45][0-9][0-9]')
+}
 # A new install: the code from GitHub into the folder. Not "git clone", which wants an empty folder: the
 # folder can already hold tools\git (the Git this uses) or a download a stop cut short, and these steps
 # carry on from either.
@@ -1075,7 +1084,18 @@ function Get-Code([string]$base) {
         [void](Invoke-Tool $git @("-C", $base, "remote", "set-url", "origin", $RepoUrl) -Quiet)
     }
     Set-Now "Downloading the code"
-    $code = Invoke-Tool $git @("-C", $base, "fetch", "--progress", "--tags", "origin") -OnLine { param($l) Read-GitProgress $l }
+    $seen = New-Object Collections.Generic.List[string]
+    $code = Invoke-Tool $git @("-C", $base, "fetch", "--progress", "--tags", "origin") -OnLine { param($l) $seen.Add($l); Read-GitProgress $l }
+    if ($code -ne 0 -and (Test-DamagedDownload $seen.ToArray())) {
+        # Git found what arrived damaged: this PC calculating wrongly, not the connection. The processor check needs
+        # the Python that comes with this code (step 3), so here only a second try.
+        Note "The download came out damaged on this PC (git checks what arrives): trying once more."
+        $seen.Clear()
+        $code = Invoke-Tool $git @("-C", $base, "fetch", "--progress", "--tags", "origin") -OnLine { param($l) $seen.Add($l); Read-GitProgress $l }
+        if ($code -ne 0 -and (Test-DamagedDownload $seen.ToArray())) {
+            Stop-Install "the download came out damaged twice on this PC (git checks what arrives). That points at a processor calculating wrongly, not at the internet: 'Processor check' in the README (https://github.com/MormonFTP-hub/gt5-recomp#processor-check) says what helps. Press Try again."
+        }
+    }
     if ($code -ne 0) {
         # A Git whose own certificate file is damaged or missing ("error adding trust anchors from file",
         # #46) still reaches GitHub through Windows' certificate store. The setting stays in this install's
@@ -1314,7 +1334,8 @@ function Invoke-Install {
                 if ($up.Fail -match 'close the game') { Stop-Install "Gran Turismo 5 is running from this install folder: close it, then press Try again." }
                 # Only a newer version that couldn't be fetched lets the install carry on with the one already here: an
                 # update that stopped part way could leave a mix of two versions to build.
-                if ($up.Fail -notmatch "couldn't reach GitHub|isn't out yet|no releases yet") {
+                # (a download git found damaged on this PC leaves the version here as it was: update.ps1 says so)
+                if ($up.Fail -notmatch "couldn't reach GitHub|isn't out yet|no releases yet|came out damaged") {
                     Stop-Install "updating the code didn't finish ($(if ($up.Fail) { $up.Fail } else { "code $code" }))."
                 }
                 Note "Couldn't get the newest version: carrying on with the one already here."; Say "  Updating the code didn't work ($(if ($up.Fail) { $up.Fail } else { "code $code" })): carrying on with the version already here."
@@ -1387,6 +1408,12 @@ function Invoke-Install {
     # setup.ps1 and build.cmd pick Visual Studio first; tell them to use these tools in this run (the test
     # switch, or a Visual Studio that has no Windows SDK).
     if (-not $useVs) { $env:GT5_TOOLCHAIN = $tc }
+    # The check once more now that the compiler tools are here: pc-check.ps1 runs it again only when it can now run a
+    # job it couldn't before (the compiler's, on a PC that had none).
+    if ((Get-Command Use-GoodProcessors -ErrorAction SilentlyContinue) -and (Test-Path -LiteralPath $ownPy)) {
+        $pcNow = Use-GoodProcessors -Base $base -Py $ownPy
+        if ($pcNow -and $pcNow -ne $pcNote) { Say "  $pcNow" }
+    }
     Step-End "done" "Ready"
 
     # ---- 4. The game files ------------------------------------------------------------------------------

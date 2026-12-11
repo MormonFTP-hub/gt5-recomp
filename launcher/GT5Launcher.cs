@@ -337,6 +337,7 @@ namespace Gt5Launcher
                                       "在大多数电脑上，决定本游戏速度的是处理器。这里的每一项都会减轻它的负担，画面也会随之简化。在你选择之前不会有任何改变；每一项在游戏菜单（F1）中也有。" } },
             { "detail.more", new[] { "Resolution (down to 240p), anti-aliasing, shadows and the 30 fps game are on the Display page; the old-console picture is under Colours there.",
                                      "分辨率（最低 240p）、抗锯齿、阴影和 30 帧模式在“画面”页；老主机画面在该页的“色彩”下。" } },
+            { "detail.parts", new[] { "Each part on its own", "逐项调整" } },
             { "detail", new[] { "Detail", "细节" } },
             { "detail.help", new[] { "How much of the picture to give up for speed, in one step. Lighter: simpler cars sooner, plain shadows. Light: also a simpler track, shorter shadows, no cars in reflections, no spectators. Very light: also no car shadows, fewer shadow layers, no rain on the glass, reflections redrawn less often, 720p, half-size textures, the 30 fps game. 1999: the lowest of everything, no mirror, 240p, big pixels. Each step sets the other rows; change one of them and this says Custom.",
                                      "一步决定为速度放弃多少画面。较轻：车辆更早简化，普通阴影。轻：赛道也简化，阴影更短，反射中不显示车辆，无观众。很轻：车辆不投射阴影，阴影层更少，车窗无雨滴，反射重绘更少，720p，贴图减半，30 帧模式。1999：一切最低，无后视镜，240p，大像素。每一档都会设置其他各项；改动其中任何一项后，这里显示“自定义”。" } },
@@ -800,6 +801,14 @@ namespace Gt5Launcher
             { "tro.button", new[] { "Trophies...", "奖杯..." } },
             { "tro.line", new[] { "Trophies: {0} of {1}", "奖杯：{0} / {1}" } },
             { "tro.count", new[] { "{0} of {1} earned", "已获得 {0} / {1}" } },
+            // The PC's processor check (the Play page's line, AddPcCheckLine; pc-check.ps1).
+            { "cpu.line", new[] { "Processors {0} gave wrong answers in a check on {1}: the game and the build tools keep off them.", "处理器 {0} 在 {1} 的检查中给出了错误的结果：游戏和构建工具不再使用它们。" } },
+            { "cpu.line1", new[] { "Processor {0} gave wrong answers in a check on {1}: the game and the build tools keep off it.", "处理器 {0} 在 {1} 的检查中给出了错误的结果：游戏和构建工具不再使用它。" } },
+            { "cpu.and", new[] { "{0} and {1}", "{0} 和 {1}" } },
+            { "cpu.again", new[] { "Check again", "重新检查" } },
+            { "cpu.more", new[] { "What to do", "怎么办" } },
+            { "cpu.title", new[] { "Checking the processors", "正在检查处理器" } },
+            { "cpu.done", new[] { "The processors were checked again.", "已重新检查处理器。" } },
             { "tro.intro", new[] { "The game's own trophies, earned as you play. They are kept on this PC (GT5\\gamedata\\trophies) and are not sent to PlayStation Network.", "游戏自带的奖杯，随游玩获得。它们只保存在这台电脑上（GT5\\gamedata\\trophies），不会发送到 PlayStation Network。" } },
             { "tro.hidden", new[] { "Hidden trophy", "隐藏奖杯" } },
             { "tro.hidden.detail", new[] { "Keep playing to find out.", "继续游玩即可揭晓。" } },
@@ -1442,6 +1451,11 @@ namespace Gt5Launcher
                                           "你正在使用测试版 {0}。“回到正式版”（或“立即更新”）会回到正式版；存档和设置都会保留。" } },
             { "upd.notes.release", new[] { "Release {0}", "正式版 {0}" } },
             { "upd.notes.test", new[] { "Test build {0}", "测试版 {0}" } },
+            { "upd.updated", new[] { "Updated to {0}.", "已更新到 {0}。" } },
+            { "upd.whatchanged", new[] { "What changed", "有哪些改动" } },
+            { "upd.tester", new[] { "What needs a tester", "需要有人试的内容" } },
+            { "upd.tester.intro", new[] { "Not tried here yet. If your PC can try one of these, a short note on GitHub or Discord helps.",
+                                          "这些还没有在这里试过。如果你的电脑能试其中一项，在 GitHub 或 Discord 留个简短的说明会很有帮助。" } },
             { "upd.test.ask", new[] { "Try test build {0}?", "试用测试版 {0}？" } },
             { "upd.test.ask.text", new[] { "A test build has changes still being tried out, so something may be wrong that the release gets right. Saves and settings stay, and Update now goes back to the release at any time.",
                                            "测试版包含仍在试用的改动，可能有正式版里没有的问题。存档和设置都会保留，随时可用“立即更新”回到正式版。" } },
@@ -7270,6 +7284,36 @@ namespace Gt5Launcher
             p.Controls.Add(l);
             return y + l.PreferredHeight + 12;
         }
+        // [box] A run of rows in one box (GT5/config/settings.toml: a page's [page.NAME.group.X], from its first row to its
+        // last; settings_gen.py writes the two calls around them): its title inside at the top, the rows moved right a
+        // little, and a thin frame the page draws around whatever of them is shown (a row that hides takes the frame's
+        // bottom up with it; scrolling moves it with the rows).
+        const int BoxIndent = 14;
+        int boxFrom = -1;
+        int BeginBox(Panel p, string title, int y)
+        {
+            boxFrom = p.Controls.Count;
+            p.Controls.Add(new Label { Text = title, Font = Look.F(10.5f, FontStyle.Bold), ForeColor = Look.Text, AutoSize = true, Location = new Point(0, y + 14) });
+            return y + 44;
+        }
+        int EndBox(Panel p, int y)
+        {
+            int from = boxFrom; boxFrom = -1;
+            if (from < 0 || from >= p.Controls.Count) return y;
+            var inBox = new List<Control>();
+            for (int i = from; i < p.Controls.Count; i++) { Control c = p.Controls[i]; c.Left += BoxIndent; inBox.Add(c); }
+            p.Paint += delegate(object s, PaintEventArgs e)
+            {
+                int top = int.MaxValue, bottom = int.MinValue, right = 0;
+                foreach (Control c in inBox)
+                    if (c.Visible) { top = Math.Min(top, c.Top); bottom = Math.Max(bottom, c.Bottom); right = Math.Max(right, c.Right); }
+                if (top == int.MaxValue) return;
+                int w = Math.Min(p.ClientSize.Width - 3, right + 12);
+                using (var pen = new Pen(Look.Line)) e.Graphics.DrawRectangle(pen, 1, top - 10, w - 1, bottom - top + 20);
+            };
+            p.Layout += delegate { p.Invalidate(); };
+            return y + 8;
+        }
         // Frame generation as older versions wrote it (a multiplier alone meant "on", and LD_FRAMEGEN could name
         // the generator), put the way the game's menu writes it: LD_FRAMEGEN = 1 for on with a multiplier of 2 or
         // more, LD_FG_METHOD for the generator (empty = automatic). On stays on and off stays off. True: changed.
@@ -7531,13 +7575,14 @@ namespace Gt5Launcher
             var troBtn = new FlatButton(T.Get("tro.button"), Look.Panel, Look.NavHot) { Location = new Point(0, y + 274), Size = new Size(170, 32), Visible = false };
             troBtn.Click += delegate { OpenTrophies(); };
             p.Controls.Add(troLine); p.Controls.Add(troBtn);
+            Action cpu = AddPcCheckLine(p, y + 322);   // processors the PC's check left out (none: nothing shows)
             Action trophies = delegate
             {
                 TrophySet set = TrophySet.Load(P, T.Lang, false);
                 troLine.Visible = troBtn.Visible = set != null;
                 if (set != null) troLine.Text = string.Format(T.Get("tro.line"), set.Earned, set.List.Count);
             };
-            Action refresh = delegate { summary.Text = Summary(); menu.Text = string.Format(T.Get("menukey"), MenuKeys()); warn.Text = Warning(); RefreshPlayButton(); trophies(); };
+            Action refresh = delegate { summary.Text = Summary(); menu.Text = string.Format(T.Get("menukey"), MenuKeys()); warn.Text = Warning(); RefreshPlayButton(); trophies(); cpu(); };
             p.VisibleChanged += delegate { if (p.Visible) refresh(); };
             playRefresh = refresh;
             refresh();
@@ -7823,6 +7868,7 @@ namespace Gt5Launcher
                 new Choice("vlight", T.Get("detail.vlight")), new Choice("1999", "1999"), new Choice("custom", T.Get("detail.custom")) }, y);
             DetailHook();
             y = AddCheck(p, "autodetail", "autodetail.help", "GT5_AUTO_DETAIL", "1", y + 2);
+            y = BeginBox(p, T.Get("detail.parts"), y);
             y = AddCombo(p, "racecars", "racecars.help", "PS3_RACE_CARS", new[] { new Choice("", T.Get("cockpit.game")), new Choice("12", "12"),
                 new Choice("8", "8"), new Choice("6", "6"), new Choice("4", "4") }, y + 6);
             y = AddCombo(p, "cardetail", "cardetail.help", "PS3_CAR_DETAIL", new[] { new Choice("", T.Get("cockpit.game")),
@@ -7862,6 +7908,7 @@ namespace Gt5Launcher
                 new Choice("eighth", T.Get("texdetail.eighth")) }, y + 4);
             y = AddCombo(p, "texfilter", "texfilter.help", "LD_TEX_FILTER", new[] { new Choice("", T.Get("texfilter.smooth")),
                 new Choice("sharp", T.Get("texfilter.sharp")) }, y);
+            y = EndBox(p, y);
             // </settings-gen launcher-rows detail>
             y = AddHelp(p, T.Get("detail.more"), y + 6, 0);
             return p;
@@ -11058,6 +11105,7 @@ namespace Gt5Launcher
         {
             var p = NewPage(); int y = 0;
             y = AddHeading(p, T.Get("nav.updates"), y);
+            y = AddUpdatedLine(p, y);   // [updated] after an update: "Updated to vX. What changed"
             installedLabel = new Label { AutoSize = true, Location = new Point(0, y), ForeColor = Look.Text, Font = Look.F(10.5f, FontStyle.Regular) };
             latestLabel = new Label { AutoSize = true, Location = new Point(0, y + 28), ForeColor = Look.Text, Font = Look.F(10.5f, FontStyle.Regular) };
             p.Controls.Add(installedLabel); p.Controls.Add(latestLabel);
@@ -11124,6 +11172,140 @@ namespace Gt5Launcher
                 nb.Height = Math.Max(170, p.ClientSize.Height - (nb.Top - p.AutoScrollPosition.Y) - 8);
             };
             return p;
+        }
+
+        // [updated] After an update, one calm line at the top of the Updates page for three days: "Updated to vX.", What
+        // changed (the notes of each release since the version before, in the notes box; GitHub's page of vX while the
+        // update check has not read them) and, when those notes say something was not tried here (the words
+        // feedback\needs_tester.py looks for: "Not tried", "To be confirmed by players", ...), What needs a tester: just
+        // those sentences. No pop-up. The launcher keeps the version it last ran with (.gt5\launcher-seen.txt); a newer
+        // one found there is an update from it (.gt5\updated.txt: to, from, when). The first launcher with this line takes
+        // the kept build's version (.gt5\previous.txt) as the one before when version.txt was written in those three days.
+        static readonly Regex Untried = new Regex(@"\b(not (?:yet )?tried|not raced|to be confirmed|untested|not checked|not seen in a race)\b", RegexOptions.IgnoreCase);
+        static readonly Regex ItemTitle = new Regex(@"^(?!- )[^\x00-\x7f]\S*\s+\*\*(.+?)\*\*");
+        bool updNoted;
+        string updTo = "", updFrom = "", updNotes = "";
+        List<string> updUntried = new List<string>();
+        LinkLabel updLine;
+
+        void NoteUpdate()
+        {
+            try
+            {
+                string inst = P.InstalledVersion();
+                if (!Regex.IsMatch(inst, @"^v\d+\.\d+\.\d+$")) return;   // a release (not a test or development build)
+                string dir = Path.GetDirectoryName(P.VersionFile);
+                string seenFile = Path.Combine(dir, "launcher-seen.txt"), updFile = Path.Combine(dir, "updated.txt");
+                string seen = File.Exists(seenFile) ? File.ReadAllText(seenFile).Trim() : "";
+                if (seen == "")
+                {
+                    bool ready;
+                    string kept = P.KeptVersion(out ready);
+                    if (kept != "" && (DateTime.UtcNow - File.GetLastWriteTimeUtc(P.VersionFile)).TotalDays <= 3) seen = kept;
+                }
+                if (!Program.Screenshot && seen != inst)
+                {
+                    if (seen != "" && Newer(inst, seen))
+                        File.WriteAllText(updFile, inst + "\t" + seen + "\t" + DateTime.UtcNow.ToString("o", CultureInfo.InvariantCulture) + "\r\n", Encoding.ASCII);
+                    File.WriteAllText(seenFile, inst + "\r\n", Encoding.ASCII);
+                }
+                if (!File.Exists(updFile)) return;
+                string[] f = File.ReadAllText(updFile).Trim().Split('\t');
+                DateTime when;
+                if (f.Length < 3 || f[0] != inst || !DateTime.TryParse(f[2], CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind, out when)) return;
+                if ((DateTime.UtcNow - when.ToUniversalTime()).TotalDays > 3) return;
+                updTo = inst; updFrom = f[1];
+            }
+            catch { }
+        }
+
+        int AddUpdatedLine(Panel p, int y)
+        {
+            if (!updNoted) { updNoted = true; NoteUpdate(); }
+            updLine = null;
+            if (updTo == "") return y;
+            // Sized by hand, as the add-on notes: a LinkLabel's own AutoSize cuts Chinese short.
+            updLine = new LinkLabel
+            {
+                AutoSize = false, Size = new Size(700, 24), Location = new Point(0, y), ForeColor = Look.Text, Font = Look.F(10.5f, FontStyle.Regular),
+                LinkColor = Look.Blue, ActiveLinkColor = Color.FromArgb(120, 190, 255), VisitedLinkColor = Look.Blue, LinkBehavior = LinkBehavior.HoverUnderline
+            };
+            updLine.LinkClicked += delegate(object s, LinkLabelLinkClickedEventArgs e) { ShowUpdateNotes((e.Link.LinkData as string) == "tester"); };
+            p.Controls.Add(updLine);
+            SetUpdatedLine();
+            return y + 32;
+        }
+
+        void SetUpdatedLine()
+        {
+            if (updLine == null || updLine.IsDisposed) return;
+            string a = string.Format(T.Get("upd.updated"), updTo), b = T.Get("upd.whatchanged"), c = T.Get("upd.tester");
+            string text = a + "   " + b + (updUntried.Count > 0 ? "   ·   " + c : "");
+            updLine.Text = text;
+            updLine.Links.Clear();
+            updLine.Links.Add(a.Length + 3, b.Length, "changed");
+            if (updUntried.Count > 0) updLine.Links.Add(text.Length - c.Length, c.Length, "tester");
+        }
+
+        // From the update check's list (tag, notes, date; newest first): the releases after the one before the update, up
+        // to the one installed (only that one when the one before was no release).
+        void NoteUpdateNotes(List<string[]> rels)
+        {
+            if (updTo == "") return;
+            bool fromKnown = ParseVersion(updFrom) != null;
+            var sb = new StringBuilder();
+            var untried = new List<string>();
+            foreach (var r in rels)
+            {
+                if (Newer(r[0], updTo) || !(fromKnown ? Newer(r[0], updFrom) : r[0] == updTo)) continue;
+                DateTime d;
+                string day = DateTime.TryParse(r[2], CultureInfo.InvariantCulture, DateTimeStyles.AdjustToUniversal, out d) ? "  (" + d.ToString("d MMM yyyy", CultureInfo.InvariantCulture) + ")" : "";
+                if (sb.Length > 0) sb.Append("\r\n\r\n\r\n");
+                sb.Append(r[0] + day + "\r\n\r\n" + PlainText(r[1]));
+                foreach (string u in UntriedSentences(r[0], r[1])) if (!untried.Contains(u)) untried.Add(u);
+            }
+            updNotes = sb.ToString();
+            updUntried = untried;
+            SetUpdatedLine();
+        }
+
+        // A release's sentences that say something was not tried here, each with its item's title: "• Title: sentence (vX)".
+        internal static List<string> UntriedSentences(string tag, string md)
+        {
+            var out1 = new List<string>();
+            string title = "";
+            foreach (string raw in (md ?? "").Replace("\r\n", "\n").Split('\n'))
+            {
+                string l = raw.Trim();
+                Match m = ItemTitle.Match(l);
+                if (m.Success) title = m.Groups[1].Value.Trim();
+                else if (l != "" && !l.StartsWith("- ")) title = "";   // a paragraph of the day ("Checked here: ..."), not of an item
+                if (!Untried.IsMatch(l)) continue;
+                var parts = new List<string>();
+                foreach (string sen in Regex.Split(l.StartsWith("- ") ? l.Substring(2) : l, @"(?<=[.!?])\s+"))
+                    if (Untried.IsMatch(sen)) parts.Add(sen.Trim());
+                string item = "• " + (title != "" ? PlainText(title) + ": " : "") + PlainText(string.Join(" ", parts.ToArray())) + "  (" + tag + ")";
+                if (!out1.Contains(item)) out1.Add(item);
+            }
+            return out1;
+        }
+
+        void ShowUpdateNotes(bool tester)
+        {
+            if (!tester && updNotes == "")
+            {
+                try { Process.Start(new ProcessStartInfo("https://github.com/MormonFTP-hub/gt5-recomp/releases/tag/" + updTo) { UseShellExecute = true }); } catch { }
+                return;
+            }
+            if (notes == null || notes.IsDisposed) return;
+            notes.Text = tester ? T.Get("upd.tester.intro") + "\r\n\r\n" + string.Join("\r\n\r\n", updUntried.ToArray()) : updNotes;
+            if (notesRelBtn != null && notesRelBtn.Visible)   // neither tab is what the box shows now
+            {
+                notesRelBtn.Normal = notesRelBtn.BackColor = notesTestBtn.Normal = notesTestBtn.BackColor = Look.Bg;
+                notesRelBtn.ForeColor = notesTestBtn.ForeColor = Look.Dim;
+            }
+            var pg = notes.Parent as ScrollableControl;
+            if (pg != null) pg.ScrollControlIntoView(notes);
         }
 
         // The game stopped at its start because it was built for a processor with more than this PC's has (the install
@@ -11563,6 +11745,7 @@ namespace Gt5Launcher
                         SetTestButton();
                         SetChannelLine();
                         SetBackButton();
+                        NoteUpdateNotes(rels);   // [updated] the notes since the update, and what needs a tester
                         // The notes of what the next press of the lit button gets: a test build on offer (or the one
                         // installed) shows its notes first; the other notes are one click away.
                         ShowNotes(testBody != "" && !newer && (testNewer || test));
@@ -12449,10 +12632,13 @@ namespace Gt5Launcher
         }
 
         // The processor set the install's check left (pc-check.ps1 writes .gt5\pc-check.json: this processor's name,
-        // the count, and the ones that failed), as an affinity mask; 0 = all of them (no record, a record for another
-        // processor, nothing failed, more than 64, or too few left).
+        // the count, the ones that failed and when), as an affinity mask; 0 = all of them (no record, a record for
+        // another processor, nothing failed, more than 64, or too few left). pcBad and pcDate: for the Play page's line.
+        List<int> pcBad = new List<int>();
+        string pcDate = "";
         long GoodProcessors()
         {
+            pcBad = new List<int>(); pcDate = "";
             try
             {
                 string f = Path.Combine(P.Root ?? P.Gt5, ".gt5", "pc-check.json");
@@ -12476,9 +12662,67 @@ namespace Gt5Launcher
                 else bad.Add(Convert.ToInt32(o, CultureInfo.InvariantCulture));   // ConvertTo-Json writes a list of one as a number
                 long mask = 0; int left = 0;
                 for (int i = 0; i < n; i++) if (!bad.Contains(i)) { mask |= 1L << i; left++; }
-                return bad.Count == 0 || left < 2 ? 0 : mask;
+                if (bad.Count == 0 || left < 2) return 0;
+                // the day of the check that found them ("found"), else of the last check ("when")
+                if ((d.TryGetValue("found", out o) && o != null && Convert.ToString(o) != "") || (d.TryGetValue("when", out o) && o != null))
+                    pcDate = Convert.ToString(o, CultureInfo.InvariantCulture);
+                if (pcDate.Length > 10) pcDate = pcDate.Substring(0, 10);
+                bad.Sort(); pcBad = bad;
+                return mask;
             }
             catch { return 0; }
+        }
+
+        // The launcher keeps off them itself, so everything it starts does too (the game, the helpers that build or
+        // convert, the update window); after Check again it takes the new result: the set it had before, when none
+        // failed. gt5.exe also reads the record itself (GT5\src\gt5_cpus.cpp), started from here or not.
+        IntPtr pcWas = IntPtr.Zero;
+        void KeepOffBadProcessors()
+        {
+            try
+            {
+                if (Environment.ProcessorCount > 64) return;
+                Process me = Process.GetCurrentProcess();
+                if (pcWas == IntPtr.Zero) pcWas = me.ProcessorAffinity;
+                long was = pcWas.ToInt64(), good = GoodProcessors();
+                long want = good == 0 ? was : ((was & good) != 0 ? (was & good) : good);
+                if (me.ProcessorAffinity.ToInt64() != want) me.ProcessorAffinity = new IntPtr(want);
+            }
+            catch { }
+        }
+
+        // The Play page's line when the PC's check left processors out (nothing on a PC where none failed), with Check
+        // again (pc-check.ps1 -Save: a fresh check; one that passes gives them back) and What to do (the README).
+        Action AddPcCheckLine(Panel p, int y)
+        {
+            KeepOffBadProcessors();
+            var line = new Label { ForeColor = Look.Dim, AutoSize = true, Location = new Point(0, y), MaximumSize = new Size(700, 0), Font = Look.F(10f, FontStyle.Regular), Visible = false };
+            var again = new FlatButton(T.Get("cpu.again"), Look.Panel, Look.NavHot) { Location = new Point(0, y + 48), Size = new Size(170, 32), Visible = false };
+            var more = new FlatButton(T.Get("cpu.more"), Look.Panel, Look.NavHot) { Location = new Point(180, y + 48), Size = new Size(170, 32), Visible = false };
+            string script = P.Root == null ? null : Path.Combine(P.Root, "pc-check.ps1");
+            more.Click += delegate { OpenLink("https://github.com/MormonFTP-hub/gt5-recomp/blob/main/docs/FAQ.md#processor-check"); };
+            again.Click += delegate
+            {
+                if (strip.Busy || running || GameRunning()) { status.Text = T.Get("busy"); return; }
+                var j = new HelperJob { TitleKey = "cpu.title", Script = script, Log = "pc-check", DoneKey = "cpu.done" };
+                j.Args.Add("-Save");
+                j.Ended = delegate (bool ok) { KeepOffBadProcessors(); };
+                StartJob(j);
+            };
+            p.Controls.Add(line); p.Controls.Add(again); p.Controls.Add(more);
+            return delegate
+            {
+                GoodProcessors();
+                bool show = pcBad.Count > 0;
+                if (show)
+                {
+                    string last = pcBad[pcBad.Count - 1].ToString(CultureInfo.InvariantCulture);
+                    string ids = pcBad.Count == 1 ? last : string.Format(T.Get("cpu.and"), string.Join(", ", pcBad.GetRange(0, pcBad.Count - 1)), last);
+                    line.Text = string.Format(T.Get(pcBad.Count == 1 ? "cpu.line1" : "cpu.line"), ids, pcDate);
+                }
+                line.Visible = more.Visible = show;
+                again.Visible = show && script != null && File.Exists(script);
+            };
         }
 
         // Why Windows ended the game, when it recorded it while the game ran: an Application Error for

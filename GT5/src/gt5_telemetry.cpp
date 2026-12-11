@@ -702,6 +702,7 @@ struct RadarRead {
     int n = 0;
     double time = 0.0;              // 0 = the last update gave no radar
     Gt5RadarCar car[64];
+    Gt5RadarWorld world;            // [rig-world] the same update in world terms
 } s_rad;
 bool s_rad_took, s_rad_said_first, s_rad_said_none;
 int s_rad_fail_run;
@@ -911,6 +912,8 @@ void radar_take(uint32_t vehicle, double now, float speed)
     const float F[2] = {s_fwd * me.fwd[0] / fl, s_fwd * me.fwd[1] / fl};
     const float R[2] = {s_side * F[1], -s_side * F[0]};
     int listed = 0, empty = 0, bad = 0, out = 0;
+    Gt5RadarWorld& w = s_rad.world;     // [rig-world]
+    w.count = 0;
     for (int i = 0; i < n; i++) {
         const uint32_t car = rd32(arr + (uint32_t)i * s_stride + kEntryVehicle);
         if (car == vehicle) { listed++; continue; }
@@ -918,6 +921,11 @@ void radar_take(uint32_t vehicle, double now, float speed)
         const uint32_t p = radar_phys(car);
         Pose o;
         if (!p || !radar_pose(p, &o)) { bad++; continue; }
+        if (w.count < GT5_RADAR_MAX) {
+            Gt5RadarWorldCar& wc = w.car[w.count++];
+            memcpy(wc.pos, o.pos, sizeof wc.pos);
+            wc.entry = i;
+        }
         const float gl = sqrtf(o.fwd[0] * o.fwd[0] + o.fwd[1] * o.fwd[1]);
         const float dx = o.pos[0] - me.pos[0], dy = o.pos[1] - me.pos[1], dz = o.pos[2] - me.pos[2];
         // above or below the road the player's car stands on (its up axis: a hill tilts it, a bridge doesn't)
@@ -934,6 +942,11 @@ void radar_take(uint32_t vehicle, double now, float speed)
     if (listed != 1) return radar_none(RN_NOT_LISTED);
     s_rad.n = out;
     s_rad.time = now;
+    w.seq = s_seq;
+    w.host_time = now;
+    memcpy(w.me, me.pos, sizeof w.me);
+    w.fwd[0] = F[0]; w.fwd[1] = F[1];
+    w.right[0] = R[0]; w.right[1] = R[1];
     s_rad_took = true;
     if (!s_rad_said_first) {
         s_rad_said_first = true;
@@ -1457,6 +1470,16 @@ extern "C" int gt5_radar_read(Gt5Radar* out, float range_m)
         while (j > 0 && out->car[j - 1].dist > c.dist) { out->car[j] = out->car[j - 1]; j--; }
         out->car[j] = c;
     }
+    return 1;
+}
+
+// [rig-world] The last radar update in world terms (see gt5_telemetry.h).
+extern "C" int gt5_radar_world(Gt5RadarWorld* out)
+{
+    if (!s_radar_want.load(std::memory_order_relaxed)) return 0;
+    std::lock_guard<std::mutex> lk(s_mx);
+    if (s_radar_dead || s_rad.time <= 0.0) return 0;
+    *out = s_rad.world;
     return 1;
 }
 // ---- [/radar] ---------------------------------------------------------------------------------------------------

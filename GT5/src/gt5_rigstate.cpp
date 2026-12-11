@@ -14,7 +14,8 @@
 // GT5_RIG_FOCUS_OFF=0x...   the focused-widget field of the page's window object, when the search below finds none.
 // GT5_RIG_NAME_OFF=0x18, GT5_RIG_NAME_CHARS=8, GT5_RIG_CLASS_OFF=0x0C
 //                  where an object's name symbol is, where its characters start, and where its script class is
-//                  (see "names" below), for a release where a probe run shows other offsets.
+//                  (see "names" below), for a release where a run's log shows other offsets; set, they are not
+//                  looked for.
 //
 // Where each field comes from (Europe 1.00 first; "all" = found by name or pattern in every release, see
 // wip_v0102\overhaul\rig\tools\rig_static_check.py, which runs the same search on the ELFs):
@@ -37,10 +38,12 @@
 //                    Europe 2.11, Europe 2.17, Asia 2.01 all found, same shape.
 //                    The page's window: pushPage / closePage get the mRootWindow itself (seen on Europe 1.00);
 //                    startPage gets an array (hArray) that leads to it, looked through after the call too, as the
-//                    page is made by the call. The page's NAME: the window's name symbol (+0x18 -> characters at
-//                    +8), used only once a window's script class reads "MRootWindow" the same way. A page with no
-//                    window or no name reads "?" with the argument's address. Europe 1.00 run: windows for
-//                    pushPage seen ("ConfirmDialog" at boot, by the old probe's strings); startPage's array NOT YET.
+//                    page is made by the call. The page's NAME: the window's name symbol (Europe 1.00: +0x18 ->
+//                    characters at +8, settled once a window's script class reads "MRootWindow" the same way; seen
+//                    in runs: BootRoot, ConfirmDialog, GTTopRoot, ArcadeRoot, CourseRoot, CarRoot,
+//                    EasyModeOptionRoot). Where that doesn't read (Europe 2.11) the place is looked for: a window
+//                    whose word leads to a symbol named as a page layout loaded lately (see "names"). A page with
+//                    no window or no name yet reads "?" with the argument's address.
 //   gpb              the last page layout file loaded (projects/gt5/<project>/gpb/<name>.gpb, through the same
 //                    path hook as the project): "gttop/gttoproot" = the top menu, "gtmode/gtmoderoot" = GT Mode
 //                    (Europe 1.00 run). The rig tells its screens from the project and this where names are unknown.
@@ -52,6 +55,12 @@
 //                    its lap clock not started: the pre-race screen, the grid, the count-down), racing, race_stopped
 //                    (moved in this race, not driving now: the pause, a replay, the end of a quit), finished (the
 //                    car's finished flag in this race). A load is not told apart: it reads as the phase before it.
+//                    The race view and the car's data are held until kHoldFrames frames have passed without them: a
+//                    frame that takes seconds (a loaded PC) is not the end of the race (version 3; before, the phase
+//                    flapped racing / race_stopped / menu at 0-30 fps, run 204707).
+//   world            NEW (version 3). The player's car and every other car in the world (position, front, right,
+//                    race entry), as gt5_telemetry.cpp's radar reads them (gt5_radar_world), for rig.py's driver: it
+//                    keeps the other cars' tracks as the road to follow.
 #ifndef _WIN32
 #error gt5_rigstate.cpp is Windows only (ship.ps1 $notOnLinux)
 #endif
@@ -160,7 +169,19 @@ struct RigShared {
     char gpb[48];                // 736  the last page layout loaded: "<project>/<name>" of projects/gt5/<project>/gpb/<name>.gpb
     uint32_t gpb_seq;            // 784  +1 each time that changes
     uint32_t window_ptr;         // 788  guest address of the top page's window (mRootWindow), 0 not found
-    uint32_t reserved[65];       // 792
+    // version 3: the car held through slow frames, and where the cars are in the world (for rig.py's driver)
+    uint32_t car_update;         // 792  the player's car updates so far (Gt5CarState.seq): about 60 a second of game time
+    uint32_t car_frame;          // 796  frames at the last fresh read of the car
+    int32_t car_held;            // 800  1: the car fields are the last fresh read, held (fewer than kHoldFrames frames since)
+    int32_t world_count;         // 804  cars in world_pos / world_entry, -1 none
+    uint32_t world_update;       // 808  car_update when the world positions were read
+    float me_pos[3];             // 812  the player's car in the world, metres, z up
+    float me_fwd[2];             // 824  its front, a level unit vector
+    float me_right[2];           // 832  its right (the radar's, checked against the steering while driving)
+    int32_t entry;               // 840  the player's race entry, -1 not known
+    float world_pos[16][3];      // 844  the other cars in the world
+    int32_t world_entry[16];     // 1036 their race entries (the same car all race)
+    uint32_t reserved[32];       // 1100
 };
 #pragma pack(pop)
 static_assert(offsetof(RigShared, host_ms) == 24 && offsetof(RigShared, phase_ms) == 72, "layout");
@@ -168,14 +189,21 @@ static_assert(offsetof(RigShared, race_view_age_ms) == 80 && offsetof(RigShared,
 static_assert(offsetof(RigShared, car_seq) == 176 && offsetof(RigShared, root_ptr) == 212, "layout");
 static_assert(offsetof(RigShared, project) == 216 && offsetof(RigShared, pages) == 344, "layout");
 static_assert(offsetof(RigShared, radar_count) == 600 && offsetof(RigShared, radar_dir_right) == 700, "layout");
-static_assert(offsetof(RigShared, steer_sure) == 732 && sizeof(RigShared) == 1052, "layout");
+static_assert(offsetof(RigShared, steer_sure) == 732 && sizeof(RigShared) == 1228, "layout");
 static_assert(offsetof(RigShared, gpb) == 736 && offsetof(RigShared, gpb_seq) == 784, "layout");
-static_assert(offsetof(RigShared, window_ptr) == 788 && offsetof(RigShared, reserved) == 792, "layout");
+static_assert(offsetof(RigShared, window_ptr) == 788 && offsetof(RigShared, car_update) == 792, "layout");
+static_assert(offsetof(RigShared, me_pos) == 812 && offsetof(RigShared, entry) == 840, "layout");
+static_assert(offsetof(RigShared, world_pos) == 844 && offsetof(RigShared, world_entry) == 1036, "layout");
+static_assert(offsetof(RigShared, reserved) == 1100, "layout");
 static_assert(sizeof(RigShared) <= 4096, "layout");
 
 namespace {
 
-const uint32_t kMagic = 0x52355447u, kVersion = 2;   // 2: gpb, gpb_seq, window_ptr
+const uint32_t kMagic = 0x52355447u, kVersion = 3;   // 2: gpb, gpb_seq, window_ptr; 3: car_update .. world_entry
+// A slow frame (seconds, on a loaded PC) is not the end of the race: the car's data, the cars around it and the race
+// view are held until this many frames have been put on the display without them (the game's own clock, not the
+// host's: in run 204707 the phase went racing -> race_stopped -> menu and back every few seconds at 0-30 fps).
+const uint32_t kHoldFrames = 20;
 const uint32_t kImageLo = 0x00010000, kImageHi = 0x02000000;
 enum { kPhaseNone = 0, kPhaseBoot, kPhaseMenu, kPhaseRacePre, kPhaseRacing, kPhaseRaceStopped, kPhaseFinished };
 const char* const kPhaseName[] = { "none", "boot", "menu", "race_pre", "racing", "race_stopped", "finished" };
@@ -471,15 +499,23 @@ uint32_t find_vptr(const char* name)
 }
 
 // ---- names ---------------------------------------------------------------------------------------------------------
-// GT5's script objects keep their name as a symbol: the word at +0x18 points at it and its characters start at +8.
-// Read off a Europe 1.00 probe run: a dialog's window -> +0x18 -> "ConfirmDialog"; a focused widget's script class
-// (the word at +0x0C, an hClass) -> +0x18 -> "MSBox". Before any name is used, a window's own class must read
-// "MRootWindow" the same way (check_names). GT5_RIG_NAME_OFF / GT5_RIG_NAME_CHARS / GT5_RIG_CLASS_OFF move the
-// three offsets for a release where they differ.
+// GT5's script objects keep their name as a symbol. Europe 1.00 (read off probe runs): a window's word at +0x18
+// points at it, its characters at +8 (inline under 16 characters, else one pointer away); the window's script class
+// (the word at +0x0C, an hClass) names itself the same way: "MRootWindow". Where that doesn't read (Europe 2.11,
+// whose mRootWindow is 0x8C shorter), the place is looked for: a page's window is named after the page layout
+// loaded for it ("boot/bootroot" <-> "BootRoot", case aside), so its first words are tried as symbols (characters
+// at +0..+0x1C, inline or one pointer away) until one reads as the name of a page layout loaded lately, at each page
+// call and each page layout that comes. Once settled (s_names = 1) every page and focused widget is named that way.
+// GT5_RIG_NAME_OFF / GT5_RIG_NAME_CHARS / GT5_RIG_CLASS_OFF set the offsets (and turn the search off).
 uint32_t s_root_vt;                  // mRootWindow's vptr value
-uint32_t s_name_off = 0x18, s_name_chars = 8, s_class_off = 0x0C;
-int s_names = -1;                    // -1 not checked yet, 0 the check failed (no names), 1 names are read
+uint32_t s_name_off = 0x18, s_name_chars = 8, s_class_off = 0x0C, s_class_name_off = 0x18;
+int s_names = -1;                    // -1 not settled yet, 1 names are read
 int s_names_tries;
+bool s_names_fixed;                  // the offsets come from the environment
+uint32_t s_names_gen;                // moves on when names settle (the writer names the focus again)
+std::vector<std::string> s_layouts;  // page layouts (gpb, "<project>/<name>") loaded lately, newest last
+const int kNamesSay = 3, kNamesLate = 30;
+void rename_pages();                 // (the page model) pages named "?<address>" so far get their names
 
 bool name_char(unsigned char c) { return (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '_'; }
 
@@ -496,49 +532,184 @@ bool name_at(uint32_t ea, char* out, size_t cap)
     out[n] = 0;
     return true;
 }
-// A symbol's characters: inline at +8, or, for a long name, where the word at +8 points (the old probe's strings:
-// names under 16 characters inline, "getFocusedWidget" / "free_cursor_mode" one pointer away).
-bool sym_text(uint32_t sym, char* out, size_t cap)
+// A symbol's characters at +chars: inline, or, for a long name, where the word there points (the old probe's
+// strings: names under 16 characters inline, "getFocusedWidget" / "free_cursor_mode" one pointer away).
+bool sym_text_at(uint32_t sym, uint32_t chars, char* out, size_t cap)
 {
-    if ((sym & 3) || !readable(sym, s_name_chars + 4)) return false;
-    if (name_at(sym + s_name_chars, out, cap)) return true;
-    const uint32_t p = rd32(sym + s_name_chars);
+    if ((sym & 3) || !readable(sym, chars + 4)) return false;
+    if (name_at(sym + chars, out, cap)) return true;
+    const uint32_t p = rd32(sym + chars);
     return p >= 0x10000 && name_at(p, out, cap);
 }
+bool sym_text(uint32_t sym, char* out, size_t cap) { return sym_text_at(sym, s_name_chars, out, cap); }
 bool own_name(uint32_t obj, char* out, size_t cap)
 {
     return (obj & 3) == 0 && readable(obj, s_name_off + 4) && sym_text(rd32(obj + s_name_off), out, cap);
 }
 bool class_name(uint32_t obj, char* out, size_t cap)
 {
-    return (obj & 3) == 0 && readable(obj, s_class_off + 4) && own_name(rd32(obj + s_class_off), out, cap);
+    if ((obj & 3) || !readable(obj, s_class_off + 4)) return false;
+    const uint32_t h = rd32(obj + s_class_off);
+    return (h & 3) == 0 && readable(h, s_class_name_off + 4) && sym_text(rd32(h + s_class_name_off), out, cap);
 }
 bool is_window(uint32_t ea) { return s_root_vt && (ea & 3) == 0 && readable(ea, 0x40) && rd32(ea) == s_root_vt; }
 
-// Under s_mx (all below are): the first windows seen settle whether names can be read: both the window's own name
-// and its class's name must read as names the same way (the class: "MRootWindow", or a script class of the page).
-void check_names(uint32_t win)
+// Under s_mx (all below are). The page layout loaded lately that a name is, case aside ("boot/bootroot" for
+// "BootRoot"); exact = the name's letters must differ in case from the file's (a script name, not a file name).
+const char* layout_of(const char* nm, bool exact_case_differs)
 {
-    if (s_names >= 0) return;
-    char cls[48] = "", own[48] = "";
-    const bool gc = class_name(win, cls, sizeof cls), go = own_name(win, own, sizeof own);
-    if (gc && go) {
-        s_names = 1;
-        s_found.fetch_or(kFoundNames);
-        fprintf(stderr, "[rig] page names: a window's name is the symbol at +0x%X (characters at +%u): \"%s\"; its "
-                        "class (+0x%X) reads \"%s\" the same way%s\n", s_name_off, s_name_chars, own, s_class_off, cls,
-                _stricmp(cls, "MRootWindow") == 0 ? "" : " (not MRootWindow: a script class)");
-    } else if (++s_names_tries >= 5) {
-        s_names = 0;
-        fprintf(stderr, "[rig] page names: five windows' names don't read through +0x%X / +0x%X (last: own \"%s\", "
-                        "class \"%s\"): no page or focus names (GT5_RIG_PROBE=1 shows what is there)\n",
-                s_name_off, s_class_off, own, cls);
+    for (size_t i = s_layouts.size(); i-- > 0;) {
+        const char* leaf = strrchr(s_layouts[i].c_str(), '/');
+        leaf = leaf ? leaf + 1 : s_layouts[i].c_str();
+        if (_stricmp(leaf, nm) == 0 && (!exact_case_differs || strcmp(leaf, nm) != 0)) return s_layouts[i].c_str();
     }
+    return nullptr;
 }
-bool window_name(uint32_t win, char* out, size_t cap)
+std::string layouts_text()
 {
-    check_names(win);
-    return s_names == 1 && own_name(win, out, cap);
+    std::string s;
+    for (const std::string& l : s_layouts) s += (s.empty() ? "" : ", ") + l;
+    return s.empty() ? "none yet" : s;
+}
+
+// For the log: the window's first words that lead to a name, as "+0x18 -> "BootRoot" (+8)" (at most 12).
+std::string name_candidates(uint32_t win)
+{
+    std::string s;
+    int n = 0;
+    char nm[48], b[96];
+    for (uint32_t o = 0; o < 0x80 && n < 12; o += 4) {
+        if (!readable(win + o, 4)) break;
+        const uint32_t p = rd32(win + o);
+        if (!p || (p & 3)) continue;
+        for (uint32_t c = 0; c <= 0x1C; c += 4)
+            if (sym_text_at(p, c, nm, sizeof nm) && strlen(nm) >= 3) {
+                snprintf(b, sizeof b, "%s+0x%X -> \"%s\" (+%u)", n ? ", " : "", o, nm, c);
+                s += b;
+                n++;
+                break;
+            }
+    }
+    return n ? s : "none";
+}
+
+// The window's own name among its first words: a symbol that reads as a page layout loaded lately. A name whose
+// letters differ in case from the file's ("BootRoot") is taken before one that is the file's name itself.
+bool find_name_place(uint32_t win, uint32_t* off, uint32_t* chars, char* nm, size_t cap, const char** layout)
+{
+    for (int pass = 0; pass < 2; pass++)
+        for (uint32_t o = 0; o < 0x80; o += 4) {
+            if (!readable(win + o, 4)) break;
+            const uint32_t p = rd32(win + o);
+            if (!p || (p & 3)) continue;
+            for (uint32_t c = 0; c <= 0x1C; c += 4)
+                if (sym_text_at(p, c, nm, cap) && (*layout = layout_of(nm, pass == 0)) != nullptr) {
+                    *off = o;
+                    *chars = c;
+                    return true;
+                }
+        }
+    return false;
+}
+
+// The window's class, named "MRootWindow", one word and then one more away (for the log line; names don't need it).
+bool find_class_place(uint32_t win, char* cls, size_t cap)
+{
+    for (uint32_t o = 4; o < 0x80; o += 4) {
+        if (!readable(win + o, 4)) break;
+        const uint32_t h = rd32(win + o);
+        if (!h || (h & 3) || in_image(h) || !readable(h, 0x80)) continue;
+        for (uint32_t c = 0; c < 0x80; c += 4)
+            if (sym_text(rd32(h + c), cls, cap) && _stricmp(cls, "MRootWindow") == 0) {
+                s_class_off = o;
+                s_class_name_off = c;
+                return true;
+            }
+    }
+    cls[0] = 0;
+    return false;
+}
+
+void names_settled()
+{
+    s_names = 1;
+    s_names_gen++;
+    s_found.fetch_or(kFoundNames);
+    rename_pages();
+}
+
+// One window tried: true if names are settled now. As on Europe 1.00, the window's own name and its class's name
+// reading the usual way settle it at once (that can come before the page's layout is loaded); else the own name
+// must be a page layout's, read the usual way or found among the window's words.
+bool names_try(uint32_t win)
+{
+    char own[48] = "", cls[48] = "";
+    const bool go = own_name(win, own, sizeof own), gc = class_name(win, cls, sizeof cls);
+    const char* layout = go ? layout_of(own, false) : nullptr;
+    if (go && gc) {
+        fprintf(stderr, "[rig] page names: a window's name is the symbol at +0x%X (characters at +%u): \"%s\"%s%s; its "
+                        "class (+0x%X) reads \"%s\" the same way%s\n", s_name_off, s_name_chars, own,
+                layout ? " = page layout " : "", layout ? layout : "", s_class_off, cls,
+                _stricmp(cls, "MRootWindow") == 0 ? "" : " (not MRootWindow: a script class)");
+        names_settled();
+        return true;
+    }
+    if (go && layout) {
+        fprintf(stderr, "[rig] page names: a window's name is the symbol at +0x%X (characters at +%u): \"%s\" = page "
+                        "layout %s; its class doesn't read that way (+0x%X)\n", s_name_off, s_name_chars, own, layout,
+                s_class_off);
+        names_settled();
+        return true;
+    }
+    if (s_names_fixed) return false;
+    uint32_t o = 0, c = 0;
+    char nm[48] = "";
+    if (!find_name_place(win, &o, &c, nm, sizeof nm, &layout)) return false;
+    char was[96];
+    if (go) snprintf(was, sizeof was, "+0x%X / +%u read \"%s\"", s_name_off, s_name_chars, own);
+    else snprintf(was, sizeof was, "+0x%X / +%u didn't read", s_name_off, s_name_chars);
+    s_name_off = o;
+    s_name_chars = c;
+    const bool cl = class_name(win, cls, sizeof cls) || find_class_place(win, cls, sizeof cls);
+    char ct[96];
+    if (cl) snprintf(ct, sizeof ct, "(+0x%X, then +0x%X) reads \"%s\"", s_class_off, s_class_name_off, cls);
+    else snprintf(ct, sizeof ct, "wasn't found (no \"MRootWindow\" two words away)");
+    fprintf(stderr, "[rig] page names: found by the page layout: a window's name is the symbol at +0x%X (characters at "
+                    "+%u): \"%s\" = page layout %s (%s); its class %s\n", o, c, nm, layout, was, ct);
+    names_settled();
+    return true;
+}
+
+// A try that didn't settle names: the first ones are said with what the window has (its words that lead to names
+// show where the name is if the search missed it); tried again at the next page call or page layout.
+void names_failed(uint32_t win, const char* when)
+{
+    s_names_tries++;
+    if (s_names_tries > kNamesSay && s_names_tries != kNamesLate) return;
+    char own[48] = "", cls[48] = "";
+    own_name(win, own, sizeof own);
+    class_name(win, cls, sizeof cls);
+    if (s_names_tries == kNamesLate) {
+        fprintf(stderr, "[rig] page names: still none after %d tries (last window 0x%08X; page layouts: %s): pages read "
+                        "\"?<address>\", the rig tells screens by project and page layout\n", kNamesLate, win,
+                layouts_text().c_str());
+        return;
+    }
+    fprintf(stderr, "[rig] page names: not read yet (%s; window 0x%08X through +0x%X / +%u: own \"%s\", class \"%s\"; "
+                    "page layouts so far: %s); its words that lead to names: %s\n", when, win, s_name_off, s_name_chars,
+            own, cls, layouts_text().c_str(), name_candidates(win).c_str());
+}
+
+bool check_names(uint32_t win, const char* when)
+{
+    if (s_names == 1) return true;
+    if (names_try(win)) return true;
+    names_failed(win, when);
+    return false;
+}
+bool window_name(uint32_t win, char* out, size_t cap, const char* when)
+{
+    return check_names(win, when) && own_name(win, out, cap);
 }
 
 // ---- the window of a page argument ---------------------------------------------------------------------------------
@@ -666,12 +837,13 @@ void probe_object(const char* what, uint32_t obj)
 {
     const uint32_t s = readable(obj, s_name_off + 4) ? rd32(obj + s_name_off) : 0;
     const uint32_t c = readable(obj, s_class_off + 4) ? rd32(obj + s_class_off) : 0;
-    const uint32_t cs = c && readable(c, s_name_off + 4) ? rd32(c + s_name_off) : 0;
+    const uint32_t cs = c && (c & 3) == 0 && readable(c, s_class_name_off + 4) ? rd32(c + s_class_name_off) : 0;
     fprintf(stderr, "[rig-probe]   %s 0x%08X (%s)\n", what, obj, ident_text(obj).c_str());
     fprintf(stderr, "[rig-probe]     +0x%02X -> 0x%08X: %s\n", s_name_off, s, bytes_text(s, 0x30).c_str());
-    fprintf(stderr, "[rig-probe]     +0x%02X -> 0x%08X -> +0x%02X -> 0x%08X: %s\n", s_class_off, c, s_name_off, cs,
-            bytes_text(cs, 0x30).c_str());
-    fprintf(stderr, "[rig-probe]     words %s\n", words_text(obj, 16).c_str());
+    fprintf(stderr, "[rig-probe]     +0x%02X -> 0x%08X -> +0x%02X -> 0x%08X: %s\n", s_class_off, c, s_class_name_off,
+            cs, bytes_text(cs, 0x30).c_str());
+    fprintf(stderr, "[rig-probe]     words %s\n", words_text(obj, 32).c_str());
+    fprintf(stderr, "[rig-probe]     words that lead to names: %s\n", name_candidates(obj).c_str());
 }
 
 // Where an array argument leads: its words, then for each word that points at readable memory, that memory's words
@@ -743,7 +915,8 @@ Ctx& context_for(uint32_t key)
 void name_page(Page& pg)
 {
     pg.window = window_of(pg.obj);
-    if (!pg.window || !window_name(pg.window, pg.name, sizeof pg.name)) snprintf(pg.name, sizeof pg.name, "?%08X", pg.obj);
+    if (!pg.window || !window_name(pg.window, pg.name, sizeof pg.name, "a page call"))
+        snprintf(pg.name, sizeof pg.name, "?%08X", pg.obj);
 }
 
 std::string stack_text(const Ctx& c)
@@ -756,6 +929,24 @@ std::string stack_text(const Ctx& c)
     return s;
 }
 
+// Names have just settled: the pages named "?<address>" so far are named now.
+void rename_pages()
+{
+    char nm[48];
+    for (size_t ci = 0; ci < s_ctx.size(); ci++) {
+        bool any = false;
+        for (Page& p : s_ctx[ci].stack)
+            if (p.window && own_name(p.window, nm, sizeof nm) && strcmp(nm, p.name) != 0) {
+                snprintf(p.name, sizeof p.name, "%s", nm);
+                any = true;
+            }
+        if (any) {
+            s_page_seq++;
+            fprintf(stderr, "[rig] pages named now: context %zu: %s\n", ci, stack_text(s_ctx[ci]).c_str());
+        }
+    }
+}
+
 // A page whose window wasn't found at its call, looked for again: after the call returns, then by the writer for
 // 5 s (a page may be made after its call). True if it was found now.
 bool resolve(Page& pg, int ci, const char* when)
@@ -765,7 +956,7 @@ bool resolve(Page& pg, int ci, const char* when)
     if (!w) return false;
     pg.window = w;
     char nm[48];
-    if (window_name(w, nm, sizeof nm)) snprintf(pg.name, sizeof pg.name, "%s", nm);
+    if (window_name(w, nm, sizeof nm, when)) snprintf(pg.name, sizeof pg.name, "%s", nm);
     s_page_seq++;
     static unsigned said;
     if (said < 4000) {
@@ -941,12 +1132,13 @@ void find_pages()
     const char* no = getenv("GT5_RIG_NAME_OFF");
     const char* nc = getenv("GT5_RIG_NAME_CHARS");
     const char* co = getenv("GT5_RIG_CLASS_OFF");
-    if (no && *no) s_name_off = (uint32_t)strtoul(no, nullptr, 0) & 0xFFC;
+    if (no && *no) s_name_off = s_class_name_off = (uint32_t)strtoul(no, nullptr, 0) & 0xFFC;
     if (nc && *nc) s_name_chars = (uint32_t)strtoul(nc, nullptr, 0) & 0xFFF;
     if (co && *co) s_class_off = (uint32_t)strtoul(co, nullptr, 0) & 0xFFC;
-    if ((no && *no) || (nc && *nc) || (co && *co))
-        fprintf(stderr, "[rig] names: symbol at +0x%X, characters at +%u, class at +0x%X (set)\n", s_name_off,
-                s_name_chars, s_class_off);
+    s_names_fixed = (no && *no) || (nc && *nc) || (co && *co);
+    if (s_names_fixed)
+        fprintf(stderr, "[rig] names: symbol at +0x%X, characters at +%u, class at +0x%X (set; not looked for)\n",
+                s_name_off, s_name_chars, s_class_off);
     std::vector<Reg> g = find_registration("getFocusWidget");
     for (const Reg& r : g)
         if (r.define == define && !s_focus_off) s_focus_off = focus_field(r.code);
@@ -984,7 +1176,12 @@ void writer()
     uint64_t rate_ms = w.start_ms;
     bool drove = false, fin = false, view_on = false;
     uint64_t fresh_ms = 0;
+    bool have_car = false, have_radar = false, have_view = false;
+    uint32_t car_frame = 0, radar_frame = 0, view_frame = 0;
+    w.world_count = -1;
+    w.entry = -1;
     uint32_t focus_last = 0;
+    uint32_t names_gpb = 0, names_gen = 0;
     uint32_t seq = 0;
     for (;;) {
         Sleep(50);
@@ -1011,9 +1208,19 @@ void writer()
         w.menu_open = gt5_menu_is_open();
         Gt5CarState st;
         const int fresh = gt5_telemetry_found() && gt5_car_state_read(&st);
-        w.driving = fresh;
-        w.paused = fresh ? cellPad_race_pause_state() : -1;
+        // Held: the last fresh read stands while the game has put fewer than kHoldFrames frames on the display since
+        // (gt5_car_state_read calls the car gone after half a second of the host's time, which a slow frame passes).
+        const bool car_held = !fresh && have_car && w.frames - car_frame < kHoldFrames;
+        w.driving = fresh || car_held;
+        w.car_held = car_held ? 1 : 0;
+        if (fresh) w.paused = cellPad_race_pause_state();
+        else if (!car_held) w.paused = -1;
         if (fresh) {
+            have_car = true;
+            car_frame = w.frames;
+            w.car_frame = car_frame;
+            w.car_update = st.seq;
+            w.entry = (st.valid & GT5T_LAP) ? st.entry_index : -1;
             w.car_valid = st.valid;
             w.speed_ms = st.speed_ms; w.rpm = st.rpm; w.throttle = st.throttle; w.brake = st.brake; w.steer = st.steer;
             w.steer_sure = st.steer_sure;
@@ -1026,6 +1233,8 @@ void writer()
         }
         Gt5Radar rd;
         if (gt5_radar_found() && gt5_radar_read(&rd, 300.0f)) {
+            have_radar = true;
+            radar_frame = w.frames;
             w.radar_count = rd.count;
             for (int i = 0; i < 8; i++) {
                 const bool in = i < rd.count;
@@ -1034,8 +1243,23 @@ void writer()
                 w.radar_dir_ahead[i] = in ? rd.car[i].dir_ahead : 0.0f;
                 w.radar_dir_right[i] = in ? rd.car[i].dir_right : 0.0f;
             }
-        } else {
+        } else if (!(have_radar && w.driving && w.frames - radar_frame < kHoldFrames)) {
             w.radar_count = -1;
+        }
+        // The cars in the world, read at the car's last update with a radar (held with the car's data).
+        Gt5RadarWorld wd;
+        if (fresh && gt5_radar_found() && gt5_radar_world(&wd)) {
+            const int n = wd.count < 16 ? wd.count : 16;
+            w.world_count = n;
+            w.world_update = wd.seq;
+            for (int k = 0; k < 3; k++) w.me_pos[k] = wd.me[k];
+            for (int k = 0; k < 2; k++) { w.me_fwd[k] = wd.fwd[k]; w.me_right[k] = wd.right[k]; }
+            for (int i = 0; i < 16; i++) {
+                for (int k = 0; k < 3; k++) w.world_pos[i][k] = i < n ? wd.car[i].pos[k] : 0.0f;
+                w.world_entry[i] = i < n ? wd.car[i].entry : -1;
+            }
+        } else if (!w.driving) {
+            w.world_count = -1;
         }
         uint32_t found = s_found.load(std::memory_order_relaxed);
         if (gt5_telemetry_found()) found |= kFoundTelemetry;
@@ -1056,6 +1280,28 @@ void writer()
             if (top && !top->window && top->obj) {
                 if (now < top->t_ms + 5000) resolve(*top, ci, "by the feed");
                 else probe_missing(*top, "5 s after the call");
+            }
+            // Names not settled yet: a page layout that comes (after its page's call, as at boot) is tried as the
+            // name of the windows on the pages, the newest first.
+            if (s_names != 1 && s_gpb_seq != names_gpb) {
+                names_gpb = s_gpb_seq;
+                uint32_t first = 0;
+                bool ok = false;
+                for (size_t k = 0; k < s_ctx.size() && !ok; k++)
+                    for (size_t i = s_ctx[k].stack.size(); i-- > 0 && !ok;)
+                        if (const uint32_t win = s_ctx[k].stack[i].window) {
+                            if (!first) first = win;
+                            ok = names_try(win);
+                        }
+                if (!ok && first) {
+                    char why[96];
+                    snprintf(why, sizeof why, "page layout %s loaded", s_gpb);
+                    names_failed(first, why);
+                }
+            }
+            if (s_names_gen != names_gen) {   // names just settled: the focused widget is named again
+                names_gen = s_names_gen;
+                focus_last = 0xFFFFFFFFu;
             }
             w.page_seq = s_page_seq;
             w.page_depth = c ? (int32_t)c->stack.size() : 0;
@@ -1099,8 +1345,16 @@ void writer()
         // A race begins when a race view appears after the menus (or, where the race view isn't known, when the car's
         // data comes back after 3 s without it). The car's data can be readable on the pre-race screen already, so
         // "racing" waits for the car to have moved or its lap clock to have run in this race ("drove").
-        const bool view = w.race_view_age_ms >= 0 && w.race_view_age_ms < 1500;
+        // The race view and the car's data are held through slow frames as above (kHoldFrames), so a frame that takes
+        // seconds doesn't read as the end of the race.
         const bool view_known = w.race_view_age_ms >= 0;
+        const bool view_now = view_known && w.race_view_age_ms < 1500;
+        if (view_now) {
+            have_view = true;
+            view_frame = w.frames;
+        }
+        const bool view = view_now || (view_known && have_view && w.frames - view_frame < kHoldFrames);
+        const bool car = w.driving != 0;   // fresh, or held
         if ((view && !view_on) || (!view_known && fresh && now - fresh_ms > 3000)) {
             w.race_seq++;
             drove = false;
@@ -1110,11 +1364,11 @@ void writer()
         if (fresh) fresh_ms = now;
         if (fresh && (w.speed_ms > 0.5f || w.lap_time_ms > 0)) drove = true;
         if (fresh && w.finished && (view || !view_known)) fin = true;
-        const bool in_race = view || (!view_known && fresh);
+        const bool in_race = view || (!view_known && car);
         int ph;
-        if (!w.page_calls && !w.project_seq && !view && !fresh) ph = kPhaseBoot;
+        if (!w.page_calls && !w.project_seq && !view && !car) ph = kPhaseBoot;
         else if (in_race && fin) ph = kPhaseFinished;
-        else if (fresh && drove && w.paused != 1) ph = kPhaseRacing;
+        else if (car && drove && w.paused != 1) ph = kPhaseRacing;
         else if (in_race && drove) ph = kPhaseRaceStopped;   // paused, or the car's data gone (a replay, the end)
         else if (in_race) ph = kPhaseRacePre;
         else ph = kPhaseMenu;
@@ -1229,6 +1483,13 @@ extern "C" void gt5_rig_path_seen(const char* path)
     if (gpb[0] && strcmp(gpb, s_gpb) != 0) {
         snprintf(s_gpb, sizeof s_gpb, "%s", gpb);
         s_gpb_seq++;
+        for (size_t i = 0; i < s_layouts.size(); i++)   // the names search's list: newest last, 16 at most
+            if (s_layouts[i] == gpb) {
+                s_layouts.erase(s_layouts.begin() + (ptrdiff_t)i);
+                break;
+            }
+        s_layouts.push_back(gpb);
+        if (s_layouts.size() > 16) s_layouts.erase(s_layouts.begin());
         static unsigned said;
         if (said < 4000) {
             said++;

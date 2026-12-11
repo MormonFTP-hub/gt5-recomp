@@ -1,0 +1,78 @@
+# What needs a tester
+
+Part of the [GT5 Recomp README](../README.md#contents).
+
+These settings are in v0.1.221 and are off until you turn them on. They were not tried in a race here, and no
+player has said how they went yet. If you try one, say how it went in the Workshop Discord's #gt5-test-reports
+or in the [discussions](https://github.com/MormonFTP-hub/gt5-recomp/discussions), and add your logs: launcher >
+**Help** > **Save logs for a report** makes one `.zip` on the desktop, with your user name, PC name and folders
+removed. The lines named below are in `GT5\logs\play.err`.
+
+Most settings are rows in the launcher or the F1 menu. The others go in `GT5\settings.bat` as `set "NAME=value"`
+lines. Your game version may not have all of them: [STATUS.md](../STATUS.md#releases) and the launcher's
+**Help** > **Game version and DLC** > **What this version has...** say which.
+
+## For slow PCs
+
+Race once with the setting and once without, and say what the frame rate was at the start of the race. A log
+from one of the 2.xx releases is as welcome as one from 1.00.
+
+| What | Turn on | Send |
+|---|---|---|
+| Car shadows for your car and the nearest ones | Detail > **Car shadows**, **Car shadow distance** (`PS3_CAR_SHADOW_NEAR`, `PS3_CAR_SHADOW_DIST`); `GT5_CARSHADOW_PROBE=1` adds a line a second | the `[carshadow]` lines |
+| Simplest cars in shadows | Detail > **Simplest cars in shadows** (`PS3_CAR_SHADOW_ROUGH=1`) | the `[carlod]` lines; whether the cars' shadows look wrong |
+| Far shadows redrawn | Detail > **Far shadows redrawn** (`PS3_SHADOW_FAR_RATE=2`, `3` or `4`) | the `[envshadow] far shadow layers` lines; whether far shadows trail |
+| Automatic detail | Detail > **Automatic detail** (`GT5_AUTO_DETAIL=1`) | the `[gov]` lines: one per step and one per race |
+| Shadow layers: Off | Detail > **Shadow layers** > Off (`PS3_SHADOW_CASCADES=0`) | the `[envshadow] sun shadows off` line |
+| No rear-view mirror in the bumper view | Detail > **No rear-view mirror** (`PS3_NO_MIRROR=1`), then race in the bumper view | the `[mirror]` lines |
+
+## Picture
+
+| What | Turn on | Send |
+|---|---|---|
+| HDR | Windows HDR on, then F1 > **Display** > **HDR** (`LD_HDR=1`), DirectX 12 | the `[hdr]` lines; a photo of the screen if it looks wrong (screenshots stay as they were) |
+| Detail distance, for fast PCs | Detail > **Detail distance** 150, 200 or 300 (`PS3_DETAIL_DIST`) | the frame rate with and without it |
+| Frame rate 30 with frame generation, on Vulkan | Display > **Renderer** Vulkan, **Frame rate** 30, **Frame generation** on | the `[frame-rate]` and `[framegen]` lines; whether it looks like 60 |
+| Texture packs on Vulkan | a pack in `GT5\textures\replace`, Display > **Renderer** Vulkan | the `[texpack]` lines; a photo from the game's Photo Mode |
+
+## Sound
+
+| What | Turn on | Send |
+|---|---|---|
+| 5.1 or 7.1 speakers | Game > Sound > **Speakers** (`PS3_AUDIO_CHANNELS=6` or `8`) | the `[audio]` lines; which speaker plays what. If side and back are the wrong way round on 7.1, try `AUDIO_SWAP_SIDE_BACK=1` and say so |
+| Fewer sound gaps on a busy processor | `AUDIO_LEAD_ADAPT=1`, `AUDIO_CONCEAL=1`, `AUDIO_CHAIN_PRIO=2` | the `[audio] late ...` line of each minute, with and without |
+
+## Controls
+
+| What | Turn on | Send |
+|---|---|---|
+| A profile for a real wheel | Controls > **Profiles for a wheel or controller**, then **Save profile** | the `[input]` and `[wheel]` lines |
+| A wheel that stops answering mid-race ([#34](https://github.com/MormonFTP-hub/gt5-recomp/issues/34)) | the same profile with its reconnect box ticked (`watch = reopen` in the file) | the `[input]` and `[wheel]` lines of the race where it stopped |
+| The launcher with a controller, and its big-screen layout | a controller in the launcher; **F11** or **Basics** > **Big-screen layout** | what didn't work, with a photo or screenshot |
+| Looking around with the right stick in the bumper, cockpit and roof views | Game > Camera > **Look around with the right stick** (`GT5_ORBIT_CAM=1`) | the `[orbit]` lines |
+
+## Playing together and videos
+
+| What | Turn on | Send |
+|---|---|---|
+| Online parties between two PCs through the relay | **LAN play** > **Online parties (test version)** | **Save logs for a report** from both PCs |
+| A replay as a video file | `GT5_REC_KEY=F10`, then F10 in a replay (DirectX 12) | the `[rec]` lines and the `ffmpeg.log` in the video's folder |
+
+## Tools
+
+| What | Turn on | Send |
+|---|---|---|
+| Garage and gifts on a real save | Mods > Save backups > **Garage and gifts...** (it keeps the save it replaces) | what the game did with the coupon or the removed car |
+| The installer on a Japanese or Chinese Windows | `GT5-Installer.bat` | `GT5\logs\install.log` (it is in **Make a report**) |
+
+## Linux and the Steam Deck
+
+On Linux the switches go in `GT5/settings.sh` as `export NAME=value` lines.
+
+| What | Turn on | Send |
+|---|---|---|
+| The Detail settings and the features that change the game's code | `GT5_LINUX_FULL=1 bash setup.sh` | `GT5/logs/play.err` from a race |
+| The Steam Deck preset | `deck` at the end of the launch options (`... GT5/play.sh deck`) | `GT5/logs/play.err` from a race |
+
+Fixes that are on for everyone and still wait for a player's word are marked "to be confirmed by players" in
+[CHANGELOG.md](../CHANGELOG.md).

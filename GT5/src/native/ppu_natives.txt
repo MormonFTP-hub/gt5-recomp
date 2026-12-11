@@ -61,6 +61,17 @@
 # whole function to its blr, from Europe 2.11's EBOOT.elf; not in 1.00, 2.17 or Asia 2.01 at any address).
 00494BAC hook:specdb_row_id elf:87:091f387a64664212b0b8adb4826792b5445d7368
 00494A4C hook:specdb_row_index elf:88:1128a98311676282fa16d266f169c6051b104de4
+# Europe 2.17, Asia 1.00, Asia 2.01 (10 Dec 2026, job touch; NOT BUILT OR RUN): the same functions, found by their
+# instructions (branch targets and address halves masked: wip_v0102\overhaul\releases\INVENTORY.md) and pinned by
+# each release's own code; overhaul\touch\tools\verify_hooks.py checks each pin against that release's EBOOT.elf and
+# that it matches no other release. The same applies to every "2.17 / Asia" line below. Car stats read only the
+# database's own rows, so nothing else differs per release.
+004958C4 hook:specdb_row_id elf:87:5e4ed95dadade11ac03845935a32dcd553fa6343      # Europe 2.17 (as 2.11)
+00495764 hook:specdb_row_index elf:88:1e8077cbd46850b0ed6df48662751d51731633f4   # Europe 2.17 (as 2.11)
+00536F64 hook:specdb_row_id elf:94:4129ba95d41f75b295ab417e30dc55c9d1b92a51      # Asia 1.00 (as 1.00)
+005370DC hook:specdb_row_index elf:96:7c2887af8b990e2a0206b723503cadd07e388b1c   # Asia 1.00 (as 1.00)
+005C9B68 hook:specdb_row_id elf:94:7d00523a047699de0e19df000ff174a2b6b44909      # Asia 2.01 (as 1.00)
+005C9CE0 hook:specdb_row_index elf:96:cd6e3c8ac3fb50dbfa882f89353710747eb01a56   # Asia 2.01 (as 1.00)
 
 # Mod files (src/gt5_modfiles.cpp): the file layer's load (kind wrap:<name>: gt5_pre_<name> is asked first, and when
 # it answers non-zero it has done the work and the lifted function does not run) and its stat (a hook, as above).
@@ -110,6 +121,18 @@
 0037AAC4 hook:race_entry_set 259b581a33dd0316263f083075b187ba271d90e1
 00379A5C hook:race_defaults d9ef59df62c25217cd8c83b6b1284201a2276623
 00496410 hook:race_course_max cfb883f8954bcd85736a985ebd2b414e82063ed1
+# Europe 2.17, Asia 1.00, Asia 2.01 (job touch, NOT BUILT OR RUN): the log-only probes (GT5_RACE_PROBE=1). Not
+# race_course_max: its cap needs g_script_ret (src/gt5_racecars.cpp), which is known for 1.00 and 2.11 only, and with
+# the hook in the build the features list would say "works" where Arcade races keep the game's count.
+0037B1CC hook:race_racers_set elf:6:c1f853be1643206f0e7e30964c0d60da50574eb2       # Europe 2.17
+0037B1F0 hook:race_entry_set elf:6:b7db3469a4ff326d48f9037972b484a5178e5340        # Europe 2.17
+0037A188 hook:race_defaults elf:268:4ee8780782937becb22e32937998a18cf061358b       # Europe 2.17 (as 2.11)
+003EEC18 hook:race_racers_set elf:6:c1f853be1643206f0e7e30964c0d60da50574eb2       # Asia 1.00
+003EEC3C hook:race_entry_set elf:6:b7db3469a4ff326d48f9037972b484a5178e5340        # Asia 1.00
+003EF634 hook:race_defaults elf:259:abab1dbc8acabdf6dd942eb9853013bab788f157       # Asia 1.00 (as 1.00)
+003EEC54 hook:race_entry_max_probe elf:37:a3e27cf62ed1a2d7a7add88feeaa3d85924d6071 # Asia 1.00 (as 1.00)
+00453EAC hook:race_racers_set elf:6:c1f853be1643206f0e7e30964c0d60da50574eb2       # Asia 2.01
+00453ED0 hook:race_entry_set elf:6:b7db3469a4ff326d48f9037972b484a5178e5340        # Asia 2.01
 
 # The cars' reflection cube less often (src/gt5_envshadow.cpp, PS3_ENVMAP_RATE): DynamicEnvMapRender's render,
 # which the per-view render calls directly; gt5_pre_env_render leaves a run out when it is not due. And the car
@@ -118,11 +141,17 @@
 00934D50 wrap:env_render 0e1b85bfc84c403478c44e79d7a0dd597385f459
 # Europe 2.11 (pinned on the installer-test lift, not yet run here):
 008B585C wrap:env_render fcaf7c9c236e124178df10378b91645671532546
+# Europe 2.17 and Asia 2.01 (job touch, NOT BUILT OR RUN; gt5_envshadow.cpp checks that DynamicEnvMapRender's vtable
+# slot 0 is the wrapped function, which holds there). Asia 1.00 already takes the 1.00 text pin (same lift text).
+008B79A0 wrap:env_render elf:77:0723630c7edeed6849d663bb52ea4a8e14d9b53e   # Europe 2.17 (as 2.11)
+00AA4EE0 wrap:env_render elf:87:6ff345dcd925b546df576a898c6ad6d82de965a7   # Asia 2.01 (as 1.00)
 
 # v0.1.190, after a player's report on Europe 2.11. The four race_* hooks above no longer change the race
 # parameter (they log with GT5_RACE_PROBE=1; race_course_max caps only what the script native is told). And the
 # car entry of Europe 2.11 for PS3_NO_INTERIOR (its word is at +0xA2C there):
 0016FAF4 wrap:race_enter 8ca92a853950e2770a33878ea74013dbfb4af47f
+# Asia 1.00 (job touch, NOT BUILT OR RUN; its no-interior reader is found by pattern there, word +0xA24 as on 1.00):
+00168FAC wrap:race_enter elf:392:7511f5130e692a86561b4d91611fc68eb53cf00c   # Asia 1.00 (as 1.00)
 
 # The car's rear-view mirrors (src/gt5_mirror.cpp, PS3_NO_MIRROR), after v0.1.191: the car's mirror drawing, which
 # draws the track again into the stencil-masked mirror glass of the cockpit view and the bumper view's mirror, once
@@ -133,6 +162,10 @@
 00304BD8 wrap:car_mirrors 0cb5b692793039af5bd667b1b1e5ff72c7b4ebb0
 # Europe 2.11 (US 2.11 has the same code; pinned on the installer-test lift, not yet run here):
 002C5FCC wrap:car_mirrors 29ef82ea391e303857566e421a9c3bd16f26f4bb
+# Europe 2.17 and Asia 1.00 (job touch, NOT BUILT OR RUN; gt5_mirror.cpp finds the function and its view offset by
+# pattern on both):
+002C66D8 wrap:car_mirrors elf:215:a2886cf10581c561ee44b753e401556cf9e47ceb   # Europe 2.17 (as 2.11)
+00304BDC wrap:car_mirrors elf:248:01fc2a138a82f117a4678b97e62ce74ebec25f87   # Asia 1.00 (as 1.00)
 
 # The car's second mirror drawing (src/gt5_mirror.cpp, PS3_NO_MIRROR): the other path of the car's pre-render, taken
 # when the car's byte +8 or its mirror object is unset; same guard and same switch as wrap:car_mirrors above.
@@ -140,6 +173,9 @@
 00304FB8 wrap:car_mirror_simple f05384320d8eadc0d7cd7218cbbd995ffed5b432
 # Europe 2.11 (US 2.11 has the same code; pinned on the installer-test lift, not yet run here):
 002C6328 wrap:car_mirror_simple fe35174e2314aeeacaad74ddfd9309916048f22d
+# Europe 2.17 and Asia 1.00 (job touch, NOT BUILT OR RUN; the wrap only logs):
+002C6A34 wrap:car_mirror_simple elf:335:1fe63a61d594c7255236c0fc28c6593138784474   # Europe 2.17 (as 2.11)
+00304FBC wrap:car_mirror_simple elf:352:785ed5ca03fd81848b1bf7923af45310bb3a22e6   # Asia 1.00 (as 1.00)
 
 # The chase view's distance and height (src/gt5_cockpit.cpp [chasecam], PS3_CHASE_DIST / PS3_CHASE_HEIGHT, GitHub #65):
 # CameraOnboard's function that copies a car's own numbers for one view (r5 the mount) into a camera state (r4, +0x2D0);
@@ -147,6 +183,11 @@
 00523DF8 hook:chase_mount a92bbb56137315a5983e2adadbb4c19eb7170232
 # Europe 2.11, the same function (US 2.11 has the same layout; pinned on the installer-test lift, not yet run here):
 0048272C hook:chase_mount 3846c6845812eacb178c66517e8dd4cae044c32b
+# Europe 2.17, Asia 1.00, Asia 2.01 (job touch, NOT BUILT OR RUN; gt5_cockpit.cpp's ten known words of the function
+# all hold at these addresses, and the camera mount table is found on all three):
+0048315C hook:chase_mount elf:26:7a11e6eab0cd89d9ca92507778aedcb067677121   # Europe 2.17
+00523DFC hook:chase_mount elf:26:7c885ed3d27284388327ce38793a19fbca1c49b0   # Asia 1.00
+005B669C hook:chase_mount elf:26:7c885ed3d27284388327ce38793a19fbca1c49b0   # Asia 2.01
 
 # Impossible script list sizes (src/gt5_arrayguard.cpp, on unless GT5_ARRAY_GUARD=0; Arcade Time Trial abort on 2.11 +
 # Master Mod): the script VM's list resize (this r3, n r4). A growth the game could never make (Array(-1) and the
@@ -154,8 +195,10 @@
 # keeps the list at its size instead. Europe 1.00:
 00B7E474 wrap:array_resize f9f128b52b9963f62fc4726c27e54362e9eb8afa
 # Europe 2.11 (US 2.11 has the same code; pinned on the installer-test lift, not yet run here). Europe 2.17 has the
-# same function at 00A3F580 (not pinned: no 2.17 lift).
+# same function at 00A3F580, pinned below by its game code (job touch, NOT BUILT OR RUN; gt5_arrayguard.cpp has a
+# 2.17 row).
 00A3D43C wrap:array_resize 2e3e7cd9d915762641a897c326855c1c6ba9a8f8
+00A3F580 wrap:array_resize elf:400:c147a09972ae4d42646fd8696a14eb3f892f9446   # Europe 2.17 (as 2.11)
 
 # One Make Race left off where it cannot work (src/gt5_onemake.cpp, on unless GT5_ONEMAKE_FIX=0; Arcade Time Trial /
 # Drift Trial with the saved One Make Race box ticked, a player's report on 2.11 + Master Mod, 8 Dec 2026): the script
@@ -187,6 +230,11 @@
 # Europe 2.11 (pinned on the installer-test lift, not yet run here):
 00970E9C wrap:music_fadeout 1d57abc3bc7f2ce8f546fc1a6b99721a445ad59c
 00970F38 wrap:music_fadein 776ee8e0c7d89ed9c25a0f2059a1b39897174233
+# Europe 2.17, all three together (fadeout and fadein act only on what music_play recorded; job touch, NOT BUILT OR
+# RUN). play's 400 words are 2.11's but for one address half (word 294, a lis'd string address).
+0097364C wrap:music_play elf:400:37b10f0f4100faf78c95c3351b2d1b052f4f2379      # Europe 2.17 (as 2.11)
+00972FE0 wrap:music_fadeout elf:400:cacbad30cf76abecc8356b3473745057400b1904   # Europe 2.17 (as 2.11)
+0097307C wrap:music_fadein elf:400:4339653e3875db92a7b67e41e78e43f5d007a622    # Europe 2.17 (as 2.11)
 
 # Script exception catching (src/gt5_ehcatch.cpp, on unless GT5_EH_CATCH=0; the Arcade Time Trial abort of
 # 7 Dec 2026, JohnnyGusta): the script VM thread's hThread::execute, and the raise __cxa_throw calls when
@@ -200,7 +248,11 @@
 # Europe 2.11 (US 2.11 has the same code; pinned on the installer-test lift, not yet run here):
 009DA95C wrap:ehcatch_arm d478d818358a253a224b5646bae0f836575f8bee
 00BE414C wrap:ehcatch_throw 9ce817b2046100d2740a7c58d57015c772d2f180
-# Europe 2.17 has the same functions at 009DCAA0 (arm) / 00BE628C (raise): not pinned, no 2.17 lift at hand.
+# Europe 2.17 has the same functions at 009DCAA0 (arm) / 00BE628C (raise), pinned by its game code with the top
+# part below (job touch, NOT BUILT OR RUN; gt5_ehcatch.cpp's 2.17 rows; the three work only as a set). Not Asia 2.01's
+# raise (00E11ABC): no row of gt5_ehcatch.cpp fits Asia 2.01, so it would do nothing there.
+009DCAA0 wrap:ehcatch_arm elf:400:04323fb5a850116d84943425a4b186b8487d7e24     # Europe 2.17 (as 2.11)
+00BE628C wrap:ehcatch_throw elf:163:d7437abb35385f7494179da1a56fabc2d3cc8a67   # Europe 2.17 (as 2.11)
 # [ehtop] The game's top-level task loop runs each step inside try { step(this) } catch (...): a script error no
 # script run takes (the Time Trial case after v0.1.204: the outer run throws it on as an HObject) ends there on a
 # PS3, so gt5_pre_ehcatch_top arms the step when the loop's caught call makes it, and the throw hook delivers to it
@@ -208,7 +260,10 @@
 00631E14 wrap:ehcatch_top e247dd539b581ec4e587a0df34da236952b54733
 # Europe 2.11 (US 2.11 has the same code; pinned on the installer-test lift):
 005854B0 wrap:ehcatch_top f18628ae32f5429aeb9fd310bdf0edb4eb45b72c
-# Europe 2.17 has it at 00587084 (called from 00587B30): not pinned, no 2.17 lift at hand.
+# Europe 2.17 has it at 00587084 (called from 00587B30), pinned by its game code (job touch, NOT BUILT OR RUN). Not
+# Asia 1.00's (00631E18): Asia 1.00 picks the 1.00 row, whose top-level addresses are 1.00's (Asia's are each +4), so
+# the wrap would only say "not recognised" there; it needs an Asia 1.00 row in kTop first.
+00587084 wrap:ehcatch_top elf:400:add2065fab038a4222590df96a6ea01084c10d89    # Europe 2.17 (as 2.11)
 
 # The sun shadow map's layers (src/gt5_envshadow.cpp [far] PS3_SHADOW_FAR_RATE, [layers] GT5_SHADOW_PROBE=1): the
 # shadow object's per-layer viewport getter (obj r3, layer r4, &x r5, &y r6, &w r7, &h r8), which PassShadowBase's

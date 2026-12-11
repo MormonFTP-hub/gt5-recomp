@@ -491,7 +491,6 @@ Performance	Desempenho
 About	Sobre
 Up and Down pick a page; Right, Enter or Cross goes into it.	Cima e Baixo escolhem uma página; Direita, Enter ou X entra nela.
 Enter or Cross on a row, then press the key you want (Esc cancels). Insert or Square adds a second key; Delete or Triangle clears the row.	Enter ou X em uma linha e depois pressione a tecla desejada (Esc cancela). Insert ou Quadrado adiciona uma segunda tecla; Delete ou Triângulo limpa a linha.
-Enter or Cross on a row, then press the wheel's button or push the pedal down (Esc cancels). Insert or Square: none (a pedal: reversed). Delete or Triangle: as the wheel has it.	Enter ou X em uma linha e depois pressione o botão do volante ou pise no pedal (Esc cancela). Insert ou Quadrado: nenhum (em um pedal: invertido). Delete ou Triângulo: padrão do volante.
 Opens the page in your web browser.	Abre a página no seu navegador.
 The game's log files. Add them when you report a problem.	Os arquivos de log do jogo. Anexe-os quando relatar um problema.
 Not in this version yet.	Ainda não disponível nesta versão.
@@ -531,7 +530,6 @@ The menu is drawn with	O menu é desenhado com
 The rows are GT5's own pad buttons: change a button's job in the game's options and its key follows. Left View, Right View and Flash Lights have no button at first: give them one in the game, then a key here.	As linhas são os próprios botões do controle do GT5: mude a função de um botão nas opções do jogo e a tecla acompanha. Left View, Right View e Flash Lights não têm botão no início: atribua um a eles no jogo e depois uma tecla aqui.
 Pedals from	Pedais de
 Buttons from	Botões de
-Only for pedals or wheel buttons that plug in with their own USB cable. Enter or Cross: the next device found. Delete or Triangle: the wheel's own. Then set the pedals and buttons below.	Só para pedais ou botões de volante conectados com o próprio cabo USB. Enter ou X: o próximo dispositivo encontrado. Delete ou Triângulo: os do próprio volante. Depois configure os pedais e os botões abaixo.
 The wheel	O volante
 %s (not connected)	%s (não conectado)
 Wheel buttons and pedals	Botões e pedais do volante
@@ -671,7 +669,6 @@ Texture packs	Pacotes de texturas
 No texture packs yet. A pack is a folder of pictures in GT5\\textures\\replace.	Nenhum pacote de texturas ainda. Um pacote é uma pasta de imagens em GT5\\textures\\replace.
 Install a texture pack (.zip)...	Instalar um pacote de texturas (.zip)...
 Open the textures folder	Abrir a pasta de texturas
-Ticked packs are used the next time you start the game, with the DirectX 12 renderer. To make your own, tick Save the game's textures: what the game draws is saved in GT5\\textures\\dump, named the way a pack needs.	Os pacotes marcados são usados na próxima vez que você iniciar o jogo, com o renderizador DirectX 12. Para fazer o seu, marque Salvar as texturas do jogo: o que o jogo desenha é salvo em GT5\\textures\\dump, com os nomes de que um pacote precisa.
 Build the game again?	Compilar o jogo de novo?
 Mods that change the game's code are built into it. This takes about 10 minutes; the launcher closes and opens again when it's done.	Os mods que mudam o código do jogo são incorporados a ele. Leva cerca de 10 minutos; o launcher fecha e abre de novo quando terminar.
 Build now	Compilar agora
@@ -1388,3 +1385,16 @@ Big screen	Tela grande
 Normal window	Janela normal
 Close the launcher?	Fechar o launcher?
 Keep it open	Manter aberto
+Each part on its own	Cada parte separadamente
+Updated to {0}.	Atualizado para {0}.
+What changed	O que mudou
+What needs a tester	O que falta testar
+Not tried here yet. If your PC can try one of these, a short note on GitHub or Discord helps.	Ainda não testado aqui. Se o seu PC puder testar algum destes, uma nota curta no GitHub ou no Discord ajuda.
+# The processor check (launcher, Play page)
+Processors {0} gave wrong answers in a check on {1}: the game and the build tools keep off them.	Os processadores {0} deram resultados errados em uma verificação em {1}: o jogo e as ferramentas de compilação não os usam.
+Processor {0} gave wrong answers in a check on {1}: the game and the build tools keep off it.	O processador {0} deu resultados errados em uma verificação em {1}: o jogo e as ferramentas de compilação não o usam.
+{0} and {1}	{0} e {1}
+Check again	Verificar de novo
+What to do	O que fazer
+Checking the processors	Verificando os processadores
+The processors were checked again.	Os processadores foram verificados de novo.

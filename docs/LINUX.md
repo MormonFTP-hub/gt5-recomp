@@ -1,0 +1,101 @@
+# Linux and the Steam Deck
+
+Part of the [GT5 Recomp README](../README.md#contents).
+
+<a id="linux"></a>
+
+A native x86-64 build with Vulkan and SDL2. Players have raced on it (for example on a Radeon RX 7900
+XTX, [#20](https://github.com/MormonFTP-hub/gt5-recomp/issues/20)), but it gets less testing than Windows.
+
+**1. Build dependencies**
+
+```bash
+git clone https://github.com/MormonFTP-hub/gt5-recomp
+cd gt5-recomp
+bash setup.sh --install-deps
+```
+
+`--install-deps` uses apt, dnf, pacman or zypper and may ask for your password. Two `[missing]` game files
+on the first run are expected.
+
+**2. Game data**
+
+```bash
+mkdir -p GT5/vfs/PS3_GAME
+cp -a "/path/to/your/disc/PS3_GAME/." GT5/vfs/PS3_GAME/
+```
+
+Check that `GT5/vfs/PS3_GAME/USRDIR/EBOOT.BIN`, `GT5/vfs/PS3_GAME/PARAM.SFO` and
+`GT5/vfs/PS3_GAME/USRDIR/GT.VOL` exist (no nested `PS3_GAME`). Setup unlocks the executable itself. For a
+game update, see [Game updates](GAME-VERSIONS.md#game-updates).
+
+**3. Build**
+
+```bash
+bash setup.sh --no-build && bash setup.sh
+```
+
+The first build takes 20 to 60 minutes and makes `GT5/build-linux/gt5`. With Clang 20 or newer, one very
+large generated file (`wgen_w018CAD00.c`) is built at `-O1`, since Clang 23 stalled on it at `-O2`. If it
+still takes too long, `cmake -B GT5/build-linux -DGT5_WGEN_CAD00_OPT=-O0` and then `bash setup.sh` again.
+
+**Play:** `bash GT5/play.sh`. Logs are in `GT5/logs`. Put your own settings in `GT5/settings.sh` as
+`export NAME=value` lines; they survive updates. Full screen: `echo 'export PS3RECOMP_VK_FULLSCREEN=1' >> GT5/settings.sh`.
+Any controller SDL2 knows works, and the keyboard as on Windows.
+
+**Update:** `git pull`, then `bash setup.sh`.
+
+**Not on Linux yet:** the launcher and installer, the F1 menu and what it draws over the game (radar, inputs,
+lap delta), screenshots and recording, steering wheels, monitor choice, ultrawide. Movies and the on-screen
+keyboard are untried. Please report picture bugs with a screenshot. `play.sh` names any setting in
+`settings.sh` that the Linux build doesn't use, at the start and at the top of `GT5/logs/play.err`.
+
+**Detail settings and mods (optional):** `GT5_LINUX_FULL=1 bash setup.sh` also builds the Detail settings
+(`PS3_CAR_DETAIL`, `PS3_WORLD_DETAIL`, shadows, crowd) and the parts that hook into the game code (mirrors,
+reflections, chase camera, mods that replace game files), as on Windows. Car-stats mods stay Windows-only.
+Not yet tried in a race on Linux; without it the build is as before. `GT5_LINUX_FULL=0 bash setup.sh` takes
+them out again.
+
+<a id="steam-deck"></a>
+
+## Steam Deck
+
+The Linux build runs on a Steam Deck in a distrobox (builds, boots, races, sound in time). SteamOS's
+system files are read-only, so build inside an Ubuntu box. In desktop mode, in Konsole:
+
+```
+distrobox create --name gt5 --image ubuntu:24.04
+distrobox enter gt5
+git clone https://github.com/MormonFTP-hub/gt5-recomp
+cd gt5-recomp
+bash setup.sh --install-deps
+```
+
+Then copy your game files in as above and run `bash setup.sh` inside the box. It needs about 30 GB on the
+internal drive; the first build takes one to two hours.
+
+To play from Game Mode: Steam > *Add a Non-Steam Game* > `/usr/bin/distrobox-enter`, with launch options
+`-n gt5 -- bash /home/deck/gt5-recomp/GT5/play.sh` (setup prints the exact line). Leave full screen off.
+Expect about 25-30 fps in menus and 8-10 in races: the Deck's CPU is the limit. Watch mode
+(`export LD_WATCH=1`) suits B-Spec races and replays.
+
+**Steam Deck settings (optional):** add the word `deck` at the end of the launch options
+(`... GT5/play.sh deck`). The window opens at the Deck's 1280x800, the game runs at 30 frames a second at
+its normal speed (as Frame rate 30 on Windows), and the Detail settings are those of the Windows launcher's
+"Very light" step. Their car, track and shadow parts
+need the build from `GT5_LINUX_FULL=1 bash setup.sh`. Anything in `GT5/settings.sh` still wins. Untried on a
+Deck so far.
+
+**Thread priority inside the box (optional):** the game asks for a higher priority for its busiest threads
+(PPU, RSX) and a lower one for housekeeping threads, as it does on Windows. Inside an unprivileged distrobox
+those requests are refused (SteamOS caps raising a priority at nice -8, and GameMode can't reach into the
+container), so every thread runs at normal priority. One command, run outside the container, lets them
+take effect:
+
+```
+sudo setcap cap_sys_nice+ep ~/gt5-recomp/GT5/build-linux/gt5
+```
+
+Run it again after every rebuild: an update replaces the file, and the setting goes with it. `setup.sh`
+prints this line when it isn't set. With it set, Linux starts the game in its secure mode, which ignores
+loader variables such as `LD_LIBRARY_PATH` and `LD_PRELOAD`.

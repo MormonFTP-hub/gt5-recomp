@@ -77,6 +77,11 @@ extern "C" unsigned long long cellPad_now_ms(void);
 extern "C" void cellPad_race_pause(int state);   // 1 paused, 0 running, -1 not known
 // gt5_freecam.cpp: ms since GT5 last asked for a race view, -1 not known
 extern "C" long long gt5_race_view_age_ms(void);
+// [bench] the runtime's rsx_bench.c (libs/video/rsx_bench.h): GT5_BENCH=1's "[benchmark]" line
+extern "C" int rsx_bench_on(void);
+extern "C" void rsx_bench_begin(int what);
+extern "C" void rsx_bench_label(int what);
+extern "C" void rsx_bench_end(long long ms_ago);
 
 // The lifted function table (generated/ppu_recomp_table.cpp): guest address -> lifted function.
 struct gt5_func_entry {
@@ -606,11 +611,32 @@ void note(uint32_t self, uint32_t mode, uint32_t input)
     const long long view_age = gt5_race_view_age_ms();
     const bool view_drawn = (view_age < 0 || view_age <= kRaceViewMs) &&
                             !(s_replay_ms && cellPad_now_ms() - s_replay_ms < 500);
+    // [bench] GT5_BENCH=1 (rsx_bench.c): a "[benchmark]" line for each stretch from the "the game is driving" line
+    // below until the race view goes away (none drawn for kRaceViewMs, the [pad] line's own test; the end is put
+    // back to the last one), the next "driving" line, or the game closing. A replay in the stretch (after the race,
+    // the race view staying) and the race's pause screen are named in the line. Race view not known: no lines.
+    static int s_bench_open;
     if ((mode == 1 || mode == 3) && (int)view_drawn != s_view_said) {
         s_view_said = view_drawn;
         if (view_age >= 0)
             fprintf(stderr, "[pad] t=%llu %s\n", cellPad_now_ms(),
                     view_drawn ? "a race view is drawn: the game is driving" : "no race view drawn (the menus) or a replay: not driving");
+        if (view_drawn && view_age >= 0 && rsx_bench_on()) {   // [bench]
+            rsx_bench_begin(1);
+            s_bench_open = 1;
+        } else if (view_age < 0 && rsx_bench_on()) {
+            static bool said;
+            if (!said) fprintf(stderr, "[benchmark] when the game drives isn't known in this game version: no lines\n");
+            said = true;
+        }
+    }
+    if (s_bench_open) {                                        // [bench]
+        if (view_age > kRaceViewMs) {
+            s_bench_open = 0;
+            rsx_bench_end(view_age);
+        } else if (mode == 2) {
+            rsx_bench_label(2);
+        }
     }
     const bool play = (mode == 1 || mode == 3) && view_drawn;
     while (__atomic_test_and_set(&s_ports_lock, __ATOMIC_ACQUIRE)) {}
@@ -677,6 +703,7 @@ void note(uint32_t self, uint32_t mode, uint32_t input)
     }
     __atomic_clear(&s_ports_lock, __ATOMIC_RELEASE);
     if (play) cellPad_race_pause(pause);
+    if (pause == 1 && s_bench_open) rsx_bench_label(4);       // [bench] the pause screen showed in the stretch
     cellPad_drive_frame(play ? 1 : 0, m.job[0], m.job[1], m.job[2], m.job[3], m.full[0], m.full[1], m.jobs);
 }
 

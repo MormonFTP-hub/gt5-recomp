@@ -106,4 +106,26 @@ int gt5_radar_read(Gt5Radar* out, float range_m);    // 0: not driving, the rada
 #ifdef __cplusplus
 }
 #endif
+
+// [rig-world] The same poses in the world, for the test rig's driver (gt5_rigstate.cpp, GT5_RIG=1): every other car
+// with a good pose (no range or level filter), with its race entry, and the player's own. Read with the radar.
+typedef struct Gt5RadarWorldCar {
+    float pos[3];                  // world position, metres (z up)
+    int32_t entry;                 // its entry in the race's car list (the same car all race)
+} Gt5RadarWorldCar;
+typedef struct Gt5RadarWorld {
+    int32_t count;                 // cars in car[] (the player's own left out)
+    uint32_t seq;                  // Gt5CarState.seq of the player's update they were read at
+    double host_time;              // seconds, steady clock
+    float me[3];                   // the player's car: world position
+    float fwd[2], right[2];        // its front and its right, level unit vectors (the radar's, its checks included)
+    Gt5RadarWorldCar car[GT5_RADAR_MAX];
+} Gt5RadarWorld;
+#ifdef __cplusplus
+extern "C" {
+#endif
+int gt5_radar_world(Gt5RadarWorld* out);             // 0: as gt5_radar_read (no staleness check: see host_time)
+#ifdef __cplusplus
+}
+#endif
 // ---- [/radar] ---------------------------------------------------------------------------------------------------

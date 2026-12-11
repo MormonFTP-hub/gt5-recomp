@@ -9,6 +9,44 @@ release on the tested rig in [STATUS.md](STATUS.md) unless a day says otherwise.
 
 ## 10 Dec 2026
 
+🏷️ Released as **v0.1.222**
+
+🧮 **The PC check now catches processors that calculate wrongly under load**
+- Some desktop processors (Intel's 13th and 14th generation most of all) give wrong results on one or two cores. On such a PC a download "comes out damaged", the compiler crashes or a tool stops with an error that makes no sense. The check the installer runs was passing such a PC: its work was too light. It now runs the three kinds of work an install really does (git packing files, the compiler compiling a file, the code conversion), on every processor while the others are busy, and compares the answers. On the PC this is developed on it finds a faulty core in about 20 seconds that the old check passed.
+- Processors that fail are left out, each with the other half of its core: the install, updates, the build and now also the game and the launcher keep off them. The log has one `[cpu]` line saying so; the launcher's Play page has one line with **Check again** and **What to do** (a BIOS update, the maker's default settings, the warranty). `GT5_USE_ALL_CPUS=1` lets the game use them anyway. Nothing changes on a PC whose check is clean.
+- The check runs again every 30 days, once on the first update after this one (under a minute), and at once when git or the compiler fails the way a wrong calculation makes them fail. An update whose download comes out damaged checks the processors, keeps off the failing ones and tries again; if it is damaged twice it says so plainly instead of "couldn't reach GitHub".
+
+🚗 **Car shadows "yours and the nearest": the cars you can see come first**
+- A player on a slow PC found the setting jarring: a car coming up from behind took a shadow away from a car in front. The places now go first to the cars the camera sees, nearest first; a car behind the camera gets one only when places are left over. A car keeps its shadow until another is clearly nearer, so shadows no longer swap back and forth between two cars at about the same distance. Looking back, or a replay camera, ranks what that camera shows.
+- For performance tests, `GT5_BENCH=1` (a line in `settings.bat`): every stretch of driving, from the race view first being drawn until it goes away, ends with one log line: `[benchmark] frames rendered: N in S seconds (F fps); slowest 1 %: X fps; longest frame M ms`.
+
+🧊 **Freeze reports: no false report during a slow start**
+- v0.1.221 could write a "picture stopped" report while the game was only loading: on a slow or busy PC the start reads files for a minute or two without drawing. A game that asks for no picture while it reads files or builds shaders is now treated as loading. So is one whose file read has not come back yet (a busy or slow disk). A real stop is still reported (checked with a made-up one).
+- When the game is stuck because writing the log itself is stuck, the report's `where:` line says so.
+
+📄 **Smaller logs**
+- A player's log was about two thirds repeats of the same thread list; the two fixed samples no longer carry every thread's stack (a freeze report has them anyway; `WATCHDOG_STACKS=1` brings them back). Test logs keep the first few job and wait lines instead of thousands (`SPURS_JOBLOG=1`, `PS3_WAITLOG=1` for all of them).
+- An update's log no longer carries about 58,000 lines of compiler warnings: they stay in `GT5\build\last_build.log`, the update window and `update.log` get one line with their count (`GT5_BUILD_WARNINGS=1` shows them). No compile setting changed, so nothing is rebuilt for this.
+
+🚀 **Launcher**
+- **Detail** page: the single parts sit in one box, "Each part on its own", under the **Detail** steps and **Automatic detail**.
+- **Updates** page: for three days after an update, one line: **Updated to vX**, with **What changed** and, when the notes name things nobody has tried yet, **What needs a tester**.
+
+📚 **Documentation**
+- The README is a short front page now (install, play, update, help) and the long parts are pages of their own under `docs/`: the launcher, updating, controls and wheels, LAN, the FAQ, Linux, game versions, mods and saves, setup, and the table of every switch. Old links into the README still land on a heading there, with a link to the page.
+- [STATUS.md](STATUS.md) is rewritten from today's state: what plays, what each game version has, what is opt-in and untried, known problems with their issue numbers.
+- New: [What needs a tester](docs/TESTING.md), a list of the opt-in features nobody has tried in a race yet, each with what to turn on and what to send.
+
+🗂️ **More built-in fixes found on other game versions**
+- 32 more of the port's hooks are switched on for Europe 2.17, Asia 1.00 and Asia 2.01 (car stats mods, the mirror settings, the reflection settings, the chase camera, the race probes; on 2.17 also the music hooks and the script-error catch). Each was matched against that version's own code; none of these versions was run with them here.
+
+🧪 **For testers**
+- The draw-reuse speed-up (`GT5_DRAWLESS=1`, off by default) passed its check mode in a race start on Europe 1.00: 218,702 reused draws compared, none different.
+- A report of the whole picture turning too bright in a second race, until the game is restarted (#69): the cause is not found yet. The log now has an `[exposure]` line (DirectX 12) that says what the game's automatic exposure read, and one when that read could not be made; a log from a session where it happens will show which it is.
+
+Checked here: the new PC check on a test PC whose processor has this fault (two processors flagged in three runs, none in a later one: the fault comes and goes; 19 to 41 s); the game started with a saved result that names them (it kept off them and said so in the log); a test install updated from v0.1.221 to this version with the new updater (its log: 135 lines instead of about 58,000), then listed versions and went back in seconds; a hidden start with a made-up freeze (report written); the launcher's pages as pictures (Detail box, Updates line in English, German and Chinese); the test rig drove a whole lap of an Arcade race on Europe 1.00 by itself with car shadows "yours and the 3 nearest" (about 60 fps; the log's probe lines agree with the new rule: last on the grid, every other car counted as in view) and, in a shorter race, wrote the `[benchmark]` line when the game was closed.
+Not tried: a fresh install with the new check; the Play page line in the launcher's window; the 2.17 / Asia hooks in a game; the new shadow rule with cars passing from behind, looking back, or a replay.
+
 🏷️ Released as **v0.1.221**
 
 🧊 **A report file when the game freezes or crashes**

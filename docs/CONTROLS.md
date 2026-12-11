@@ -1,0 +1,170 @@
+# Controls and steering wheels
+
+Part of the [GT5 Recomp README](../README.md#contents).
+
+<a id="controls"></a>
+
+DualSense, DualShock 4 (USB or Bluetooth), Xbox and other XInput pads and the keyboard all work, together
+or alone. Steering wheels and [mouse steering](#mouse-steering) work too.
+
+**Pad:** the buttons are GT5's own, as on a PS3 pad (Cross / A accelerates, Square / X brakes, R2 / L2
+shift); change them in the game's options. The in-game menu's Controls page has:
+
+- **Triggers:** *Throttle and brake* makes the right and left triggers analog throttle and brake while
+  driving, with the bumpers shifting. It follows your button assignment in the game. Menus and replays
+  keep the PS3 layout.
+- **Button symbols:** PlayStation (the game's own), Xbox, Keyboard (your bound keys) or Automatic.
+
+**Keyboard defaults:** Z = Cross, X = Circle, A = Square, S = Triangle, Q / W = L1 / R1, 1 / 2 = L2 / R2,
+arrow keys = d-pad, Enter = Start, Tab = Select. Esc quits after asking (`PS3_ESC_CONFIRM=0` quits at once).
+
+| Button | GT5's default action | Default key |
+|---|---|---|
+| Cross | Accelerate (OK in menus) | Z |
+| Square | Brake | A |
+| R2 / L2 | Shift up / down | 2 / 1 |
+| Circle | Handbrake (Back in menus) | X |
+| Triangle | Reverse | S |
+| L1 | Look back | Q |
+| R1 | Headlights (flash, high/low beam) | W |
+| L3 / R3 | Horn / Wipers | none |
+| Select / Start | Change view / Pause | Tab / Enter |
+| D-pad up | Ghost | Up |
+| D-pad left / right | Steering | Left / Right |
+| Right stick up / down | Accelerate / Brake | none |
+
+The actions are GT5's own setting (**Options > Hardware > Change Button Assignments**). Left View, Right
+View and the separate light controls have no button by default: assign them to a free button there
+(d-pad down, left stick up/down, right stick left/right), then bind a key to that button.
+
+<a id="keyboard-keys"></a>
+
+## Your own keys
+
+Launcher > **Controls** > **Keyboard keys**: click a row and press a key (Esc cancels), right-click to add
+a second key, **×** to clear, **Reset to defaults** to start over. Or in `GT5\settings.bat`:
+
+```bat
+set "PS3_KEYS=cross:W,square:Space,l2:Q,r2:E,circle:LAlt"
+```
+
+`button:key` pairs separated by commas; `cross:W/Up` gives two keys, `l1:none` none. A key you bind stops
+doing its old job. On Linux, put `export PS3_KEYS="..."` in `GT5/settings.sh`.
+
+- **Buttons:** `cross` `circle` `square` `triangle` `l1` `r1` `l2` `r2` `l3` `r3` `start` `select`, the d-pad
+  `up` `down` `left` `right`, and full stick pushes `lstick_up` `lstick_down` `lstick_left` `lstick_right`
+  `rstick_up` `rstick_down` `rstick_left` `rstick_right`.
+- **Keys:** `A`-`Z`, `0`-`9`, `F1`-`F24`, `Num0`-`Num9`, `Space` `Enter` `Tab` `Backspace` `CapsLock`
+  `LShift` `RShift` `LCtrl` `RCtrl` `LAlt` `RAlt` `Up` `Down` `Left` `Right` `Insert` `Delete` `Home` `End`
+  `PageUp` `PageDown` `NumPlus` `NumMinus` `NumMultiply` `NumDivide` `NumDecimal` `Comma` `Period` `Slash`
+  `Semicolon` `Apostrophe` `LBracket` `RBracket` `Backslash` `Minus` `Equals` `Grave` `IntlBackslash`
+  `Mouse4` `Mouse5`, any case. Esc stays the quit key. Unknown names are skipped with a `[keys]` line in
+  `logs\play.err`.
+
+<a id="mouse-steering"></a>
+
+## Mouse steering
+
+Off by default. Turn on *Steer with the mouse* on the launcher's Controls page (or `PS3_MOUSE_STEER=1`).
+In races, move the mouse to steer: **left button throttle, right button brake, middle button straightens
+the wheel**. The cursor is hidden and kept in the window while you steer; Alt+Tab frees it. At the menus
+the mouse clicks OK (left) and Back (right) and the wheel scrolls (`PS3_MOUSE_MENU=0` turns that off). The
+keyboard and pads keep working. The game sees an emulated steering wheel, so a real wheel isn't used at
+the same time.
+
+| Setting | Default | What it does |
+|---|---|---|
+| Mouse steering speed, `PS3_MOUSE_STEER_SENS` | 100 | Percent (1-1000). At 100, about a 1080p screen's width of movement goes from straight to full lock. Windows' pointer speed doesn't affect it. |
+| Wheel straightens by itself, `PS3_MOUSE_STEER_CENTER` | off | When the mouse stops, the wheel returns to centre at this percent of full lock per second (the launcher's Slowly / Medium / Quickly = 50 / 100 / 200). |
+
+<a id="stick-steering"></a>
+
+## Stick steering without delay
+
+GT5 eases a controller's steering in: from straight to full lock takes it a second or more, however fast
+the stick moves. A steering wheel it follows at once. Turn on *Steer with the stick, without delay* on the
+launcher's Controls page (or `PS3_PAD_STEER=1`) and in races the first controller's left stick turns an
+emulated wheel instead, so the car steers as fast as the stick moves. The stick's dead zone and range
+(`PAD_STICK_DEADZONE`, `PAD_STICK_RANGE`) still apply, and throttle, brake and the buttons work as before
+(`PAD_TRIGGERS=drive` puts analog throttle and brake on the triggers). At the menus and on the pause screen
+the stick works as it always did. Mouse steering wins when both are on, and a real wheel isn't used at the
+same time.
+
+| Setting | Default | What it does |
+|---|---|---|
+| Stick steering lock, `PS3_PAD_STEER_LOCK` | 100 | Percent (10-100): how far the wheel turns with the stick pushed all the way. Lower is gentler, but never reaches full lock. |
+
+<a id="input-profiles"></a>
+
+## Profiles for a wheel or controller
+
+A profile changes one device: which of its buttons gives each PS3 button, which axis steers and which is
+each pedal, and how its sticks, pedals or rim respond. Make one on the launcher's Controls page under
+**Profiles for a wheel or controller**: pick the device, click a row and press the button, tick a row under
+*Response* to give it a curve of its own, then **Save profile**. Nothing changes until you save. The game
+reads profiles when it starts; the F1 menu's wheel page shows the one in use. Without a profile everything
+works as before.
+
+Profiles are small text files in `GT5\controls` that you can share. A wheel's:
+
+```
+device = wheel 046d:c24f
+name = My G29
+throttle = rz
+brake = y inverted
+button cross = 3
+button l2 = none
+curve brake = deadzone 5 end 10 linearity 1.5 max 100
+watch = reopen
+```
+
+- `device = wheel` or `device = pad` alone is for every wheel or every controller; with `vid:pid` it is for
+  that model only, and a model's own profile wins.
+- Wheel buttons are the wheel's own numbers (`s2`: button 2 of a separate shifter, `none`: no button); a
+  controller's are PS3 names (`button cross = circle` gives Cross from the Circle button).
+- `curve <steer|throttle|brake|clutch|left stick|right stick|left trigger|right trigger>`: `deadzone` and
+  `end` in percent of the travel, `linearity` (above 1 gentler at first), `start` (the least a stick or the
+  rim gives once it moves), `max` (the most it gives).
+- `watch = reopen`: a wheel whose reading stops changing for 20 seconds in a race is closed and opened again.
+- The keyboard and `PS3_WHEEL_PEDALS`, `PS3_WHEEL_BUTTONS`, `PS3_WHEEL_STEER` and the F1 wheel page keep
+  working; the switches and the F1 rows win over a profile. A line that can't be read is skipped with an
+  `[input]` line in `logs\play.err`.
+
+**A wheel the game doesn't know:** add `set "PS3_INPUT_LEARN=1"` to `GT5\settings.bat`, start the game and
+do what the first `[input-learn]` line in `logs\play.err` asks (each button once, each pedal once). After 30
+seconds the log has draft profile lines to copy into a file in `GT5\controls`.
+
+<a id="wheels"></a>
+
+## Steering wheels and force feedback
+
+Your PC wheel appears to the game as a Logitech G27 (900°, three pedals, paddles, H-shifter), and the
+game's force feedback is played on it through DirectInput. Plug the wheel in before starting the game; it
+is found automatically. Players have used a Logitech G923, a Logitech Driving Force Pro, a Thrustmaster
+T-GT and a Genius Speed Wheel 3. Buttons and pedals are preset for Logitech G29 / G923 / G920;
+Thrustmaster wheels get Thrustmaster's pedal layout. A wheel without a d-pad moves through the menus with
+the rim (left / right) and pedals (down / up).
+
+Most fixes are in the game's menu: **F1** > **Controls** > **Wheel buttons and pedals** (pedals and buttons
+on separate USB devices, per-pedal devices, a shifter on its own USB, a reverse button). For a gear, pick its
+row and put the shifter in that gear. Otherwise add a line to `GT5\settings.bat`:
+
+| Problem | Fix |
+|---|---|
+| Wheel not found | `set "PS3_WHEEL=<part of its name>"` or its VID:PID (`play.err` lists every controller in `[wheel] found` lines) |
+| Forces push the wrong way | `set "PS3_WHEEL_FFB_INVERT=1"` |
+| Forces too strong or weak | `set "PS3_WHEEL_FFB=60"` (percent, 0 = off) |
+| A pedal reads a little pressed with your foot off | `set "PS3_WHEEL_PEDAL_DEADZONE=5"` (percent of each pedal's travel read as released, 0-30, default 2; also F1 > Controls > Pedal dead zone) |
+| Steering too quick or slow | Set the wheel to 900° in its software, or `set "PS3_WHEEL_RANGE=1080"` |
+| Pedals or buttons on their own USB device | `set "PS3_WHEEL_PEDAL_DEVICE=<name>"`, `set "PS3_WHEEL_BUTTON_DEVICE=<name>"`; per pedal: `PS3_WHEEL_THROTTLE_DEVICE`, `PS3_WHEEL_BRAKE_DEVICE`, `PS3_WHEEL_CLUTCH_DEVICE` |
+| H-shifter on its own USB device | `set "PS3_WHEEL_SHIFTER_DEVICE=<name>"` (gears 1-6 are its buttons 1-6, reverse its button 7; change them with `PS3_WHEEL_BUTTONS=gear1=..,gearr=..` and the shifter's own numbers) |
+| Paddles or a sequential shifter on their own USB device | The same `PS3_WHEEL_SHIFTER_DEVICE=<name>`. A device with 3 buttons or fewer is read as paddles: its button 1 shifts up, its button 2 down. Swap them in F1 (the R1 and L1 rows take a press on it) or with `PS3_WHEEL_BUTTONS=r1=s2,l1=s1` (`s` = a button of that device). `PS3_WHEEL_SHIFTER_PADDLES=1` or `0` sets paddles or H-shifter by hand |
+| A pedal does nothing or the wrong thing | `set "PS3_WHEEL_TRACE=1"`, see which axis moves in `play.err`, then e.g. `set "PS3_WHEEL_PEDALS=throttle=Y,brake=RZ,clutch=Z"` (`inv` reverses one: `brake=RZinv`) |
+| No clutch pedal | `set "PS3_WHEEL_PEDALS=throttle=Y,brake=RZ,clutch=none"` (usually detected automatically) |
+| Throttle and brake on one axis, swapped | `set "PS3_WHEEL_PEDALS=throttle=Yinv"` |
+| Buttons wrong or missing | `set "PS3_WHEEL_BUTTONS=cross=1,circle=3,start=10"` with the numbers Windows' `joy.cpl` shows. Names: cross square circle triangle r1 l1 r2 l2 select start r3 l3 gear1..gear6 gearr plus minus dialcw dialccw up down left right, and throttle / brake / clutch to use a button as a pedal |
+| No H-shifter, need reverse | `set "PS3_WHEEL_BUTTONS=gearr=6"` (manual gearbox: hold it with a little throttle) |
+| Don't use the wheel | `set "PS3_WHEEL=off"` |
+
+If something is wrong, [report it](https://github.com/MormonFTP-hub/gt5-recomp/issues/new?template=2-problem.yml)
+with `GT5\logs\play.err`: its `[wheel]` lines show the wheel, its axes and what the game sent.

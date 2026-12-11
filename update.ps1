@@ -403,6 +403,41 @@ foreach ($repo in @($base, (Join-Path $base "ps3recomp"))) {
         ForEach-Object { Remove-Item -LiteralPath $_.FullName -Force -ErrorAction SilentlyContinue; Write-Host "Removed a lock file a stopped git left: $($_.Name)" }
 }
 
+# Processors this PC's check found calculating wrongly are left out of every git, Python and compiler run from here
+# on (pc-check.ps1 says why): the check runs now when it is due (none kept for this PC, older than 30 days, or made
+# before git or the compiler could be checked), else the kept result is used. -List only uses the kept result.
+$pcCheck = Join-Path $base "pc-check.ps1"
+$pcPy = if (Test-Path -LiteralPath $py) { $py } else { Join-Path $base "tools\python\python.exe" }
+$pcNote = ""
+if (Test-Path -LiteralPath $pcCheck) {
+    . $pcCheck
+    $pcNote = if ($List) { Use-KnownGoodProcessors -Base $base } else { Use-GoodProcessors -Base $base -Py $pcPy }
+    if ($pcNote -and -not $List) { Write-Host $pcNote -ForegroundColor Yellow }
+}
+# A git step that downloads (fetch, clone). Git unpacks and checks what arrives on this PC; when it finds it damaged
+# ("inflate: data stream error", "bad object", not a lost connection) that is this PC calculating wrongly, so the
+# processor check runs again at once, the processors that fail are left out, and the step is tried once more.
+# Returns git's exit code; $fetchDamaged says whether its failure looked like that.
+$fetchDamaged = $false
+$damagedText = "the download came out damaged twice on this PC (git checks what arrives), also with the processors that failed its check left out. That is this PC calculating wrongly, not GitHub or the internet: README.md, 'A processor that calculates wrongly', says what helps."
+function Invoke-Fetch([string[]]$GitArgs) {
+    $script:fetchDamaged = $false
+    $out = @(git @GitArgs 2>&1 | ForEach-Object { "$_" })
+    $code = $LASTEXITCODE
+    if ($code -eq 0) { return 0 }
+    $out | ForEach-Object { Write-Host $_ }
+    if (-not (Get-Command Test-WrongCalculation -ErrorAction SilentlyContinue) -or -not (Test-WrongCalculation -Lines $out)) { return $code }
+    Warn "The download came out damaged on this PC (git checks what arrives). That points at a processor calculating wrongly, not at the internet: checking the processors (under a minute), then trying once more."
+    $n = Use-GoodProcessors -Base $base -Py $pcPy -Again
+    if ($n) { Write-Host $n -ForegroundColor Yellow }
+    $out = @(git @GitArgs 2>&1 | ForEach-Object { "$_" })
+    $code = $LASTEXITCODE
+    if ($code -eq 0) { Write-Host "The download worked this time."; return 0 }
+    $out | ForEach-Object { Write-Host $_ }
+    $script:fetchDamaged = Test-WrongCalculation -Lines $out
+    return $code
+}
+
 # ---- List the versions ------------------------------------------------------------------------------
 if ($List) {
     git -C $base fetch --quiet --tags origin
@@ -462,12 +497,14 @@ if (-not (Test-Path $oldPatch) -and (Test-Path (Join-Path $rc ".git")) -and (git
 # ---- Switch this folder to the chosen version ---------------------------------------------------------
 $label = if ($AfterSwitch -and $NewLabel) { $NewLabel } else { $from }
 if (-not $Here -and -not $AfterSwitch) {
-    git -C $base fetch --quiet --tags origin
-    if ($LASTEXITCODE -ne 0) { Fail "couldn't reach GitHub" }
+    if ((Invoke-Fetch @("-C", $base, "fetch", "--quiet", "--tags", "origin")) -ne 0) {
+        if ($fetchDamaged) { Fail $damagedText } else { Fail "couldn't reach GitHub" }
+    }
     if ($Test) {
         # The test build: a branch of its own that releases never point at.
-        git -C $base fetch --quiet origin "+refs/heads/test:refs/remotes/origin/test"
-        if ($LASTEXITCODE -ne 0) { Fail "there is no test build at the moment" }
+        if ((Invoke-Fetch @("-C", $base, "fetch", "--quiet", "origin", "+refs/heads/test:refs/remotes/origin/test")) -ne 0) {
+            if ($fetchDamaged) { Fail $damagedText } else { Fail "there is no test build at the moment" }
+        }
         # Each test build is made from the newest release. One made before it (the branch left behind by a release)
         # would take this copy back to older code: say so and stay.
         $newest = git -C $base tag --list "v*" --sort=-v:refname | Select-Object -First 1
@@ -663,12 +700,12 @@ if (-not (Test-Path (Join-Path $rc ".git"))) {
     $ssl = "$(git -C $base config --local --get http.sslBackend 2>$null)".Trim()
     $cfg = @("--config", "core.autocrlf=false")
     if ($ssl) { $cfg += @("--config", "http.sslBackend=$ssl") }
-    git clone --quiet @cfg https://github.com/sp00nznet/ps3recomp.git $rc
-    if ($LASTEXITCODE -ne 0 -and $ssl -ne "schannel" -and -not (Test-Path (Join-Path $rc ".git"))) {
+    $cc = Invoke-Fetch (@("clone", "--quiet") + $cfg + @("https://github.com/sp00nznet/ps3recomp.git", $rc))
+    if ($cc -ne 0 -and -not $fetchDamaged -and $ssl -ne "schannel" -and -not (Test-Path (Join-Path $rc ".git"))) {
         Write-Host "ps3recomp: trying again with Windows' certificate store (http.sslBackend=schannel)"
-        git clone --quiet --config core.autocrlf=false --config http.sslBackend=schannel https://github.com/sp00nznet/ps3recomp.git $rc
+        $cc = Invoke-Fetch @("clone", "--quiet", "--config", "core.autocrlf=false", "--config", "http.sslBackend=schannel", "https://github.com/sp00nznet/ps3recomp.git", $rc)
     }
-    if ($LASTEXITCODE -ne 0) { Fail "couldn't clone ps3recomp" }
+    if ($cc -ne 0) { if ($fetchDamaged) { Fail "ps3recomp: $damagedText" } else { Fail "couldn't clone ps3recomp" } }
 }
 $same = (Test-Path $oldPatch) -and (Test-Path $patch) -and
         ((Get-FileHash $oldPatch).Hash -eq (Get-FileHash $patch).Hash) -and ($oldBase -eq $newBase) -and
@@ -719,7 +756,9 @@ if ($same) {
     }
     # 2. The ps3recomp commit this version's patch was made against.
     git -C $rc cat-file -e "$newBase^{commit}" 2>$null
-    if ($LASTEXITCODE -ne 0) { git -C $rc fetch --quiet origin $newBase }
+    if ($LASTEXITCODE -ne 0) {
+        if ((Invoke-Fetch @("-C", $rc, "fetch", "--quiet", "origin", $newBase)) -ne 0 -and $fetchDamaged) { Fail "ps3recomp: $damagedText" }
+    }
     git -C $rc checkout --quiet --force $newBase
     if ($LASTEXITCODE -ne 0) { Fail "couldn't check out ps3recomp $newBase" }
     git -C $rc clean -fdq
@@ -768,12 +807,12 @@ if (Test-Path (Join-Path $gt5 "scripts\update_exe.ps1")) {
 }
 
 # ---- Re-lift only when this version changes what the generated code is made from, then build --------------
-# Processors that calculate wrongly are left out of everything from here on (pc-check.ps1 says why).
-$pcCheck = Join-Path $base "pc-check.ps1"
+# Processors that calculate wrongly are left out of everything from here on (pc-check.ps1 says why). Already done at
+# the start; this version's pc-check.ps1 now, for an update.ps1 that didn't hand over to this version's own.
 if (Test-Path -LiteralPath $pcCheck) {
     . $pcCheck
-    $pcNote = Use-GoodProcessors -Base $base -Py $py
-    if ($pcNote) { Write-Host $pcNote -ForegroundColor Yellow }
+    $pcNow = Use-GoodProcessors -Base $base -Py $py
+    if ($pcNow -and $pcNow -ne $pcNote) { Write-Host $pcNow -ForegroundColor Yellow }
 }
 try { Set-Content -LiteralPath $pendingFile -Value "$label" -Encoding ascii } catch { }   # until the build below is done
 Push-Location $gt5

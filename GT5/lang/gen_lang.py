@@ -180,7 +180,9 @@ def read_lang(code):
     return pairs
 
 
-PH = re.compile(r"%[-+ #0]*\d*(?:\.\d+)?(?:ll|l|h|z)?[sdiuxXfgcp%]|\{\d+(?::[^}]*)?\}")
+# A percent sign written after a number ("0 % is the left edge", "50 % die Mitte") is a percentage, not a printf
+# placeholder with the space flag ("% i", "% d"): the texts are drawn unformatted, so only real placeholders count.
+PH = re.compile(r"(?<![0-9] )%[-+ #0]*\d*(?:\.\d+)?(?:ll|l|h|z)?[sdiuxXfgcp%]|\{\d+(?::[^}]*)?\}")
 
 
 def cmd_extract():
