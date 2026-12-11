@@ -64,7 +64,7 @@ performance matters more than the graphics card.
 ## 🔧 Being worked on
 
 - **Vulkan on Windows**: built in at install; pick it under Display > Renderer. It has the in-game menu, fills the screen and
-  has the Shadows setting, but not yet Resolution, DLSS or the AMD / NVIDIA frame generators, and it is slower than DirectX 12.
+  has the Shadows setting and texture packs, but not yet Resolution, DLSS or the AMD / NVIDIA frame generators, and it is slower than DirectX 12.
 - **Linux, new and early** (a native build: Vulkan, SDL2, `setup.sh`; README, Linux). Its first test
   ran on Ubuntu 24.04 with no graphics card (software Vulkan): menus, GT Mode and Arcade up to the
   pre-race screen work, the race itself stayed black there. Not yet tried on a real Linux PC with a

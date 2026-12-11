@@ -93,6 +93,7 @@ extern "C" void gt5_settings_on_change(const char* key,
                                        void* user);
 extern "C" int gt5_outside_fov_found(void);   // gt5_cockpit.cpp: the race camera's update is found and lifted (menu only)
 extern "C" int gt5_cockpit_nomirror_wrap(void);   // gt5_cockpit.cpp [bumper]: 1 wrapped, 0 not found, -1 not lifted
+extern "C" int gt5_ppu_hook_in_build(const char* name, unsigned* addr, int* how);   // gt5_carstats.cpp
 
 namespace {
 
@@ -105,7 +106,7 @@ bool obj_ptr(uint32_t ea) { return ea >= kImageLo && ea < 0xF0000000u && !(ea & 
 
 uint32_t s_car_mirrors;      // the car's mirror drawing (0x00304BD8 / 0x002C5FCC), 0 = not found
 uint32_t s_view_off;         // car + this = its mirror view (0x1AD4 / 0x1BF4)
-bool s_pinned;               // it is one of the two that src/native/ppu_natives.txt wraps (Europe 1.00, 2.11)
+bool s_pinned;               // src/native/ppu_natives.txt's wrap:car_mirrors is in this build, on this function
 volatile bool s_no_mirror;
 bool s_said_live, s_said_skip;
 bool s_said_live2, s_said_skip2;   // the second mirror drawing's own one-time lines
@@ -227,7 +228,11 @@ void mirror_setting_changed(const char*, const char*, const char*, void*) { mirr
 void car_mirrors_loaded()
 {
     s_car_mirrors = find_car_mirrors(&s_view_off);
-    s_pinned = s_car_mirrors == 0x00304BD8u || s_car_mirrors == 0x002C5FCCu;
+    // [releases] Wrapped = the build has the wrap and it sits on the function found here. Until the overhaul this
+    // compared with the two addresses the wrap's lines were made for (Europe 1.00 0x00304BD8, 2.11 0x002C5FCC):
+    // the same answer there, and a line added for another release now counts without a change here.
+    unsigned wrapped_at = 0;
+    s_pinned = s_car_mirrors && gt5_ppu_hook_in_build("car_mirrors", &wrapped_at, nullptr) && wrapped_at == s_car_mirrors;
     s_nodisp_off = find_nodisp(&s_nodisp_test);   // [bumper]
     mirror_refresh();
     gt5_settings_on_change("PS3_NO_MIRROR", mirror_setting_changed, nullptr);

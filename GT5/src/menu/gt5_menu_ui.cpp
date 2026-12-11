@@ -39,6 +39,7 @@ extern "C" int gt5_orbit_found(void);
 // [carlod] GT5/src/gt5_carlod.cpp
 extern "C" int gt5_car_detail_found(void);
 extern "C" int gt5_car_passes_found(void);
+extern "C" int gt5_car_shadow_rough_found(void);   // gt5_carlod.cpp [rough]
 extern "C" int gt5_carshadow_found(void);   // gt5_carshadow.cpp [near]
 extern "C" int gt5_world_detail_found(void);
 extern "C" int gt5_world_shadow_found(void);
@@ -47,6 +48,7 @@ extern "C" int gt5_mirror_found(void);
 extern "C" int gt5_envshadow_found(void);
 extern "C" int gt5_interior_found(void);
 extern "C" int gt5_governor_found(void);   // gt5_governor.cpp [gov]
+extern "C" const char* inl_profile_in_use(int kind);   // runtime libs\input\input_layer.c [inl]: 1 = the wheel's profile file, "" = none
 
 namespace gt5m {
 
@@ -272,6 +274,7 @@ const gt5_setting_def k_orbit_row =
       "将手柄右摇杆向左或向右推即可环视：追尾镜头会绕着你的车转动（推到底可看到车的侧面），保险杠、车内和车顶视角则转向该侧。松开后镜头回到原位。在回放中，或在 GT5 自身的手柄设置未使用上下方向时（默认用于油门和刹车），摇杆直接决定镜头方向：向后拉可向后看（追尾视角下为车头）。",
       "1", "", 0, 0, 0, 0, NULL, NULL, 0 };
 
+// <settings-gen menu-rows> made by GT5/scripts/settings_gen.py from GT5/config/settings.toml: change that file, not these lines
 // [texlow] Smaller and unfiltered textures, last on the Display page. LD_TEX_DETAIL and LD_TEX_FILTER in
 // settings.bat, read by both renderers when they make their first sampler (decode_sampler in rsx_live_draw.c,
 // vk_aniso_init in rsx_vulkan_backend.c): from the next start.
@@ -299,13 +302,17 @@ const gt5_setting_def k_tex_rows[] = {
 };
 
 // [carlod] Car detail: how far away the cars switch to their simpler models, last on the Performance page. Not
-// in the settings registry: PS3_CAR_DETAIL in settings.bat, read by gt5_carlod.cpp at once. Shown only when the
-// executable has the cars' render calls and level-of-detail numbers it needs.
+// in the runtime's settings registry: PS3_CAR_DETAIL in settings.bat, read by gt5_carlod.cpp at once. Shown only when
+// the executable has the cars' render calls and level-of-detail numbers it needs.
 const gt5_choice k_ch_car_detail[] = {
     { "",    "As in the game", "游戏原样", 0 },
-    { "200", "200 % (more detail)", "200 %（更多细节）", 0 }, { "140", "140 %", NULL, 0 },
-    { "70",  "70 %", NULL, 0 }, { "50", "50 % (faster)", "50 %（更快）", 0 }, { "35", "35 %", NULL, 0 },
-    { "20",  "20 %", NULL, 0 }, { "10", "10 % (simplest)", "10 %（最简）", 0 },
+    { "200", "200 % (more detail)", "200 %（更多细节）", 0 },
+    { "140", "140 %", NULL, 0 },
+    { "70",  "70 %", NULL, 0 },
+    { "50",  "50 % (faster)", "50 %（更快）", 0 },
+    { "35",  "35 %", NULL, 0 },
+    { "20",  "20 %", NULL, 0 },
+    { "10",  "10 % (simplest)", "10 %（最简）", 0 },
 };
 const gt5_setting_def k_car_detail_row = {
     "PS3_CAR_DETAIL", GT5_SET_CHOICE, GT5_APPLY_LIVE, GT5_PAGE_PERFORMANCE, 0, "",
@@ -315,31 +322,31 @@ const gt5_setting_def k_car_detail_row = {
     NULL, NULL, 0, 0, 0, 0, NULL, k_ch_car_detail, (int)(sizeof k_ch_car_detail / sizeof k_ch_car_detail[0]) };
 
 // [detail] One setting for how light the game should be: GT5_DETAIL. Nothing in the game reads it: picking a step
-// writes the settings in k_detail_keys (the launcher's Detail page does the same from its own copy of the table,
-// DetailTable in GT5Launcher.cs: change both together). "^" = the player's own value stays, unless it is one a
-// step puts there (then it goes back to the game's). A step whose settings no longer hold turns into Custom.
+// writes the settings in k_detail_keys (the launcher's Detail page does the same with DetailTable, made from the same
+// table). "^" = the player's own value stays, unless it is one a step puts there (then it goes back to the game's). A
+// step whose settings no longer hold turns into Custom.
 const int kDetailSteps = 5;
 const char* const k_detail_step[kDetailSteps] = { "", "lighter", "light", "vlight", "1999" };
 const struct { const char* key; const char* v[kDetailSteps]; } k_detail_keys[] = {
-    { "PS3_CAR_DETAIL",     { "",  "50",       "50",       "35",       "10" } },
-    { "PS3_WORLD_DETAIL",   { "",  "",         "50",       "35",       "10" } },
-    { "PS3_SHADOW_DIST",    { "",  "",         "75",       "50",       "25" } },
-    { "PS3_SHADOW_CASCADES", { "", "",         "",         "2",        "1" } },
-    { "PS3_LIGHT_SHADOWS",  { "",  "",         "",         "1",        "0" } },
-    { "PS3_WORLD_ROUGHEST", { "",  "",         "",         "",         "1" } },
-    { "PS3_NO_CROWD",       { "",  "",         "1",        "1",        "1" } },
-    { "PS3_NO_WINDOW_FX",   { "",  "",         "",         "1",        "1" } },
-    { "PS3_NO_MIRROR",      { "",  "",         "",         "",         "1" } },
-    { "PS3_SHADOW_RATE",    { "",  "",         "",         "",         "" } },
-    { "PS3_ENVMAP_RATE",    { "",  "",         "",         "4",        "8" } },
-    { "LD_SHADOWS",         { "^", "standard", "standard", "standard", "standard" } },
-    { "PS3_CAR_NO_REFLECT", { "",  "",         "1",        "1",        "1" } },
-    { "PS3_CAR_NO_SHADOW",  { "",  "",         "",         "1",        "1" } },
-    { "GT5_SPEED",          { "",  "",         "",         "30",       "30" } },
-    { "LD_RES_TARGET",      { "^", "^",        "^",        "720",      "240" } },
-    { "LD_TEX_DETAIL",      { "",  "",         "",         "half",     "quarter" } },
-    { "LD_TEX_FILTER",      { "^", "^",        "^",        "^",        "sharp" } },
-    { "GT5_LOOK_PIXELS",    { "^", "^",        "^",        "^",        "240" } },
+    { "PS3_CAR_DETAIL",      { "",  "50",       "50",       "35",       "10" } },
+    { "PS3_WORLD_DETAIL",    { "",  "",         "50",       "35",       "10" } },
+    { "PS3_SHADOW_DIST",     { "",  "",         "75",       "50",       "25" } },
+    { "PS3_SHADOW_CASCADES", { "",  "",         "",         "2",        "1" } },
+    { "PS3_LIGHT_SHADOWS",   { "",  "",         "",         "1",        "0" } },
+    { "PS3_WORLD_ROUGHEST",  { "",  "",         "",         "",         "1" } },
+    { "PS3_NO_CROWD",        { "",  "",         "1",        "1",        "1" } },
+    { "PS3_NO_WINDOW_FX",    { "",  "",         "",         "1",        "1" } },
+    { "PS3_NO_MIRROR",       { "",  "",         "",         "",         "1" } },
+    { "PS3_SHADOW_RATE",     { "",  "",         "",         "",         "" } },
+    { "PS3_ENVMAP_RATE",     { "",  "",         "",         "4",        "8" } },
+    { "LD_SHADOWS",          { "^", "standard", "standard", "standard", "standard" } },
+    { "PS3_CAR_NO_REFLECT",  { "",  "",         "1",        "1",        "1" } },
+    { "PS3_CAR_NO_SHADOW",   { "",  "",         "",         "1",        "1" } },
+    { "GT5_SPEED",           { "",  "",         "",         "30",       "30" } },
+    { "LD_RES_TARGET",       { "^", "^",        "^",        "720",      "240" } },
+    { "LD_TEX_DETAIL",       { "",  "",         "",         "half",     "quarter" } },
+    { "LD_TEX_FILTER",       { "^", "^",        "^",        "^",        "sharp" } },
+    { "GT5_LOOK_PIXELS",     { "^", "^",        "^",        "^",        "240" } },
 };
 const gt5_choice k_ch_detail[] = {
     { "",        "Original", "原始", 0 },
@@ -355,6 +362,7 @@ const gt5_setting_def k_detail_row = {
     "How much of the picture to give up for speed, in one step. Lighter: simpler cars sooner, plain shadows. Light: also a simpler track, shorter shadows, no cars in reflections, no spectators. Very light: also no car shadows, fewer shadow layers, no rain on the glass, reflections redrawn less often, 720p, half-size textures, the 30 fps game. 1999: the lowest of everything, no mirror, 240p, big pixels. Each step sets the other rows; change one of them and this says Custom.",
     "一步决定为速度放弃多少画面。较轻：车辆更早简化，普通阴影。轻：赛道也简化，阴影更短，反射中不显示车辆，无观众。很轻：车辆不投射阴影，阴影层更少，车窗无雨滴，反射重绘更少，720p，贴图减半，30 帧模式。1999：一切最低，无后视镜，240p，大像素。每一档都会设置其他各项；改动其中任何一项后，这里显示“自定义”。",
     NULL, NULL, 0, 0, 0, 0, NULL, k_ch_detail, (int)(sizeof k_ch_detail / sizeof k_ch_detail[0]) };
+
 // [gov] Automatic detail, under Detail. GT5_AUTO_DETAIL in settings.bat, read by gt5_governor.cpp at its next pass.
 // Shown only when the executable has a lever it uses and the car's data that tells when the player drives.
 const gt5_setting_def k_auto_detail_row = {
@@ -364,69 +372,17 @@ const gt5_setting_def k_auto_detail_row = {
     "驾驶时，如果电脑跟不上，游戏会暂时降低最不显眼的细节，跟得上时再恢复。你自己的设置保持不变。",
     "1", "", 0, 0, 0, 0, NULL, NULL, 0 };
 
-int detail_step_of(const char* v)
-{
-    for (int i = 0; i < kDetailSteps; i++) if (!strcmp(v, k_detail_step[i])) return i;
-    return -1;
-}
-// A key's stored value as the table writes it ("1080" is the Resolution's own "").
-void detail_stored(const char* key, char* out, size_t n)
-{
-    gt5_setting_stored(key, out, n);
-    if (!strcmp(key, "LD_RES_TARGET") && !strcmp(out, "1080")) out[0] = 0;
-}
-// Is `cur` a value some step puts into this key?
-template <typename Row>
-bool detail_ladder_value(const Row& r, const char* cur)
-{
-    for (int i = 0; i < kDetailSteps; i++)
-        if (r.v[i][0] && strcmp(r.v[i], "^") && !strcmp(r.v[i], cur)) return true;
-    return false;
-}
-bool detail_holds(int step)
-{
-    for (const auto& r : k_detail_keys) {
-        char cur[32];
-        detail_stored(r.key, cur, sizeof cur);
-        if (!strcmp(r.v[step], "^")) { if (detail_ladder_value(r, cur)) return false; }
-        else if (strcmp(cur, r.v[step])) return false;
-    }
-    return true;
-}
-void detail_apply(int step)
-{
-    for (const auto& r : k_detail_keys) {
-        char cur[32];
-        detail_stored(r.key, cur, sizeof cur);
-        if (!strcmp(r.v[step], "^")) { if (detail_ladder_value(r, cur)) gt5_setting_set(r.key, ""); }
-        else if (strcmp(cur, r.v[step])) gt5_setting_set(r.key, r.v[step]);
-    }
-}
-// On the Performance page, before its rows: a step just picked is written out; a step that no longer holds
-// (a row was changed by hand, here or in the launcher) becomes Custom.
-void detail_follow()
-{
-    static char seen[16];
-    static bool have;
-    char cur[16];
-    gt5_setting_stored("GT5_DETAIL", cur, sizeof cur);
-    if (have && strcmp(cur, seen)) {
-        const int st = detail_step_of(cur);
-        if (st >= 0) detail_apply(st);
-    }
-    const int st = detail_step_of(cur);
-    if (st >= 0 && !detail_holds(st)) { gt5_setting_set("GT5_DETAIL", "custom"); snprintf(cur, sizeof cur, "custom"); }
-    snprintf(seen, sizeof seen, "%s", cur);
-    have = true;
-}
-
 // [world] Track detail, under Car detail: the same percentage for the track's own objects (PS3_WORLD_DETAIL,
 // gt5_carlod.cpp, at once). Shown only when the executable has the call it wraps.
 const gt5_choice k_ch_world_detail[] = {
     { "",    "As in the game", "游戏原样", 0 },
-    { "200", "200 % (more detail)", "200 %（更多细节）", 0 }, { "140", "140 %", NULL, 0 },
-    { "70",  "70 %", NULL, 0 }, { "50", "50 % (faster)", "50 %（更快）", 0 }, { "35", "35 %", NULL, 0 },
-    { "20",  "20 %", NULL, 0 }, { "10", "10 % (simplest)", "10 %（最简）", 0 },
+    { "200", "200 % (more detail)", "200 %（更多细节）", 0 },
+    { "140", "140 %", NULL, 0 },
+    { "70",  "70 %", NULL, 0 },
+    { "50",  "50 % (faster)", "50 %（更快）", 0 },
+    { "35",  "35 %", NULL, 0 },
+    { "20",  "20 %", NULL, 0 },
+    { "10",  "10 % (simplest)", "10 %（最简）", 0 },
 };
 const gt5_setting_def k_world_detail_row = {
     "PS3_WORLD_DETAIL", GT5_SET_CHOICE, GT5_APPLY_LIVE, GT5_PAGE_PERFORMANCE, 0, "",
@@ -435,20 +391,41 @@ const gt5_setting_def k_world_detail_row = {
     "赛道物体切换为简化模型的距离。越低：景物越早简化，处理器负担越小。",
     NULL, NULL, 0, 0, 0, 0, NULL, k_ch_world_detail, (int)(sizeof k_ch_world_detail / sizeof k_ch_world_detail[0]) };
 
+// [dist] Detail distance, under Track detail: Car detail and Track detail times this, for fast PCs (PS3_DETAIL_DIST,
+// gt5_carlod.cpp, at once). Shown when the executable has the cars' level-of-detail numbers.
+const gt5_choice k_ch_detail_dist[] = {
+    { "",    "As in the game", "游戏原样", 0 },
+    { "150", "150 %", NULL, 0 },
+    { "200", "200 %", NULL, 0 },
+    { "300", "300 % (fast PCs)", "300 %（高性能电脑）", 0 },
+};
+const gt5_setting_def k_detail_dist_row = {
+    "PS3_DETAIL_DIST", GT5_SET_CHOICE, GT5_APPLY_LIVE, GT5_PAGE_PERFORMANCE, 0, "",
+    "Detail distance", "细节距离",
+    "For fast PCs: cars and the track keep their detailed models this much further away. Works on top of Car detail and Track detail.",
+    "适合高性能电脑：车辆和赛道在更远的距离仍保持精细模型。在“车辆细节”和“赛道细节”之上叠加生效。",
+    NULL, NULL, 0, 0, 0, 0, NULL, k_ch_detail_dist, (int)(sizeof k_ch_detail_dist / sizeof k_ch_detail_dist[0]) };
+
 // [world] The track's shadows and the simplest-models switch, under Track detail (PS3_SHADOW_DIST,
 // PS3_SHADOW_CASCADES, PS3_LIGHT_SHADOWS, PS3_WORLD_ROUGHEST; gt5_carlod.cpp, at once). Shown only when the
-// executable has the track's per-view call.
+// executable has the track's per-view call. Shadow layers 0: gt5_envshadow.cpp [off].
 const gt5_choice k_ch_shadow_dist[] = {
     { "",   "As in the game", "游戏原样", 0 },
-    { "75", "75 %", NULL, 0 }, { "50", "50 %", NULL, 0 }, { "25", "25 %", NULL, 0 }, { "10", "10 %", NULL, 0 },
+    { "75", "75 %", NULL, 0 },
+    { "50", "50 %", NULL, 0 },
+    { "25", "25 %", NULL, 0 },
+    { "10", "10 %", NULL, 0 },
 };
 const gt5_choice k_ch_shadow_layers[] = {
     { "",  "As in the game", "游戏原样", 0 },
-    { "2", "2", NULL, 0 }, { "1", "1", NULL, 0 }, { "0", "Off", "关", 0 },   // 0: gt5_envshadow.cpp [off]
+    { "2", "2", NULL, 0 },
+    { "1", "1", NULL, 0 },
+    { "0", "Off", "关", 0 },
 };
 const gt5_choice k_ch_light_shadows[] = {
     { "",  "As in the game", "游戏原样", 0 },
-    { "1", "One lamp", "一盏灯", 0 }, { "0", "None", "无", 0 },
+    { "1", "One lamp", "一盏灯", 0 },
+    { "0", "None", "无", 0 },
 };
 const gt5_setting_def k_world_rows[] = {
     { "PS3_SHADOW_DIST", GT5_SET_CHOICE, GT5_APPLY_LIVE, GT5_PAGE_PERFORMANCE, 0, "",
@@ -478,7 +455,10 @@ const gt5_setting_def k_world_rows[] = {
 // gt5_carlod.cpp): at once. The last three are shown only when the executable has the call they switch.
 const gt5_choice k_ch_race_cars[] = {
     { "",   "As in the game", "游戏原样", 0 },
-    { "12", "12", NULL, 0 }, { "8", "8", NULL, 0 }, { "6", "6", NULL, 0 }, { "4", "4", NULL, 0 },
+    { "12", "12", NULL, 0 },
+    { "8",  "8", NULL, 0 },
+    { "6",  "6", NULL, 0 },
+    { "4",  "4", NULL, 0 },
 };
 const gt5_setting_def k_race_rows[] = {
     { "PS3_RACE_CARS", GT5_SET_CHOICE, GT5_APPLY_LIVE, GT5_PAGE_PERFORMANCE, 0, "",
@@ -545,6 +525,7 @@ const gt5_setting_def k_car_pass_rows[] = {
       "车漆和玻璃的反射中不再出现其他车辆：减轻处理器负担。赛道仍会反射。",
       "1", "", 0, 0, 0, 0, NULL, NULL, 0 },
 };
+
 // [near] Which cars cast shadows, under "Cars cast no shadows" (PS3_CAR_SHADOW_NEAR, PS3_CAR_SHADOW_DIST;
 // gt5_carshadow.cpp through gt5_carlod.cpp, at once). Shown only when the executable has what it reads.
 const gt5_choice k_ch_car_shadow_near[] = {
@@ -556,7 +537,10 @@ const gt5_choice k_ch_car_shadow_near[] = {
 };
 const gt5_choice k_ch_car_shadow_dist[] = {
     { "",   "Any distance", "任何距离", 0 },
-    { "80", "80 m", NULL, 0 }, { "50", "50 m", NULL, 0 }, { "30", "30 m", NULL, 0 }, { "15", "15 m", NULL, 0 },
+    { "80", "80 m", NULL, 0 },
+    { "50", "50 m", NULL, 0 },
+    { "30", "30 m", NULL, 0 },
+    { "15", "15 m", NULL, 0 },
 };
 const gt5_setting_def k_car_shadow_rows[] = {
     { "PS3_CAR_SHADOW_NEAR", GT5_SET_CHOICE, GT5_APPLY_LIVE, GT5_PAGE_PERFORMANCE, 0, "",
@@ -570,6 +554,87 @@ const gt5_setting_def k_car_shadow_rows[] = {
       "比这更远的车辆不投射阴影。你的车始终保留阴影。",
       NULL, NULL, 0, 0, 0, 0, NULL, k_ch_car_shadow_dist, (int)(sizeof k_ch_car_shadow_dist / sizeof k_ch_car_shadow_dist[0]) },
 };
+
+// [rough] The cars' simplest models in the shadow pass only (PS3_CAR_SHADOW_ROUGH, gt5_carlod.cpp: at once). Shown
+// only when the executable has the shadow call and the game's roughest-level bit.
+const gt5_setting_def k_car_rough_row = {
+    "PS3_CAR_SHADOW_ROUGH", GT5_SET_BOOL, GT5_APPLY_LIVE, GT5_PAGE_PERFORMANCE, 0, "",
+    "Simplest cars in shadows", "阴影中使用最简车辆模型",
+    "The cars' shadows are drawn from their simplest models: less work for the processor. The cars themselves look as before.",
+    "车辆的阴影用其最简模型绘制：减轻处理器负担。车辆本身的样子不变。",
+    "1", "", 0, 0, 0, 0, NULL, NULL, 0 };
+
+// [far] The sun shadow layers away from the camera redrawn on every nth frame only, in turn (PS3_SHADOW_FAR_RATE,
+// gt5_envshadow.cpp: at once). Shown only when the build has the layer loop's hook for this executable.
+const gt5_choice k_ch_far_redraw[] = {
+    { "",  "Every frame", "每帧", 0 },
+    { "2", "Every 2nd frame", "每 2 帧", 0 },
+    { "3", "Every 3rd frame", "每 3 帧", 0 },
+    { "4", "Every 4th frame", "每 4 帧", 0 },
+};
+const gt5_setting_def k_far_rate_row = {
+    "PS3_SHADOW_FAR_RATE", GT5_SET_CHOICE, GT5_APPLY_LIVE, GT5_PAGE_PERFORMANCE, 0, "",
+    "Far shadows redrawn", "远处阴影重绘",
+    "How often the sun's shadows further from the camera are redrawn. The shadows near the camera are still redrawn every frame. Less often: less work for the processor; far shadows lag a little behind moving cars.",
+    "离镜头较远的太阳阴影多久重绘一次。镜头附近的阴影仍然每帧重绘。次数越少，处理器负担越小；远处阴影会略微落后于移动的车辆。",
+    NULL, NULL, 0, 0, 0, 0, NULL, k_ch_far_redraw, (int)(sizeof k_ch_far_redraw / sizeof k_ch_far_redraw[0]) };
+// </settings-gen menu-rows>
+
+int detail_step_of(const char* v)
+{
+    for (int i = 0; i < kDetailSteps; i++) if (!strcmp(v, k_detail_step[i])) return i;
+    return -1;
+}
+// A key's stored value as the table writes it ("1080" is the Resolution's own "").
+void detail_stored(const char* key, char* out, size_t n)
+{
+    gt5_setting_stored(key, out, n);
+    if (!strcmp(key, "LD_RES_TARGET") && !strcmp(out, "1080")) out[0] = 0;
+}
+// Is `cur` a value some step puts into this key?
+template <typename Row>
+bool detail_ladder_value(const Row& r, const char* cur)
+{
+    for (int i = 0; i < kDetailSteps; i++)
+        if (r.v[i][0] && strcmp(r.v[i], "^") && !strcmp(r.v[i], cur)) return true;
+    return false;
+}
+bool detail_holds(int step)
+{
+    for (const auto& r : k_detail_keys) {
+        char cur[32];
+        detail_stored(r.key, cur, sizeof cur);
+        if (!strcmp(r.v[step], "^")) { if (detail_ladder_value(r, cur)) return false; }
+        else if (strcmp(cur, r.v[step])) return false;
+    }
+    return true;
+}
+void detail_apply(int step)
+{
+    for (const auto& r : k_detail_keys) {
+        char cur[32];
+        detail_stored(r.key, cur, sizeof cur);
+        if (!strcmp(r.v[step], "^")) { if (detail_ladder_value(r, cur)) gt5_setting_set(r.key, ""); }
+        else if (strcmp(cur, r.v[step])) gt5_setting_set(r.key, r.v[step]);
+    }
+}
+// On the Performance page, before its rows: a step just picked is written out; a step that no longer holds
+// (a row was changed by hand, here or in the launcher) becomes Custom.
+void detail_follow()
+{
+    static char seen[16];
+    static bool have;
+    char cur[16];
+    gt5_setting_stored("GT5_DETAIL", cur, sizeof cur);
+    if (have && strcmp(cur, seen)) {
+        const int st = detail_step_of(cur);
+        if (st >= 0) detail_apply(st);
+    }
+    const int st = detail_step_of(cur);
+    if (st >= 0 && !detail_holds(st)) { gt5_setting_set("GT5_DETAIL", "custom"); snprintf(cur, sizeof cur, "custom"); }
+    snprintf(seen, sizeof seen, "%s", cur);
+    have = true;
+}
 
 // [csteady] The cockpit view's head movement and level horizon, under its seat height on the Game page.
 // Not in the settings registry: PS3_COCKPIT_HEAD and PS3_COCKPIT_LEVEL in settings.bat, read by
@@ -1001,9 +1066,29 @@ void radar_pos_picked(const char* from, const char* to)
 // its value and the reason, and can't be changed: the DLSS model with no DLSS mode picked, the window's
 // size outside window mode, mouse steering's numbers with mouse steering off. Returns the reason, or
 // nullptr when the row is in use.
+// [hdr] HDR is in force this run: asked for at start, the renderer has the rows (DirectX 12) and did not grey "On"
+// (it greys it when the screen had no Windows HDR at start or when HDR could not be turned on).
+bool hdr_in_force()
+{
+    char v[8];
+    gt5_setting_boot("LD_HDR", v, sizeof v);
+    if (strcmp(v, "1") || !(gt5_setting_flags("LD_HDR") & GT5_SF_ENABLED)) return false;
+    const gt5_setting_def* d = gt5_settings_find("LD_HDR");
+    for (int i = 0; d && i < d->n_choices; i++)
+        if (!strcmp(d->choices[i].value, "1")) return !(gt5_setting_choice_flags("LD_HDR", i) & GT5_CF_UNAVAILABLE);
+    return false;
+}
+
 const char* row_idle_reason(const char* key)
 {
     char v[64];
+    if (!strcmp(key, "LD_FRAMEGEN") || !strcmp(key, "LD_FG_METHOD") || !strcmp(key, "LD_FRAMEGEN_MULT")) {   // [hdr]
+        if (hdr_in_force()) return T("not used while HDR is on", "开启 HDR 时不使用");
+    }
+    if (!strcmp(key, "LD_HDR_PAPER") || !strcmp(key, "LD_HDR_PEAK")) {   // [hdr]
+        gt5_setting_stored("LD_HDR", v, sizeof v);
+        if (strcmp(v, "1")) return T("turn HDR on first", "请先开启 HDR");
+    }
     if (!strcmp(key, "LD_DLSS_PRESET")) {
         gt5_setting_stored("LD_AA", v, sizeof v);
         if (_strnicmp(v, "dlaa", 4) && _strnicmp(v, "dlss", 4))
@@ -1073,6 +1158,12 @@ void status_line(const gt5_setting_def* d, bool unavailable, const char* idle, f
     if (unavailable && aa_row) { text = st.aa_state; col = kNext; text2 = T("add NVIDIA DLSS or AMD FSR in the launcher first", "请先在启动器中添加 NVIDIA DLSS 或 AMD FSR"); }
     else if (unavailable) text = T("not in this version yet", "此版本尚不可用");
     else if (idle) text = idle;
+    else if (!strcmp(d->key, "GT5_SPEED") && gt5_setting_is("GT5_SPEED", "30") && !fg_is_on()) {
+        // [fps30] 30 with frame generation off: where to fill it back up to 60 (only where that row is shown).
+        const gt5_setting_def* fg = gt5_settings_find("LD_FRAMEGEN");
+        if (fg && has_row(fg, true))
+            text = T("frame generation (Display page) can show 60 again", "“画面”页的帧生成可让屏幕重新显示 60 帧");
+    }
     else if (!strcmp(d->key, "LD_FRAMEGEN") && have && st.fg_state[0]) { text = st.fg_state; col = kLive; }   // what is made and shown now, or why not
     else if (aa_row) {
         char cur[32];
@@ -1471,6 +1562,7 @@ void settings_page(int page, const PadEdges& pad)
         setting_row(&k_car_detail_row, pad);
     if (page == GT5_PAGE_PERFORMANCE && gt5_world_detail_found()) // [world]
         setting_row(&k_world_detail_row, pad);
+    if (page == GT5_PAGE_PERFORMANCE && gt5_car_detail_found()) setting_row(&k_detail_dist_row, pad);   // [dist]
     if (page == GT5_PAGE_PERFORMANCE && (gt5_world_shadow_found() & 1))   // [world]
         for (int i = 0; i < 4; i++)
             if (i < 3 || (gt5_world_shadow_found() & 2)) setting_row(&k_world_rows[i], pad);
@@ -1480,6 +1572,7 @@ void settings_page(int page, const PadEdges& pad)
         if (gt5_skip_found() & 1) setting_row(&k_race_rows[2], pad);
         if (gt5_skip_found() & 2) setting_row(&k_race_rows[3], pad);
         if (gt5_envshadow_found() & 1) setting_row(&k_rate_rows[0], pad);   // [rates]
+        if (gt5_envshadow_found() & 8) setting_row(&k_far_rate_row, pad);    // [far] under "Sun shadows redrawn"
         if (gt5_envshadow_found() & 4) setting_row(&k_rate_rows[1], pad);
         if (gt5_interior_found()) setting_row(&k_rate_rows[2], pad);
     }
@@ -1488,6 +1581,7 @@ void settings_page(int page, const PadEdges& pad)
             if (gt5_car_passes_found() & (1 << i)) setting_row(&k_car_pass_rows[i], pad);
             if (i == 0 && (gt5_car_passes_found() & 1) && gt5_carshadow_found())   // [near] under "Cars cast no shadows"
                 for (const gt5_setting_def& r : k_car_shadow_rows) setting_row(&r, pad);
+            if (i == 0 && gt5_car_shadow_rough_found()) setting_row(&k_car_rough_row, pad);   // [rough]
         }
     pending_note();
 }
@@ -1788,6 +1882,10 @@ void wheel_screen(const PadEdges& pad)
     if (have && w.shifter[0])
         ImGui::TextColored(w.shifter_found ? kLive : kNext, "%s  %s%s", T("Shifter:", "排挡杆："), w.shifter,
                            w.shifter_found ? "" : T(" (not connected)", "（未连接）"));
+    {   // [inl] the wheel's profile (GT5\controls, made on the launcher's Controls page): the rows below still win over it
+        const char* prof = inl_profile_in_use(1);
+        if (have && prof && prof[0]) ImGui::TextColored(kLive, "%s  %s", T("Profile:", "配置文件："), prof);
+    }
     ImGui::PopTextWrapPos();
     note_text(T("Changes here apply after a restart.", "此处的更改在重启游戏后生效。"));
     ImGui::Dummy(ImVec2(0, S(4)));

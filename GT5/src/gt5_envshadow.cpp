@@ -74,6 +74,26 @@
 //   (Europe 1.00 and 2.11). Left out, the cube keeps the faces of its last run (INFERRED).
 //   The env pass's level of detail is already a setting: carlod's PS3_WORLD_DETAIL scales lodEnv too.
 //
+// [far] PS3_SHADOW_FAR_RATE=N (2..4; 1 = off, the default), overhaul job `shadow` (wip_v0102\overhaul\shadow\DESIGN.md
+//   section 2): the layer around the camera is drawn every run, each farther layer on every Nth run only (the layers
+//   take turns). PassShadowBase slot 2 draws the layers count-1 down to 0 into bands of one depth map; per layer it
+//   first calls the shadow object's viewport getter (obj r3, layer r4, &x r5, &y r6, &w r7, &h r8; 1.00 0x00966534,
+//   2.11 0x008E1A7C: one caller in every release, tools\getter.py), then sets that layer's viewport, clears its band
+//   when this+0x18 is set (glClear(DEPTH) per layer, after the viewport: 1.00 0x00938EA8, 2.11 0x008B92D4), loads its
+//   projection (data + 0x10 + k*0x100), light view (+0x90) and receiver matrix (+0x50), and walks the caster list
+//   (head this+4; 2.11 0x008A29B8). The renderer clears only the scissored band (rsx_live_draw.c [shadow]
+//   LD_CLEAR_RECT, Vulkan eng_clear_rect), so a band neither cleared nor drawn keeps its last picture. A layer whose
+//   turn it is not: its 0x100-byte block gets back the values its band was drawn with (the receivers then load the
+//   matching matrices for the whole frame), its clear is off (this+0x18 = 0) and its caster list is empty (this+4 = 0)
+//   for that layer only; both are put back at the next layer, and after the pass. The getter is a direct call, so
+//   src/native/ppu_natives.txt wraps it at build time (wrap:shadow_layer, pinned by the game's code on all five
+//   releases); without that line in the build the setting is ignored. Never seen in a race when written.
+// [layers] GT5_SHADOW_PROBE=1: once a second during runs with layers, per layer the time from its getter call to the
+//   next one (its clear, matrices and casters), the cars' shadow calls in it and their time (gt5_carlod.cpp), and the
+//   rest of the pass (its fits before the loop, its end after it): the scenery's share = layer time - cars' time.
+//   Tests: PS3_AB_PERIOD=<s> PS3_AB_WHAT=farrate alternates the far rate (the setting, or 2) and every layer each run
+//   inside one race ("[ab] on|off" lines).
+//
 // Settings: PS3_SHADOW_RATE (1..8), PS3_ENVMAP_RATE (1..8, where the wrap line applies): at most 60/N runs a second;
 // PS3_SHADOW_CASCADES=0: sun shadows off. They are read again when they change (the settings' callbacks, and the
 // shadow wrapper looks at the settings' change counter once a frame: the runtime keeps at most 32 callbacks).
@@ -107,6 +127,9 @@ struct gt5_func_entry {
 };
 extern "C" const gt5_func_entry function_table[];
 extern "C" const uint64_t function_table_count;
+extern "C" int gt5_ppu_hook_in_build(const char* name, unsigned* addr, int* how);   // gt5_carstats.cpp
+extern "C" int ps3_ab_on(const char* what);   // PS3_AB_PERIOD / PS3_AB_WHAT (sys_ppu_thread.c): -1 = not listed
+extern "C" uint32_t cellGcm_flip_present_count(void);   // cellGcmSys.c: frames put on the display (any renderer)
 
 namespace {
 
@@ -116,6 +139,8 @@ const uint32_t kImageHi = 0x02000000;
 uint32_t rd32(uint32_t ea) { uint32_t v; memcpy(&v, vm_base + ea, 4); return __builtin_bswap32(v); }
 void wr32(uint32_t ea, uint32_t v) { v = __builtin_bswap32(v); memcpy(vm_base + ea, &v, 4); }
 void wr64(uint32_t ea, uint64_t v) { wr32(ea, (uint32_t)(v >> 32)); wr32(ea + 4, (uint32_t)v); }
+uint8_t rd8(uint32_t ea) { return vm_base[ea]; }
+void wr8(uint32_t ea, uint8_t v) { vm_base[ea] = v; }
 int32_t s16(uint32_t w) { return (int16_t)(w & 0xFFFF); }
 bool in_image(uint32_t ea) { return ea >= kImageLo && ea < kImageHi && !(ea & 3); }
 bool data_ptr(uint32_t ea) { return ea >= kImageLo && ea < 0x40000000u && !(ea & 3); }
@@ -448,6 +473,201 @@ void probe_skip_line(const ShadowRun* r, uint32_t impl, uint32_t obj_before, int
             r->tex);
 }
 
+// ---- [far] / [layers]: one run's layers -------------------------------------------------------------------------
+// Found at load: the layer loop's viewport getter in PassShadowBase slot 2, and whether src/native/ppu_natives.txt's
+// wrap:shadow_layer is built in at that address (then gt5_pre_shadow_layer runs at the start of each layer).
+uint32_t s_layer_getter;               // 0 = not found
+uint32_t s_layer_data_off = ~0u;       // its displacement D: data = *(obj + D) (0x7F5C on 1.00, 0 from 2.0 on)
+bool s_layer_hook;                     // the wrap is in this build, at that getter
+volatile int s_far_rate = 1;           // PS3_SHADOW_FAR_RATE (1 = off)
+std::atomic<int> s_gov_far{1};         // [gov] automatic detail's far-layer rate, 1 = none
+bool s_layer_probe;                    // GT5_SHADOW_PROBE=1
+bool s_far_ab;                         // PS3_AB_WHAT lists "farrate": its "on" half far rate (2 if unset), "off" 1
+const uint32_t kBlock = 0x100;         // one layer's block in the shadow object's data
+const int kLayers = 8;
+// The run in progress (the render thread only).
+uint32_t s_run_this, s_run_impl;       // PassShadow's this (= PassShadowBase's this), its context data; 0 = no run
+int s_run_far = 1;                     // this run's far-layer rate
+unsigned s_run_n;                      // runs with layers so far (whose turn it is)
+uint32_t s_run_flip, s_multi_until;    // [far] two runs in one displayed frame (several views): no layer is left out
+int s_run_layer = -1;                  // the layer being drawn (-1 = before the loop, or after it)
+bool s_held;                           // a left-out layer's clear flag and caster list are changed
+uint8_t s_held_clear;
+uint32_t s_held_list;
+struct Kept {                          // [far] what a layer's band was last drawn with
+    uint32_t pass, data;
+    int count;
+    unsigned run;
+    bool have;
+    uint8_t block[kBlock];
+};
+Kept s_kept[kLayers];
+long s_n_layer_drawn, s_n_layer_kept;
+// [layers] probe sums over a second.
+uint64_t s_lp_t0;                      // the current layer's start (ns), 0 = none
+uint64_t s_lp_run_t0;
+uint64_t s_lp_layer_ns[kLayers], s_lp_car_ns[kLayers], s_lp_run_ns;
+unsigned s_lp_car_n[kLayers], s_lp_kept[kLayers], s_lp_runs;
+int s_lp_count;
+double s_lp_last;
+
+uint64_t now_ns()
+{
+    using namespace std::chrono;
+    return (uint64_t)duration_cast<nanoseconds>(steady_clock::now().time_since_epoch()).count();
+}
+
+// [far] The left-out layer's clear flag and caster list back (only where they still hold what was written).
+void layer_release()
+{
+    if (!s_held) return;
+    s_held = false;
+    if (!s_run_this) return;
+    if (rd8(s_run_this + 0x18) == 0) wr8(s_run_this + 0x18, s_held_clear);
+    if (rd32(s_run_this + 4) == 0) wr32(s_run_this + 4, s_held_list);
+}
+
+// [layers] The current layer's time into its sums.
+void layer_close(uint64_t t)
+{
+    if (s_lp_t0 && s_run_layer >= 0 && s_run_layer < kLayers) s_lp_layer_ns[s_run_layer] += t - s_lp_t0;
+    s_lp_t0 = 0;
+}
+
+void layer_probe_line()
+{
+    static int lines;
+    const double t = now_s();
+    if (s_lp_last == 0.0) { s_lp_last = t; return; }
+    if (t - s_lp_last < 1.0) return;
+    const double span = t - s_lp_last;
+    s_lp_last = t;
+    char buf[640];
+    buf[0] = 0;
+    size_t n = 0;
+    uint64_t in_layers = 0;
+    const int cnt = s_lp_count > kLayers ? kLayers : s_lp_count;
+    for (int k = cnt - 1; k >= 0 && n + 96 < sizeof buf; k--) {
+        in_layers += s_lp_layer_ns[k];
+        if (s_lp_runs)
+            n += (size_t)snprintf(buf + n, sizeof buf - n, " | layer %d: %.2f ms, cars %.1f calls %.2f ms, kept %u", k,
+                                  s_lp_layer_ns[k] / 1e6 / s_lp_runs, (double)s_lp_car_n[k] / s_lp_runs,
+                                  s_lp_car_ns[k] / 1e6 / s_lp_runs, s_lp_kept[k]);
+    }
+    if (s_lp_runs && in_layers && lines < 120) {   // only seconds with layers drawn (a race), 120 lines a session
+        lines++;
+        fprintf(stderr, "[shadow-probe] %.1f runs a second, %.2f ms a run (fits, setup and end %.2f ms)%s | far rate %d,"
+                        " clear flag %u, caster list 0x%08X | ab shadowrough %d farrate %d\n", s_lp_runs / span,
+                s_lp_run_ns / 1e6 / s_lp_runs, (s_lp_run_ns > in_layers ? s_lp_run_ns - in_layers : 0) / 1e6 / s_lp_runs,
+                buf, s_run_far, s_run_this ? (unsigned)rd8(s_run_this + 0x18) : 0u, s_run_this ? rd32(s_run_this + 4) : 0u,
+                ps3_ab_on("shadowrough"), ps3_ab_on("farrate"));
+    }
+    memset(s_lp_layer_ns, 0, sizeof s_lp_layer_ns);
+    memset(s_lp_car_ns, 0, sizeof s_lp_car_ns);
+    memset(s_lp_car_n, 0, sizeof s_lp_car_n);
+    memset(s_lp_kept, 0, sizeof s_lp_kept);
+    s_lp_run_ns = 0;
+    s_lp_runs = 0;
+}
+
+// A layer starts: the getter (obj, k) is about to run. Everything the layer reads after it is decided here.
+void layer_begin(uint32_t obj, int k)
+{
+    const uint64_t t = s_layer_probe ? now_ns() : 0;
+    if (s_layer_probe) layer_close(t);
+    layer_release();
+    s_run_layer = k;
+    if (s_layer_probe) s_lp_t0 = t;
+    if (k < 0 || k >= kLayers || s_layer_data_off == ~0u || !heap_ptr(obj)) return;
+    const int count = s_run_impl ? (int)rd32(s_run_impl + 0x28) : 0;
+    if (s_layer_probe && count > s_lp_count && count <= kLayers) s_lp_count = count;
+    if (count < 2 || k >= count) return;
+    const uint32_t data = rd32(obj + s_layer_data_off);
+    if (!heap_ptr(data) || !heap_ptr(data + (uint32_t)k * kBlock + kBlock)) return;
+    const uint32_t blk = data + (uint32_t)k * kBlock;
+    Kept& kp = s_kept[k];
+    const int far_n = s_run_far;
+    // Left out: a far layer whose turn it is not, with a band drawn for this pass and this shadow object no more
+    // than far-1 runs ago, and only one run a displayed frame (several views would share the bands).
+    const bool turn = far_n <= 1 || k == 0 || ((s_run_n + (unsigned)k) % (unsigned)far_n) == 0;
+    const bool one_view = (int32_t)(s_run_flip - s_multi_until) >= 0;
+    // The band must be where it was (its viewport +0xE8..+0xF3: the same count of layers, the same map).
+    const bool same_band = kp.have && kp.count == count && memcmp(kp.block + 0xE8, vm_base + blk + 0xE8, 12) == 0;
+    if (!turn && one_view && same_band && kp.pass == s_run_this && kp.data == data && s_run_n - kp.run < (unsigned)far_n) {
+        memcpy(vm_base + blk, kp.block, kBlock);          // the matrices the band was drawn with, for the whole frame
+        s_held_clear = rd8(s_run_this + 0x18);
+        s_held_list = rd32(s_run_this + 4);
+        wr8(s_run_this + 0x18, 0);                        // its band is not cleared ...
+        wr32(s_run_this + 4, 0);                          // ... and no caster is drawn into it
+        s_held = true;
+        s_n_layer_kept++;
+        if (s_layer_probe) s_lp_kept[k]++;
+        static bool said;
+        if (!said) {
+            said = true;
+            fprintf(stderr, "[envshadow] far shadow layers: layer %d of %d kept from run %u (pass 0x%08X, shadow data"
+                            " 0x%08X; clear flag was %u, caster list 0x%08X)\n", k, count, kp.run, s_run_this, data,
+                    (unsigned)s_held_clear, s_held_list);
+        }
+        return;
+    }
+    memcpy(kp.block, vm_base + blk, kBlock);              // drawn now: what its band is drawn with
+    kp.pass = s_run_this;
+    kp.data = data;
+    kp.count = count;
+    kp.run = s_run_n;
+    kp.have = true;
+    s_n_layer_drawn++;
+}
+
+// Around a real run of the pass.
+void layers_run_start(ppu_context* ctx)
+{
+    int far_n = s_far_rate;
+    const int gfar = s_gov_far.load(std::memory_order_relaxed);
+    if (gfar > far_n) far_n = gfar;
+    if (s_far_ab) {                    // tests: both halves inside one race
+        const int ab = ps3_ab_on("farrate");
+        far_n = ab > 0 ? (far_n > 1 ? far_n : 2) : (ab == 0 ? 1 : far_n);
+    }
+    if (!s_layer_hook) far_n = 1;
+    const uint32_t flip = cellGcm_flip_present_count();
+    if (s_run_n && flip == s_run_flip) {   // a second run in the same displayed frame
+        if ((int32_t)(s_run_flip - s_multi_until) >= 0 && far_n > 1) {
+            static bool said;
+            if (!said) {
+                said = true;
+                fprintf(stderr, "[envshadow] far shadow layers: two shadow runs in one frame (a second view): every"
+                                " layer drawn while that lasts\n");
+            }
+        }
+        s_multi_until = flip + 120;
+    }
+    s_run_flip = flip;
+    s_run_far = far_n;
+    s_run_this = (uint32_t)ctx->gpr[3];
+    s_run_impl = ctx_impl(ctx);
+    s_run_layer = -1;
+    s_held = false;
+    s_run_n++;
+    if (s_layer_probe) s_lp_run_t0 = now_ns();
+}
+
+void layers_run_end()
+{
+    if (s_layer_probe) {
+        const uint64_t t = now_ns();
+        layer_close(t);
+        if (s_lp_run_t0) { s_lp_run_ns += t - s_lp_run_t0; s_lp_runs++; }
+        s_lp_run_t0 = 0;
+    }
+    layer_release();
+    if (s_layer_probe) layer_probe_line();   // before s_run_this goes: the line shows the pass's own flag and list
+    s_run_this = 0;
+    s_run_impl = 0;
+    s_run_layer = -1;
+}
+
 // PassShadow::render(this r3, context r4). Left out: return (it returns nothing; its own early return when the
 // context has no scene, 0x0093925C -> 0x00939AD8, does the same), after the sampler is set as the pass would.
 void shadow_render(ppu_context* ctx)
@@ -505,8 +725,10 @@ void shadow_render(ppu_context* ctx)
     s_n_shadow_run++;
     uint32_t before[kCtxWords];
     if (impl) ctx_read(impl, before);
+    layers_run_start(ctx);            // [far] [layers] (reads r3 / r4: before the call)
     s_shadow_fn(ctx);
     drain(ctx);
+    layers_run_end();
     if (r) {
         r->tex = rd32(s_tex_state + s_tex_slot);   // what the pass's end (or its own early return) left there
         r->have_tex = true;
@@ -633,6 +855,40 @@ void find_space_bits(uint32_t bcode, uint32_t btoc)
             s_obj_data_off, s_gl);
 }
 
+// [far] [layers] The layer loop's viewport getter: a call in PassShadowBase slot 2 (bcode) to
+//   lwz r9,D(r3); slwi r4,r4,8; li r0,0; add r4,r4,r9; stw r0,0(r5); clrldi r4,r4,32; lwz r0,0xE8(r4); stw r0,0(r6);
+//   lwz r9,0xEC(r4); stw r9,0(r7); lwz r0,0xF0(r4); stw r0,0(r8); blr
+// (1.00 0x00966534 D 0x7F5C, Asia 2.01 0x00AD8DC8, 2.11 0x008E1A7C, 2.17 0x008E3BC0, D 0; tools\getter.py). And
+// whether ppu_natives.txt's wrap:shadow_layer is built in at it.
+void find_layer_getter(uint32_t bcode)
+{
+    static const uint32_t kShape[13] = {0x81230000u, 0x5484402Eu, 0x38000000u, 0x7C844A14u, 0x90050000u, 0x78840020u,
+                                        0x800400E8u, 0x90060000u, 0x812400ECu, 0x91270000u, 0x800400F0u, 0x90080000u,
+                                        0x4E800020u};
+    uint32_t end = bcode + 0x800;
+    for (uint32_t ea = bcode + 0x100; ea < bcode + 0x800; ea += 4)
+        if (rd32(ea) == 0x4E800020u) { end = ea; break; }   // blr
+    for (uint32_t ea = bcode; ea < end && !s_layer_getter; ea += 4) {
+        const uint32_t t = call_target(ea);
+        if (!t || !in_image(t)) continue;
+        bool ok = (rd32(t) & 0xFFFF0000u) == kShape[0];
+        for (int i = 1; i < 13 && ok; i++) ok = rd32(t + 4 * i) == kShape[i];
+        if (!ok) continue;
+        s_layer_getter = t;
+        s_layer_data_off = rd32(t) & 0xFFFFu;
+    }
+    unsigned addr = 0;
+    int how = 0;
+    s_layer_hook = s_layer_getter && gt5_ppu_hook_in_build("shadow_layer", &addr, &how) && addr == s_layer_getter;
+    const char* p = getenv("GT5_SHADOW_PROBE");
+    s_layer_probe = p && p[0] == '1';
+    s_far_ab = ps3_ab_on("farrate") >= 0;
+    if (s_layer_probe || s_probe)
+        fprintf(stderr, "[shadow-probe] layer loop: viewport getter 0x%08X (shadow data at +0x%X), build-time wrap %s%s\n",
+                s_layer_getter, s_layer_data_off, s_layer_hook ? "in this build" : "NOT in this build",
+                s_layer_hook ? (how ? " (pinned by the game's code)" : " (pinned by the lifted text)") : "");
+}
+
 bool find_shadow_pass()
 {
     uint32_t vts[4], vb[4];
@@ -657,6 +913,7 @@ bool find_shadow_pass()
     void (*fn)(ppu_context*) = lifted(code);
     if (!base_call || !fn) return false;
     find_shadow_tex(bcode, btoc);   // [steady] [off]
+    find_layer_getter(bcode);       // [far] [layers]
     if (s_probe) find_space_bits(bcode, btoc);
     s_shadow_opd = opd;
     s_shadow_code = code;
@@ -696,7 +953,25 @@ void envshadow_refresh()
         }
         off = false;
     }
-    const bool want = rate != 1 || off || s_skip_test || s_probe;
+    // [far] PS3_SHADOW_FAR_RATE: 1 (off) .. 4.
+    double fr = gt5_setting_float("PS3_SHADOW_FAR_RATE", 1.0);
+    if (!(fr == fr) || fr < 1.0) fr = 1.0;
+    if (fr > 4.0) fr = 4.0;
+    int far_n = (int)lround(fr);
+    if (far_n > 1 && !s_layer_hook) {
+        static bool said;
+        if (!said) {
+            said = true;
+            fprintf(stderr, "[envshadow] far shadow layers: the layer loop isn't hooked in this build (viewport getter"
+                            " 0x%08X): PS3_SHADOW_FAR_RATE ignored\n", s_layer_getter);
+        }
+        far_n = 1;
+    }
+    if (far_n != s_far_rate)
+        fprintf(stderr, "[envshadow] far shadow layers: %s\n", far_n == 1 ? "drawn every run" : "the nearest layer every run,"
+                " each farther one every few runs (kept between)");
+    s_far_rate = far_n;
+    const bool want = rate != 1 || off || s_skip_test || s_probe || far_n != 1 || s_layer_probe || (s_far_ab && s_layer_hook);
     if (want && !s_shadow_opd) {
         static bool said;
         if (!said) { said = true; fprintf(stderr, "[envshadow] the shadow pass isn't found here: PS3_SHADOW_RATE ignored\n"); }
@@ -733,8 +1008,11 @@ void race_envshadow_loaded()
     uint32_t vts[4];
     if (find_vtables("N8PDIScene19DynamicEnvMapRenderE", vts, 4) == 1 && in_image(rd32(vts[0] + 8))) {
         s_env_code = rd32(rd32(vts[0] + 8));
-        // The functions src/native/ppu_natives.txt wraps (wrap:env_render): Europe 1.00, Europe 2.11.
-        s_env_pinned = s_env_code == 0x00934D50u || s_env_code == 0x008B585Cu;
+        // [releases] Wrapped at build time (src/native/ppu_natives.txt, wrap:env_render) on this very function. Until
+        // the overhaul: the two addresses its lines were made for (Europe 1.00 0x00934D50, 2.11 0x008B585C), the same
+        // answer there; a line added for another release now counts without a change here.
+        unsigned wrapped_at = 0;
+        s_env_pinned = gt5_ppu_hook_in_build("env_render", &wrapped_at, nullptr) && wrapped_at == s_env_code;
     }
     if (s_probe)
         fprintf(stderr, "[envshadow-probe] shadow pass 0x%08X (descriptor 0x%08X), sampler setter 0x%08X on 0x%08X +0x%X,"
@@ -743,6 +1021,7 @@ void race_envshadow_loaded()
     envshadow_refresh();
     gt5_settings_on_change("PS3_SHADOW_RATE", envshadow_setting_changed, nullptr);
     gt5_settings_on_change("PS3_ENVMAP_RATE", envshadow_setting_changed, nullptr);
+    gt5_settings_on_change("PS3_SHADOW_FAR_RATE", envshadow_setting_changed, nullptr);   // [far]
 }
 
 const int s_registered = (ps3_on_loaded(race_envshadow_loaded), 0);
@@ -750,11 +1029,12 @@ const int s_registered = (ps3_on_loaded(race_envshadow_loaded), 0);
 }  // namespace
 
 // For the in-game menu: bit 0 the shadow rate can be set here, bit 1 sun shadows can be switched off
-// (PS3_SHADOW_CASCADES=0), bit 2 the reflection rate.
+// (PS3_SHADOW_CASCADES=0), bit 2 the reflection rate, bit 3 the far layers' rate ([far]).
 extern "C" int gt5_envshadow_found(void)
 {
     const bool tex = s_shadow_opd && s_tex_set_fn;
-    return (tex ? 1 : 0) | (tex && s_tex_none ? 2 : 0) | (s_env_pinned ? 4 : 0);
+    return (tex ? 1 : 0) | (tex && s_tex_none ? 2 : 0) | (s_env_pinned ? 4 : 0) |
+           (s_shadow_opd && s_layer_hook ? 8 : 0);
 }
 
 // For gt5_carlod.cpp's PS3_SHADOW_CASCADES callback: read the settings again ([off]; that key has no callback here).
@@ -780,6 +1060,41 @@ extern "C" void gt5_envshadow_gov_rate(int rate)
 {
     s_gov_rate.store(rate < 1 ? 1 : (rate > 8 ? 8 : rate), std::memory_order_relaxed);
 }
+
+// [far][gov] The far layers drawn on every nth run only while the governor holds them down (1 = the player's own). The
+// pass is pointed at shadow_render here if nothing else did yet (one aligned word; it stays). 0 = can't act here.
+extern "C" int gt5_envshadow_gov_far(int n)
+{
+    if (!s_shadow_opd || !s_layer_hook) return 0;
+    n = n < 1 ? 1 : (n > 4 ? 4 : n);
+    if (n > 1 && !s_shadow_wrapped) {
+        wr32(s_shadow_opd, s_shadow_opd);
+        s_shadow_wrapped = true;
+        fprintf(stderr, "[envshadow] automatic detail: the sun shadow pass is wrapped (pass 0x%08X, descriptor 0x%08X)\n",
+                s_shadow_code, s_shadow_opd);
+    }
+    s_gov_far.store(n, std::memory_order_relaxed);
+    return 1;
+}
+
+// [layers] gt5_carlod.cpp around each car's shadow call (outermost): the time it took, in the layer being drawn.
+extern "C" uint64_t gt5_envshadow_car_begin(void) { return s_layer_probe && s_run_this ? now_ns() : 0; }
+extern "C" void gt5_envshadow_car_end(uint64_t t0)
+{
+    if (!t0 || !s_run_this || s_run_layer < 0 || s_run_layer >= kLayers) return;
+    s_lp_car_ns[s_run_layer] += now_ns() - t0;
+    s_lp_car_n[s_run_layer]++;
+}
+
+// [far] [layers] src/native/ppu_natives.txt (wrap:shadow_layer) puts these around the lifted viewport getter of the
+// shadow object's layers (one caller: PassShadowBase's layer loop). Always 0: the getter runs as it is.
+extern "C" int gt5_pre_shadow_layer(ppu_context* ctx)
+{
+    if (!s_run_this) return 0;       // not inside a wrapped run of the pass
+    layer_begin((uint32_t)ctx->gpr[3], (int)(int32_t)(uint32_t)ctx->gpr[4]);
+    return 0;
+}
+extern "C" void gt5_hook_shadow_layer(ppu_context*, uint64_t, uint64_t, uint64_t, uint64_t) {}
 
 // [env] src/native/ppu_natives.txt (wrap:env_render) puts these around the lifted DynamicEnvMapRender slot 0, so the
 // per-view render's direct call comes here first. Non-zero = left out: the function returns nothing, and its own

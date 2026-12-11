@@ -266,9 +266,17 @@ NINJA=ninja; have ninja || NINJA=ninja-build
 [ "$CPU_LEVEL" = avx2 ] || echo "Building the game code for this CPU ($CPU_LEVEL: no AVX2, so the game runs more slowly)."
 # A build folder made for another processor level is set up again (and its game code compiled once more).
 cached_cpu="$(sed -n 's/^GT5_CPU:STRING=//p' "$BUILD/CMakeCache.txt" 2> /dev/null)"
-if [ ! -f "$BUILD/build.ninja" ] || [ "$cached_cpu" != "$CPU_LEVEL" ]; then
+# GT5_LINUX_FULL=1 bash setup.sh: also the Detail settings and the build-time hooks the Windows build has
+# (GT5_LINUX_DETAIL and GT5_PPU_NATIVE in GT5/linux/CMakeLists.txt; GT5_LINUX_FULL=0 takes them out again). Unset:
+# the build keeps what it had (off on a new one). Not yet tried in a race on Linux, so off unless asked.
+cached_full="$(sed -n 's/^GT5_PPU_NATIVE:[A-Z]*=//p' "$BUILD/CMakeCache.txt" 2> /dev/null)"
+FULL="${cached_full:-OFF}"
+case "${GT5_LINUX_FULL:-}" in 1|on|ON|yes) FULL=ON ;; 0|off|OFF|no) FULL=OFF ;; esac
+[ "$FULL" = ON ] && echo "Building with the Detail settings and the build-time hooks (GT5_LINUX_FULL)."
+if [ ! -f "$BUILD/build.ninja" ] || [ "$cached_cpu" != "$CPU_LEVEL" ] || [ "${cached_full:-OFF}" != "$FULL" ]; then
     cmake -S "$GT5/linux" -B "$BUILD" -G Ninja -DCMAKE_MAKE_PROGRAM="$(command -v $NINJA)" \
-          -DCMAKE_BUILD_TYPE=Release -DCMAKE_C_COMPILER=clang -DCMAKE_CXX_COMPILER=clang++ -DGT5_CPU="$CPU_LEVEL" ||
+          -DCMAKE_BUILD_TYPE=Release -DCMAKE_C_COMPILER=clang -DCMAKE_CXX_COMPILER=clang++ -DGT5_CPU="$CPU_LEVEL" \
+          -DGT5_LINUX_DETAIL="$FULL" -DGT5_PPU_NATIVE="$FULL" ||
         stop "configuring the build failed (see above)."
 fi
 echo "Building GT5/build-linux/gt5 with $JOBS parallel jobs (the first build takes 20 to 60 minutes)..."
@@ -288,6 +296,13 @@ if [ -n "${CONTAINER_ID:-}" ]; then
     # In a distrobox (the Steam Deck route): how to start it from Steam, where the Deck's controls work.
     echo "To play from Steam (Game Mode): Add a Non-Steam Game > /usr/bin/distrobox-enter, then set its"
     echo "launch options to:  -n $CONTAINER_ID -- bash \"$GT5/play.sh\""
+    # A Steam Deck (LCD "Jupiter", OLED "Galileo"): the preset with settings for its processor (play.sh deck).
+    case "$(cat /sys/devices/virtual/dmi/id/product_name 2> /dev/null)" in
+    Jupiter|Galileo)
+        echo "On this Steam Deck, the settings made for it:  -n $CONTAINER_ID -- bash \"$GT5/play.sh\" deck"
+        [ "$FULL" = ON ] || echo "(Its car, track and shadow settings need a build with them: GT5_LINUX_FULL=1 bash setup.sh)"
+        ;;
+    esac
     # The game asks the host to run its busiest threads at a raised priority, the way it does on Windows
     # (SetThreadPriority, mapped to nice on Linux). An unprivileged distrobox is capped below what that
     # needs (SteamOS's own nice ceiling is -8, not the -10/-20 some threads ask for), and Feral GameMode

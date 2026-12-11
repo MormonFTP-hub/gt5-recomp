@@ -212,7 +212,7 @@ function Restore-Disc-Exe {
     $bin = Join-Path $Gt5 "vfs\PS3_GAME\USRDIR\EBOOT.BIN"
     if (-not $py -or -not (Test-Path -LiteralPath $tool) -or -not (Test-Path $bin)) { return $false }
     $out = Join-Path $Gt5 "input\EBOOT.disc.tmp.elf"
-    & $py -I $tool eboot $bin $out --keys-dir (Join-Path $base "tools\ps3_keys") 2>&1 | Out-Null
+    & $py -I -X utf8 $tool eboot $bin $out --keys-dir (Join-Path $base "tools\ps3_keys") 2>&1 | Out-Null
     $ok = (Test-Path $out) -and ($discSha -contains (Get-FileHash $out -Algorithm SHA1).Hash)
     if ($ok) { Copy-Item $out $discElf -Force; Move-Item $out $elf -Force; Say "  GT5\input\EBOOT.elf is the disc's again (unlocked from the disc)" }
     Remove-Item -LiteralPath $out -Force -ErrorAction SilentlyContinue

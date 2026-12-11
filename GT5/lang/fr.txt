@@ -24,6 +24,13 @@ Open the report page	Ouvrir la page de signalement
 Hide	Masquer
 Report saved: attach it on the report page.	Rapport enregistré : joignez-le sur la page de signalement.
 The report couldn't be saved.	Impossible d'enregistrer le rapport.
+The game stopped responding last time and saved a note about what it was doing.	La dernière fois, le jeu a cessé de répondre et a enregistré une note sur ce qu'il faisait.
+The game closed unexpectedly last time and saved a note about it.	La dernière fois, le jeu s'est fermé de façon inattendue et a enregistré une note à ce sujet.
+The graphics stopped working last time; the game saved a note about what the card was doing.	La dernière fois, l'affichage a cessé de fonctionner ; le jeu a enregistré une note sur ce que faisait la carte graphique.
+The graphics stopped working last time.	La dernière fois, l'affichage a cessé de fonctionner.
+Make a report	Créer un rapport
+The report {0} is on your desktop: add it to the page that just opened.	Le rapport {0} est sur votre bureau : ajoutez-le à la page qui vient de s'ouvrir.
+The report {0} is in GT5\\logs\\reports: add it to the page that just opened.	Le rapport {0} est dans GT5\\logs\\reports : ajoutez-le à la page qui vient de s'ouvrir.
 The game couldn't be started.	Impossible de lancer le jeu.
 The game was built for another processor: Update now builds it for this PC.	Le jeu a été compilé pour un autre processeur : « Mettre à jour » le compile pour ce PC.
 Build the game for this PC?	Compiler le jeu pour ce PC ?
@@ -1168,3 +1175,216 @@ Any distance	N'importe quelle distance
 # automatic detail (GT5_AUTO_DETAIL)
 Automatic detail	Détail automatique
 While you drive, the game lowers the least noticeable detail for a while when your PC can't keep up, and brings it back when it can. Your own settings stay as they are.	Pendant que vous conduisez, le jeu réduit un moment le détail le moins visible quand votre PC ne suit pas, et le rétablit quand il le peut. Vos propres réglages ne changent pas.
+# simplest cars in shadows (PS3_CAR_SHADOW_ROUGH), far shadows redrawn (PS3_SHADOW_FAR_RATE)
+Simplest cars in shadows	Voitures les plus simples dans les ombres
+The cars' shadows are drawn from their simplest models: less work for the processor. The cars themselves look as before.	Les ombres des voitures sont dessinées à partir de leurs modèles les plus simples : moins de travail pour le processeur. Les voitures elles-mêmes ne changent pas.
+Far shadows redrawn	Ombres lointaines redessinées
+How often the sun's shadows further from the camera are redrawn. The shadows near the camera are still redrawn every frame. Less often: less work for the processor; far shadows lag a little behind moving cars.	À quelle fréquence les ombres du soleil éloignées de la caméra sont redessinées. Les ombres proches de la caméra sont toujours redessinées à chaque image. Moins souvent : moins de travail pour le processeur ; les ombres lointaines suivent les voitures en mouvement avec un léger retard.
+Every 2nd frame	Toutes les 2 images
+Every 3rd frame	Toutes les 3 images
+Every 4th frame	Toutes les 4 images
+# shaders prepared before playing (GT5_PREPARE_SHADERS)
+Prepare shaders before playing	Préparer les shaders avant de jouer
+After an update or a settings change, the shaders this PC has used are made before the game starts, so races stutter less. Off: the game makes them when it first needs them.	Après une mise à jour ou un changement de paramètres, les shaders déjà utilisés sur ce PC sont préparés avant le lancement du jeu, pour que les courses saccadent moins. Désactivé : le jeu les crée quand il en a besoin pour la première fois.
+# frame rate 30 (GT5_SPEED) and frame generation beside it
+For PCs that can't hold 60: the game draws 30 pictures a second and still runs at real speed, with less work for the processor.	Pour les PC qui ne tiennent pas 60 : le jeu dessine 30 images par seconde et tourne toujours à vitesse réelle, avec moins de travail pour le processeur.
+Frame generation, the next row, can make a picture between each two, so the screen shows 60 again.	La génération d'images, à la ligne suivante, peut créer une image entre chaque paire, pour que l'écran affiche de nouveau 60.
+frame generation (Display page) can show 60 again	la génération d'images (page Affichage) peut de nouveau afficher 60
+# what this game version has (Help > Game version and DLC > What this version has...)
+What this version has...	Ce que cette version contient...
+What this game version has	Ce que cette version du jeu contient
+Checked by the game at its last start ({0}).	Vérifié par le jeu à son dernier lancement ({0}).
+Your game: {0} ({1})	Votre jeu : {0} ({1})
+works	fonctionne
+not on this version	absent de cette version
+The game makes this list each time it starts: start it once, then look here again.	Le jeu établit cette liste à chaque lancement : lancez-le une fois, puis revenez ici.
+The game has been built again since then: start it once to bring this list up to date.	Le jeu a été recompilé depuis : lancez-le une fois pour mettre cette liste à jour.
+A setting for something this version doesn't have is kept, but does nothing there.	Le réglage d'une chose que cette version n'a pas est conservé, mais n'y fait rien.
+Ultrawide (wider than 16:9)	Ultra-large (plus large que 16:9)
+Cockpit view: field of view, seat, horizon, head	Vue cockpit : champ de vision, siège, horizon, tête
+Pedals and time difference on screen	Pédales et écart de temps à l'écran
+Mods for the game's files and events	Mods pour les fichiers du jeu et les épreuves
+Fix: the game's script arrays	Correctif : les tableaux des scripts du jeu
+Fix: script errors (Time Trial)	Correctif : erreurs de script (Time Trial)
+Fix: one-make races	Correctif : courses monomarques
+# overhaul job picture: HDR rows, Detail distance
+HDR white level	Niveau du blanc HDR
+How bright white is, menus and HUD included.	La luminosité du blanc, menus et HUD compris.
+HDR peak brightness	Luminosité maximale HDR
+How bright the sun, lights and reflections may get.	Jusqu'où peuvent briller le soleil, les lumières et les reflets.
+As the screen reports	Selon l'écran
+For a screen with Windows HDR switched on. Frame generation is not used while HDR is on.	Pour un écran avec le HDR de Windows activé. La génération d'images n'est pas utilisée quand le HDR est activé.
+not used while HDR is on	non utilisé quand le HDR est activé
+turn HDR on first	activez d'abord le HDR
+Detail distance	Distance des détails
+For fast PCs: cars and the track keep their detailed models this much further away. Works on top of Car detail and Track detail.	Pour les PC rapides : les voitures et le circuit gardent leurs modèles détaillés jusqu'à cette distance plus grande. S'ajoute à Détail des voitures et Détail du circuit.
+300 % (fast PCs)	300 % (PC rapides)
+# update window: how long on this PC (update_estimate.py), what the build is working on
+Translating the game's code again	Retraduction du code du jeu
+About {0} minutes on this PC	Environ {0} minutes sur ce PC
+About a minute on this PC	Environ une minute sur ce PC
+The game's main code	Le code principal du jeu
+The game's co-processor code	Le code des coprocesseurs du jeu
+The PS3 system layer	La couche système de la PS3
+The PC parts	Les parties PC
+Putting the game together	Assemblage du jeu
+# update channels and going back (the launcher's Updates page)
+Newest: every release as it comes out	La plus récente : chaque version dès sa sortie
+Weekly: a release players have tried for a few days	Hebdomadaire : une version que les joueurs ont essayée quelques jours
+Stable: the release tried longest	Stable : la version essayée le plus longtemps
+Which release Update now gives. Newest gets every release on the day it comes out; Weekly and Stable wait until players have tried it for a while.	La version que donne « Mettre à jour ». La plus récente reçoit chaque version le jour de sa sortie ; Hebdomadaire et Stable attendent que les joueurs l'aient essayée un moment.
+Stable: {0}   Weekly: {1}   Newest: {2}	Stable : {0}   Hebdomadaire : {1}   La plus récente : {2}
+Release for your channel	Version de votre canal
+{0} was taken back: Update now goes to {1}.	{0} a été retirée : « Mettre à jour » passe à {1}.
+The choice couldn't be saved (is the install folder read-only?).	Le choix n'a pas pu être enregistré (le dossier d'installation est-il en lecture seule ?).
+Go to {0} now?	Passer à {0} maintenant ?
+That channel is on {0}, older than {1} on this PC. Go there now (saves and settings stay), or keep {1} until the channel moves past it.	Ce canal est sur {0}, plus ancienne que la {1} de ce PC. Y aller maintenant (les sauvegardes et les paramètres sont conservés), ou garder la {1} jusqu'à ce que le canal la dépasse.
+Go now	Y aller
+Keep this version	Garder cette version
+Back to {0}	Revenir à {0}
+The version you had before. Its build is kept on this PC, so going back takes a few seconds.	La version que vous aviez avant. Sa compilation est gardée sur ce PC : revenir prend quelques secondes.
+The version you had before. It is built again for this PC, which takes as long as an update.	La version que vous aviez avant. Elle est recompilée pour ce PC, ce qui prend autant de temps qu'une mise à jour.
+Go back to {0}?	Revenir à {0} ?
+The game and the launcher go back to {0} in a few seconds. Saves and settings stay, and Update now brings the newer version back at any time.	Le jeu et le lanceur reviennent à {0} en quelques secondes. Les sauvegardes et les paramètres sont conservés, et « Mettre à jour » ramène la version plus récente à tout moment.
+{0} is built again for this PC, which takes as long as an update. Saves and settings stay, and Update now brings the newer version back at any time.	{0} est recompilée pour ce PC, ce qui prend autant de temps qu'une mise à jour. Les sauvegardes et les paramètres sont conservés, et « Mettre à jour » ramène la version plus récente à tout moment.
+Go back	Revenir
+Putting back the build kept on this PC	Remise en place de la compilation gardée sur ce PC
+Now on {0}	Maintenant sur {0}
+# online parties: a member reached through a relay server (GT5Link --relay)
+through a relay server	via un serveur relais
+# speakers: stereo, 5.1, 7.1 (PS3_AUDIO_CHANNELS)
+Speakers	Haut-parleurs
+Stereo	Stéréo
+Stereo suits headphones and two speakers. 5.1 and 7.1 give the game's surround sound to a surround system set up in Windows; with fewer speakers it is mixed down.	Stéréo convient aux casques et à deux enceintes. 5.1 et 7.1 envoient le son surround du jeu vers un système surround configuré dans Windows ; avec moins d'enceintes, il est remixé pour celles qui sont là.
+# the input layer: profiles for one wheel or controller (launcher Controls page, F1 wheel screen)
+Profiles for a wheel or controller	Profils pour un volant ou une manette
+A profile changes one device only: its buttons, its axes and how its sticks, pedals or rim respond. Nothing changes until you save one. Profiles are small text files in GT5\\controls that you can share.	Un profil ne change qu'un seul appareil : ses boutons, ses axes et la réponse de ses sticks, de ses pédales ou de sa jante. Rien ne change tant que vous n'en enregistrez pas un. Les profils sont de petits fichiers texte dans GT5\\controls que vous pouvez partager.
+Device	Appareil
+Look again	Chercher à nouveau
+It is a	C'est un
+Wheel	Volant
+Controller	Manette
+Every wheel	Tous les volants
+Every controller	Toutes les manettes
+{0} (saved, not connected)	{0} (enregistré, non branché)
+Now: buttons held {0}; axes {1}	Maintenant : boutons enfoncés {0} ; axes {1}
+Connect the device and press Look again to see what it sends.	Branchez l'appareil et cliquez sur Chercher à nouveau pour voir ce qu'il envoie.
+Name (optional)	Nom (facultatif)
+Axes	Axes
+Steering	Direction
+Throttle pedal	Pédale d'accélérateur
+Brake pedal	Pédale de frein
+Clutch pedal	Pédale d'embrayage
+As the game sets it	Comme le jeu le règle
+Slider {0}	Curseur {0}
+Reversed	Inversé
+Click a row, then press the button on the wheel. × gives the row back to the game.	Cliquez sur une ligne, puis appuyez sur le bouton du volant. × rend la ligne au jeu.
+Which of the controller's buttons gives each PS3 button.	Quel bouton de la manette donne chaque bouton PS3.
+Press a button...	Appuyez sur un bouton...
+Button {0}	Bouton {0}
+Shifter button {0}	Bouton {0} du levier
+Gear {0}	Rapport {0}
+Reverse gear	Marche arrière
+Response	Réponse
+Dead zone: the first part of the travel does nothing. End: the last part already gives all. Linearity: above 1 is gentler at first, below 1 quicker. Least: the smallest movement past the centre gives this much (with a dead zone of 0). Most: the most it gives.	Zone morte : le début de la course ne fait rien. Fin : la dernière partie donne déjà tout. Linéarité : au-dessus de 1, plus doux au début ; en dessous de 1, plus rapide. Minimum : le plus petit mouvement après le centre donne déjà ceci (avec une zone morte de 0). Maximum : le plus qu'il donne.
+Tick a row to give it a curve of its own. Not ticked, it responds as it does now, as its numbers show.	Cochez une ligne pour lui donner sa propre courbe. Non cochée, elle répond comme maintenant, comme le montrent ses chiffres.
+Dead zone	Zone morte
+End	Fin
+Linearity	Linéarité
+Least	Minimum
+Most	Maximum
+Left stick	Stick gauche
+Right stick	Stick droit
+L2 trigger	Gâchette L2
+R2 trigger	Gâchette R2
+If the wheel stops responding in a race, the game reconnects it	Si le volant ne répond plus pendant une course, le jeu le reconnecte
+Save profile	Enregistrer le profil
+Remove profile	Supprimer le profil
+No profile for this device: the game uses its own settings.	Aucun profil pour cet appareil : le jeu utilise ses propres réglages.
+No profile of its own: the game uses {0}, the one for every device of this kind. Saving here makes one for this device only.	Pas de profil à lui : le jeu utilise {0}, celui de tous les appareils de ce type. Enregistrer ici en crée un pour cet appareil seulement.
+Profile: {0}	Profil : {0}
+Saved as {0}. The game reads it when it starts.	Enregistré sous {0}. Le jeu le lit à son démarrage.
+Changed, not saved yet.	Modifié, pas encore enregistré.
+Removed. The game uses its own settings for this device.	Supprimé. Le jeu utilise ses propres réglages pour cet appareil.
+It couldn't be saved: {0}	Impossible d'enregistrer : {0}
+Remove the profile {0}?	Supprimer le profil {0} ?
+Profile:	Profil :
+# mods overhaul: the mods' order and conflicts, Find mods, Garage and gifts, texture packs on both renderers
+When two mods change the same thing, the one higher in this list wins. ▲ and ▼ move a mod; the order is used the next time you start the game. For the game's code the name first in the alphabet wins instead.	Quand deux mods modifient la même chose, celui qui est le plus haut dans cette liste l'emporte. ▲ et ▼ déplacent un mod ; l'ordre est utilisé au prochain lancement du jeu. Pour le code du jeu, c'est le nom qui vient en premier dans l'ordre alphabétique qui l'emporte.
+Move up	Monter
+Move down	Descendre
+This mod and {0} both change {1}; {2} wins.	Ce mod et {0} modifient tous deux {1} ; {2} l'emporte.
+this mod	ce mod
+For the game's code the name first in the alphabet wins, whatever the order.	Pour le code du jeu, le nom qui vient en premier dans l'ordre alphabétique l'emporte, quel que soit l'ordre.
+the game's code	le code du jeu
+the game's data	les données du jeu
+car values	des valeurs de voitures
+event values	des valeurs d'épreuves
+game files	des fichiers du jeu
+Find mods...	Trouver des mods...
+Find mods	Trouver des mods
+Mods other players have shared. Nothing is downloaded until you press a button. Get the list downloads the list of mods from {0}. Install downloads that one mod's zip from the address shown under the list, checks that it is the very file the list names, and installs it the way Install a mod (.zip) does.	Des mods que d'autres joueurs ont partagés. Rien n'est téléchargé tant que vous n'appuyez pas sur un bouton. Obtenir la liste télécharge la liste des mods depuis {0}. Installer télécharge le zip de ce mod depuis l'adresse affichée sous la liste, vérifie que c'est bien le fichier que la liste indique, et l'installe comme Installer un mod (.zip).
+Get the list	Obtenir la liste
+Getting the list...	Récupération de la liste...
+The list has no mods in it yet.	La liste ne contient encore aucun mod.
+The list could not be read: {0}	La liste n'a pas pu être lue : {0}
+{0} mod(s) in the list.	{0} mod(s) dans la liste.
+Mod	Mod
+By	Auteur
+Changes	Modifie
+For	Pour
+this copy of the game	cette copie du jeu
+any version	toute version
+Install downloads {0} KB from {1}.	Installer télécharge {0} Ko depuis {1}.
+Install	Installer
+Open its page	Ouvrir sa page
+Downloading from {0}...	Téléchargement depuis {0}...
+The file that arrived is not the one the list names, so it was not installed.	Le fichier reçu n'est pas celui que la liste indique, il n'a donc pas été installé.
+The download did not finish: {0}	Le téléchargement n'a pas abouti : {0}
+This mod's address is not an https address, so it is not downloaded.	L'adresse de ce mod n'est pas une adresse https, il n'est donc pas téléchargé.
+Garage and gifts...	Garage et cadeaux...
+Garage and gifts	Garage et cadeaux
+Add a car as a gift, take a car out of the garage, or get more of a paint item you have. A car you add arrives in GT Mode under Gifts as a Special Car Coupon: open it there and the game puts the car in your garage. The whole save is backed up first. Close the game before you change anything.	Ajoutez une voiture en cadeau, retirez une voiture du garage ou obtenez davantage d'une peinture que vous avez. Une voiture ajoutée arrive dans le Mode GT, dans Cadeaux, sous forme de ticket de voiture (Special Car Coupon) : ouvrez-le là et le jeu met la voiture dans votre garage. Toute la sauvegarde est copiée avant. Fermez le jeu avant de changer quoi que ce soit.
+Your garage	Votre garage
+Waiting in Gifts	En attente dans Cadeaux
+(you drive this one)	(celle que vous conduisez)
+Add a car	Ajouter une voiture
+Find a car:	Chercher une voiture :
+How many:	Combien :
+Add as a gift	Ajouter en cadeau
+Remove from the garage	Retirer du garage
+Take car {0} ({1}) out of the garage? It can be put back with Restore a backup.	Retirer la voiture {0} ({1}) du garage ? Restaurer une copie permet de la remettre.
+One more	Un de plus
+Remove from Gifts	Retirer des Cadeaux
+Take gift {0} ({1}) out of Gifts?	Retirer le cadeau {0} ({1}) des Cadeaux ?
+Car coupon: {0}	Ticket de voiture : {0}
+Paint item: {0}	Peinture : {0}
+Other gift	Autre cadeau
+Saved. Open Gifts in GT Mode to get the car. The save as it was is in {0}.	Enregistré. Ouvrez Cadeaux dans le Mode GT pour recevoir la voiture. La sauvegarde telle qu'elle était est dans {0}.
+The game's second copy of the save was different and was left as it was.	La seconde copie de la sauvegarde du jeu était différente et a été laissée telle quelle.
+The list of the game's cars couldn't be read. Start GT Mode once with this save, then try again.	La liste des voitures du jeu n'a pas pu être lue. Lancez une fois le Mode GT avec cette sauvegarde, puis réessayez.
+Pick a car from the list.	Choisissez une voiture dans la liste.
+That is the car you drive (or lend online). Pick another car in the game first.	C'est la voiture que vous conduisez (ou prêtez en ligne). Choisissez d'abord une autre voiture dans le jeu.
+That is the last car in the garage.	C'est la dernière voiture du garage.
+Gifts is full.	Cadeaux est plein.
+Ticked packs are used the next time you start the game. To make your own, tick Save the game's textures: what the game draws is saved in GT5\\textures\\dump, named the way a pack needs.	Les packs cochés sont utilisés au prochain lancement du jeu. Pour faire le vôtre, cochez Enregistrer les textures du jeu : ce que le jeu affiche est enregistré dans GT5\\textures\\dump, avec les noms dont un pack a besoin.
+Basics	Essentiel
+Advanced	Avancé
+The main settings. The search box at the top finds every other one.	Les paramètres principaux. La zone de recherche en haut trouve tous les autres.
+Show every page	Afficher toutes les pages
+Big-screen layout	Affichage grand écran
+For a TV or a handheld. Key: F11.	Pour une télévision ou une console portable. Touche : F11.
+Use the big-screen layout?	Utiliser l'affichage grand écran ?
+Larger text, filling the whole screen. F11 switches back at any time.	Texte plus grand, sur tout l'écran. F11 revient en arrière à tout moment.
+Use it	L'utiliser
+Keep this layout	Garder cet affichage
+Search settings	Rechercher un paramètre
+Search	Rechercher
+Nothing found.	Aucun résultat.
+Choose	Choisir
+Back	Retour
+Page	Page
+Big screen	Grand écran
+Normal window	Fenêtre normale
+Close the launcher?	Fermer le lanceur ?
+Keep it open	Le garder ouvert

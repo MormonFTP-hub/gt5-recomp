@@ -2,6 +2,7 @@
 # Gran Turismo 5 recomp on Linux: the game with your files in this folder (what play.bat does on
 # Windows). Build it first with setup.sh in the folder above.
 #   bash GT5/play.sh
+#   bash GT5/play.sh deck        the Steam Deck settings (below; or GT5_PRESET=deck in the environment)
 # Keyboard while no controller is connected:
 #   Z = Cross (OK)   X = Circle   A = Square   S = Triangle   Q/W = L1/R1   1/2 = L2/R2
 #   arrows = D-pad   Enter = Start   Tab = Select   Esc = quit
@@ -32,11 +33,12 @@ export SPU_DMA_REPEAT_SECS=100000
 export SPURS_EXTRA_SPUS=2
 # GT5's SPU jobs fill holes in the GPU command stream, slowly during loads. Wait for them.
 export GCM_PARK_GRACE_MS=600000
-# A few timing lines every 5 s in logs/play.err, to see how a real session runs.
-export GCM_DRAIN_STAT=1
-# What the game received from the controller, also in logs/play.err.
-export PAD_TRACE=1
-# The controller keeps working if another window takes focus.
+# For a problem report, when asked: timing lines every 5 s (GCM_DRAIN_STAT) and what the game received from the
+# controller (PAD_TRACE) in logs/play.err. Off for playing, as on Windows since 18 Nov 2026 (both were left on here).
+# export GCM_DRAIN_STAT=1
+# export PAD_TRACE=1
+# The controller keeps working if another window takes focus. (On Linux it does anyway: SDL is told to keep
+# reading controllers in the background. The line matters on Windows only.)
 export PAD_BACKGROUND=1
 # The Vulkan renderer: the game's own shaders (compiled once, then cached in GT5/shadercache), draws
 # batched into one submission, no copy of each frame back to the CPU.
@@ -53,9 +55,36 @@ export PS3RECOMP_VK_ASYNC_SHADERS=1
 # export PS3RECOMP_VK_FULLSCREEN=1
 # Resolution: the TV mode the game is told it's on, as on a PS3. 720 = its 720p mode (races drawn at
 # 1152x648). 1080 = its 1080p mode (races at 1728x972, sharper menus), for a strong graphics card.
+# (Windows starts in 1080; Linux has started in 720 since its first play.sh, for the Steam Deck and weaker PCs.)
 export PS3_VIDEO_MODE=720
 # Skip the opening movie: a quicker start. GT TV still plays it. Comment it out to watch it.
 export PS3_SKIP_INTRO=1
+# Downloadable content (DLC), as play.bat has done since 13 Nov 2026: GT5 reads its DLC "vouchers"
+# (hdd0/game/<title>/USRDIR/vou) the way the PS3 kernel serves them. Each needs its licence key in
+# hdd0/home/00000001/exdata (README, Game updates and DLC). Without DLC nothing changes.
+export PS3_EDAT_STRICT=1
+# The Downloadable Content screen wants a PSN sign-in: only when DLC is installed, the port reports signed in,
+# with a local profile and no connection to anything. PS3_NP_SIGNED_IN=0 in settings.sh: never.
+for vou in "$PS3_HDD0_ROOT"/game/*/USRDIR/vou; do
+    if [ -d "$vou" ] && ls "$vou" 2> /dev/null | grep -qi '\.edat$'; then export PS3_NP_SIGNED_IN=1; break; fi
+done
+# Steam Deck (bash GT5/play.sh deck, or GT5_PRESET=deck): settings that fit its processor, each only where it isn't
+# set already (settings.sh, below, still wins). The window at the Deck's screen size (in Game Mode Steam shows it
+# full screen); the game at 30 pictures a second in real time (a third less work); the Detail step "Very light" of
+# the Windows launcher (GT5/config/settings.toml [preset.detail], column vlight). The car, track and shadow rows of
+# it need a build with them: GT5_LINUX_FULL=1 bash setup.sh (the log then has [carlod] lines). Controls: the game's
+# own; Steam Input's gamepad layout passes the Deck's buttons and sticks through as a controller.
+notes=""
+if [ "${1:-}" = deck ] || [ "${GT5_PRESET:-}" = deck ]; then
+    deck() { [ -n "${!1+x}" ] || export "$1=$2"; }
+    deck PS3_WINDOW_SIZE 1280x800
+    deck GT5_SPEED 30
+    deck PS3_CAR_DETAIL 35;  deck PS3_WORLD_DETAIL 35;  deck PS3_SHADOW_DIST 50;  deck PS3_SHADOW_CASCADES 2
+    deck PS3_LIGHT_SHADOWS 1;  deck PS3_NO_CROWD 1;  deck PS3_NO_WINDOW_FX 1;  deck PS3_ENVMAP_RATE 4
+    deck LD_SHADOWS standard;  deck PS3_CAR_NO_REFLECT 1;  deck PS3_CAR_NO_SHADOW 1;  deck LD_TEX_DETAIL half
+    # The log shows it took: "[RSX vulkan] window 1280x800 (PS3_WINDOW_SIZE)".
+    notes="Steam Deck settings: on (play.sh deck)."
+fi
 # Watch mode, for B-Spec races and replays: remove the # and it comes on by itself after 10 s
 # without input (draws fewer frames), and goes off the moment you press something.
 # export LD_WATCH=1
@@ -67,6 +96,31 @@ export PS3_SKIP_INTRO=1
 # export PS3_KEYS="cross:W,square:Space,l2:Q,r2:E,circle:LAlt"
 # Your own settings, one "export NAME=value" per line, win over the lines above.
 [ -f "$HERE/settings.sh" ] && . "$HERE/settings.sh"
+# Settings that are set but that this Linux build doesn't use, named once at the start so that a line copied from
+# Windows' settings.bat doesn't seem to work. (The full list: GT5/scripts/renderer_parity.py, "No effect on Linux".)
+unused="" needfull=""
+for n in PS3_MONITOR PS3_WHEEL PS3_WHEEL_FFB PS3_WHEEL_BUTTONS PS3_WHEEL_PEDALS PS3_MOUSE_STEER PS3_PAD_STEER \
+         PS3_TEX_DUMP PS3_TEX_REPLACE GT5_OSD GT5_HUD_RADAR GT5_HUD_DELTA GT5_HUD_INPUTS GT5_LOOK GT5_AUTO_DETAIL \
+         LD_SHADERS LD_FRAMEGEN_MULT LD_FG_METHOD; do
+    [ -n "${!n:-}" ] && unused="$unused $n"
+done
+# These two groups are in the build when setup.sh made it with GT5_LINUX_FULL=1.
+cache="$HERE/build-linux/CMakeCache.txt"
+if ! grep -qs '^GT5_LINUX_DETAIL:[A-Z]*=ON' "$cache"; then
+    for n in PS3_CAR_DETAIL PS3_WORLD_DETAIL PS3_SHADOW_DIST PS3_SHADOW_CASCADES PS3_LIGHT_SHADOWS PS3_NO_CROWD \
+             PS3_NO_WINDOW_FX PS3_CAR_NO_REFLECT PS3_CAR_NO_SHADOW PS3_WORLD_ROUGHEST PS3_DRAW_DIST; do
+        [ -n "${!n:-}" ] && needfull="$needfull $n"
+    done
+fi
+if ! grep -qs '^GT5_PPU_NATIVE:[A-Z]*=ON' "$cache"; then
+    for n in PS3_ENVMAP_RATE PS3_SHADOW_RATE PS3_NO_MIRROR PS3_NO_INTERIOR PS3_CHASE_DIST PS3_CHASE_HEIGHT PS3_RACE_CARS; do
+        [ -n "${!n:-}" ] && needfull="$needfull $n"
+    done
+fi
+nl='
+'
+[ -n "$unused" ] && notes="${notes:+$notes$nl}Not used on Linux (Windows only):$unused"
+[ -n "$needfull" ] && notes="${notes:+$notes$nl}Not in this build:$needfull (they come with: GT5_LINUX_FULL=1 bash setup.sh)"
 # LAN play: GT5_LAN=1 and this PC's address in GT5_LAN_IP (export both in settings.sh). The game's network then
 # opens on that address only, the game starts in its LAN mode (Online Race > LAN Battle), signed in with the
 # local profile so that players see each other's names, and the other PCs' addresses in GT5_LAN_PEERS (commas
@@ -92,5 +146,8 @@ mkdir -p "$HERE/hdd0" "$HERE/hdd1" "$HERE/logs" "$HERE/shadercache"
 cd "$HERE" || exit 1
 # Keep the last run's log as play.prev.err, so a problem report can still include it after a restart.
 [ -f "$HERE/logs/play.err" ] && cp -f "$HERE/logs/play.err" "$HERE/logs/play.prev.err"
+# The notes above (Steam Deck settings, settings not used) on screen and at the top of the log; the game adds to it.
+{ [ -n "${notes:-}" ] && printf '%s\n' "$notes" | sed 's/^/[play.sh] /'; } > "$HERE/logs/play.err"
+[ -n "${notes:-}" ] && printf '%s\n' "$notes"
 echo "Gran Turismo 5 is starting (logs in $HERE/logs)."
-exec "$GAME" "$HERE/input/EBOOT.elf" > "$HERE/logs/play.out" 2> "$HERE/logs/play.err"
+exec "$GAME" "$HERE/input/EBOOT.elf" > "$HERE/logs/play.out" 2>> "$HERE/logs/play.err"

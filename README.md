@@ -85,16 +85,19 @@ window, then **Play**.
   (cars in a race, car and track detail, shadows, reflections, mirror, spectators, resolution, textures).
 - **Controls:** trigger layout, steering wheel, force feedback, [mouse steering](#mouse-steering),
   [keyboard keys](#keyboard-keys).
-- **Game:** [cockpit and outside camera](#cockpit-view), [player name](#player-name), language, volume.
-- **Mods:** the mods in `GT5\mods` with their settings ([install one from a zip, or share yours](#sharing-mods)),
-  [save backups](#save-backups), [RPCS3's community patches](#rpcs3-patches), the
+- **Game:** [cockpit and outside camera](#cockpit-view), [player name](#player-name), language, volume,
+  speakers ([stereo, 5.1 or 7.1](#surround)).
+- **Mods:** the mods in `GT5\mods` with their settings and their order ([install one from a zip, find one
+  other players have shared, or share yours](#sharing-mods)), [save backups](#save-backups) (with
+  [credits and levels](#save-edit) and [garage and gifts](#garage-edit)), [RPCS3's community patches](#rpcs3-patches), the
   [Master Mod](#game-mods) and other mods for the game's files (with the Master Mod's Debug Cam add-on as a
   tick), texture packs, **Car stats** (a car's weight, power, torque, rev limit, drag, weight split and
   price; [MODDING.md](MODDING.md) has the details), **Events** (prize money, experience and laps for every
   event of the career), mods that bring their own copy of a file of the game
   (a `files` folder in the mod; [MODDING.md](MODDING.md#3-game-code-mods-gt5mods)), and [Course Maker tracks](#course-maker-tracks) to export and import.
 - **LAN play:** [racing other PCs on your network](#lan-play).
-- **Updates:** your version, the newest one and what changed. **Update now** installs it.
+- **Updates:** your version, your channel's release and what changed. **Update now** installs it; the
+  [update channel](#update-channels) and **Back to** the version before are on the same page.
 - **Help:** **Save logs for a report** (one `.zip` on the desktop, with your Windows user name, PC name and
   folders removed), the shader cache, game updates, DLC and the Master Mod.
 
@@ -106,6 +109,39 @@ The launcher and the F1 menu are in English, Spanish, Portuguese (Brazil), Frenc
 your Windows language when it is one of these; **Game > Launcher language** changes it. The game's own text
 follows **Game language** and comes from your disc. The translations are in
 [`GT5/lang`](GT5/lang); corrections are welcome.
+
+<a id="launcher-sofa"></a>
+
+**Basics, search, controller and big screen.** The **Basics** page at the top of the page list has the main
+settings in one place: Detail, renderer, resolution, game and launcher language, trigger layout and button
+symbols. They are the same settings as on their own pages, so a change in one place shows in the other. A new
+install shows only **Basics** and **Advanced** in the page list; **Advanced** (or **Show every page** on
+Basics) brings back every other page, and that choice is kept (`GT5_LAUNCHER_SIMPLE=1` is the short list).
+The search box at the top right finds any setting on any page by its name, its help text, its choices or its
+switch name (such as `LD_RES_TARGET`), in the launcher's language; pick a result to go to it.
+
+The launcher also works with a controller or with the keyboard alone:
+
+| Controller | Keyboard | Does |
+|---|---|---|
+| D-pad or left stick | Arrow keys | Move |
+| A | Enter | Change or open the setting, press the button |
+| B | Esc | Back (from a page to the page list) |
+| LB / RB | Page Up / Page Down | The page before / after |
+| Start | Ctrl+Enter | Play |
+| Y | Ctrl+F | Search |
+| View | F11 | Big-screen layout on or off |
+
+A blue outline shows where you are, and a line of button hints appears above the Play bar. The mouse works as
+before; a click puts the outline away. The controller (any XInput controller, such as an Xbox pad) is read only
+while the launcher is the window in front and the game isn't running. If the keys or a controller get in the
+way, the line `set "GT5_LAUNCHER_NAV=0"` in `GT5\settings.bat` turns both off: the keys then work as they did
+before, and Basics and the search box stay.
+
+The **big-screen layout** fills the whole screen with larger text, for a TV or a small handheld screen. Turn it
+on with **Basics > Big-screen layout**, with **F11**, or with `GT5_LAUNCHER_BIG=1` in `GT5\settings.bat`.
+The launcher offers it once on a screen of 1280 x 800 or smaller, or at the first controller press; it is never
+turned on without asking. In the big-screen layout, **B** in the page list asks whether to close the launcher.
 
 <a id="updating"></a>
 
@@ -125,13 +161,16 @@ powershell -ExecutionPolicy Bypass -File update.ps1
 
 An update downloads the new version, regenerates the game code only when needed, and rebuilds what
 changed. Your saves (`GT5\gamedata`), game update data (`GT5\hdd0`), game files, shader cache and
-settings are kept. The previous `gt5.exe` is kept as `GT5\build\gt5.previous.exe`. If a file you edited
-clashes with the new version, your copy is saved in `backups\`. Several versions behind is fine: it goes
-straight to the newest.
+settings are kept. The build you had before is kept (`GT5\build\gt5.previous.exe`, its plug-ins in
+`.gt5\previous`), so [going back](#going-back) to it takes seconds. If a file you edited clashes with the
+new version, your copy is saved in `backups\`. Several versions behind is fine: it goes straight to the
+newest release of your [update channel](#update-channels).
 
 | Command | What it does |
 |---|---|
-| `update.ps1 -List` | List every version; marks yours and the newest. |
+| `update.ps1 -List` | List every version; marks yours, the newest and each channel's. |
+| `update.ps1 -Back` | Back to the version you had before the last update (also `Update.bat -Back`). |
+| `update.ps1 -Channel weekly` | Follow the Weekly channel (or `stable`, `test`) and go to its release now. |
 | `update.ps1 -Version v0.1.0` | Go back (or forward) to that version. |
 | `update.ps1 -Test` | The current [test build](#test-builds). A plain update goes back. |
 | `update.ps1 -Dev` | The newest changes, before they're released. |
@@ -141,6 +180,34 @@ straight to the newest.
 No `update.ps1` in your folder (set up before v0.1.0)? Run `git pull` first (if it complains about local
 changes, `git stash`, `git pull`, `git stash pop`). A ZIP download can't update: clone the repository as in
 [Setup](#setup) and move `GT5\input`, `GT5\vfs`, `GT5\gamedata` and `GT5\hdd0` over from the old copy.
+
+<a id="update-channels"></a>
+
+### Update channels
+
+Each install follows one channel, chosen on the launcher's **Updates** page or with `update.ps1 -Channel`:
+
+| Channel | What Update now gives |
+|---|---|
+| Newest (`test`) | Every release on the day it comes out. |
+| Weekly (`weekly`) | A release players have had for a few days without a new freeze or crash; it moves about once a week. |
+| Stable (`stable`) | A release that has been on Weekly for a week without new problems. |
+
+Installs set up before the channels existed are on Newest, so they update as before. New installs start on
+Weekly. A channel that is behind the version you have leaves you on it until the channel passes it;
+choosing that channel on the Updates page asks whether to go to its release now. If a release is taken back,
+the next update on any channel goes to the one before it. The choice is kept in `.gt5\channel.txt`. Which
+release each channel gives is in [channels.json](channels.json).
+
+<a id="going-back"></a>
+
+### Going back
+
+**Back to vX** on the **Updates** page (or `update.ps1 -Back`) returns to the version you had before the
+last update. While the build of that version still fits (the same game executable and the same game-code
+mods) it is put back in a few seconds; otherwise it is built again, which takes as long as an update. Saves
+and settings are not touched. **Update now** brings the newer version back at any time, just as quickly. To
+go further back, use `update.ps1 -Version`.
 
 <a id="test-builds"></a>
 
@@ -250,6 +317,46 @@ same time.
 | Setting | Default | What it does |
 |---|---|---|
 | Stick steering lock, `PS3_PAD_STEER_LOCK` | 100 | Percent (10-100): how far the wheel turns with the stick pushed all the way. Lower is gentler, but never reaches full lock. |
+
+<a id="input-profiles"></a>
+
+### Profiles for a wheel or controller
+
+A profile changes one device: which of its buttons gives each PS3 button, which axis steers and which is
+each pedal, and how its sticks, pedals or rim respond. Make one on the launcher's Controls page under
+**Profiles for a wheel or controller**: pick the device, click a row and press the button, tick a row under
+*Response* to give it a curve of its own, then **Save profile**. Nothing changes until you save. The game
+reads profiles when it starts; the F1 menu's wheel page shows the one in use. Without a profile everything
+works as before.
+
+Profiles are small text files in `GT5\controls` that you can share. A wheel's:
+
+```
+device = wheel 046d:c24f
+name = My G29
+throttle = rz
+brake = y inverted
+button cross = 3
+button l2 = none
+curve brake = deadzone 5 end 10 linearity 1.5 max 100
+watch = reopen
+```
+
+- `device = wheel` or `device = pad` alone is for every wheel or every controller; with `vid:pid` it is for
+  that model only, and a model's own profile wins.
+- Wheel buttons are the wheel's own numbers (`s2`: button 2 of a separate shifter, `none`: no button); a
+  controller's are PS3 names (`button cross = circle` gives Cross from the Circle button).
+- `curve <steer|throttle|brake|clutch|left stick|right stick|left trigger|right trigger>`: `deadzone` and
+  `end` in percent of the travel, `linearity` (above 1 gentler at first), `start` (the least a stick or the
+  rim gives once it moves), `max` (the most it gives).
+- `watch = reopen`: a wheel whose reading stops changing for 20 seconds in a race is closed and opened again.
+- The keyboard and `PS3_WHEEL_PEDALS`, `PS3_WHEEL_BUTTONS`, `PS3_WHEEL_STEER` and the F1 wheel page keep
+  working; the switches and the F1 rows win over a profile. A line that can't be read is skipped with an
+  `[input]` line in `logs\play.err`.
+
+**A wheel the game doesn't know:** add `set "PS3_INPUT_LEARN=1"` to `GT5\settings.bat`, start the game and
+do what the first `[input-learn]` line in `logs\play.err` asks (each button once, each pedal once). After 30
+seconds the log has draft profile lines to copy into a file in `GT5\controls`.
 
 <a id="lan-play"></a>
 
@@ -739,6 +846,39 @@ the folders in menus, races and at the finish on Europe 2.11; say in the
 needs FFmpeg's libavformat development files (Debian and Ubuntu: `libavformat-dev`, which
 `setup.sh --install` adds); without them the option does nothing.
 
+<a id="surround"></a>
+**Q: Does it play 5.1 or 7.1 surround sound?**
+
+Launcher > **Game** > **Sound** > **Speakers** (also on the F1 menu's Sound page; it counts from the next start).
+**Stereo** is the default and suits headphones and two speakers. **5.1** or **7.1** tells the game that the
+console's output has that many channels, as a PS3 on a surround receiver would: the game then mixes its sound
+for those speakers, and the PC gets all of them. Set your speakers up in Windows first (Sound settings > your
+output > Speaker setup). If the output has fewer channels than you chose, the sound is mixed down for it
+(7.1 to 5.1, or to stereo).
+
+The game's own Sound options have a speaker setting too. As far as the game's code reads, with **7.1** it puts
+sound on the back speakers only when that setting includes them; otherwise it mixes for 5.1 and the back
+speakers stay quiet. Not tried with real surround speakers yet: if the side and back speakers sound swapped on 7.1, set
+`AUDIO_SWAP_SIDE_BACK=1` in `GT5\settings.bat` and say so in the
+[discussions](https://github.com/MormonFTP-hub/gt5-recomp/discussions).
+
+<a id="sound-gaps"></a>
+**Q: The sound has short gaps or crackles when the processor is busy.**
+
+The game makes its sound in small blocks, one every 5.3 ms. When the processor is too busy, a block comes
+late and the sound waits for it. The log (`GT5\logs\play.err`) has one line a minute about it:
+`[audio] late 31, longest gap 16 ms, ring 30 ms (...)`: how many blocks were late, the longest wait, and how far
+ahead of the speakers the sound was. Settings that can help, all off unless you set them in `GT5\settings.bat`:
+
+- `AUDIO_LEAD_ADAPT=1`: the speakers play on through a short wait instead of a gap. When a long wait still
+  gets through, the sound runs a little further ahead (up to 48 ms more, `AUDIO_LEAD_MAX_MS`), and comes back
+  when the gaps stop. If the game's sound work is slower than real time all along (the `ring` figure stays
+  well under 30 ms), running further ahead can't help: the processor needs to be less busy.
+- `AUDIO_CONCEAL=1`: a gap that does get through starts with the last bit of sound played backwards and is
+  faded at both edges, so it doesn't click.
+- `AUDIO_CHAIN_PRIO=2`: the game's sound work runs ahead of the other busy parts of the port (on 4-core
+  processors). `AUDIO_CHAIN_CORE=3` asks Windows to prefer that processor for it.
+
 <a id="photo-export"></a>
 **Q: Where do exported Photo Mode pictures go?**
 
@@ -791,7 +931,8 @@ redrawn** and **Reflections redrawn** make the game redraw those two extra pictu
 (30, 15 or 8 times a second), and **No car interiors** loads the cars without their cockpits. **Texture detail** and the lower **Resolution** steps (down to 240p, on the Display page)
 help a slow graphics chip. **Frame rate: 30 fps** (Display page) runs the game at its own 30 frames a second
 at full speed and takes about a third of the work off the CPU: a steady 30 instead of a rate that swings
-below 60. On a laptop, plug it in and set Windows' power mode to
+below 60. **Frame generation**, the row under it, can make a picture between each two so the screen shows 60
+again (DirectX 12 and Vulkan). On a laptop, plug it in and set Windows' power mode to
 *Best performance* (and the maker's performance mode): a tester's laptop CPU was held at 2.9 GHz instead of
 4.2 by its power limit. On a CPU with few cores the race itself keeps real time: when it falls behind, its
 thread is put first.
@@ -814,11 +955,18 @@ Restart, then attach that run's log to [issue #10](https://github.com/MormonFTP-
 with your graphics card. After a restart it's `GT5\logs\play.prev.err`. Its `[d3d-fail]`, `[HANG]` or
 `[SLOW]` lines say what happened.
 
+When the game stops for more than 12 seconds, crashes, or loses the graphics card, it also writes one
+report file, `GT5\logs\freeze_<date>-<time>.txt` (or `crash_...`): what every thread of the game was doing
+and waiting for, the graphics state, your settings and the last lines of the log, with your user name
+removed. The launcher then shows one line with a **Make a report** button that puts it in a `.zip` for
+you to attach; nothing is sent anywhere by itself. A report that ends with `== after` was only a long
+stall: the game went on.
+
 **Q: How do I attach my log? GitHub won't take it.**
 
-Launcher > **Help** > **Save logs for a report** (or **Save a report** after a crash) makes a `.zip` on the
-desktop that GitHub accepts, with your user name, PC name and folders removed. For a graphics problem,
-say the mode, track and weather too.
+Launcher > **Help** > **Save logs for a report** (or **Make a report** / **Save a report** after a crash or a
+freeze) makes a `.zip` on the desktop that GitHub accepts, with your user name, PC name and folders removed.
+For a graphics problem, say the mode, track and weather too.
 
 <a id="move"></a>
 **Q: Can I move the game to another drive?**
@@ -839,7 +987,9 @@ picture. Saves and settings are untouched.
 Two ways to keep new shaders from pausing the game.
 
 - **Preparing shaders:** after an update or a setting that changes shaders, the launcher builds the shaders
-  your game has used before, in a short step before the game starts (`GT5\logs\prepare.log`).
+  your game has used before, in a short step before the game starts (`GT5\logs\prepare.log`). Shaders used
+  with other settings are made for the new ones too. Display > **Prepare shaders before playing** > **Off**
+  skips the step (DirectX 12; Vulkan keeps its own list).
 - **Asynchronous shader loading** (Display, on by default, DirectX 12): a part whose shader isn't ready is
   drawn with a stand-in until it is, instead of pausing. **Off** waits. Vulkan always works this way.
 
@@ -920,8 +1070,16 @@ Any controller SDL2 knows works, and the keyboard as on Windows.
 
 **Update:** `git pull`, then `bash setup.sh`.
 
-**Not on Linux yet:** the launcher and installer, steering wheels, ultrawide. Movies and the on-screen
-keyboard are untried. Please report picture bugs with a screenshot.
+**Not on Linux yet:** the launcher and installer, the F1 menu and what it draws over the game (radar, inputs,
+lap delta), screenshots and recording, steering wheels, monitor choice, ultrawide. Movies and the on-screen
+keyboard are untried. Please report picture bugs with a screenshot. `play.sh` names any setting in
+`settings.sh` that the Linux build doesn't use, at the start and at the top of `GT5/logs/play.err`.
+
+**Detail settings and mods (optional):** `GT5_LINUX_FULL=1 bash setup.sh` also builds the Detail settings
+(`PS3_CAR_DETAIL`, `PS3_WORLD_DETAIL`, shadows, crowd) and the parts that hook into the game code (mirrors,
+reflections, chase camera, mods that replace game files), as on Windows. Car-stats mods stay Windows-only.
+Not yet tried in a race on Linux; without it the build is as before. `GT5_LINUX_FULL=0 bash setup.sh` takes
+them out again.
 
 <a id="steam-deck"></a>
 
@@ -945,6 +1103,13 @@ To play from Game Mode: Steam > *Add a Non-Steam Game* > `/usr/bin/distrobox-ent
 `-n gt5 -- bash /home/deck/gt5-recomp/GT5/play.sh` (setup prints the exact line). Leave full screen off.
 Expect about 25-30 fps in menus and 8-10 in races: the Deck's CPU is the limit. Watch mode
 (`export LD_WATCH=1`) suits B-Spec races and replays.
+
+**Steam Deck settings (optional):** add the word `deck` at the end of the launch options
+(`... GT5/play.sh deck`). The window opens at the Deck's 1280x800, the game runs at 30 frames a second at
+its normal speed (as Frame rate 30 on Windows), and the Detail settings are those of the Windows launcher's
+"Very light" step. Their car, track and shadow parts
+need the build from `GT5_LINUX_FULL=1 bash setup.sh`. Anything in `GT5/settings.sh` still wins. Untried on a
+Deck so far.
 
 **Thread priority inside the box (optional):** the game asks for a higher priority for its busiest threads
 (PPU, RSX) and a lower one for housekeeping threads, as it does on Windows. Inside an unprivileged distrobox
@@ -1095,7 +1260,18 @@ says how to make one) travels as a zip with its `mod.json` in it.
 - A mod with a `files` folder (its own copies of files of the game) is not carried in a zip: its folder
   is copied into `GT5\mods` by hand (**Open the mods folder**).
 - Under a mod's name the page says when it **can't work as it is**: made for another version of the game,
-  not built into the game yet (press **Build the game again**), or changing the same place as another mod.
+  or not built into the game yet (press **Build the game again**).
+- **The order.** When two mods that are on change the same thing (the same car value, event value, file or
+  piece of the game's data), the one higher on the page wins, and the page says so under both of them
+  ("This mod and X both change car values; X wins."). The ▲ and ▼ beside a mod move it; the order is kept in
+  `GT5\mods\order.txt` (one folder a line, top first) and is used the next time you start the game. For the
+  game's code the name first in the alphabet wins instead, whatever the order.
+- **Find mods...** shows the list of mods other players have shared ([`mods-index.json`](mods-index.json)
+  in this repository). Nothing is downloaded until you press a button: **Get the list** downloads that list
+  from GitHub, and **Install** on a mod downloads that one mod's zip from the address the window shows
+  (https only), checks that it is exactly the file the list names (its size and SHA-256), keeps it in
+  `downloads\mods`, and installs it as **Install a mod (.zip)...** does. To have your mod in the list, post
+  it in the Workshop Discord's #gt5-mods forum.
 
 Without the launcher: `venv\Scripts\python.exe GT5\scripts\mod_tool.py status` (also `check`, `install` and
 `export`; its first lines say how).
@@ -1119,7 +1295,7 @@ B-Spec levels in your save and lets you change them, with the game closed: credi
 most the game lets you hold), levels from 0 to 40. The whole save is backed up first and the window names
 the zip, so **Restore a backup...** undoes it. With a higher level in the save, the game tells you level by
 level what it opens the next time you go into GT Mode, with its own messages. The experience points are
-left as they are. Cars, paint and event results can't be changed yet.
+left as they are. Cars and paint are in [Garage and gifts](#garage-edit); event results can't be changed yet.
 
 Without the launcher: `venv\Scripts\python.exe GT5\scripts\save_edit.py show`, and
 `... save_edit.py set --credits 500000 --aspec-level 20` (also `--bspec-level`, `--aspec-exp` and
@@ -1128,6 +1304,27 @@ Without the launcher: `venv\Scripts\python.exe GT5\scripts\save_edit.py show`, a
 Tried so far in the game's menus on the European 1.00 release only; a race after a level change, and a
 2.xx save in the game after an edit, have not been tried. If the game does something odd after a change,
 put the backup back and please report it.
+
+<a id="garage-edit"></a>
+### Garage and gifts
+
+Launcher > **Mods** > **Save backups** > **Garage and gifts...** shows the cars in your garage and the
+gifts waiting in GT Mode, with the game closed:
+
+- **Add a car:** find it in the list of the game's cars (by its label, such as `beat_f_92`), pick how many,
+  and **Add as a gift**. It arrives in GT Mode > **Gifts** as a Special Car Coupon, the way the game gives
+  its own prize cars: open it there and the game puts the car in your garage, in a colour of its choosing.
+- **Remove from the garage** takes a car out. Not the car you drive, a car lent online, or the last one.
+- **One more** beside a paint item in Gifts gives you another of it (a paint item is used up when you paint
+  a car with it). **Remove from Gifts** takes a car coupon or a paint item out.
+
+The whole save is backed up first, every time, and the window names the zip, so **Restore a backup...**
+undoes any change. Without the launcher: `save_edit.py garage`, `cars`, `add-car --label <label>`,
+`remove-car --id <n>`, `add-paint --gift <n>` and `remove-gift --id <n>`.
+
+Not tried in the game yet: whether the game opens a coupon written this way, and the game after a car was
+taken out. A colour of your choice, repainting a car, and paint of a new colour are not worked out. If the
+game does something odd after a change, put the backup back and please report it.
 
 <a id="profile-pictures"></a>
 ### Profile pictures of your own
@@ -1259,6 +1456,8 @@ the launcher.
 | `PS3_USER_NAME=Jess` | Player name instead of "User". |
 | `GT5_LAN=1`, `GT5_LAN_IP`, `GT5_LAN_PEERS`, `GT5_LAN_ID`, `GT5_LAN_PASSWORD` | [LAN play](#lan-play): on, this PC's address, other PCs' addresses, your name in the room, the shared password. |
 | `PS3_MUTE=1` | No sound. |
+| `PS3_AUDIO_CHANNELS=6`, `8` | [5.1 or 7.1 sound](#surround) (launcher > Game > Speakers). `AUDIO_SWAP_SIDE_BACK=1` swaps 7.1's side and back pairs. |
+| `AUDIO_LEAD_ADAPT=1`, `AUDIO_CONCEAL=1`, `AUDIO_CHAIN_PRIO=2` | Fewer [sound gaps on a busy processor](#sound-gaps). |
 | `PS3_CAR_DETAIL=50` | Cars switch to their simpler models at half the game's distance: less work for the processor in races with many cars. `200` = at twice the distance (more detail); 10-400. Also in the F1 menu, Performance page. |
 | `PS3_WORLD_DETAIL=50` | The same for the track's own objects (launcher > Detail > Track detail); 10-400. |
 | `PS3_SHADOW_DIST=50`, `PS3_SHADOW_CASCADES=1`, `PS3_LIGHT_SHADOWS=0` | On a track: the sun shadow's reach in percent (10-100), at most this many shadow layers (`0` = no sun shadows: the shadow drawing is left out), at most this many lamps casting shadows (launcher > Detail). |
@@ -1271,11 +1470,18 @@ the launcher.
 | `GT5_ONEMAKE_FIX=0` | Turns off the One Make fix (on by default). The *One Make Race* box, ticked in an Arcade Single Race, is saved and also handed to Time Trial and Drift Trial, which have no other cars to choose, so they never started. With the fix they start as if the box were unticked; a Single Race keeps its One Make Race. The log says `[one-make]` the first time. Europe 1.00 and 2.11, and North America 2.11 where its code is the same. |
 | `GT5_ARRAY_GUARD=0` | Turns off the guard against impossible script list sizes (on by default). With it, a game script that asks for a list of -1 entries gets an empty list instead of closing the game. The log says `[array-guard]` when it acts. Europe 1.00 and 2.11. |
 | `PS3_DRAW_DIST=50` | On a track that sets its own far distance: only this percentage of it is drawn (10-100). Experimental; no launcher row. The log's `[carlod] draw distance` line says whether the track has one. |
+| `PS3_DETAIL_DIST=200` | For fast PCs: cars and the track keep their detailed models twice as far away (`150`, `200`, `300`; up to 400). Multiplies Car detail and Track detail; the result stays within 10-400 %. Launcher > Detail and F1 > Performance: **Detail distance**. |
+| `LD_HDR=1` | HDR output on a screen with Windows HDR switched on, DirectX 12, from the next start (F1 > Display > **HDR**). `LD_HDR_PAPER=200`: how bright white is, in nits (80-500). `LD_HDR_PEAK=1000`: the brightest highlights, in nits (empty: what the screen reports). Only the 3D picture's brightest parts are widened; the HUD and menus stay at the white level (`LD_HDR_HUD=0` widens them too; `LD_HDR_KNEE=60`: widening starts at this percent of white, 30-90). Screenshots and videos stay SDR. Frame generation is not used while HDR is on. The log's `[hdr]` lines say what happened. |
+| `LD_AA_VIEW=1` | Test view for the anti-aliasing modes that use motion vectors (DLSS, DLAA, FSR): `1` the motion vectors as colours, `2` the depth (near white, far black, sky purple), `3` where each vector comes from (green: the object's own, blue: the camera, purple: sky). Shown in place of the 3D picture, HUD on top; F8 saves it. Changes at once. |
+| `LD_HUD_SCALE=80`, `LD_HUD_SIDES=edges` | Test switches: the race HUD at 50-150 % of its size, each part kept at its corner or edge; on a screen wider than 16:9, `edges` moves the left and right parts out to the screen's edges. `LD_HUD_PROBE=1` writes what the HUD's draws are to the log (`[hud-probe]`). DirectX 12. |
 | `GT5_DETAIL=light` | The step picked in the launcher's Detail list (`lighter`, `light`, `vlight`, `1999`, or `custom` after a change by hand). The launcher and the F1 menu write the step's settings next to it; on its own in `settings.bat` it changes nothing. |
 | `LD_TEX_DETAIL=half`, `LD_TEX_FILTER=sharp` | Textures of cars and tracks read one (`half`), two (`quarter`) or three (`eighth`) sizes down, and unsmoothed. From the next start. |
 | `PS3_CAR_NO_SHADOW=1`, `PS3_CAR_NO_REFLECT=1` | For slow processors: the cars are left out of the shadow pass (they cast no shadow) and out of the reflection pass (other cars don't show in a car's paint and glass). Also in the F1 menu, Performance page. |
 | `PS3_CAR_SHADOW_NEAR=<n>`, `PS3_CAR_SHADOW_DIST=<m>` | For slow processors: only your car (the one nearest the camera) and the n nearest others cast shadows (`0` = only yours), and no car further than m metres does. Unset: every car. Changes at once (F1 menu: **Car shadows**, **Car shadow distance**). |
+| `PS3_CAR_SHADOW_ROUGH=1` | For slow processors: the cars' shadows are drawn from their simplest models (F1 menu and launcher: **Simplest cars in shadows**). The shadow's outline is a little coarser; the cars themselves are unchanged. Off by default. |
+| `PS3_SHADOW_FAR_RATE=2` | For slow processors: the nearest shadow layer is redrawn every time, each farther layer only every 2nd (`3`, `4`: 3rd, 4th) time and kept in between (**Far shadows redrawn**). Far shadows of moving cars can trail a little. Off by default. |
 | `GT5_AUTO_DETAIL=1` | Automatic detail: while you drive, lowers the least noticeable detail when the PC can't keep up and gives it back when it can. Your settings and the frame rate mode are not changed. Off by default. |
+| `GT5_SPEED=30` | Frame rate 30: the game draws 30 pictures a second and runs at real speed (its own half rate; changes at once). Launcher: Display > Frame rate; F1: Performance. Needs the half-rate mod (`GT5\mods\half-rate`, there by default); without it, or on a release where its place isn't found, there is no 30. With frame generation on (`LD_FRAMEGEN=1`) the screen shows 60 again, on DirectX 12 and Vulkan (`LD_FRAMEGEN_FILL=0`: no frames made for it). The log says `[frame-rate] 30 fps: the game waits two refreshes a frame (half rate)`. |
 | `LD_CPOOL_QUIET=0`, `LD_VERTEX_THREADS=6` | The old behaviour of two things that now follow the CPU: shader compiles at normal priority during a race, and six vertex helper threads on any CPU. |
 | `GT5_LOOK_PIXELS=240` | [Old-console picture](#colour-look): big square pixels and fewer colours; `480`, `360`, `240` or `144` lines. Only a look. DirectX 12. |
 | `LD_WATCH=1` (or **F9**) | Watch mode for B-Spec and replays: draws every other frame, nothing while minimized, lower priority. Turns on after 10 s without input. |
@@ -1283,20 +1489,21 @@ the launcher.
 | `LD_ASYNC_SHADERS=0` | Build new shaders one at a time on the graphics thread. |
 | `LD_FG_ALWAYS=0` | Frame generation only on 3D scenes (by default on every screen). |
 | `RSX_SHADER_CACHE_DIR=<dir>` | Shader cache folder (default `scratch\rsx_shader_cache_v2`). |
-| `PS3_TEX_DUMP=1` | Dump every texture to `GT5\textures\dump` for texture packs (DirectX 12). See [MODDING.md](MODDING.md#2-textures-and-hd-texture-packs). |
+| `PS3_TEX_DUMP=1` | Dump every texture to `GT5\textures\dump` for texture packs (DirectX 12 and Vulkan on Windows). See [MODDING.md](MODDING.md#2-textures-and-hd-texture-packs). |
 | `PS3_TEX_REPLACE=0` | Ignore `GT5\textures\replace` (HD texture packs). |
 | `GT5_MOD_<NAME>=1` | Turn on a game-code mod from `GT5\mods` ([MODDING.md](MODDING.md)). |
 | `GT5_SHOT_KEY=<key>` | The screenshot key instead of F8 (`none`: no key). [More](#screenshots). |
 | `GT5_SHOT_DIR=<folder>` | Where screenshots go instead of the `screenshots` folder beside the game. |
 | `GT5_DISCORD_APP=<id>` | Shows the game on your Discord profile, with the Application ID of a Discord application of your own. [More](#discord). |
-| `GT5_MODS_DUMP=1` | For mod makers: write every file the game loads whole to `GT5\mods_dump`, unpacked, to start a `files` mod from ([MODDING.md](MODDING.md#3-game-code-mods-gt5mods)). |
+| `GT5_MODS_DUMP=1` | For mod makers: write every file the game loads whole to `GT5\mods_dump`, unpacked, to start a `files` mod from, and list in `GT5\mods_dump\paths.txt` every file of the game it opens ([MODDING.md](MODDING.md#3-game-code-mods-gt5mods)). `paths` writes only the list. |
 | `GT5_MODS_LOG=1` | List each mod file in `play.err` as the game takes it. `2` also lists every path the game looks up. |
-| `GT5_MODS_STREAM=1` | Experimental: a mod's `files` folder also reaches the files the game streams (models, textures, sounds, scripts). Tried with scripts and a menu pack only ([MODDING.md](MODDING.md#3-game-code-mods-gt5mods)). |
+| `GT5_MODS_STREAM=1` | A mod's `files` folder also reaches the files the game streams or reads in pieces (models, textures, sounds, scripts), not only the ones it loads whole; still experimental, tried with scripts and a menu pack only ([MODDING.md](MODDING.md#3-game-code-mods-gt5mods)). |
 | `GT5_MODS_FETCH=<path>;<path>` | With `GT5_MODS_DUMP=1`: have the game load these files once at the start, so the dump has them. For files it does not load whole. |
 | `GT5_EVENTS_LOG=1` | A line in `play.err` for each event file a mod's `"events"` part changed. |
 | `PS3_THREAD_STATS=0` | No `[threads]` line in `play.err` (by default every 5 s: how busy each kind of thread is; a number sets the period). |
 | `GCM_DRAIN_STAT=1` | Timing lines every 5 s in `play.err`. |
 | `PS3_HANG_S=8` | Seconds without a new picture before a `[HANG]` report (`0` = none). |
+| `PS3_FREEZE_REPORT=0`, `PS3_FREEZE_S=12` | No problem report files (`GT5\logs\freeze_*.txt`, `crash_*.txt`); or the seconds without any progress before one is written (3 or more; a load that still reads files or builds shaders gets three times as long). `PS3_FREEZE_SYMBOLS=0` leaves the function names out. |
 | `PS3_SLOW_FPS=6` / `PS3_SLOW_S=6` | A `[SLOW]` report below that frame rate for that long (`PS3_SLOW_FPS=0` = none). |
 | `PS3_VBLANK_THREAD=0` | Frame timing from the drawing loop instead of its own thread. |
 | `GT5_TICK_PRIO=0` | Don't put the race's own thread first when the race falls behind real time on a small CPU (`1` = always first). `GT5_TICK_LOG=1` logs the race clock's speed in `play.err`. |

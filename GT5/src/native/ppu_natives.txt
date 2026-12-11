@@ -70,9 +70,30 @@
 # Europe 2.11 (pinned on the installer-test lift, not yet run here):
 00A6D85C wrap:modfile_load 8fc617b1e78c66c2e9c548b04079c064b641e990
 00A6D52C hook:modfile_stat 645a5500afa02b17ffa416a3c628e86af47ce5d2
-# The file layer's path lookup (its alias resolver), for the files the game streams (GT5_MODS_STREAM=1). 1.00, 2.11:
+# The file layer's path lookup (its alias resolver), for the files the game streams (on with a files mod; off with
+# GT5_MODS_STREAM=0). 1.00, 2.11:
 00BC9B58 hook:modfile_alias f7cfa377cf83a86a4a4c1a9a039b32b135661dc0
 00A6ED64 hook:modfile_alias 53f055ba45c17aabbd3daf2f0dd2f7e93283c7b8
+# The same three functions pinned by the game's code (elf:<words>:<sha1>, each function from its start to its end),
+# found in each EBOOT by the same patterns, not by address (wip_v0102\overhaul\mods\tools\find_filelayer.py: load and
+# stat by their calls, the lookup as what open-by-device calls with a 0x100 buffer). For a lift whose text differs
+# (North America 2.11, expected to be Europe 2.11's code) and for the releases with no text pin above.
+# Europe 1.00, and Asia 1.00 (the same code at the same addresses):
+00BB6A90 wrap:modfile_load elf:106:6506bdcd1979f04bc4168bed8e4f38d08c1746e1
+00BB6708 hook:modfile_stat elf:68:6f4e136ebd2092420270a4f2cd6c49422321af96
+00BC9B58 hook:modfile_alias elf:70:988a3615c8d5208c6a2bfef018721a282f37f43b
+# Europe 2.11 (North America 2.11 expected):
+00A6D85C wrap:modfile_load elf:97:aea76151e878a8b1622b027aa9a3e47e5f137725
+00A6D52C hook:modfile_stat elf:62:967c33f387e9ee31185b170c90470b1278d5b78b
+00A6ED64 hook:modfile_alias elf:67:716446de2d4655088e4a591152e4e2a94a7d2bd5
+# Europe 2.17 (2.11's code but for one call in load and stat; the lookup is 2.11's word for word):
+00A6F9A0 wrap:modfile_load elf:97:f3cd87275778d6903b9f8419ad09bab913ad2708
+00A6F670 hook:modfile_stat elf:62:90dc351e78662ea1b62b95b8d9fcc96e76db7984
+00A70EA8 hook:modfile_alias elf:67:716446de2d4655088e4a591152e4e2a94a7d2bd5
+# Asia 2.01 (1.00's code but for a larger stack frame and the call targets):
+00C9EA68 wrap:modfile_load elf:106:5a8fc3070e36e79ce722912d314a62b11cbbf7db
+00C9E6E0 hook:modfile_stat elf:68:ad8337e9131c0071eaccc19fbf9f978341c047b6
+00CA00A8 hook:modfile_alias elf:70:7a15bbfae17f4b4f5467706509719d10f80a2c1c
 
 # Race size (src/gt5_racecars.cpp, PS3_RACE_CARS): after the race parameter's setters, its defaults and the
 # course database's max-entry getter ran, the count is capped; two log-only hooks (GT5_RACE_PROBE=1) on
@@ -188,3 +209,17 @@
 # Europe 2.11 (US 2.11 has the same code; pinned on the installer-test lift):
 005854B0 wrap:ehcatch_top f18628ae32f5429aeb9fd310bdf0edb4eb45b72c
 # Europe 2.17 has it at 00587084 (called from 00587B30): not pinned, no 2.17 lift at hand.
+
+# The sun shadow map's layers (src/gt5_envshadow.cpp [far] PS3_SHADOW_FAR_RATE, [layers] GT5_SHADOW_PROBE=1): the
+# shadow object's per-layer viewport getter (obj r3, layer r4, &x r5, &y r6, &w r7, &h r8), which PassShadowBase's
+# layer loop calls first for each layer, before that layer's viewport, clear, matrices and casters (its only caller in
+# every release). gt5_pre_shadow_layer sees each layer start and always lets the getter run. Pinned by the game's code
+# (13 words, to its blr; overhaul\shadow\tools\getter.py): the same words in every 2.xx release, and 1.00's differ only
+# in where the data pointer sits (+0x7F5C). Europe 1.00 and Asia 1.00:
+00966534 wrap:shadow_layer elf:13:099acd72627aaf4664a173dfa8e7c7b94cfe822b
+# Asia 2.01:
+00AD8DC8 wrap:shadow_layer elf:13:b2b439ede60d11b21442e770dc244452a6527bff
+# Europe 2.11 and North America 2.11:
+008E1A7C wrap:shadow_layer elf:13:b2b439ede60d11b21442e770dc244452a6527bff
+# Europe 2.17:
+008E3BC0 wrap:shadow_layer elf:13:b2b439ede60d11b21442e770dc244452a6527bff

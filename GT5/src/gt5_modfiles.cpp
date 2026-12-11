@@ -4,14 +4,17 @@
 //   GT5\mods\my-events\mod.json                    {"name": "my-events", "description": "...", "default": false}
 //   GT5\mods\my-events\files\specdb\GT5_JP3009\GENERIC_CAR.dbt
 //
-// What it covers: the files the game loads WHOLE through its file layer's load function: the car database's tables,
-// XML, scripts, event data, course metadata (crs/<name>.cinf and the like), fonts, the music library list. What it
-// does not: files the game streams or opens piece by piece (models, textures, sounds, movies) never pass that
-// function and keep coming from the volume.
+// What it covers: every file of the game's volume that the game opens by its path: the files it loads WHOLE through
+// its file layer's load function (the car database's tables, XML, scripts, event data, course metadata
+// (crs/<name>.cinf and the like), fonts, the music library list) are handed over by that function (Part 1); the files
+// it streams or opens piece by piece (models, textures, sounds, UI packs) through its path lookup (Part 2, below).
+// The whole design, what must match and what cannot work: wip_v0102\overhaul\mods\DESIGN.md.
 //
-// How (worked out from the game's code, Europe 1.00 and 2.11): at build time
+// How (worked out from the game's code; the same functions on Europe / Asia 1.00, Asia 2.01, Europe 2.11 and 2.17,
+// North America 2.11 expected to equal Europe 2.11): at build time
 // scripts/ppu_native_patch.py wraps two functions of the game (src/native/ppu_natives.txt, pinned to each release's
-// lifted text; a release that is not pinned gets no wrap and reads its own files):
+// lifted text or to the game's own code (elf: lines); a release that is not pinned gets no wrap and reads its own
+// files):
 //   load(result r3, path r4, options r5, {buffer, size} r6, callbacks r7, flag r8)   "wrap:modfile_load"
 //   stat(result r3, path r4)                                                         "hook:modfile_stat"
 // The result is 0x3C bytes, big-endian: +0 status (0 = ok), +8 flags (bit 0 = packed on the volume), +0x10 the size
@@ -23,15 +26,33 @@
 // larger than the buffer the caller brought.
 // Not taken as a mod file (one log line each): a packed file (it starts C5 EE F7 FF: put the unpacked file there),
 // an empty one, one over 256 MB, and paths that are not the volume's (APP_DATA and the other devices, "..").
-// Two mods with the same file: the mod whose folder sorts first wins.
+// Two mods with the same file: the one that comes first in the mods' order (gt5_modjson.h: GT5\mods\order.txt, the
+// launcher's Mods page, top first; without it name order) wins, the other's file is left out (logged).
+// The allocator the whole-file path calls, and free, are taken per release from kReleases below, each pinned by its
+// code (an FNV-1a of the function's words in the game's memory, checked once): a release whose code is not the one
+// listed serves only loads that bring their own buffer here (the others are read by the game through Part 2).
+//
+// Part 2, the files the game streams: every path the game opens passes its file layer's path lookup (the alias
+// resolver, "hook:modfile_alias"); for a mod's file the answer is /APP_DATA_RAW/gt5mods/<path>, the game's own device
+// for plain files in its data folder, where mirror() set the mods' files out at start. On whenever a mod with a files
+// folder is on and the lookup is hooked in this build (until the mods overhaul it needed the test switch
+// GT5_MODS_STREAM=1); GT5_MODS_STREAM=0 keeps a files mod to whole-file loads. With no files mod on nothing is sent
+// anywhere and the game reads its own files, as before.
 //
 // A mod is on as gt5_modjson.h says (GT5_MOD_<NAME>, else its "default"). With a mod's files in use a player's name
 // ends in "-mod" in LAN play and online parties, as with car stats (gt5_carstats.cpp asks gt5_modfiles_count).
 //
-// GT5_MODS_LOG=1: every file served, once ("[modfiles] served <path> ...").
+// GT5_MODS_LOG=1: every file served, once ("[modfiles] served <path> ...", "[modfiles] sent <path> ...").
+// GT5_MODS_LOG=2: also every path the game's file layer looks up, once each ("[modfiles] path: ...").
 // GT5_MODS_DUMP=1: every file the game itself loads this way is written, as the game got it (unpacked), to
 // GT5\mods_dump\<path>, once per start: play the part you want to change, then copy a file from there into a mod's
 // files folder and edit it. Those are the game's own files: they stay on your PC.
+// GT5_MODS_DUMP=1 or GT5_MODS_DUMP=paths: GT5\mods_dump\paths.txt names every file of the volume the game opened this
+// start, in the order it first did, with how ("whole": loaded whole, the dump has it; "size": its size was asked;
+// "open": opened by its path (every file is); one with "open" and not "whole" is streamed or read in pieces, and
+// GT5_MODS_FETCH gets its original; "mod": a mod's file was handed over). Written by a thread of its own every 2 s
+// while it grows ("paths" writes no game files at all). The way for a mod author to find the path of a model, a
+// texture or a sound.
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -39,9 +60,11 @@
 
 #include <algorithm>
 #include <atomic>
+#include <chrono>
 #include <filesystem>
 #include <mutex>
 #include <string>
+#include <thread>
 #include <unordered_map>
 #include <unordered_set>
 #include <vector>
@@ -63,8 +86,17 @@ extern "C" int race_cars_events_apply(const char* key, unsigned char* buf, uint6
 extern "C" int race_cars_wanted(void);
 extern "C" int gt5_music_path_watch(void);                  // gt5_music.cpp [shops2]
 extern "C" void gt5_music_path_seen(const char* path);
+#ifdef _WIN32
+extern "C" int gt5_rig_path_watch(void);                    // gt5_rigstate.cpp [rig]: GT5_RIG=1, the test rig's feed
+extern "C" void gt5_rig_path_seen(const char* path);
+#endif
 extern "C" const gt5_func_entry function_table[];
 extern "C" const uint64_t function_table_count;
+// [freeze] runtime boot_main.cpp (freeze_report.inc): the release line and the last files, for the freeze report
+extern "C" void ps3_freeze_note(int slot, const char* text);
+extern "C" void ps3_freeze_file(const char* path);
+extern "C" int gt5_ppu_hook_in_build(const char* name, unsigned* addr, int* how);   // gt5_carstats.cpp
+extern "C" void ps3_on_loaded(void (*fn)(void));
 
 namespace {
 
@@ -73,12 +105,38 @@ using gt5mod::JVal;
 const uint64_t kMaxFile = 256ull << 20;
 const uint32_t kLo = 0x00010000, kHi = 0xE0000000;   // guest addresses a pointer of the game's can have
 
-struct Release { uint32_t toc, alloc, free_, load, stat; const char* name; };
-// The file layer's TOC (r2 on entry to load says which release this is), its allocator (size, 1) and free.
+// A function of the game, pinned by its code: its address, its length in instruction words and an FNV-1a 64 of those
+// words as they lie in the game's memory (big-endian, as in the EBOOT).
+struct Pin { uint32_t addr, words; uint64_t fnv; };
+struct Release { const char* name; uint32_t toc; Pin load, stat, alloc, free_; };
+// The file layer per release: its TOC (r2 on entry to load says which row to check), load, stat, the allocator
+// (size, 1) and free. Found in each EBOOT by the same patterns (wip_v0102\overhaul\mods\tools\find_filelayer.py; the
+// rows printed by fnv_pins.py), not by address: a release is used only when all four functions are the code listed
+// here (checked once, at the first load). Asia 1.00 is Europe 1.00's code at the same addresses (another TOC); Europe
+// 2.17's functions are 2.11's but for one call; Asia 2.01's are 1.00's but for a larger stack frame and the call
+// targets. North America 2.11 is expected to be Europe 2.11's code (not checked: no copy of its EBOOT here); a
+// release not in this list, or whose code differs, has no allocator here (see gt5_pre_modfile_load) and no fetch.
 const Release kReleases[] = {
-    {0x018765B0, 0x00BC2348, 0x00C09760, 0x00BB6A90, 0x00BB6708, "1.00"},
-    {0x017727C8, 0x00A78C08, 0x00ABFCF0, 0x00A6D85C, 0x00A6D52C, "2.11"},
+    {"1.00", 0x018765B0, {0x00BB6A90, 106, 0x12EBBFBA53D223D6ULL}, {0x00BB6708, 68, 0xC083EE20FABC3D85ULL},
+                         {0x00BC2348, 22, 0xD5B66C1AA3B8B71EULL}, {0x00C09760, 5, 0x55BEDF88A7AD0775ULL}},
+    {"2.11", 0x017727C8, {0x00A6D85C, 97, 0xB4B04CA6423BE318ULL}, {0x00A6D52C, 62, 0x7F70ADD7E8FA3D79ULL},
+                         {0x00A78C08, 22, 0x549F7DF4CB5C999AULL}, {0x00ABFCF0, 7, 0xBFDFFB3D19B8D46CULL}},
+    {"2.17", 0x017727E0, {0x00A6F9A0, 97, 0xD71CB1CBEE07FD14ULL}, {0x00A6F670, 62, 0xA87B1A74B9772665ULL},
+                         {0x00A7AD4C, 22, 0x4A812F30789F1D9AULL}, {0x00AC1E34, 7, 0xBFDFFB3D19B8D46CULL}},
+    {"Asia 1.00", 0x018765A8, {0x00BB6A90, 106, 0x12EBBFBA53D223D6ULL}, {0x00BB6708, 68, 0xC083EE20FABC3D85ULL},
+                              {0x00BC2348, 22, 0xD5B66C1AA3B8B71EULL}, {0x00C09760, 5, 0x55BEDF88A7AD0775ULL}},
+    {"Asia 2.01", 0x01A0E070, {0x00C9EA68, 106, 0x5A78441260FDF4EAULL}, {0x00C9E6E0, 68, 0x018FE498FBE26EE6ULL},
+                              {0x00CAAB18, 22, 0x8E9B059DFD1222E6ULL}, {0x00CF5858, 5, 0x19BE422F0F96C1D9ULL}},
 };
+
+bool pin_ok(const Pin& p)
+{
+    if (!vm_base || p.addr < kLo || p.addr + 4ull * p.words >= kHi) return false;
+    uint64_t h = 0xcbf29ce484222325ULL;
+    const unsigned char* b = vm_base + p.addr;
+    for (uint32_t i = 0; i < 4 * p.words; i++) h = (h ^ b[i]) * 0x100000001b3ULL;
+    return h == p.fnv;
+}
 
 struct File { std::filesystem::path host; uint64_t size; std::string mod; };
 
@@ -86,13 +144,19 @@ std::unordered_map<std::string, File> g_files;   // normalised path -> the mod's
 std::once_flag g_once;
 bool g_log, g_dump;
 bool g_paths;      // GT5_MODS_LOG=2: every path the game's file layer looks up, once each
-bool g_stream;     // GT5_MODS_STREAM=1: the files the game streams too, through its path lookup (see mirror())
+bool g_stream;     // the files the game streams too, through its path lookup (see mirror()); GT5_MODS_STREAM=0: not
 bool g_whole = true;   // GT5_MODS_WHOLE=0 (a test switch): whole-file loads are not served here
 bool g_mirrored;
-const Release* g_rel;            // the release, known from the first load on
+bool g_list;       // GT5_MODS_DUMP=1 or =paths: mods_dump\paths.txt
+const Release* g_rel;            // the release, known from the first load on (nullptr: one whose code is not listed)
 std::atomic<bool> g_fetched;     // GT5_MODS_FETCH has run (once, after the game's first own load)
+// A mod's file the whole-file path left to the game's own file (a keyed read, a buffer too small for it, a read that
+// failed): the path lookup that load makes next, on this thread, is then not sent to the mod's file either, so the
+// game reads its own as the log says (and never the mod's file cut to its buffer). Set and cleared around one load.
+thread_local const File* t_own;
 std::mutex g_said_mu;
 std::unordered_set<std::string> g_said, g_dumped;
+
 
 uint32_t rd32(uint32_t a) { const unsigned char* p = vm_base + a; return (uint32_t)p[0] << 24 | (uint32_t)p[1] << 16 | (uint32_t)p[2] << 8 | p[3]; }
 void wr32(uint32_t a, uint32_t v) { unsigned char* p = vm_base + a; p[0] = (unsigned char)(v >> 24); p[1] = (unsigned char)(v >> 16); p[2] = (unsigned char)(v >> 8); p[3] = (unsigned char)v; }
@@ -162,12 +226,109 @@ std::string guest_path(uint64_t ea, bool lower = true)
     return normalise((const char*)vm_base + (uint32_t)ea, 512, lower);
 }
 
-// GT5_MODS_STREAM=1. The files the game streams or opens piece by piece (models, textures, sounds) never reach its
+// [freeze] The path the game asks for, as it wrote it, into the freeze report's list of the last 8 files. A copy
+// into a stack buffer, no allocation: this runs on every path lookup, with the game's device list locked.
+void freeze_note_path(uint64_t ea)
+{
+    if (!vm_base || ea < kLo || ea >= kHi) return;
+    char p[200];
+    size_t i = 0;
+    for (; i + 1 < sizeof p && ea + i < kHi; i++) {
+        const char c = (char)vm_base[(uint32_t)ea + i];
+        if (!c) break;
+        p[i] = c;
+    }
+    p[i] = 0;
+    if (i) ps3_freeze_file(p);
+}
+
+// ---- mods_dump\paths.txt: every path of the volume the game opened, and how --------------------------------------
+enum : uint8_t { kWhole = 1, kSize = 2, kOpen = 4, kMod = 8 };
+struct Seen { std::string shown; uint8_t how; };
+std::mutex g_list_mu;
+std::unordered_map<std::string, size_t> g_list_at;   // normalised path -> its place in g_list_rows
+std::vector<Seen> g_list_rows;                       // in the order the game first opened them
+uint64_t g_list_gen;                                 // changes with every new path or way
+
+// Noted from the game's hooks: a lock, a look-up, a string copy for a new path. No file work here (the alias hook
+// runs with the game's device list locked); list_writer() writes the file.
+void list_note(const std::string& key, uint64_t path_ea, uint8_t how)
+{
+    if (key.empty()) return;
+    std::lock_guard<std::mutex> lk(g_list_mu);
+    auto it = g_list_at.find(key);
+    if (it == g_list_at.end()) {
+        if (g_list_rows.size() >= 200000) return;   // a bound: far more files than the game has
+        g_list_at.emplace(key, g_list_rows.size());
+        g_list_rows.push_back(Seen{guest_path(path_ea, false), how});   // as the game spells it
+        g_list_gen++;
+        return;
+    }
+    Seen& s = g_list_rows[it->second];
+    if ((s.how | how) != s.how) { s.how |= how; g_list_gen++; }
+}
+
+// paths.txt written whole (into paths.txt.tmp, then put in its place); false when it could not be.
+bool list_write()
+{
+    std::vector<Seen> rows;
+    {
+        std::lock_guard<std::mutex> lk(g_list_mu);
+        rows = g_list_rows;
+    }
+    std::error_code ec;
+    std::filesystem::create_directories("mods_dump", ec);
+    const std::filesystem::path out = std::filesystem::path("mods_dump") / "paths.txt";
+    const std::filesystem::path tmp = std::filesystem::path("mods_dump") / "paths.txt.tmp";
+    FILE* fp = fopen(tmp.string().c_str(), "wb");
+    if (!fp) return false;
+    fprintf(fp, "# Every file of the game's volume it opened this start, in the order it first did (GT5_MODS_DUMP).\r\n"
+                "# whole: loaded whole (GT5_MODS_DUMP=1 wrote it to mods_dump)  size: its size was asked\r\n"
+                "# open: opened by its path; a file with open and not whole is streamed or read in pieces\r\n"
+                "#       (GT5_MODS_FETCH=<path> with GT5_MODS_DUMP=1 writes its original to mods_dump)\r\n"
+                "# mod: a mod's file was handed over. A mod replaces a file with files\\<path> in its folder.\r\n");
+    for (const Seen& s : rows) {
+        std::string how;
+        if (s.how & kWhole) how += " whole";
+        if (s.how & kSize) how += " size";
+        if (s.how & kOpen) how += " open";
+        if (s.how & kMod) how += " mod";
+        fprintf(fp, "%s\t%s\r\n", s.shown.c_str(), how.empty() ? "" : how.c_str() + 1);
+    }
+    const bool ok = fflush(fp) == 0;
+    fclose(fp);
+    if (!ok) return false;
+    std::filesystem::rename(tmp, out, ec);   // replaces paths.txt (on Windows too)
+    if (ec) {                                // a reader holding paths.txt open: again next time
+        ec.clear();
+        std::filesystem::remove(tmp, ec);
+        return false;
+    }
+    return true;
+}
+
+// A host thread of its own, made once: paths.txt again every 2 s while the list grows.
+void list_writer()
+{
+    uint64_t done = 0;
+    for (;;) {
+        std::this_thread::sleep_for(std::chrono::seconds(2));
+        uint64_t gen;
+        {
+            std::lock_guard<std::mutex> lk(g_list_mu);
+            gen = g_list_gen;
+        }
+        if (gen != done && list_write()) done = gen;
+    }
+}
+
+// Part 2. The files the game streams or opens piece by piece (models, textures, sounds) never reach its
 // load function, but every path it opens first passes its path lookup (the alias resolver), which may answer with
 // another path. For a mod's file the answer becomes /APP_DATA_RAW/gt5mods/<path>: the game's own device for plain
 // files in its data folder on the hard disk, hdd0/game/<title>/USRDIR, where gt5mods is filled at start with the
 // mods' files (hard links, or copies where links can't be made; the folder is emptied first). The game then opens,
-// sizes, reads and streams the mod's file itself.
+// sizes, reads and streams the mod's file itself. With no files mod on, a gt5mods folder left from an earlier start
+// is only removed (the game never looks there unless sent).
 void mirror()
 {
     std::error_code ec;
@@ -177,7 +338,13 @@ void mirror()
     for (std::filesystem::directory_iterator it(games, ec), end; !ec && it != end; it.increment(ec)) {
         if (!it->is_directory(ec) || !std::filesystem::is_directory(it->path() / "USRDIR" / "PDIPFS", ec)) continue;
         const auto root = it->path() / "USRDIR" / "gt5mods";
+        if (g_files.empty()) {
+            if (std::filesystem::exists(root, ec)) std::filesystem::remove_all(root, ec);
+            ec.clear();
+            continue;
+        }
         std::filesystem::remove_all(root, ec);
+        ec.clear();
         roots++;
         for (const auto& kv : g_files) {
             const auto to = root / std::filesystem::path(kv.first);
@@ -190,9 +357,14 @@ void mirror()
             if (ec) { failed++; ec.clear(); } else made++;
         }
     }
+    if (g_files.empty()) return;
     g_mirrored = roots > 0 && made > 0 && failed == 0;
-    fprintf(stderr, "[modfiles] GT5_MODS_STREAM=1: %zu file(s) set out for the game's own reader in %zu data folder(s)"
-                    "%s\n", made, roots, g_mirrored ? "" : " (not all: streamed files stay the game's own)");
+    if (roots == 0)
+        fprintf(stderr, "[modfiles] streamed files: the game's data folder (hdd0\\game\\<title>\\USRDIR\\PDIPFS) is not "
+                        "there yet: a mod's files are used where the game loads them whole\n");
+    else
+        fprintf(stderr, "[modfiles] streamed files: %zu file(s) set out for the game's own reader in %zu data folder(s)"
+                        "%s\n", made, roots, g_mirrored ? "" : " (not all: streamed files stay the game's own)");
 }
 
 void collect()
@@ -201,19 +373,24 @@ void collect()
     g_log = l && atoi(l) != 0;
     g_paths = l && atoi(l) >= 2;
     const char* st = getenv("GT5_MODS_STREAM");
-    g_stream = st && atoi(st) != 0;
+    const bool stream_off = !(st && *st && atoi(st) != 0);   // opt-in (GT5_MODS_STREAM=1) until it has run with models, textures and sounds
+    unsigned alias_at = 0;
+    int alias_how = 0;
+    const bool alias = gt5_ppu_hook_in_build("modfile_alias", &alias_at, &alias_how) != 0;
+    g_stream = !stream_off && alias;
     const char* wh = getenv("GT5_MODS_WHOLE");
     g_whole = !(wh && *wh && atoi(wh) == 0);
     const char* d = getenv("GT5_MODS_DUMP");
     g_dump = d && atoi(d) != 0;
+    g_list = g_dump || (d && strcmp(d, "paths") == 0);
     const char* c = getenv("GT5_COLLECT");
     if (c && atoi(c) != 0) {   // the collect pass reads the game's own files, and many of them: nothing is kept
-        g_dump = g_paths = g_stream = false;
+        g_dump = g_paths = g_stream = g_list = false;
         return;
     }
     std::error_code ec;
     size_t mods = 0, refused = 0;
-    for (const auto& f : gt5mod::mod_folders()) {   // in name order: the first mod with a path keeps it
+    for (const auto& f : gt5mod::mod_folders()) {   // in the mods' order: the first mod with a path keeps it
         const auto root = f / "files";
         if (!std::filesystem::is_directory(root, ec)) continue;
         const auto mj = f / "mod.json";
@@ -272,7 +449,22 @@ void collect()
         fprintf(stderr, "[modfiles] %zu file(s) from %zu mod(s) ready to replace the game's own (%zu left out)\n", g_files.size(),
                 mods, refused);
     if (g_dump) fprintf(stderr, "[modfiles] GT5_MODS_DUMP=1: the files the game loads are written to mods_dump\n");
-    if (g_stream && !g_files.empty()) mirror();
+    if (g_list) {
+        fprintf(stderr, "[modfiles] GT5_MODS_DUMP: mods_dump\\paths.txt names every file of the volume the game opens\n");
+        std::thread(list_writer).detach();
+    }
+    if (!g_files.empty()) {
+        if (stream_off)
+            fprintf(stderr, "[modfiles] streamed files: off (GT5_MODS_STREAM=1 turns them on): a mod's files are used where the game "
+                            "loads them whole\n");
+        else if (!alias)
+            fprintf(stderr, "[modfiles] streamed files: the game's path lookup is not hooked in this build: a mod's files "
+                            "are used where the game loads them whole\n");
+        else if (g_log)
+            fprintf(stderr, "[modfiles] streamed files: the path lookup at 0x%08X is hooked (pinned by %s)\n", alias_at,
+                    alias_how ? "the game's code" : "the lifted text");
+    }
+    if (g_stream) mirror();   // with no files mod on: only a gt5mods folder left from an earlier start goes
 }
 
 const File* find(uint64_t path_ea, std::string* key)
@@ -366,16 +558,16 @@ void fetch_all(ppu_context* ctx)
     const char* list = getenv("GT5_MODS_FETCH");
     if (!list || !*list || !g_dump) return;
     const Release* rel = g_rel;
-    void (*alloc_fn)(ppu_context*) = rel ? lifted(rel->alloc) : nullptr;
-    void (*free_fn)(ppu_context*) = rel ? lifted(rel->free_) : nullptr;
-    void (*load_fn)(ppu_context*) = rel ? lifted(rel->load) : nullptr;
-    void (*stat_fn)(ppu_context*) = rel ? lifted(rel->stat) : nullptr;
+    void (*alloc_fn)(ppu_context*) = rel ? lifted(rel->alloc.addr) : nullptr;
+    void (*free_fn)(ppu_context*) = rel ? lifted(rel->free_.addr) : nullptr;
+    void (*load_fn)(ppu_context*) = rel ? lifted(rel->load.addr) : nullptr;
+    void (*stat_fn)(ppu_context*) = rel ? lifted(rel->stat.addr) : nullptr;
     if (!alloc_fn || !free_fn || !load_fn || !stat_fn) {
         fprintf(stderr, "[modfiles] fetch: not on this release of the game\n");
         return;
     }
     // One block of the game's memory: +0 the result, +0x40 {buffer, size}, +0x50 the callbacks (none), +0x80 the path.
-    const uint32_t mem = (uint32_t)call(ctx, alloc_fn, rel->alloc, rel->toc, 0x400, 1);
+    const uint32_t mem = (uint32_t)call(ctx, alloc_fn, rel->alloc.addr, rel->toc, 0x400, 1);
     if (mem < kLo || mem >= kHi) return;
     std::string all = list;
     size_t b = 0;
@@ -395,7 +587,7 @@ void fetch_all(ppu_context* ctx)
         }
         memset(vm_base + mem, 0, 0x400);
         memcpy(vm_base + mem + 0x80, path.c_str(), path.size() + 1);
-        call(ctx, stat_fn, rel->stat, rel->toc, mem, mem + 0x80);
+        call(ctx, stat_fn, rel->stat.addr, rel->toc, mem, mem + 0x80);
         const uint64_t size = (uint64_t)rd32(mem + 0x10) << 32 | rd32(mem + 0x14);
         if (rd32(mem) != 0 || size == 0) {
             fprintf(stderr, "[modfiles] fetch: %s: the game has no such file\n", path.c_str());
@@ -407,14 +599,19 @@ void fetch_all(ppu_context* ctx)
             continue;
         }
         memset(vm_base + mem, 0, 0x80);
-        call(ctx, load_fn, rel->load, rel->toc, mem, mem + 0x80, 0, mem + 0x40, mem + 0x50, 1);   // the dump keeps it
+        call(ctx, load_fn, rel->load.addr, rel->toc, mem, mem + 0x80, 0, mem + 0x40, mem + 0x50, 1);   // the dump keeps it
         const uint32_t buf = rd32(mem + 0x20);
         const bool ok = rd32(mem) == 0 && buf >= kLo && buf < kHi;
-        if (ok) call(ctx, free_fn, rel->free_, rel->toc, buf, 0);
+        if (ok) call(ctx, free_fn, rel->free_.addr, rel->toc, buf, 0);
         else fprintf(stderr, "[modfiles] fetch: %s: the game could not load it\n", path.c_str());
     }
-    call(ctx, free_fn, rel->free_, rel->toc, mem, 0);
+    call(ctx, free_fn, rel->free_.addr, rel->toc, mem, 0);
 }
+
+// Once the game is loaded and before it runs: the mods' files are read and set out (mirror()) here, not at the game's
+// first path lookup, where it holds its device list's lock.
+void modfiles_loaded() { std::call_once(g_once, collect); }
+const int s_registered = (ps3_on_loaded(modfiles_loaded), 0);
 
 }  // namespace
 
@@ -432,10 +629,22 @@ extern "C" int gt5_pre_modfile_load(ppu_context* ctx)
     std::call_once(seen, [&] {
         std::call_once(g_once, collect);
         const char* which = "another release";
-        for (const Release& r : kReleases) if ((uint32_t)ctx->gpr[2] == r.toc) { which = r.name; g_rel = &r; }
+        bool code = false;
+        for (const Release& r : kReleases)
+            if ((uint32_t)ctx->gpr[2] == r.toc) {
+                which = r.name;
+                code = pin_ok(r.load) && pin_ok(r.stat) && pin_ok(r.alloc) && pin_ok(r.free_);
+                if (code) g_rel = &r;   // only a release whose file code is the one listed
+            }
+        { char note[96];   // [freeze] the report's "game:" line
+          snprintf(note, sizeof note, "the game's code is release %s%s", which,
+                   strcmp(which, "another release") && !code ? " (its file code differs)" : "");
+          ps3_freeze_note(1, note); }
         if (!g_files.empty() || g_dump || gt5_modevents_count() > 0)
-            fprintf(stderr, "[modfiles] the game's file loads pass here (%s)\n", which);
+            fprintf(stderr, "[modfiles] the game's file loads pass here (%s%s)\n", which,
+                    g_rel ? "" : ": a mod's file goes only into a buffer the game brings");
     });
+    t_own = nullptr;
     std::string key;
     const File* f = find(ctx->gpr[4], &key);
     if (!f) return 0;
@@ -445,27 +654,28 @@ extern "C" int gt5_pre_modfile_load(ppu_context* ctx)
     if (opts != 0 || cb < kLo || cb >= kHi || rd32(cb) != 0 || rd32(cb + 8) != 0) {
         say_once(key, "[modfiles] %s: the game reads this one in a way of its own (%llu): its own file is used%s\n",
                  key.c_str(), (unsigned long long)opts, "");
+        t_own = f;
         return 0;
     }
     uint32_t buf = rd32(desc);
     const uint32_t cap = rd32(desc + 4);
-    const Release* rel = nullptr;
-    for (const Release& r : kReleases) if ((uint32_t)ctx->gpr[2] == r.toc) rel = &r;
+    const Release* rel = g_rel && (uint32_t)ctx->gpr[2] == g_rel->toc ? g_rel : nullptr;   // pinned by its code
     bool ours = false;
     if (buf != 0) {
         if (buf < kLo || buf >= kHi) return 0;
         if (f->size > cap) {
             say_once(key, "[modfiles] %s: %llu bytes is more than the room the game has for this file: its own file is used%s\n",
                      key.c_str(), (unsigned long long)f->size, "");
+            t_own = f;
             return 0;
         }
     } else {
         if (cap != 0 || !rel) return 0;
         static void (*alloc_fn)(ppu_context*) = nullptr;
         static std::once_flag once;
-        std::call_once(once, [&] { alloc_fn = lifted(rel->alloc); });
+        std::call_once(once, [&] { alloc_fn = lifted(rel->alloc.addr); });
         if (!alloc_fn) return 0;
-        buf = (uint32_t)call(ctx, alloc_fn, rel->alloc, rel->toc, f->size, 1);
+        buf = (uint32_t)call(ctx, alloc_fn, rel->alloc.addr, rel->toc, f->size, 1);
         if (buf < kLo || buf >= kHi) return 0;
         ours = true;
     }
@@ -473,21 +683,24 @@ extern "C" int gt5_pre_modfile_load(ppu_context* ctx)
         if (ours) {
             static void (*free_fn)(ppu_context*) = nullptr;
             static std::once_flag once;
-            std::call_once(once, [&] { free_fn = lifted(rel->free_); });
-            if (free_fn) call(ctx, free_fn, rel->free_, rel->toc, buf, 0);
+            std::call_once(once, [&] { free_fn = lifted(rel->free_.addr); });
+            if (free_fn) call(ctx, free_fn, rel->free_.addr, rel->toc, buf, 0);
             say_once(key, "[modfiles] %s: the mod's file could not be read (%llu bytes expected): the game's own is used%s\n",
                      key.c_str(), (unsigned long long)f->size, "");
+            t_own = f;
             return 0;
         }
         // The caller's buffer may hold a part of it now, and the game's own load fills it again from the start.
         say_once(key, "[modfiles] %s: the mod's file could not be read (%llu bytes expected): the game's own is used%s\n",
                  key.c_str(), (unsigned long long)f->size, "");
+        t_own = f;
         return 0;
     }
     memset(vm_base + result, 0, 0x3C);
     wr64(result + 0x10, f->size);
     wr64(result + 0x18, f->size);
     wr32(result + 0x20, buf);
+    if (g_list) list_note(key, ctx->gpr[4], kWhole | kMod);
     if (g_log)
         say_once(key, ours ? "[modfiles] served %s (%llu bytes, from the mod %s, into memory asked of the game)\n"
                            : "[modfiles] served %s (%llu bytes, from the mod %s, into the game's own buffer)\n",
@@ -500,12 +713,13 @@ extern "C" int gt5_pre_modfile_load(ppu_context* ctx)
 extern "C" void gt5_hook_modfile_load(ppu_context* ctx, uint64_t r3, uint64_t r4, uint64_t r5, uint64_t)
 {
     (void)ctx;
+    t_own = nullptr;   // the game's own load of a path the whole-file path left to it is done
     std::call_once(g_once, collect);
     static int events = -1;
     if (events < 0) events = gt5_modevents_count() > 0;
     const bool cars = race_cars_wanted() != 0;                          // PS3_RACE_CARS (the menu can change it)
     if (g_dump && g_rel && !g_fetched.exchange(true)) fetch_all(ctx);   // its own loads come back here: the flag is set
-    if ((!g_dump && !events && !cars) || r5 != 0) return;
+    if ((!g_dump && !g_list && !events && !cars) || r5 != 0) return;
     const uint32_t result = (uint32_t)r3;
     if (result < kLo || result >= kHi) return;
     const uint32_t buf = rd32(result + 0x20);
@@ -513,6 +727,7 @@ extern "C" void gt5_hook_modfile_load(ppu_context* ctx, uint64_t r3, uint64_t r4
     if (rd32(result) != 0 || buf < kLo || buf >= kHi || size == 0 || size > kMaxFile || buf + size > kHi) return;
     const std::string key = guest_path(r4);
     if (key.empty()) return;
+    if (g_list) list_note(key, r4, kWhole);
     if (g_dump) dump(key, r4, buf, size);              // the game's own bytes, before a mod's numbers go in
     if (events) gt5_modevents_apply(key.c_str(), vm_base + buf, size);
     if (cars) race_cars_events_apply(key.c_str(), vm_base + buf, size);   // after a mod's own numbers
@@ -523,15 +738,23 @@ extern "C" void gt5_hook_modfile_load(ppu_context* ctx, uint64_t r3, uint64_t r4
 // game holds its device list's lock here: no call into the game, no file work.
 extern "C" void gt5_hook_modfile_alias(ppu_context* ctx, uint64_t r3, uint64_t r4, uint64_t r5, uint64_t)
 {
+    freeze_note_path(r3);   // [freeze] what the game opens last is in the freeze report
     std::call_once(g_once, collect);
     if (gt5_music_path_watch()) {   // [shops2] a held fade of the player's menu music watches for a screen's load
         const std::string p = guest_path(ctx->gpr[3] ? r4 : r3);
         if (!p.empty()) gt5_music_path_seen(p.c_str());
     }
-    if (!g_paths && !g_mirrored) return;
+#ifdef _WIN32
+    if (gt5_rig_path_watch()) {     // [rig] the project the game loads (projects/gt5/<name>/...) for the test rig
+        const std::string p = guest_path(ctx->gpr[3] ? r4 : r3);
+        if (!p.empty()) gt5_rig_path_seen(p.c_str());
+    }
+#endif
+    if (!g_paths && !g_mirrored && !g_list) return;
     const uint64_t asked = ctx->gpr[3] ? r4 : r3;   // what the game goes on with
     const std::string key = guest_path(asked);
     if (key.empty()) return;
+    if (g_list) list_note(key, asked, (uint8_t)(kOpen | (g_mirrored && g_files.count(key) ? kMod : 0)));
     if (g_paths) {
         bool first;
         {
@@ -542,7 +765,7 @@ extern "C" void gt5_hook_modfile_alias(ppu_context* ctx, uint64_t r3, uint64_t r
     }
     if (!g_mirrored) return;
     auto it = g_files.find(key);
-    if (it == g_files.end()) return;
+    if (it == g_files.end() || &it->second == t_own) return;   // t_own: that load reads the game's own file
     const uint32_t buf = (uint32_t)r4, cap = (uint32_t)r5;
     const std::string to = "/APP_DATA_RAW/gt5mods/" + key;
     if (buf < kLo || buf >= kHi || cap > 0x1000 || to.size() + 1 > cap) return;
@@ -560,6 +783,8 @@ extern "C" void gt5_hook_modfile_stat(ppu_context* ctx, uint64_t r3, uint64_t r4
     std::string key;
     const File* f = find(r4, &key);
     const uint32_t result = (uint32_t)r3;
+    if (g_list && result >= kLo && result < kHi && (f || (rd32(result) == 0 && (rd32(result + 0x10) | rd32(result + 0x14)))))
+        list_note(f ? key : guest_path(r4), r4, (uint8_t)(kSize | (f ? kMod : 0)));   // a size the game got
     if (!f || result < kLo || result >= kHi) return;
     wr32(result, 0);
     wr32(result + 4, 0);

@@ -22,7 +22,13 @@ def first(*paths):
 # the development tree (share_docs/launcher) or a clone of the public repository (launcher/); ps3recomp next to GT5
 # or in GT5/deps
 LAUNCHER = first(os.path.join(BASE, "share_docs", "launcher", "GT5Launcher.cs"), os.path.join(BASE, "launcher", "GT5Launcher.cs"))
-SETTINGS = first(os.path.join(BASE, "ps3recomp", "runtime", "settings"), os.path.join(GT5, "deps", "ps3recomp", "runtime", "settings"))
+# The settings table comes from the CURRENT runtime: the fork repository (dev tree: BASE/runtime; a worktree pair:
+# the runtime worktree beside this one), then a player's GT5/deps copy. BASE/ps3recomp is the old upstream checkout
+# of the dev tree (stale since November: reading it dropped newer F1 rows from the translations) and comes last.
+SETTINGS = first(os.path.join(os.path.dirname(BASE), "runtime", "runtime", "settings"),
+                 os.path.join(BASE, "runtime", "runtime", "settings"),
+                 os.path.join(GT5, "deps", "ps3recomp", "runtime", "settings"),
+                 os.path.join(BASE, "ps3recomp", "runtime", "settings"))
 MENU = [os.path.join(GT5, "src", "menu", n) for n in ("gt5_menu_ui.cpp", "gt5_menu.cpp", "gt5_binds.c")] + \
        [os.path.join(SETTINGS, n) for n in ("gt5_settings_table.h", "gt5_settings.c")]
 HEADER = os.path.join(GT5, "src", "menu", "gt5_lang_data.h")

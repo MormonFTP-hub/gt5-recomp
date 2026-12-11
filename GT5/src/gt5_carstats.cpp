@@ -24,6 +24,9 @@
 // its name (CHASSIS) or its labels' prefix (ch), the offset in the row as the game decodes it.
 // A mod is on as gt5_modjson.h says (GT5_MOD_<NAME>, else its "default"); the launcher marks a player with one on
 // in online parties, and in LAN play the name ends in "-mod" (tag_name).
+// Two mods that change the same field of the same car: the one that comes first in the mods' order (gt5_modjson.h:
+// the launcher's Mods page, top first) keeps it and the other's change is left out (logged); a car's own entry comes
+// before "*" in any mod. (Before the order existed both changes were applied one after the other, in name order.)
 //
 // How: at build time scripts/ppu_native_patch.py gives the two functions of the game that hand out a row of a table
 // (by row ID and by index; both decode the row into the caller's buffer) a hook (src/native/ppu_natives.txt, "hook:"
@@ -326,7 +329,11 @@ void finish()
         if (it == ids.end()) it = ids.find(car);   // a row label given whole
         return it;
     };
-    std::unordered_map<std::string, bool> own;   // "<TABLE>:<row id>:<field>": a car's own entry has this field
+    // [order] "<TABLE>:<row id>:<field>" -> the mod whose change it is. g_changes are in the mods' order (gt5_modjson.h):
+    // where two mods change the same value of the same car, the first keeps it and the other's change is left out;
+    // a car's own entry (in any mod) comes before "*" (in any mod).
+    std::unordered_map<std::string, std::string> own, star;
+    size_t dropped = 0;
     for (const Change& c : g_changes) {
         if (c.car == "*") continue;
         std::string name;
@@ -340,8 +347,16 @@ void finish()
             continue;
         }
         const std::string key = name + ":" + std::to_string(it->second);
+        auto taken = own.find(key + ":" + c.field);
+        if (taken != own.end()) {
+            if (taken->second != c.mod)
+                fprintf(stderr, "[carstats] %s: %s %s left out: the mod %s changes it too, and comes first\n",
+                        c.mod.c_str(), c.car.c_str(), c.field.c_str(), taken->second.c_str());
+            dropped++;
+            continue;
+        }
         g_rows[key].push_back(&c);
-        own[key + ":" + c.field] = true;
+        own[key + ":" + c.field] = c.mod;
         rows++;
     }
     // "*": every car of the game's car list that has no entry of its own for the field.
@@ -357,19 +372,31 @@ void finish()
             left++;
             continue;
         }
-        size_t n = 0;
+        size_t n = 0, other = 0;
+        std::string first;
         for (const auto& car : cars->second.ids) {
             auto it = row_of(*t, car.first);
             if (it == t->ids.end()) continue;
             const std::string key = name + ":" + std::to_string(it->second);
             if (own.count(key + ":" + c.field)) continue;
+            auto taken = star.find(key + ":" + c.field);
+            if (taken != star.end()) {   // another mod's "*" for this field came first
+                if (taken->second != c.mod) { other++; if (first.empty()) first = taken->second; }
+                continue;
+            }
+            star[key + ":" + c.field] = c.mod;
             g_rows[key].push_back(&c);
             n++;
         }
         fprintf(stderr, "[carstats] %s: * %s: %zu car(s)\n", c.mod.c_str(), c.field.c_str(), n);
+        if (other)
+            fprintf(stderr, "[carstats] %s: * %s left out for %zu car(s): the mod %s changes it for every car too, and "
+                            "comes first\n", c.mod.c_str(), c.field.c_str(), other, first.c_str());
         rows++;
     }
-    fprintf(stderr, "[carstats] %zu table(s) known; %zu change(s) ready, %zu left out\n", g_db.size(), rows, left);
+    fprintf(stderr, "[carstats] %zu table(s) known; %zu change(s) ready, %zu left out", g_db.size(), rows, left);
+    if (dropped) fprintf(stderr, ", %zu left to a mod that comes first", dropped);
+    fprintf(stderr, "\n");
     write_labels();
 }
 

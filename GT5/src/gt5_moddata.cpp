@@ -11,7 +11,10 @@
 // Game-code changes ("patches") are lifted in by scripts/mods.py and switch with the same GT5_MOD_<NAME>.
 //
 // The log says what happened: "[mods] data: <name> on, 3 write(s)", "... off (GT5_MOD_...)", or "... nothing
-// written: made for another copy of the game".
+// written: made for another copy of the game". Two mods that change the same bytes: the one that comes first in the
+// mods' order (gt5_modjson.h, the launcher's Mods page) is written, the other is left out whole ("... left out: it
+// changes bytes the mod X changes too"); a list is matched against the bytes the EBOOT loaded, not against what an
+// earlier mod wrote. A mod made on top of another one (its "orig" is what that one writes) still goes on after it.
 #include <stdint.h>
 #include <stdio.h>
 #include <string.h>
@@ -64,6 +67,33 @@ bool read_list(const JVal& list, std::vector<Write>* out)
     return true;
 }
 
+// What the mods before this one wrote (in the mods' order, gt5_modjson.h): the bytes and what the EBOOT had there.
+struct Written {
+    uint64_t addr;
+    std::vector<uint8_t> orig;
+    std::string mod;
+};
+std::vector<Written> g_written;
+
+// n bytes at addr as the EBOOT loaded them (the bytes an earlier mod wrote over are read from what it found there).
+std::vector<uint8_t> loaded_bytes(uint64_t addr, size_t n)
+{
+    std::vector<uint8_t> b(vm_base + addr, vm_base + addr + n);
+    for (const Written& w : g_written)
+        for (size_t i = 0; i < w.orig.size(); i++)
+            if (w.addr + i >= addr && w.addr + i < addr + n) b[(size_t)(w.addr + i - addr)] = w.orig[i];
+    return b;
+}
+
+// The mod before this one that wrote some of the same bytes, or nullptr.
+const Written* overlap(const std::vector<Write>& list)
+{
+    for (const Write& x : list)
+        for (const Written& w : g_written)
+            if (x.addr < w.addr + w.orig.size() && w.addr < x.addr + x.now.size()) return &w;
+    return nullptr;
+}
+
 void apply_mod(const std::filesystem::path& json_path, const std::string& folder)
 {
     JVal doc;
@@ -88,17 +118,30 @@ void apply_mod(const std::filesystem::path& json_path, const std::string& folder
             fprintf(stderr, "[mods] data: %s: a list of writes can't be read (nothing written from it)\n", name.c_str());
             continue;
         }
-        bool match = !list.empty();
+        bool match = !list.empty(), now = !list.empty();
         for (const Write& w : list)
-            if (memcmp(vm_base + w.addr, w.orig.data(), w.orig.size())) { match = false; break; }
-        if (!match) continue;
+            if (loaded_bytes(w.addr, w.orig.size()) != w.orig) { match = false; break; }
+        // A mod made on top of another (its "orig" is what the other one wrote) still goes on after it.
+        if (!match)
+            for (const Write& w : list)
+                if (memcmp(vm_base + w.addr, w.orig.data(), w.orig.size())) { now = false; break; }
+        if (!match && !now) continue;
+        // [order] Two mods that change the same bytes: the one that comes first in the mods' order keeps them.
+        const Written* o = overlap(list);
+        if (match && o) {
+            fprintf(stderr, "[mods] data: %s left out: it changes bytes the mod %s changes too, and that one comes "
+                            "first (%s)\n", name.c_str(), o->mod.c_str(), env.c_str());
+            return;
+        }
+        const std::string under = o ? o->mod : std::string();   // (g_written grows below)
         size_t bytes = 0;
         for (const Write& w : list) {
+            g_written.push_back({w.addr, loaded_bytes(w.addr, w.orig.size()), name});
             memcpy(vm_base + w.addr, w.now.data(), w.now.size());
             bytes += w.now.size();
         }
-        fprintf(stderr, "[mods] data: %s on, %zu write(s), %zu byte(s) (%s)\n", name.c_str(), list.size(), bytes,
-                env.c_str());
+        fprintf(stderr, "[mods] data: %s on, %zu write(s), %zu byte(s)%s%s (%s)\n", name.c_str(), list.size(), bytes,
+                under.empty() ? "" : ", on top of the mod ", under.c_str(), env.c_str());
         return;
     }
     fprintf(stderr, "[mods] data: %s nothing written: made for another copy of the game\n", name.c_str());
@@ -108,7 +151,14 @@ void moddata_loaded()
 {
     if (!vm_base) return;
     std::error_code ec;
-    for (const auto& f : gt5mod::mod_folders()) {
+    const auto folders = gt5mod::mod_folders();
+    if (folders.size() > 1 && std::filesystem::is_regular_file("mods/order.txt", ec)) {
+        std::string order;   // [order] the launcher's Mods page list, top first: it decides who wins
+        for (const auto& f : folders) order += (order.empty() ? "" : ", ") + f.filename().string();
+        fprintf(stderr, "[mods] order (mods\\order.txt, the first wins where two change the same thing): %s\n",
+                order.c_str());
+    }
+    for (const auto& f : folders) {
         const auto mj = f / "mod.json";
         if (std::filesystem::is_regular_file(mj, ec)) apply_mod(mj, f.filename().string());
     }

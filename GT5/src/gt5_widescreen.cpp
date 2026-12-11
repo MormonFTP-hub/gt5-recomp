@@ -419,9 +419,12 @@ void text_clip_install(float aspect)
     fprintf(stderr, "[widescreen] text clip boxes moved by the canvas's left edge, %.4f of clip space\n", s_box_shift);
 }
 
+bool s_found;   // the shape constants were found (gt5_widescreen_found, for gt5_features.cpp)
+
 void gt5_widescreen_apply()
 {
     const Found f = find_shape_constants();
+    s_found = !f.why;
     if (f.why) {
         // Another release this finder does not know: the runtime keeps the picture 16:9 rather than show a
         // stretched one.
@@ -447,3 +450,7 @@ void gt5_widescreen_apply()
 const int s_registered = (ps3_on_loaded(gt5_widescreen_apply), 0);
 
 }  // namespace
+
+// Whether a shape wider than 16:9 can be given to the game here (the constants were found), whatever the player
+// picked. For gt5_features.cpp, after the start-up.
+extern "C" int gt5_widescreen_found(void) { return s_found ? 1 : 0; }

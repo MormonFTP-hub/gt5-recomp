@@ -1,0 +1,8 @@
+# Names only the game's lifted code supplies (GT5/generated, made from the player's EBOOT.elf). check_build.sh links
+# the hand-written code against the runtime's smoke title instead, so these come out as undefined there and are
+# fine; any other undefined name fails the check (a function one system lacks, GitHub #112; a source missing from
+# GT5/linux/CMakeLists.txt, #97).
+#
+# One a line: a name, or re:<regular expression> for a family. Add a name here only after checking that
+# GT5/generated/*.cpp defines it (grep), never to make a real failure go away.
+re:^func_[0-9A-F]{8}$

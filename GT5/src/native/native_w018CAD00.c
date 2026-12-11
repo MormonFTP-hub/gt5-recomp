@@ -86,6 +86,9 @@ SPU_SV void NC_LIFTED(0001011C)(spu_context* ctx);
 
 /* The renderer's side (ps3recomp libs/video/rsx_dispatch.c). The harness supplies its own. */
 void rsx_cull_tag_put(uint32_t index_addr, uint32_t index_count, uint32_t first3, uint32_t rule);
+/* GT5_DRAWLESS (ps3recomp libs/video/rsx_cull_tags.c): a draw's batch vertex count for the walker's vertex blocks
+ * kept by content (rsx_live_draw.c, ld_dl_take). A hint only: see there. Called only in the game build (NATIVE_HOOKED). */
+void rsx_drawless_tag_put(uint32_t index_addr, uint32_t index_count, uint32_t vertices, uint32_t type);
 
 #define NC_LSM (SPU_LS_SIZE - 1u)
 #define NC_LIKELY(x)   __builtin_expect(!!(x), 1)
@@ -1998,8 +2001,48 @@ SPU_SV void nc_f6c0_entry(spu_context* ctx)
  * the tag goes out at 0x1011C (called once, from 0x1071C, after SET_INDEX_ARRAY_ADDRESS is written:
  * r4 = 0x1824 DRAW_INDEX_ARRAY, r5 = index count, r6 = 5 triangles), when ctx+0x11C is what the RSX
  * gets. */
+
+/* ---- GT5_DRAWLESS: each draw's batch vertex count, for the walker -----------------------------------
+ * GT5_DRAWLESS=1 or 2 (read once; 0, the default, puts nothing): at the emitter the batch's vertex count
+ * (ctx+0x104, the cull line's "vertices") goes out with the draw's index address (ctx+0x11C, final there) and
+ * index count. The job writes ALL of its batch's vertices whatever it culls (jcap captures of a real race:
+ * wip_v0102\overhaul\drawless\DESIGN.md), so the walker can keep the whole block by its content and convert it
+ * once instead of every frame and pass. Read-only here: nothing the job computes, writes or returns changes,
+ * and a wrong count can only cost the walker a miss. GT5_CULL, GT5_ALLOC and the lifted code are untouched. */
+static int g_dl_on = -1;
+static SPU_THREAD_LOCAL struct { const spu_context* ctx; uint32_t base; } t_dl;
+static __attribute__((noinline)) int dl_init(void)
+{
+    const char* e = getenv("GT5_DRAWLESS");
+    const int on = e && (e[0] == '1' || e[0] == '2') && e[1] == 0;
+    g_dl_on = on;
+    return on;
+}
+static inline int dl_on(void)
+{
+    int m = g_dl_on;
+    if (NC_UNLIKELY(m < 0)) m = dl_init();
+    return m;
+}
+/* at 0x1011C: r4 = 0x1824 DRAW_INDEX_ARRAY, r5 = index count, r6 = 5 triangles (see above) */
+static __attribute__((noinline)) void dl_put(const spu_context* ctx)
+{
+    t_dl.ctx = NULL;
+    const uint32_t count = ctx->gpr[5]._u32[0];
+    if (ctx->gpr[4]._u32[0] != 0x1824u || ctx->gpr[6]._u32[0] != 5u || !count) return;
+    const uint8_t* ls = ctx->ls;
+    const uint32_t verts = nc_be32(ls, t_dl.base + 0x104u);
+    if (!verts || verts > 0x10000u) return;                   /* 16-bit indices */
+#ifdef NATIVE_HOOKED
+    rsx_drawless_tag_put(nc_be32(ls, t_dl.base + 0x11Cu), count, verts, 1u);
+#else
+    (void)ls;                                                  /* the harness build has no walker: nothing to tell */
+#endif
+}
+
 static SPU_SV void nc_0001036C(spu_context* ctx)
 {
+    if (NC_UNLIKELY(dl_on())) { t_dl.ctx = ctx; t_dl.base = ctx->gpr[3]._u32[0] & NC_LSM & ~15u; }
     if (NC_UNLIKELY(t_f6.ctx == ctx)) nc_f6_done(ctx);
     /* no mode test: a batch culled in an "on" period of PS3_AB_WHAT=cull still gets its tag in an "off" one */
     if (NC_LIKELY(t_pend.ctx != ctx)) {
@@ -2037,6 +2080,7 @@ SPU_SV void NC_NATIVE(0001036C)(spu_context* ctx)
 
 static SPU_SV void nc_0001011C(spu_context* ctx)
 {
+    if (NC_UNLIKELY(t_dl.ctx == ctx)) dl_put(ctx);            /* GT5_DRAWLESS */
     if (NC_LIKELY(t_pend.ctx != ctx) || NC_UNLIKELY(!t_pend.base)) { __attribute__((musttail)) return NC_ORIG(0001011C)(ctx); }
     {
         const uint8_t* ls = ctx->ls;

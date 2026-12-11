@@ -19,8 +19,10 @@
 // Disconnects: every peer is pinged 4 times a second. When a path goes quiet the link punches again on both known
 // addresses, asks STUN for its own public address again (posted to the lobby at once when it changes) and meanwhile
 // sends through another member that still reaches both. When no member can (two players whose routers can't be
-// punched through), the frames go through the lobby relay after about 8 s: a WebSocket to the lobby that forwards
-// them, still encrypted, to the other member; a direct path that starts working later takes over again. A member
+// punched through), the frames go through a relay once no direct path has answered for 1.5 s (relay first, since
+// the online overhaul; it was 8 s): a relay server when one is known (--relay, or the host's, listed by the lobby:
+// plain UDP, see RelayService), else the lobby relay (a WebSocket to the lobby, opened after 0.5 s so it is ready).
+// Both forward the frames still encrypted; a direct path that starts working later takes over again. A member
 // nothing reaches for about 30 s shows as "unreachable" with a plain sentence (it keeps trying). The game's
 // addresses never change, so its sockets only see some loss; TCP data waits in the stream buffers (up to 30 s) and
 // carries on where it stopped. The party (code, token, slot) is kept in a session file: --resume after a crash or
@@ -32,11 +34,15 @@
 //   GT5Link.exe --resume
 //   common: [--lobby URL] [--session file] [--status file] [--subnet 127.77.0] [--bind 0.0.0.0] [--port 0]
 //           [--no-stun] [--local-ip a.b.c.d] [--drop-file file] [--quit-file file] [--kick-file file] [--log file]
-//           [--hide-name] [--no-relay]
+//           [--hide-name] [--no-relay] [--relay host:port[,host:port]] [--relay-after ms]
+//   GT5Link.exe --relay-server [ip:]port [--log file] [--quit-file file]
 //   GT5Link.exe --selftest
 // --private: the party is left out of public lists (joined by code). --hide-name: this player shows as "Hidden
-// driver" in public lists. --no-relay: never use the lobby relay. Test only: GT5_LINK_NO_DIRECT=1 in the
-// environment blocks every direct path, so only the lobby relay is left.
+// driver" in public lists. --no-relay: never use the lobby relay. --relay: relay servers this link may use (the
+// host's are also given to the lobby, which lists them to the members). --relay-after: ms without a direct path
+// before a relay carries the game (default 1500). --relay-server: run a relay server on that UDP port instead of
+// joining a party (the port must be open to the internet; see RelayService). Test only: GT5_LINK_NO_DIRECT=1 in the
+// environment blocks every direct path, so only the relays are left.
 // Lines for the launcher start with "@" (@code, @slot, @address, @peers, @gone). "quit" on its input, or the quit
 // file appearing (default: the session file's name with .quit), leaves the party and stops it. The status file's
 // "state" is starting, running, stopped, gone, or refused / unreachable / error with a plain "error" sentence.
@@ -220,6 +226,17 @@ namespace GT5Link
         public string Route = "none", Error = "";
         // After a key change: this member may still have only the old key (not heard under the new one yet).
         public bool OldKey;
+        // A relay server (G5R1): the one this member is on, whether we send through it, when a frame last came that
+        // way, when we last pinged that way, and since when it is wanted (-1: not).
+        public RelayServer Server; public bool UseServer;
+        public long LastServerRecv = -100000, LastServerPing, ServerSince = -1;
+        // Diagnosis (the log): when it joined, since when no direct path answers (-1: one does), the pings sent to its
+        // addresses meanwhile, whether the 5 s line was written; frames per path since the last counters line
+        // (Sent: direct, member, relay server, lobby relay, no path; Got: direct, member, relay server, lobby relay);
+        // game datagrams out and in, and in for a port this game doesn't listen on; the ports its game listens on.
+        public long Joined = Util.Ms, NoDirectSince = Util.Ms; public int Punches; public bool PunchLogged;
+        public readonly long[] Sent = new long[5], Got = new long[4]; public long GameOut, GameIn, GameNoPort;
+        public string PortsSig = ""; public bool EverDirect;
         public bool Direct(long now) { return Active != null && now - LastRecv < 1500; }
         public bool Accept(ulong seq)
         {
@@ -232,6 +249,17 @@ namespace GT5Link
             Window |= bit;
             return true;
         }
+    }
+
+    // A relay server as this link sees it (under the link's lock). Name: as given (host:port); Ep: its address once
+    // looked up; FromLobby: listed by the lobby (then only a public address is used); Cookie: what it last asked us to
+    // send back (it proves to the server that this address is really ours); Present: the slots it has in our room.
+    sealed class RelayServer
+    {
+        public string Name; public IPEndPoint Ep; public bool FromLobby;
+        public readonly byte[] Cookie = new byte[8];
+        public long LastHello = -100000, LastWelcome = -100000, FirstHello = -1, LookedUp = -100000;
+        public uint Present; public string State = "looking up", Why = "";
     }
 
     sealed class Seg { public uint Off; public byte[] Data; public bool Fin; public long SentAt; public int Tries; public uint End { get { return Off + (uint)Data.Length + (Fin ? 1u : 0u); } } }
@@ -285,7 +313,20 @@ namespace GT5Link
         string visibility = "public";
         // Lobby relay (under L): one WebSocket to the lobby, frames for each member batched for about one game frame.
         const int RELAY_BATCH = 8192, RELAY_MAX = 32 * 1024 - 3, RELAY_QUEUE_MAX = 1 << 20;
-        const long RELAY_AFTER_MS = 8000, UNREACHABLE_MS = 30000, RELAY_KEEP_MS = 60000;
+        // Relay first (online overhaul): a relay carries the game once no direct path (or member) has answered for
+        // relayAfter ms (--relay-after, default 1500; was 8000); the lobby relay's connection is opened after
+        // RELAY_WARM_MS of that, so it is ready by then.
+        const long UNREACHABLE_MS = 30000, RELAY_KEEP_MS = 60000, RELAY_WARM_MS = 500;
+        long relayAfter = 1500;
+        // Relay servers (G5R1, see RelayService), under L: ours (--relay) and the ones the lobby lists (the host's).
+        // room: the party's room number on them (from the party key, so it changes with the key).
+        readonly List<RelayServer> servers = new List<RelayServer>();
+        byte[] room;
+        const int SERVERS_MAX = 4;
+        // NAT check: what each STUN server saw (address, when), and the verdict from two answers close in time.
+        readonly Dictionary<string, KeyValuePair<IPEndPoint, long>> stunSeen = new Dictionary<string, KeyValuePair<IPEndPoint, long>>();
+        string nat = "";
+        long lastCounts = Util.Ms;
         ClientWebSocket relayWs;
         string relayState = "off", relayError = "";
         bool relayWanted; long relayLastNeeded = -100000, relayRetryAt;
@@ -321,12 +362,14 @@ namespace GT5Link
             tun.Bind(new IPEndPoint(IPAddress.Parse(o.Bind), o.Port));
             Util.Log("tunnel on {0}", Util.Str((IPEndPoint)tun.LocalEndPoint));
             localEp = LocalEndpoint();
+            if (o.RelayAfter >= 0) relayAfter = o.RelayAfter;
+            lock (L) foreach (string s in o.Relays) AddServer(s, false);
             new Thread(TunnelThread) { IsBackground = true, Name = "tunnel" }.Start();
             if (o.TestDelay.Count > 0) new Thread(DelayThread) { IsBackground = true, Name = "delay" }.Start();
             if (!o.NoStun)
             {
                 ResolveStun();
-                AskStun(Util.Ms);
+                AskStun(Util.Ms, true);   // both servers at once: the NAT check compares their answers
                 for (int i = 0; i < 15 && publicEp == null; i++) Thread.Sleep(100);
                 if (publicEp == null) Util.Log("no answer from STUN yet: joining without a public address (it is posted when it comes)");
             }
@@ -341,6 +384,7 @@ namespace GT5Link
             new Thread(PortsThread) { IsBackground = true, Name = "ports" }.Start();
             new Thread(LobbyThread) { IsBackground = true, Name = "lobby" }.Start();
             new Thread(RelayThread) { IsBackground = true, Name = "relay" }.Start();
+            new Thread(ServersThread) { IsBackground = true, Name = "servers" }.Start();
             new Thread(InputThread) { IsBackground = true, Name = "input" }.Start();
             if (o.NoDirect) Util.Log("test: GT5_LINK_NO_DIRECT is set, so no direct path is used");
             Console.CancelKeyPress += delegate (object sender, ConsoleCancelEventArgs e) { e.Cancel = true; Stop(0); };
@@ -399,6 +443,9 @@ namespace GT5Link
                                                              { "slots", o.Slots }, { "password", o.Password }, { "note", o.Note },
                                                              { "visibility", o.Private ? "private" : "public" }, { "show_name", !o.HideName },
                                                              { "rekey", 1 } };
+                    // The host's relay servers: the lobby lists them to the members (a lobby from before the online
+                    // overhaul ignores the field).
+                    if (o.Relays.Count > 0) b["relays"] = o.Relays.ToArray();
                     AddEndpoints(b);
                     r = Http.Post(o.Lobby + "/api/host", b, out status);
                 }
@@ -491,6 +538,8 @@ namespace GT5Link
                 bool change = crypt != null;
                 crypt = new Crypt(k);
                 keyHex = hex;
+                room = RoomOf(k);   // a new room on the relay servers: register there at once
+                foreach (var s in servers) { s.LastHello = -100000; s.Present = 0; }
                 if (change)
                 {
                     keyChanges++;
@@ -538,6 +587,9 @@ namespace GT5Link
                 }
             }
             if (r.ContainsKey("visibility") && r["visibility"] is string) visibility = (string)r["visibility"];
+            // The relay servers the lobby lists (the host's, and any the lobby's owner runs): taken next to ours.
+            var rl = r.ContainsKey("relays") ? r["relays"] as object[] : null;
+            if (rl != null) foreach (object x in rl) if (x is string) AddServer((string)x, true);
             var seen = new HashSet<int>();
             var list = r.ContainsKey("members") ? r["members"] as object[] : null;
             if (list == null) return;
@@ -738,22 +790,50 @@ namespace GT5Link
             lock (L) stun = list.ToArray();
             if (list.Count == 0) Util.Log("STUN servers can't be found right now");
         }
-        void AskStun(long now)
+        // all: ask every STUN server (one request id, so each answer is taken), not just the next in turn.
+        void AskStun(long now, bool all = false)
         {
-            IPEndPoint to;
+            var to = new List<IPEndPoint>();
+            var b = new byte[20];
             lock (L)
             {
                 if (stun.Length == 0) return;
-                to = stun[stunTurn++ % stun.Length];
+                if (all) to.AddRange(stun); else to.Add(stun[stunTurn++ % stun.Length]);
                 stunTx = new byte[12];
                 new Random().NextBytes(stunTx);
                 lastStunAsk = now;
+                b[1] = 0x01;                                  // binding request, no attributes
+                b[4] = 0x21; b[5] = 0x12; b[6] = 0xA4; b[7] = 0x42;
+                Buffer.BlockCopy(stunTx, 0, b, 8, 12);
             }
-            var b = new byte[20];
-            b[1] = 0x01;                                  // binding request, no attributes
-            b[4] = 0x21; b[5] = 0x12; b[6] = 0xA4; b[7] = 0x42;
-            Buffer.BlockCopy(stunTx, 0, b, 8, 12);
-            RawSend(b, to);
+            foreach (var ep in to) RawSend(b, ep);
+        }
+
+        // Under L: the NAT check, from what two STUN servers saw within 5 s of each other: "same" (one public port
+        // for every destination: punching can work), "port" (a new port per destination: a direct path needs the other
+        // player's router to be open), "address" (two public addresses), "" (not known yet). Logged when it changes.
+        void NatCheck(string server, IPEndPoint me, long now)
+        {
+            stunSeen[server] = new KeyValuePair<IPEndPoint, long>(me, now);
+            KeyValuePair<IPEndPoint, long> other = default(KeyValuePair<IPEndPoint, long>);
+            bool found = false;
+            foreach (var kv in stunSeen)
+                if (kv.Key != server && Math.Abs(kv.Value.Value - now) <= 5000) { other = kv.Value; found = true; break; }
+            if (!found) return;
+            var a = me; var b = other.Key;
+            string v = a.Equals(b) ? "same" : a.Address.Equals(b.Address) ? "port" : "address";
+            if (v == nat) return;
+            nat = v;
+            int own = ((IPEndPoint)tun.LocalEndPoint).Port;
+            if (v == "same")
+                Util.Log("NAT check: both STUN servers see this PC at {0}: its router keeps one port for every destination, so direct paths can work{1}",
+                         Util.Str(a), a.Port == own ? " (it even kept this PC's own port)" : "");
+            else if (v == "port")
+                Util.Log("NAT check: the STUN servers see this PC at {0} and {1}: its router gives each destination its own port, so a direct path works only when the other player's router is open; otherwise a relay carries the game",
+                         Util.Str(a), Util.Str(b));
+            else
+                Util.Log("NAT check: the STUN servers see this PC at two public addresses ({0} and {1}): direct paths may not work; a relay carries the game then",
+                         Util.Str(a), Util.Str(b));
         }
         // A binding success answer: the address this socket has on the internet.
         public static IPEndPoint ParseStun(byte[] b, int n, byte[] tx)
@@ -820,8 +900,15 @@ namespace GT5Link
                 try { n = tun.ReceiveFrom(buf, ref from); }
                 catch (ObjectDisposedException) { return; }
                 catch (SocketException) { Thread.Sleep(50); continue; }
-                if (Util.Ms < dropUntil || o.NoDirect) continue;
+                // A relay server's packet ("G5R1") still comes in under the test switch GT5_LINK_NO_DIRECT.
+                bool fromServer = n >= 5 && buf[0] == 'G' && buf[1] == '5' && buf[2] == 'R' && buf[3] == '1';
+                if (Util.Ms < dropUntil || (o.NoDirect && !fromServer)) continue;
                 var x = (IPEndPoint)from;
+                if (fromServer)
+                {
+                    lock (L) { try { ServerPacket(buf, n, x); } catch (Exception e) { Util.Log("bad relay server packet: {0}", e.Message); } }
+                    continue;
+                }
                 if (n >= 20 && buf[0] == 0x01 && buf[1] == 0x01)
                 {
                     IPEndPoint me;
@@ -829,7 +916,7 @@ namespace GT5Link
                     if (me != null)
                     {
                         bool changed;
-                        lock (L) { changed = !me.Equals(publicEp); if (changed) publicEp = me; }
+                        lock (L) { changed = !me.Equals(publicEp); if (changed) publicEp = me; NatCheck(Util.Str(x), me, Util.Ms); }
                         if (changed) { Util.Log("public address {0}", Util.Str(me)); beatNow.Set(); }
                     }
                     continue;
@@ -838,8 +925,9 @@ namespace GT5Link
             }
         }
 
-        // Under L. lobbySrc: the slot the lobby relay says it came from (0 for the tunnel socket).
-        void Frame(byte[] buf, int n, IPEndPoint from, int lobbySrc = 0)
+        // Under L. lobbySrc: the slot the lobby relay says it came from (0 for the tunnel socket); serverSrc: the slot
+        // relay server via says it came from.
+        void Frame(byte[] buf, int n, IPEndPoint from, int lobbySrc = 0, int serverSrc = 0, RelayServer via = null)
         {
             if (crypt == null || !Crypt.Looks(buf, n)) return;
             long now = Util.Ms;
@@ -850,9 +938,10 @@ namespace GT5Link
                 if (PrevKeyOn(now) && cryptPrev.Verify(buf, n)) k = cryptPrev;
                 else { BadKey(buf[5], now); return; }
             }
-            byte type = buf[4]; int src = buf[5], dst = buf[6]; bool relayed = buf[7] != 0 || lobbySrc != 0;
+            byte type = buf[4]; int src = buf[5], dst = buf[6]; bool relayed = buf[7] != 0 || lobbySrc != 0 || serverSrc != 0;
             if (src == slot || src < 1 || src > MAX_SLOT) return;
             if (lobbySrc != 0 && (src != lobbySrc || dst != slot)) return;
+            if (serverSrc != 0 && (src != serverSrc || dst != slot)) return;
             Peer p;
             if (!peers.TryGetValue(src, out p))
             {
@@ -881,9 +970,13 @@ namespace GT5Link
             }
             if (!p.Accept(Util.R64(buf, 8))) return;   // a copy, or replayed
             // Only a new frame moves the member's address: a copy sent again from elsewhere can't redirect them.
-            if (!relayed) { if (p.Active == null || !p.Active.Equals(from)) p.Active = from; p.LastRecv = now; }
-            if (lobbySrc != 0) { p.LastLobbyRecv = now; if (!o.NoRelay) p.Lobby = true; }   // answer the same way
-            else if (relayed) p.LastRelayRecv = now;
+            if (!relayed) { if (p.Active == null || !p.Active.Equals(from)) p.Active = from; p.LastRecv = now; p.Got[0]++; }
+            if (serverSrc != 0)
+            {   // answer the same way; it is on that server, whatever the server said last
+                p.LastServerRecv = now; p.Server = via; p.UseServer = true; via.Present |= 1u << src; p.Got[2]++;
+            }
+            else if (lobbySrc != 0) { p.LastLobbyRecv = now; if (!o.NoRelay) p.Lobby = true; p.Got[3]++; }   // answer the same way
+            else if (relayed) { p.LastRelayRecv = now; p.Got[1]++; }
             byte[] pl = k.Open(buf, n);
             switch (type)
             {
@@ -967,12 +1060,16 @@ namespace GT5Link
                     else Util.Log("slot {0}: faster through slot {1} ({2} ms instead of {3} ms)", p.Slot, v, (int)best, (int)p.Rtt);
                     p.SmartVia = v;
                 }
+                p.Sent[via == null ? 0 : 1]++;
                 RawSend(f, via == null ? p.Active : via.Active);
                 return;
             }
+            // Then a member that reaches it, a relay server it is on, the lobby relay; else nothing carries it now.
             var rr = RelayFor(p, now);
-            if (rr != null) RawSend(f, rr.Active);
-            else if (p.Lobby) RelayQueue(p.Slot, f);
+            if (rr != null) { p.Sent[1]++; RawSend(f, rr.Active); }
+            else if (p.UseServer && p.Server != null && p.Server.Ep != null) { p.Sent[2]++; ServerData(p.Server, p.Slot, f); }
+            else if (p.Lobby) { p.Sent[3]++; RelayQueue(p.Slot, f); }
+            else p.Sent[4]++;
         }
 
         // Under L: the ping between two members in ms, or -1 when nobody has measured it yet.
@@ -1065,7 +1162,10 @@ namespace GT5Link
                         foreach (var p in peers.Values)
                         {
                             p.LastRecv += paused; p.LastRelayRecv += paused; p.LastLobbyRecv += paused; p.LastUp += paused;
+                            p.LastServerRecv += paused;
                             if (p.DownSince >= 0) p.DownSince += paused;
+                            if (p.NoDirectSince >= 0) p.NoDirectSince += paused;
+                            if (p.ServerSince >= 0) p.ServerSince += paused;
                         }
                         foreach (var st in streams.Values) st.LastProgress += paused;
                     }
@@ -1126,7 +1226,7 @@ namespace GT5Link
                         Util.Log("the old party key is no longer taken");
                     }
                     uint mine = MyBitmap(now);
-                    bool wantRelay = false;
+                    bool wantRelay = false, fastHello = false;
                     foreach (var p in peers.Values)
                     {
                         bool direct = p.Direct(now);
@@ -1134,6 +1234,8 @@ namespace GT5Link
                         if (direct || member) p.DownSince = -1;
                         else if (p.DownSince < 0) p.DownSince = now;
                         long down = p.DownSince < 0 ? 0 : now - p.DownSince;
+                        if (direct) { p.NoDirectSince = -1; p.Punches = 0; p.PunchLogged = false; }
+                        else if (p.NoDirectSince < 0) p.NoDirectSince = now;
                         if (!direct)
                         {
                             if (now - p.LastPunch >= (down > UNREACHABLE_MS ? 1000 : 200))
@@ -1141,45 +1243,76 @@ namespace GT5Link
                                 p.LastPunch = now;
                                 var tried = new List<IPEndPoint>();
                                 foreach (var ep in new[] { p.Pub, p.Loc, p.Active })
-                                    if (ep != null && !tried.Contains(ep)) { tried.Add(ep); foreach (var f in Pings(p, mine, now)) RawSend(f, ep); }
+                                    if (ep != null && !tried.Contains(ep)) { tried.Add(ep); p.Punches++; foreach (var f in Pings(p, mine, now)) RawSend(f, ep); }
                             }
                             var r = RelayFor(p, now);
                             if (r != null && now - p.LastRelayPing >= 250) { p.LastRelayPing = now; foreach (var f in Pings(p, mine, now)) RawSend(f, r.Active); }
+                            if (!p.PunchLogged && now - p.NoDirectSince >= 5000) { p.PunchLogged = true; Util.Log("{0}", NoDirectText(p)); }
                         }
                         else if (now - p.LastPing >= 250) { p.LastPing = now; foreach (var f in Pings(p, mine, now)) RawSend(f, p.Active); }
-                        // The lobby relay: for a peer that no direct path or member has reached for a while (sooner when
-                        // that peer is already on the relay, at once when it already reaches us that way).
-                        p.Lobby = !o.NoRelay && !direct && !member &&
-                                  (down >= RELAY_AFTER_MS || (p.OnRelay && down >= 2000) || now - p.LastLobbyRecv < 3000);
+                        // Relay first: once no direct path or member has answered for relayAfter ms, a relay server this
+                        // member is on carries the game (at once when frames already come that way); when that brings
+                        // nothing back for 3 s after 4 s of trying, or there is no server, the lobby relay does (at once
+                        // too when it already reaches us that way). Pings keep trying the server meanwhile.
+                        var srv = ServerFor(p, now);
+                        bool wantServer = srv != null && !direct && !member && (down >= relayAfter || now - p.LastServerRecv < 3000);
+                        if (!wantServer) p.ServerSince = -1;
+                        else if (p.ServerSince < 0) p.ServerSince = now;
+                        bool serverDead = wantServer && now - p.ServerSince >= 4000 && now - p.LastServerRecv >= 3000;
+                        p.UseServer = wantServer && !serverDead;
+                        if (srv != null) p.Server = srv;
+                        if (wantServer && now - p.LastServerPing >= (serverDead ? 2000 : 500))
+                        {
+                            p.LastServerPing = now;
+                            foreach (var f in Pings(p, mine, now)) { p.Sent[2]++; ServerData(srv, p.Slot, f); }
+                        }
+                        if (!direct && !member && srv == null && servers.Count > 0 && down >= RELAY_WARM_MS) fastHello = true;   // is it on a server yet?
+                        p.Lobby = !o.NoRelay && !direct && !member && !p.UseServer &&
+                                  (down >= relayAfter || (p.OnRelay && down >= 1000) || now - p.LastLobbyRecv < 3000);
                         if (p.Lobby)
                         {
                             wantRelay = true;
                             if (relayState == "on" && now - p.LastLobbyPing >= 1000) { p.LastLobbyPing = now; foreach (var f in Pings(p, mine, now)) RelayQueue(p.Slot, f); }
                         }
-                        bool lobby = !direct && !member && now - p.LastLobbyRecv < 3000;
-                        string route = direct ? "direct" : member ? "member" : lobby ? "lobby" : "none";
-                        string state = direct ? "direct" : member || lobby ? "relayed" : p.Ever ? "reconnecting" : "connecting";
+                        // The lobby relay's connection opens a little before it is needed, so it is there by then.
+                        else if (!o.NoRelay && !direct && !member && (srv == null || serverDead) && down >= RELAY_WARM_MS) wantRelay = true;
+                        bool viaServer = !direct && !member && now - p.LastServerRecv < 3000;
+                        bool lobby = !direct && !member && !viaServer && now - p.LastLobbyRecv < 3000;
+                        string route = direct ? "direct" : member ? "member" : viaServer ? "server" : lobby ? "lobby" : "none";
+                        string state = direct ? "direct" : member || viaServer || lobby ? "relayed" : p.Ever ? "reconnecting" : "connecting";
                         if (route != "none") p.LastUp = now;
                         else if (now - p.LastUp >= UNREACHABLE_MS) state = "unreachable";
                         if (member) { var r = RelayFor(p, now); p.Via = r == null ? 0 : r.Slot; }
-                        else if (lobby) p.Via = 0;
+                        else if (lobby || viaServer) p.Via = 0;
                         p.Error = state == "unreachable" ? Unreachable(p) : "";
                         if (state != p.State || route != p.Route)
                         {
-                            Util.Log("slot {0} ({1}): {2}{3}", p.Slot, p.Name, state,
-                                     state == "direct" ? " at " + Util.Str(p.Active) : route == "member" ? " through slot " + p.Via
-                                     : route == "lobby" ? " through the lobby relay" : state == "unreachable" ? " (" + p.Error + ")" : "");
+                            string how = state == "direct" ? " at " + Util.Str(p.Active) + (p.EverDirect ? "" : FirstContactText(p, now))
+                                       : route == "member" ? " through slot " + p.Via
+                                       : route == "server" ? " through the relay server " + (p.Server == null ? "" : p.Server.Name)
+                                       : route == "lobby" ? " through the lobby relay" : state == "unreachable" ? " (" + p.Error + ")" : "";
+                            if ((route == "server" || route == "lobby") && p.Route == "none")
+                                how += string.Format(" ({0:0.0} s without a direct path)", down / 1000.0);
+                            Util.Log("slot {0} ({1}): {2}{3}", p.Slot, p.Name, state, how);
                             if ((state == "direct" || state == "relayed") && p.State != "direct" && p.State != "relayed")
                                 foreach (var st in streams.Values)   // back: resend what waited at once, not at the end of a long back-off
                                     if (st.Peer == p.Slot) foreach (var g in st.Unacked) { g.SentAt = 0; g.Tries = 1; }
+                            bool up = route != "none" && p.Route == "none";
                             p.State = state;
                             p.Route = route;
                             if (state == "direct" || state == "relayed") p.Ever = true;
+                            if (state == "direct") p.EverDirect = true;
+                            // A path just came up: this game's ports go now, not at the next repeat (up to 3 s, or 10 s
+                            // through the lobby relay, later), so the other game's stand-ins (TCP 20000 for joining a
+                            // room, UDP 20123 for finding it) are there when its game looks.
+                            if (up) SendPorts(p, now, true);
                         }
                         if (state == "reconnecting" || ((state == "connecting" || state == "unreachable") && down < 60000)) anyDown = true;
                     }
                     if (wantRelay) relayLastNeeded = now;
                     relayWanted = wantRelay;
+                    ServerHellos(now, fastHello);
+                    if (now - lastCounts >= 60000) { LogCounts(now - lastCounts); lastCounts = now; }
                     Retransmit(now);
                     if (now - lastAdvice >= 2000) { lastAdvice = now; Advise(); }
                     if (now - lastStatus >= 1000) { lastStatus = now; status = StatusJson(null); }
@@ -1227,6 +1360,7 @@ namespace GT5Link
                                                                                                   { "sent_msgs", relaySentMsgs }, { "sent_frames", relaySentFrames },
                                                                                                   { "reason", relayState == "refused" ? relayReason : "" },
                                                                                                   { "until", relayState == "refused" && relayUntil != DateTime.MinValue ? relayUntil.ToString("o") : "" } } },
+                                                      { "servers", ServersJson() }, { "nat", nat },
                                                       { "can_kick", slot != 0 && slot == hostSlot }, { "kick", kickResult },
                                                       { "key", new Dictionary<string, object> { { "changes", keyChanges },
                                                                                                 { "old_ms", PrevKeyOn(Util.Ms) ? prevUntil - Util.Ms : 0 } } } };
@@ -1237,6 +1371,7 @@ namespace GT5Link
         {
             if (p.State == "direct") return p.SmartVia != 0 ? "through " + NameOf(p.SmartVia) : "direct";
             if (p.Route == "member") return "through " + NameOf(p.Via);
+            if (p.Route == "server") return "through the relay server";
             if (p.Route == "lobby") return "through the lobby relay";
             return p.State == "unreachable" ? "can't be reached" : p.State;
         }
@@ -1249,7 +1384,273 @@ namespace GT5Link
                        : relayState == "on" && !p.OnRelay ? n + " isn't on the lobby relay"
                        : relayState == "on" ? "nothing has come through the lobby relay"
                        : "the lobby relay can't be reached right now";
-            return "Can't reach " + n + " yet: no direct path, and " + why + ". Still trying.";
+            string srv = "";
+            if (servers.Count > 0)
+            {
+                bool anyOn = false;
+                foreach (var s in servers) if (s.State == "on") anyOn = true;
+                srv = !anyOn ? "the relay server doesn't answer, "
+                    : p.Server != null && (p.Server.Present & (1u << p.Slot)) != 0 ? "nothing has come through the relay server, "
+                    : n + " isn't on the relay server, ";
+            }
+            return "Can't reach " + n + " yet: no direct path, " + srv + "and " + why + ". Still trying.";
+        }
+
+        // ---- Diagnosis lines (the log the launcher's Save logs takes; addresses there become <ip>) -------------------
+        // Under L: no direct answer from p for 5 s: what was tried, and this PC's NAT check.
+        string NoDirectText(Peer p)
+        {
+            var to = new List<string>();
+            if (p.Pub != null) to.Add("its public address " + Util.Str(p.Pub));
+            if (p.Loc != null && !p.Loc.Equals(p.Pub)) to.Add("its local address " + Util.Str(p.Loc));
+            if (p.Active != null && !p.Active.Equals(p.Pub) && !p.Active.Equals(p.Loc)) to.Add("the address it last answered from " + Util.Str(p.Active));
+            string where = to.Count == 0 ? "nowhere: the lobby has no address for it yet (no STUN answer on its side?)" : string.Join(" and ", to.ToArray());
+            string mine = nat == "port" ? "; this PC's router gives each destination its own port (NAT check), so its pings may never fit"
+                        : nat == "address" ? "; this PC goes out through two public addresses (NAT check)"
+                        : nat == "same" ? "; this PC's router keeps one port (NAT check), so the other side's router or firewall is the likelier stop"
+                        : publicEp == null && !o.NoStun ? "; this PC has no public address from STUN yet" : "";
+            return string.Format("slot {0} ({1}): no direct answer for 5 s: {2} pings sent to {3}{4}", p.Slot, p.Name, p.Punches, where, mine);
+        }
+        // Under L: p's first direct answer: how long after it joined, and from where compared with what the lobby listed.
+        string FirstContactText(Peer p, long now)
+        {
+            string listed = p.Pub == null && p.Loc == null ? "no address" : Util.Str(p.Pub) + (p.Loc != null ? " / local " + Util.Str(p.Loc) : "");
+            bool other = p.Active != null && !p.Active.Equals(p.Pub) && !p.Active.Equals(p.Loc);
+            return string.Format(" (first answer {0:0.0} s after it joined; the lobby listed {1}{2})", (now - p.Joined) / 1000.0, listed,
+                                 other ? "; it answered from another address: its router changes ports, ours let it in" : "");
+        }
+        // Under L: one line per member every minute: frames per path both ways, the game's datagrams, the ping. Sent
+        // with nothing got means one-way traffic (a firewall); "no path" counts what waited for a path and was lost.
+        void LogCounts(long ms)
+        {
+            string[] sn = { "direct", "member", "relay server", "lobby relay", "no path" };
+            foreach (var p in peers.Values)
+            {
+                long sent = 0, got = 0;
+                foreach (long x in p.Sent) sent += x;
+                foreach (long x in p.Got) got += x;
+                if (sent == 0 && got == 0 && p.GameOut == 0 && p.GameIn == 0) continue;
+                Func<long[], string> parts = a =>
+                {
+                    var l = new List<string>();
+                    for (int i = 0; i < a.Length; i++) if (a[i] > 0) l.Add(sn[i] + " " + a[i]);
+                    return l.Count == 0 ? "" : " (" + string.Join(", ", l.ToArray()) + ")";
+                };
+                Util.Log("slot {0}: last {1:0} s: sent {2} frames{3}, got {4}{5}; game datagrams {6} out, {7} in{8}{9}",
+                         p.Slot, ms / 1000.0, sent, parts(p.Sent), got, parts(p.Got), p.GameOut, p.GameIn,
+                         p.GameNoPort > 0 ? " (" + p.GameNoPort + " of them for a port this game doesn't listen on)" : "",
+                         p.Rtt >= 0 ? "; ping " + (int)Math.Round(p.Rtt) + " ms" : "");
+                Array.Clear(p.Sent, 0, p.Sent.Length); Array.Clear(p.Got, 0, p.Got.Length);
+                p.GameOut = p.GameIn = p.GameNoPort = 0;
+            }
+        }
+        // Under L: this game's ports to member p. now: a path to it just came up (logged).
+        void SendPorts(Peer p, long now, bool pathUp)
+        {
+            p.LastPortsSent = now;
+            var b = new List<byte>();
+            Util.U16(b, myUdp.Count + myTcp.Count);
+            foreach (int x in myUdp) { b.Add(17); Util.U16(b, x); }
+            foreach (int x in myTcp) { b.Add(6); Util.U16(b, x); }
+            SendTo(p.Slot, T_PORTS, b.ToArray());
+            if (pathUp) Util.Log("slot {0}: told it this game's ports at once on the new path (UDP {1}, TCP {2})", p.Slot, Join(myUdp), Join(myTcp));
+        }
+
+        // ---- Relay servers (G5R1; the server side is RelayService) -------------------------------------------------
+        // The party's room number on a relay server: the same for every member (it comes from the party key), and it
+        // tells the server nothing about the party.
+        public static byte[] RoomOf(byte[] partyKey)
+        {
+            using (var h = new HMACSHA256(partyKey))
+            {
+                byte[] r = h.ComputeHash(Encoding.ASCII.GetBytes("gt5link relay room"));
+                Array.Resize(ref r, 16);
+                return r;
+            }
+        }
+        // Under L: a relay server named host:port (ours, or listed by the lobby); at most SERVERS_MAX.
+        void AddServer(string name, bool fromLobby)
+        {
+            name = (name ?? "").Trim();
+            if (name.Length == 0 || name.Length > 100) return;
+            foreach (var s in servers) if (string.Equals(s.Name, name, StringComparison.OrdinalIgnoreCase)) return;
+            if (servers.Count >= SERVERS_MAX) return;
+            servers.Add(new RelayServer { Name = name, FromLobby = fromLobby });
+            Util.Log("relay server {0}: {1}", name, fromLobby ? "listed by the lobby" : "given to this link");
+        }
+        // Not public: private, loopback, link-local, shared (CGNAT), multicast and reserved IPv4. A server the lobby
+        // lists must be public, so a party's host can't point the members' links at their own home network.
+        public static bool IsPublic(IPAddress a)
+        {
+            byte[] b = a.GetAddressBytes();
+            if (b.Length != 4) return false;
+            if (b[0] == 0 || b[0] == 10 || b[0] == 127 || b[0] >= 224) return false;
+            if (b[0] == 169 && b[1] == 254) return false;
+            if (b[0] == 172 && (b[1] & 0xF0) == 16) return false;
+            if (b[0] == 192 && b[1] == 168) return false;
+            if (b[0] == 100 && (b[1] & 0xC0) == 64) return false;
+            return true;
+        }
+        // Looks the servers' names up (DNS can take seconds: its own thread, never under L or in the tick).
+        void ServersThread()
+        {
+            while (!stopping)
+            {
+                long now = Util.Ms;
+                var todo = new List<RelayServer>();
+                lock (L) foreach (var s in servers) if (s.Ep == null && now - s.LookedUp >= 30000) { s.LookedUp = now; todo.Add(s); }
+                foreach (var s in todo)
+                {
+                    IPEndPoint ep = null; string why = ""; bool final = false;
+                    try
+                    {
+                        int c = s.Name.LastIndexOf(':'), port;
+                        if (c <= 0 || !int.TryParse(s.Name.Substring(c + 1), out port) || port < 1 || port > 65535) { why = "it isn't host:port"; final = true; }
+                        else
+                        {
+                            IPAddress a;
+                            if (!IPAddress.TryParse(s.Name.Substring(0, c), out a))
+                            {
+                                a = null;
+                                foreach (var x in Dns.GetHostAddresses(s.Name.Substring(0, c))) if (x.AddressFamily == AddressFamily.InterNetwork) { a = x; break; }
+                            }
+                            if (a == null || a.AddressFamily != AddressFamily.InterNetwork) why = "no IPv4 address for it";
+                            else if (s.FromLobby && !IsPublic(a)) { why = "the lobby listed it, and it isn't a public address"; final = true; }
+                            else ep = new IPEndPoint(a, port);
+                        }
+                    }
+                    catch (Exception e) { why = e.Message; }
+                    lock (L)
+                    {
+                        if (ep != null) { s.Ep = ep; s.State = "asking"; s.Why = ""; }
+                        else { s.State = "not used"; s.Why = why; if (final) s.LookedUp = long.MaxValue / 2; }
+                    }
+                    if (ep == null) Util.Log("relay server {0}: not used now ({1})", s.Name, why);
+                    else Util.Log("relay server {0}: asking to join the party's room there{1}", s.Name, s.Name.StartsWith(ep.Address + ":") ? "" : " (" + Util.Str(ep) + ")");
+                }
+                Thread.Sleep(1000);
+            }
+        }
+        bool ServerHas(RelayServer s, int sl, long now)
+        {
+            return s.Ep != null && s.State == "on" && now - s.LastWelcome < 20000 && (s.Present & (1u << sl)) != 0;
+        }
+        // Under L: a relay server member p is on (the one it was on first), or null.
+        RelayServer ServerFor(Peer p, long now)
+        {
+            if (p.Server != null && ServerHas(p.Server, p.Slot, now)) return p.Server;
+            foreach (var s in servers) if (ServerHas(s, p.Slot, now)) return s;
+            return null;
+        }
+        void ServerSend(byte[] b, IPEndPoint to)
+        {
+            if (to == null || Util.Ms < dropUntil) return;   // the test switch GT5_LINK_NO_DIRECT doesn't stop it
+            try { tun.SendTo(b, to); } catch (Exception) { }
+        }
+        static byte[] ServerHead(int type, int len)
+        {
+            var b = new byte[len];
+            b[0] = (byte)'G'; b[1] = (byte)'5'; b[2] = (byte)'R'; b[3] = (byte)'1'; b[4] = (byte)type;
+            return b;
+        }
+        // Under L: frame f for member dst through server s ("G5R1" 4 dst frame).
+        void ServerData(RelayServer s, int dst, byte[] f)
+        {
+            if (s == null || s.Ep == null) return;
+            var b = ServerHead(4, 6 + f.Length);
+            b[5] = (byte)dst;
+            Buffer.BlockCopy(f, 0, b, 6, f.Length);
+            ServerSend(b, s.Ep);
+        }
+        // Under L: "here I am" to each server ("G5R1" 1 room slot cookie, padded to 64 bytes so no answer is ever bigger
+        // than what asked for it): every 5 s on a server that answers (it keeps our place and our router's mapping),
+        // every second while it hasn't answered yet or a member that needs a relay isn't seen there yet, every 5 s on one
+        // that doesn't answer, every 30 s on one that said no.
+        void ServerHellos(long now, bool fast)
+        {
+            if (room == null || slot == 0) return;
+            foreach (var s in servers)
+            {
+                if (s.Ep == null) continue;
+                long every = s.State == "refused" ? 30000 : s.State == "no answer" ? 5000 : s.State == "on" && !fast ? 5000 : 1000;
+                if (now - s.LastHello >= every)
+                {
+                    s.LastHello = now;
+                    if (s.FirstHello < 0) s.FirstHello = now;
+                    var b = ServerHead(1, 64);
+                    Buffer.BlockCopy(room, 0, b, 5, 16);
+                    b[21] = (byte)slot;
+                    Buffer.BlockCopy(s.Cookie, 0, b, 22, 8);
+                    ServerSend(b, s.Ep);
+                }
+                if (s.State != "no answer" && s.State != "refused" && s.FirstHello >= 0 && now - s.FirstHello > 10000 && now - s.LastWelcome > 15000)
+                {
+                    s.State = "no answer"; s.Present = 0;
+                    Util.Log("relay server {0}: no answer (it isn't running, or its port isn't open to the internet)", s.Name);
+                }
+            }
+        }
+        // Under L: a packet from a relay server: 2 = "send this cookie back", 3 = "you're in; these slots are here",
+        // 5 = a member's frame, 7 = "no" (1: full, 2: too many from your address, 3: too much from you).
+        void ServerPacket(byte[] b, int n, IPEndPoint from)
+        {
+            RelayServer s = null;
+            foreach (var q in servers) if (q.Ep != null && q.Ep.Equals(from)) { s = q; break; }
+            if (s == null) return;
+            long now = Util.Ms;
+            switch (b[4])
+            {
+                case 2:
+                    if (n < 13) return;
+                    Buffer.BlockCopy(b, 5, s.Cookie, 0, 8);
+                    s.LastHello = -100000;   // "here I am" again with it, at the next tick
+                    break;
+                case 3:
+                    {
+                        if (n < 9) return;
+                        uint was = s.Present;
+                        s.Present = Util.R32(b, 5) & ~(1u << slot);
+                        bool first = s.State != "on";
+                        s.LastWelcome = now; s.State = "on"; s.Why = "";
+                        if (first || was != s.Present)
+                            Util.Log("relay server {0}: {1}; members there: {2}", s.Name, first ? "in the party's room" : "the room changed", Slots(s.Present));
+                    }
+                    break;
+                case 5:
+                    {
+                        if (n < 6 + 32) return;
+                        var f = new byte[n - 6];
+                        Buffer.BlockCopy(b, 6, f, 0, f.Length);
+                        Frame(f, f.Length, null, 0, b[5], s);
+                    }
+                    break;
+                case 7:
+                    {
+                        string why = n > 5 && b[5] == 1 ? "it is full" : n > 5 && b[5] == 2 ? "too many players from this address are on it"
+                                   : n > 5 && b[5] == 3 ? "this PC sent it too much" : "it said no";
+                        if (s.State != "refused" || s.Why != why) Util.Log("relay server {0}: not used for now ({1})", s.Name, why);
+                        s.State = "refused"; s.Why = why; s.Present = 0;
+                    }
+                    break;
+            }
+        }
+        static string Slots(uint bits)
+        {
+            var l = new List<string>();
+            for (int i = 1; i <= MAX_SLOT; i++) if ((bits & (1u << i)) != 0) l.Add(i.ToString());
+            return l.Count == 0 ? "nobody else yet" : "slot " + string.Join(", ", l.ToArray());
+        }
+        // Under L: the relay servers for the status file.
+        List<object> ServersJson()
+        {
+            var l = new List<object>();
+            foreach (var s in servers)
+            {
+                var sl = new List<int>();
+                for (int i = 1; i <= MAX_SLOT; i++) if ((s.Present & (1u << i)) != 0) sl.Add(i);
+                l.Add(new Dictionary<string, object> { { "name", s.Name }, { "state", s.State }, { "why", s.Why }, { "from_lobby", s.FromLobby }, { "slots", sl } });
+            }
+            return l;
         }
 
         // ---- Lobby relay -------------------------------------------------------------------------------------------
@@ -1544,13 +1945,9 @@ namespace GT5Link
                 foreach (var p in peers.Values)
                 {
                     // repeated every 3 s (every 10 s through the lobby relay, where each message counts)
+                    // (sent at once too when a path to a member comes up: TickThread)
                     if (!changed && now - p.LastPortsSent < (p.Route == "lobby" ? 10000 : 3000)) continue;
-                    p.LastPortsSent = now;
-                    var b = new List<byte>();
-                    Util.U16(b, udp.Count + tcp.Count);
-                    foreach (int x in udp) { b.Add(17); Util.U16(b, x); }
-                    foreach (int x in tcp) { b.Add(6); Util.U16(b, x); }
-                    SendTo(p.Slot, T_PORTS, b.ToArray());
+                    SendPorts(p, now, false);
                 }
             }
         }
@@ -1561,11 +1958,19 @@ namespace GT5Link
         {
             if (pl.Length < 2) return;
             int n = Util.R16(pl, 0);
+            var udp = new HashSet<int>(); var tcp = new HashSet<int>();
             for (int i = 0; i < n && 2 + 3 * i + 3 <= pl.Length; i++)
             {
                 int proto = pl[2 + 3 * i], port = Util.R16(pl, 3 + 3 * i);
-                if (proto == 17) StandInUdp(p.Slot, port);
-                else if (proto == 6) StandInTcp(p.Slot, port);
+                if (proto == 17) { udp.Add(port); StandInUdp(p.Slot, port); }
+                else if (proto == 6) { tcp.Add(port); StandInTcp(p.Slot, port); }
+            }
+            // Logged when its list changes: the proof that this PC's game can now find and join a room there.
+            string sig = Join(udp) + "/" + Join(tcp);
+            if (sig != p.PortsSig)
+            {
+                p.PortsSig = sig;
+                Util.Log("slot {0}'s game listens on UDP {1} and TCP {2}: stood in for here", p.Slot, Join(udp), Join(tcp));
             }
         }
 
@@ -1617,6 +2022,8 @@ namespace GT5Link
                     {
                         if (self != null && fe.Address.Equals(self))
                         {
+                            Peer q;
+                            if (peers.TryGetValue(s, out q)) q.GameOut++;
                             var b = new List<byte>(n + 4);
                             Util.U16(b, fe.Port);
                             Util.U16(b, port);
@@ -1635,6 +2042,8 @@ namespace GT5Link
         {
             if (pl.Length < 4 || self == null) return;
             int sp = Util.R16(pl, 0), dp = Util.R16(pl, 2);
+            p.GameIn++;
+            if (!myUdp.Contains(dp)) p.GameNoPort++;
             var k = StandInUdp(p.Slot, sp);
             if (k == null) return;
             try { k.SendTo(pl, 4, pl.Length - 4, SocketFlags.None, new IPEndPoint(self, dp)); } catch { }
@@ -1931,9 +2340,258 @@ namespace GT5Link
             check(me != null && me.ToString() == "203.0.113.5:40000", "STUN XOR-MAPPED-ADDRESS");
             tx[0] ^= 1;
             check(ParseStun(r, r.Length, tx) == null, "a STUN answer to another request is ignored");
+            // Relay servers: the room comes from the key; only public addresses from the lobby; the server's door.
+            var k2 = (byte[])key.Clone(); k2[0] ^= 1;
+            check(RoomOf(key).Length == 16 && Convert.ToBase64String(RoomOf(key)) == Convert.ToBase64String(RoomOf(key)), "the relay room comes from the party key");
+            check(Convert.ToBase64String(RoomOf(key)) != Convert.ToBase64String(RoomOf(k2)), "another key, another room");
+            check(IsPublic(IPAddress.Parse("203.0.113.5")) && !IsPublic(IPAddress.Parse("192.168.1.2")) && !IsPublic(IPAddress.Parse("127.0.0.1")) &&
+                  !IsPublic(IPAddress.Parse("10.0.0.1")) && !IsPublic(IPAddress.Parse("172.20.0.1")) && !IsPublic(IPAddress.Parse("100.64.0.1")), "public addresses");
+            var svc = new RelayService(new Options { RelayServerAt = "0" });   // no socket: its answers go nowhere
+            var hello = new byte[64];
+            hello[0] = (byte)'G'; hello[1] = (byte)'5'; hello[2] = (byte)'R'; hello[3] = (byte)'1'; hello[4] = 1;
+            Buffer.BlockCopy(RoomOf(key), 0, hello, 5, 16);
+            hello[21] = 2;
+            var ep1 = new IPEndPoint(IPAddress.Parse("203.0.113.9"), 5000);
+            svc.Packet(hello, 64, ep1, 1000);
+            check(svc.Members == 0, "a relay server takes no member without its cookie");
+            Buffer.BlockCopy(svc.Cookie(ep1, hello, 2, DateTime.UtcNow.Ticks / TimeSpan.TicksPerSecond / 120), 0, hello, 22, 8);
+            svc.Packet(hello, 64, ep1, 1000);
+            check(svc.Members == 1, "... and takes it with the cookie");
+            svc.Packet(hello, 64, new IPEndPoint(IPAddress.Parse("203.0.113.10"), 5000), 1000);
+            check(svc.Members == 1, "... but not the same cookie from another address");
+            svc.Packet(hello, 63, ep1, 1000);
+            check(svc.Members == 1, "a short here-I-am is dropped");
             Console.WriteLine(fails == 0 ? "selftest ok" : fails + " selftest failure(s)");
             return fails == 0 ? 0 : 1;
         }
+    }
+
+    // ---- A relay server: GT5Link.exe --relay-server [ip:]port ---------------------------------------------------------
+    // For party members whose routers can't reach each other directly. Anyone with a UDP port open to the internet (a
+    // player's PC with a forwarded port, or a small server) can run one; links use it through --relay (the host's are
+    // also listed to the members by the lobby). It passes the links' frames between the members of one room and does
+    // nothing else:
+    //   link -> server  "G5R1" 1 room(16) slot(1) cookie(8), padded to 64 bytes: here I am (every 5 s)
+    //   server -> link  "G5R1" 2 cookie(8): send that back (it proves the address is really the sender's)
+    //   server -> link  "G5R1" 3 slots(4): you're in; the slots in your room (a bit per slot)
+    //   link -> server  "G5R1" 4 dst(1) frame: for member dst of my room
+    //   server -> link  "G5R1" 5 src(1) frame: from member src of your room (the same size as what came in)
+    //   server -> link  "G5R1" 7 why(1): no (1: full, 2: too many from your address, 3: too much from you)
+    // What it sees: each member's public address and port, a room number (the links make it from the party key; it
+    // says nothing about the party, and the key can't be worked back from it), the slot, and the size and timing of
+    // the frames. It can't read or change them (encrypted and signed with the party key, which it never has). It keeps
+    // that in memory only, forgets a member 30 s after its last packet, and writes no address to its log. No answer
+    // is bigger than the packet that asked for it, and frames go only to and from addresses that proved themselves
+    // with a cookie, so it can't be used to flood someone else.
+    sealed class RelayService
+    {
+        const int MAX_MEMBERS = 4096, MAX_PER_IP = 16, EXPIRE_MS = 30000, MAX_SLOT = 16;
+        const double RATE_PPS = 4000, RATE_BPS = 4 << 20;   // per member: far above one player's share of a 16-player race
+        sealed class Member
+        {
+            public string Room; public int Slot; public IPEndPoint Ep; public long Seen, Refill; public bool Warned;
+            public double Pkts = RATE_PPS, Bytes = RATE_BPS;
+        }
+        readonly Options o;
+        readonly Dictionary<string, Member> byEp = new Dictionary<string, Member>();
+        readonly Dictionary<string, Member[]> rooms = new Dictionary<string, Member[]>();
+        readonly Dictionary<string, int> perIp = new Dictionary<string, int>();
+        readonly HMACSHA256 mac;
+        Socket sock;
+        volatile bool stopping;
+        long passed, passedBytes, dropped, refused, challenges, joined;
+
+        public RelayService(Options opts)
+        {
+            o = opts;
+            var secret = new byte[32];
+            using (var r = RandomNumberGenerator.Create()) r.GetBytes(secret);
+            mac = new HMACSHA256(secret);
+        }
+
+        public int Run()
+        {
+            string at = o.RelayServerAt.Trim();
+            IPAddress ip = IPAddress.Any;
+            int c = at.LastIndexOf(':'), port;
+            if (c > 0) { ip = IPAddress.Parse(at.Substring(0, c)); port = int.Parse(at.Substring(c + 1)); }
+            else port = int.Parse(at);
+            sock = new Socket(AddressFamily.InterNetwork, SocketType.Dgram, ProtocolType.Udp);
+            Util.NoConnReset(sock);
+            sock.ReceiveBufferSize = 4 << 20;
+            sock.SendBufferSize = 4 << 20;
+            sock.Bind(new IPEndPoint(ip, port));
+            Util.Log("relay server on UDP {0}: links use it with --relay <this PC's public address or name>:{1} (that UDP port must be open to the internet)",
+                     Util.Str((IPEndPoint)sock.LocalEndPoint), port);
+            Util.Out("@relay " + Util.Str((IPEndPoint)sock.LocalEndPoint));
+            Console.CancelKeyPress += delegate (object s, ConsoleCancelEventArgs e) { e.Cancel = true; stopping = true; };
+            new Thread(() =>
+            {
+                try { string l; while ((l = Console.ReadLine()) != null) if (l.Trim() == "quit") { stopping = true; return; } } catch { }
+            }) { IsBackground = true, Name = "input" }.Start();
+            var buf = new byte[65536];
+            long lastSweep = Util.Ms, lastReport = Util.Ms;
+            while (!stopping)
+            {
+                if (sock.Poll(500000, SelectMode.SelectRead))
+                {
+                    EndPoint from = new IPEndPoint(IPAddress.Any, 0);
+                    int n;
+                    try { n = sock.ReceiveFrom(buf, ref from); }
+                    catch (SocketException) { continue; }
+                    try { Packet(buf, n, (IPEndPoint)from, Util.Ms); } catch (Exception) { dropped++; }
+                }
+                long now = Util.Ms;
+                if (now - lastSweep >= 1000)
+                {
+                    lastSweep = now;
+                    Sweep(now);
+                    if (o.QuitGiven) try { if (File.Exists(o.QuitFile)) { File.Delete(o.QuitFile); stopping = true; } } catch { }
+                }
+                if (now - lastReport >= 60000) { Report(now - lastReport); lastReport = now; }
+            }
+            Util.Log("relay server stopped");
+            Util.Flush();
+            try { sock.Close(); } catch { }
+            return 0;
+        }
+
+        static byte[] Head(int type, int len)
+        {
+            var b = new byte[len];
+            b[0] = (byte)'G'; b[1] = (byte)'5'; b[2] = (byte)'R'; b[3] = (byte)'1'; b[4] = (byte)type;
+            return b;
+        }
+        void Send(byte[] b, int n, IPEndPoint to) { try { sock.SendTo(b, 0, n, SocketFlags.None, to); } catch (Exception) { } }
+
+        // The cookie for a "here I am" from ep for (room, slot) in a 2-minute window: only that address gets it.
+        public byte[] Cookie(IPEndPoint ep, byte[] hello, int sl, long window)
+        {
+            var m = new byte[31];
+            Buffer.BlockCopy(ep.Address.GetAddressBytes(), 0, m, 0, 4);
+            m[4] = (byte)(ep.Port >> 8); m[5] = (byte)ep.Port;
+            Buffer.BlockCopy(hello, 5, m, 6, 16);
+            m[22] = (byte)sl;
+            for (int i = 0; i < 8; i++) m[23 + i] = (byte)(window >> (8 * i));
+            byte[] h = mac.ComputeHash(m);
+            Array.Resize(ref h, 8);
+            return h;
+        }
+        static bool Same(byte[] b, int off, byte[] c) { int d = 0; for (int i = 0; i < 8; i++) d |= b[off + i] ^ c[i]; return d == 0; }
+
+        public void Packet(byte[] b, int n, IPEndPoint from, long now)
+        {
+            if (n < 5 || b[0] != 'G' || b[1] != '5' || b[2] != 'R' || b[3] != '1' || from.AddressFamily != AddressFamily.InterNetwork) { dropped++; return; }
+            string key = Util.Str(from);
+            Member m;
+            byEp.TryGetValue(key, out m);
+            if (b[4] == 1)
+            {
+                if (n < 64) { dropped++; return; }   // padded, so no answer is bigger than this
+                int sl = b[21];
+                if (sl < 1 || sl > MAX_SLOT) { dropped++; return; }
+                long w = DateTime.UtcNow.Ticks / TimeSpan.TicksPerSecond / 120;
+                byte[] cur = Cookie(from, b, sl, w);
+                if (!Same(b, 22, cur) && !Same(b, 22, Cookie(from, b, sl, w - 1)))
+                {
+                    challenges++;
+                    var ch = Head(2, 13);
+                    Buffer.BlockCopy(cur, 0, ch, 5, 8);
+                    Send(ch, ch.Length, from);
+                    return;
+                }
+                string room = Convert.ToBase64String(b, 5, 16);
+                if (m != null && (m.Room != room || m.Slot != sl)) { Remove(m); m = null; }
+                if (m == null)
+                {
+                    string ip = from.Address.ToString();
+                    int k;
+                    perIp.TryGetValue(ip, out k);
+                    if (byEp.Count >= MAX_MEMBERS || k >= MAX_PER_IP)
+                    {
+                        refused++;
+                        var no = Head(7, 6);
+                        no[5] = (byte)(byEp.Count >= MAX_MEMBERS ? 1 : 2);
+                        Send(no, no.Length, from);
+                        return;
+                    }
+                    Member[] r0;
+                    if (rooms.TryGetValue(room, out r0) && r0[sl] != null) Remove(r0[sl]);   // that slot from a new address (a new router mapping, a restart)
+                    Member[] r;
+                    if (!rooms.TryGetValue(room, out r)) { r = new Member[MAX_SLOT + 1]; rooms[room] = r; }
+                    perIp.TryGetValue(ip, out k);
+                    m = new Member { Room = room, Slot = sl, Ep = from, Refill = now };
+                    r[sl] = m; byEp[key] = m; perIp[ip] = k + 1; joined++;
+                }
+                m.Seen = now;
+                uint bits = 0;
+                Member[] rr = rooms[room];
+                for (int i = 1; i <= MAX_SLOT; i++) if (rr[i] != null) bits |= 1u << i;
+                var ok = Head(3, 9);
+                ok[5] = (byte)(bits >> 24); ok[6] = (byte)(bits >> 16); ok[7] = (byte)(bits >> 8); ok[8] = (byte)bits;
+                Send(ok, ok.Length, from);
+                return;
+            }
+            if (b[4] == 4)
+            {
+                if (m == null || n < 6 + 32) { dropped++; return; }   // only from a member that proved its address; never answered
+                m.Seen = now;
+                double dt = Math.Max(0, now - m.Refill) / 1000.0;
+                m.Refill = now;
+                m.Pkts = Math.Min(RATE_PPS, m.Pkts + dt * RATE_PPS);
+                m.Bytes = Math.Min(RATE_BPS, m.Bytes + dt * RATE_BPS);
+                if (m.Pkts < 1 || m.Bytes < n)
+                {
+                    dropped++;
+                    if (!m.Warned) { m.Warned = true; var no = Head(7, 6); no[5] = 3; Send(no, no.Length, from); }
+                    return;
+                }
+                m.Pkts -= 1; m.Bytes -= n; m.Warned = false;
+                int dst = b[5];
+                Member[] r;
+                Member t = dst >= 1 && dst <= MAX_SLOT && rooms.TryGetValue(m.Room, out r) ? r[dst] : null;
+                if (t == null || t == m) { dropped++; return; }
+                b[4] = 5; b[5] = (byte)m.Slot;
+                Send(b, n, t.Ep);
+                passed++; passedBytes += n;
+                return;
+            }
+            dropped++;
+        }
+
+        void Remove(Member m)
+        {
+            byEp.Remove(Util.Str(m.Ep));
+            Member[] r;
+            if (rooms.TryGetValue(m.Room, out r))
+            {
+                if (r[m.Slot] == m) r[m.Slot] = null;
+                bool empty = true;
+                for (int i = 1; i <= MAX_SLOT; i++) if (r[i] != null) empty = false;
+                if (empty) rooms.Remove(m.Room);
+            }
+            string ip = m.Ep.Address.ToString();
+            int k;
+            if (perIp.TryGetValue(ip, out k)) { if (k <= 1) perIp.Remove(ip); else perIp[ip] = k - 1; }
+        }
+
+        void Sweep(long now)
+        {
+            var old = new List<Member>();
+            foreach (var m in byEp.Values) if (now - m.Seen > EXPIRE_MS) old.Add(m);
+            foreach (var m in old) Remove(m);
+        }
+
+        // Counts only: no addresses in the log.
+        void Report(long ms)
+        {
+            if (passed + challenges + refused + dropped + joined == 0 && byEp.Count == 0) return;
+            Util.Log("relay server: {0} rooms, {1} members; last {2:0} s: {3} frames passed on ({4:0.0} MB), {5} joins, {6} first contacts, {7} refused, {8} dropped",
+                     rooms.Count, byEp.Count, ms / 1000.0, passed, passedBytes / 1048576.0, joined, challenges, refused, dropped);
+            passed = passedBytes = dropped = refused = challenges = joined = 0;
+        }
+
+        public int Members { get { return byEp.Count; } }
     }
 
     static class Http
@@ -1976,6 +2634,10 @@ namespace GT5Link
         public bool NoDirect = Environment.GetEnvironmentVariable("GT5_LINK_NO_DIRECT") == "1";   // tests: the lobby relay only
         public string Session, Status, Subnet = "127.77.0", Bind = "0.0.0.0", LocalIp, DropFile, QuitFile, KickFile, Log;
         public Dictionary<int, int> TestDelay = new Dictionary<int, int>();   // tunnel port -> ms, tests only
+        public readonly List<string> Relays = new List<string>();   // --relay host:port (relay servers, see RelayService)
+        public long RelayAfter = -1;                                // --relay-after ms (-1: the link's default)
+        public string RelayServerAt;                                // --relay-server [ip:]port: run one instead
+        public bool QuitGiven;
 
         public static Options Parse(string[] a)
         {
@@ -2004,7 +2666,12 @@ namespace GT5Link
                     case "--no-stun": o.NoStun = true; break;
                     case "--local-ip": o.LocalIp = v(); break;
                     case "--drop-file": o.DropFile = v(); break;
-                    case "--quit-file": o.QuitFile = v(); break;
+                    case "--quit-file": o.QuitFile = v(); o.QuitGiven = true; break;
+                    case "--relay":
+                        foreach (string r in v().Split(new[] { ',', ';', ' ' }, StringSplitOptions.RemoveEmptyEntries)) o.Relays.Add(r.Trim());
+                        break;
+                    case "--relay-after": o.RelayAfter = Math.Max(0, Math.Min(60000, long.Parse(v()))); break;
+                    case "--relay-server": o.RelayServerAt = v(); break;
                     case "--kick-file": o.KickFile = v(); break;
                     case "--log": o.Log = v(); break;
                     case "--private": o.Private = true; break;
@@ -2026,7 +2693,8 @@ namespace GT5Link
             if (o.Status == null) o.Status = Path.Combine(dir, "link_status.json");
             if (o.QuitFile == null) o.QuitFile = Path.ChangeExtension(o.Session, ".quit");
             if (o.KickFile == null) o.KickFile = Path.ChangeExtension(o.Session, ".kick");
-            if (!o.SelfTest && !o.Resume && o.Host == null && o.Join == null) throw new ArgumentException("--host, --join or --resume is needed");
+            if (o.RelayServerAt != null) return o;
+            if (!o.SelfTest && !o.Resume && o.Host == null && o.Join == null) throw new ArgumentException("--host, --join, --resume or --relay-server is needed");
             if (!o.SelfTest && !o.Resume && o.Name == "") throw new ArgumentException("--name is needed");
             return o;
         }
@@ -2047,6 +2715,11 @@ namespace GT5Link
             if (o.SelfTest) return Link.SelfTest();
             if (o.Log != null) Util.OpenLog(o.Log);
             Util.Log("GT5Link {0}", string.Join(" ", args).Replace(o.Password.Length > 0 ? o.Password : "\u0001", "***"));
+            if (o.RelayServerAt != null)
+            {
+                try { return new RelayService(o).Run(); }
+                catch (Exception e) { Util.Log("relay server stopped: {0}", e.Message); Util.Flush(); return 1; }
+            }
             var link = new Link(o);
             try { return link.Run(); }
             catch (Exception e) { Util.Log("stopped: {0}", e); link.Failed(e.Message); Util.Flush(); return 1; }

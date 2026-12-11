@@ -14,6 +14,10 @@
 // PS3_WORLD_DETAIL    the same percentage for everything else a race track draws through the level picker (the
 //                     track's own objects and, through lodEnv, the environment-map pass): 50 = simpler models at
 //                     half the distance. 10..400, unset or 100 = the game.
+// PS3_DETAIL_DIST     [dist] (overhaul job `picture`) percent of the game's switching distance for cars and track
+//                     alike, on top of the two above, for strong PCs: 150 / 200 / 300 = detailed models out to that
+//                     much further. Accepted 100..400; car and track percentages are multiplied by it and the result
+//                     kept to 10..400 (the range the two have always had). Unset or 100: the two as they are.
 // PS3_WORLD_ROUGHEST=1  every model at its roughest level (the track's own forceRoughestLOD switch). The flag is
 //                     one for the whole picture, so the cars are roughest too. For the weakest machines.
 // PS3_SHADOW_DIST     percent of the sun shadow's far distance (shadowMap / OnBoard / Interior .far), 10..100.
@@ -57,6 +61,13 @@
 //                     byte and the gate is the window manager's byte +8, which the kick reads. Not found: the
 //                     switch is ignored and said so. Research: wip_v0102\detail\race\NOTES_cockpit_fx.md.
 //                     Both follow the menu.
+// PS3_CAR_SHADOW_ROUGH=1  [rough] (overhaul job `shadow`, wip_v0102\overhaul\shadow\DESIGN.md section 1): the cars'
+//                     shadow call (CallShadowRender) runs with the game's own "roughest level" bit of the render state
+//                     set, so every car is drawn into the sun shadow map from the last (simplest) level of its models;
+//                     the main view, mirrors and reflections keep their levels. The bit, from the model interpreters'
+//                     code (both copies must agree): state+0x32 mask 0x80 on 1.00, mask 0x20 from 2.0 on. Automatic
+//                     detail can set it too (gt5_carlod_gov_rough). Tests: PS3_AB_PERIOD=<s> PS3_AB_WHAT=shadowrough
+//                     alternates it inside one race ("[ab] on|off" lines). Never seen in a race when written.
 // GT5_CARLOD_PROBE=1  test only: wraps from the start and logs, every 600 car draws, the game's two level-of-detail
 //                     numbers and the small-car factor as the game set them, the draws of each kind and the thread
 //                     that drew them.
@@ -99,6 +110,9 @@ extern "C" void ps3_on_loaded(void (*fn)(void));
 extern "C" void ppu_register_function(uint64_t addr, void (*fn)(ppu_context*));
 extern "C" PPU_THREAD_LOCAL void (*g_trampoline_fn)(void*);
 extern "C" void gt5_envshadow_refresh(void);   // gt5_envshadow.cpp [off]
+extern "C" int ps3_ab_on(const char* what);   // PS3_AB_PERIOD / PS3_AB_WHAT (sys_ppu_thread.c): -1 = not listed
+extern "C" uint64_t gt5_envshadow_car_begin(void);   // gt5_envshadow.cpp [layers]: 0 = not measuring
+extern "C" void gt5_envshadow_car_end(uint64_t t0);
 // gt5_carshadow.cpp [near]: car shadows only for the nearest cars (PS3_CAR_SHADOW_NEAR / PS3_CAR_SHADOW_DIST).
 extern "C" void gt5_carshadow_init(uint32_t code, uint32_t toc);
 extern "C" void gt5_carshadow_refresh(void);
@@ -286,6 +300,14 @@ const char* s_how = "";                    // "toc" / "absolute"
 float s_mult = 1.0f;                       // PS3_CAR_DETAIL / 100
 bool s_skip[4];                            // per render call: left out (PS3_CAR_NO_SHADOW, PS3_CAR_NO_REFLECT)
 bool s_near_on;                            // [near] the shadow call asks gt5_carshadow.cpp, car by car
+// [rough] The game's own "roughest level" bit in the render-state block (state = the K word - 0x14, the 64-bit word at
+// +0x30): every level-of-detail command of the model interpreter reads it live and then takes the last (roughest)
+// level of its list instead of measuring the model's size. Bit 16 on 1.00, bit 18 from 2.0 on (big-endian bit numbers).
+uint32_t s_rough_ea;                       // the byte that holds it (state + 0x30..0x33), 0 = not found
+uint8_t s_rough_mask;
+int s_rough_bit = -1, s_rough_sites;       // the bit, and how many copies of the interpreter read it
+volatile bool s_shadow_rough;              // PS3_CAR_SHADOW_ROUGH: the cars' roughest models in the shadow pass
+bool s_rough_ab;                           // PS3_AB_WHAT lists "shadowrough": its "on" half has them, "off" not
 // [world] The track's parameters, changed around the per-view call.
 uint32_t s_push_tail;                      // the end of the push (its code signature), 0 = not found
 uint32_t s_lod;                            // offset of "lod" in the parameter object (0x16C4 / 0x16D0 / 0x16D8)
@@ -352,6 +374,7 @@ std::atomic<float> s_gov_shadow_dist{0.0f};  // sun shadow distance factor
 std::atomic<int> s_gov_layers{-1};           // at most this many sun shadow layers
 std::atomic<bool> s_gov_no_car_shadow{false};   // the cars left out of the shadow pass (wins over the nearest-cars rule)
 std::atomic<bool> s_gov_near{false};         // the shadow call asks gt5_carshadow.cpp (its count: gt5_carshadow_gov_near)
+std::atomic<bool> s_gov_rough{false};        // [rough] the cars' roughest models in the shadow pass
 std::atomic<unsigned> s_gov_draws{0};        // car render calls, normal and with wheels, outermost: the governor's load
 
 // The two LOD words, by the pickers' code. False when they aren't found exactly once.
@@ -413,6 +436,36 @@ bool find_small_factor(uint32_t normal_opd)
     return true;
 }
 
+// [rough] The interpreters' level-of-detail command (1.00 0x01031BB0 / 0x010337A4, 2.11 0x00ECEC7C / 0x00ED057C):
+//   ld r0,0x30(rA); rldicl r9,r0,2,63 (the LOD-on bit); rldicl r0,r0,SH,63 (the roughest bit, = bit SH-1)
+// rA is the render-state block whose +0x10 / +0x14 are the T and K words found above (the game's own setter of the bit,
+// 1.00 0x0094EEDC / 2.11 0x008CC8C4, writes that block). Every copy must name the same bit; the byte is then
+// state + 0x30 + bit / 8. Needs the K word (the block's address).
+bool find_rough_bit()
+{
+    if (!s_k) return false;
+    int sh = -1, n = 0;
+    for (uint32_t ea = kImageLo; ea + 12 <= kImageHi; ea += 4) {
+        if ((rd32(ea) & 0xFFE0FFFFu) != 0xE8000030u) continue;          // ld r0,0x30(rA)
+        if (rd32(ea + 4) != 0x780917E0u) continue;                        // rldicl r9,r0,2,63
+        const uint32_t w = rd32(ea + 8);
+        if ((w & 0xFFFF07FFu) != 0x780007E0u) continue;                   // rldicl r0,r0,SH,63 (SH < 32)
+        const int s = (int)((w >> 11) & 31);
+        if (sh >= 0 && s != sh) return false;                             // two copies disagree: not what it seems
+        sh = s;
+        n++;
+    }
+    if (!n || sh < 1) return false;
+    const int bit = sh - 1;
+    const uint32_t ea = s_k - 0x14 + 0x30 + (uint32_t)(bit / 8);
+    if (!in_image(ea & ~3u)) return false;
+    s_rough_bit = bit;
+    s_rough_sites = n;
+    s_rough_ea = ea;
+    s_rough_mask = (uint8_t)(0x80u >> (bit % 8));
+    return true;
+}
+
 // GT5_CARLOD_PROBE: a line every 600 car draws (at most 100 lines).
 void probe_note(int i, float k, float t, float small)
 {
@@ -449,6 +502,21 @@ void car_render(int i, ppu_context* ctx)
     // camera once a frame, so every layer of a frame gets the same answer. Same early return as PS3_CAR_NO_SHADOW.
     if (i == 2 && (s_near_on || gov_near) && gt5_carshadow_skip(ctx)) return;
     const bool outer = t_depth == 0;
+    // [rough] The car's roughest model in this shadow layer (PS3_CAR_SHADOW_ROUGH, or automatic detail's cap): the
+    // game's own bit, set for this one call unless the game has it set already, and cleared after it. Only this call
+    // sees it (the same thread draws nothing else in between); the main view, mirrors and reflections keep their levels.
+    bool rough_set = false;
+    bool want_rough = s_shadow_rough || (s_gov_on.load(std::memory_order_relaxed) && s_gov_rough.load(std::memory_order_relaxed));
+    if (s_rough_ab && i == 2) want_rough = ps3_ab_on("shadowrough") > 0;   // tests: both halves inside one race
+    if (i == 2 && outer && s_rough_ea && want_rough) {
+        const uint8_t b = rd8(s_rough_ea);
+        if (!(b & s_rough_mask)) {
+            wr8(s_rough_ea, (uint8_t)(b | s_rough_mask));
+            rough_set = true;
+        }
+    }
+    // [layers] GT5_SHADOW_PROBE (gt5_envshadow.cpp): the cars' calls and time in each shadow layer. 0 = not measuring.
+    const uint64_t layer_t0 = i == 2 && outer ? gt5_envshadow_car_begin() : 0;
     float k = 0.0f, t = 0.0f, small = 0.0f, k_w = 0.0f, t_w = 0.0f, small_w = 0.0f;
     const float wk = s_world_k;
     if (outer && (m != 1.0f || s_probe || wk != 0.0f)) {
@@ -474,6 +542,11 @@ void car_render(int i, ppu_context* ctx)
         tf(ctx);
     }
     t_depth--;
+    if (rough_set) {   // [rough] only the bit written here; whatever else the call left in the word stays
+        const uint8_t b = rd8(s_rough_ea);
+        if (b & s_rough_mask) wr8(s_rough_ea, (uint8_t)(b & ~s_rough_mask));
+    }
+    if (layer_t0) gt5_envshadow_car_end(layer_t0);
     // The game's values back, unless the game wrote new ones meanwhile.
     if (k_w != 0.0f && rdf(s_k) == k_w) wrf(s_k, k);
     if (t_w != 0.0f && rdf(s_t) == t_w) wrf(s_t, t);
@@ -832,12 +905,24 @@ bool world_has_track()
     return false;
 }
 
+// [dist] PS3_DETAIL_DIST as a factor: 1.0 (unset, 100 or not a number) .. 4.0.
+double detail_dist()
+{
+    double d = gt5_setting_float("PS3_DETAIL_DIST", 100.0);
+    if (!(d == d) || d <= 100.0) return 1.0;
+    return (d > 400.0 ? 400.0 : d) / 100.0;
+}
+
 // Reads the track's settings and, the first time one of them is set, points the descriptors at the wrapper.
 void world_refresh()
 {
     double wp = gt5_setting_float("PS3_WORLD_DETAIL", 100.0);
     if (!(wp == wp) || wp == 0.0) wp = 100.0;
     wp = wp < 10.0 ? 10.0 : (wp > 400.0 ? 400.0 : wp);
+    if (detail_dist() != 1.0) {   // [dist]
+        wp *= detail_dist();
+        wp = wp > 400.0 ? 400.0 : wp;
+    }
     double sp = gt5_setting_float("PS3_SHADOW_DIST", 100.0);
     if (!(sp == sp) || sp == 0.0) sp = 100.0;
     sp = sp < 10.0 ? 10.0 : (sp > 100.0 ? 100.0 : sp);
@@ -1077,15 +1162,35 @@ void carlod_refresh()
     double pc = gt5_setting_float("PS3_CAR_DETAIL", 100.0);
     if (!(pc == pc) || pc == 0.0) pc = 100.0;   // unset, empty or not a number: the game
     pc = pc < 10.0 ? 10.0 : (pc > 400.0 ? 400.0 : pc);
+    if (detail_dist() != 1.0) {   // [dist] PS3_DETAIL_DIST on top
+        pc *= detail_dist();
+        pc = pc > 400.0 ? 400.0 : pc;
+    }
     float m = (float)(pc / 100.0);
     const bool no_shadow = gt5_setting_float("PS3_CAR_NO_SHADOW", 0.0) > 0.5 && s_opd[2];
     const bool no_reflect = gt5_setting_float("PS3_CAR_NO_REFLECT", 0.0) > 0.5 && s_opd[3];
     gt5_carshadow_refresh();                                      // [near] PS3_CAR_SHADOW_NEAR / _DIST
     const bool near_on = !no_shadow && s_opd[2] && gt5_carshadow_active();
+    // [rough] PS3_CAR_SHADOW_ROUGH: the cars' roughest models in the shadow pass only.
+    const bool rough_want = gt5_setting_float("PS3_CAR_SHADOW_ROUGH", 0.0) > 0.5;
+    const bool rough = rough_want && !no_shadow && s_opd[2] && s_rough_ea;
+    if (rough_want && !(s_opd[2] && s_rough_ea)) {
+        static bool said_rough_none;
+        if (!said_rough_none) {
+            said_rough_none = true;
+            fprintf(stderr, "[carlod] simplest cars in shadows: not found in this executable (shadow call %s, the game's"
+                            " roughest-level bit %s): PS3_CAR_SHADOW_ROUGH ignored\n", s_opd[2] ? "found" : "not found",
+                    s_rough_ea ? "found" : "not found");
+        }
+    }
+    if (rough != s_shadow_rough)
+        fprintf(stderr, "[carlod] cars in the shadow pass: %s (the game's roughest-level bit, byte 0x%08X mask 0x%02X)\n",
+                rough ? "their simplest models" : "their usual models", s_rough_ea, s_rough_mask);
+    s_shadow_rough = rough;
     world_refresh();   // [world]
     skip_refresh();    // [skip]
     static bool said_none;
-    if (m == 1.0f && !no_shadow && !near_on && !no_reflect && !s_wrapped && !s_probe && !s_world_wrapped) return;   // the game as it is
+    if (m == 1.0f && !no_shadow && !near_on && !no_reflect && !rough && !s_rough_ab && !s_wrapped && !s_probe && !s_world_wrapped) return;   // the game as it is
     if (!s_calls_found || (!s_k && !no_shadow && !near_on && !no_reflect)) {
         if (!said_none) {
             said_none = true;
@@ -1153,6 +1258,12 @@ void gt5_carlod_loaded()
     if (s_opd[2]) gt5_carshadow_init(s_code[2], rd32(s_opd[2] + 4));
     if (!find_lod_words()) s_k = s_t = 0;
     find_small_factor(normal_opd);
+    s_rough_ab = ps3_ab_on("shadowrough") >= 0;
+    if (find_rough_bit())   // [rough]
+        fprintf(stderr, "[carlod] the game's roughest-level bit: byte 0x%08X mask 0x%02X (bit %d of the word at state+0x30,"
+                        " read by %d interpreter copies)\n", s_rough_ea, s_rough_mask, s_rough_bit, s_rough_sites);
+    else
+        fprintf(stderr, "[carlod] the game's roughest-level bit isn't found here (level words %s)\n", s_k ? "found" : "not found");
     find_skip_calls();   // [skip]
     {   // [world]
         const char* wprobe = getenv("GT5_WORLD_PROBE");
@@ -1177,9 +1288,11 @@ void gt5_carlod_loaded()
     gt5_settings_on_change("PS3_CAR_SHADOW_NEAR", carlod_setting_changed, nullptr);   // [near]
     gt5_settings_on_change("PS3_CAR_SHADOW_DIST", carlod_setting_changed, nullptr);
     gt5_settings_on_change("PS3_CAR_NO_REFLECT", carlod_setting_changed, nullptr);
+    gt5_settings_on_change("PS3_CAR_SHADOW_ROUGH", carlod_setting_changed, nullptr);   // [rough]
     for (const SkipCall& sc : s_sk) gt5_settings_on_change(sc.key, carlod_setting_changed, nullptr);   // [skip]
     const char* const world_keys[] = {"PS3_WORLD_DETAIL", "PS3_WORLD_ROUGHEST", "PS3_SHADOW_DIST", "PS3_SHADOW_CASCADES",
-                                      "PS3_LIGHT_SHADOWS", "PS3_WORLD_STAGES", "PS3_DRAW_DIST"};
+                                      "PS3_LIGHT_SHADOWS", "PS3_WORLD_STAGES", "PS3_DRAW_DIST",
+                                      "PS3_DETAIL_DIST"};   // [dist] cars and track: carlod_setting_changed does both
     for (const char* key : world_keys) gt5_settings_on_change(key, carlod_setting_changed, nullptr);
 }
 
@@ -1191,6 +1304,10 @@ const int s_registered = (ps3_on_loaded(gt5_carlod_loaded), 0);
 extern "C" int gt5_car_detail_found(void) { return s_calls_found && s_k ? 1 : 0; }
 // Bit 0: the cars can be left out of the shadow pass here; bit 1: out of the reflection pass.
 extern "C" int gt5_car_passes_found(void) { return (s_opd[2] ? 1 : 0) | (s_opd[3] ? 2 : 0); }
+// [rough] Whether the cars can be drawn at their roughest level in the shadow pass here (PS3_CAR_SHADOW_ROUGH).
+extern "C" int gt5_car_shadow_rough_found(void) { return s_opd[2] && s_rough_ea ? 1 : 0; }
+// [rough][gov] gt5_governor.cpp's cap: the cars' roughest models in the shadow pass (read while the caps are read).
+extern "C" void gt5_carlod_gov_rough(int on) { s_gov_rough.store(on != 0 && s_opd[2] && s_rough_ea, std::memory_order_relaxed); }
 // Whether the track's level of detail can be changed here (the cars' render calls are needed with it: they
 // take the track's factor out again).
 extern "C" int gt5_world_detail_found(void) { return world_has_track() && s_lod && s_k && s_calls_found == kCalls ? 1 : 0; }

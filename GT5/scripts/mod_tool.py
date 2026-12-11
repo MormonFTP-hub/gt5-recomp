@@ -5,9 +5,23 @@
     python scripts/mod_tool.py check   <mod.zip | folder>   would this mod install, and what would it do here
     python scripts/mod_tool.py install <mod.zip | folder>   check it, then put it in GT5/mods/<name>
     python scripts/mod_tool.py export  <name> <out.zip>     a mod of yours as a zip someone else can install
+    python scripts/mod_tool.py index-entry <mod.zip> --url <https link to the zip>   its entry for mods-index.json
+    python scripts/mod_tool.py index-check <mods-index.json> [<mod.zip>...]         the index, and each zip against it
 
 --json prints one JSON object instead of text (the launcher's Mods page reads that), --replace lets install put a
-newer copy over a mod that is already there, --as <name> gives an exported mod another name.
+newer copy over a mod that is already there, --as <name> gives an exported mod another name, --sha256 <hex> makes
+check and install refuse a zip that is not that file (the launcher's mod list gives it), --page and --releases fill
+an index entry's page link and release names.
+
+The mods' order is GT5/mods/order.txt (one folder a line, the top of the launcher's Mods page first; the folders it
+does not name follow in name order), as the game reads it (src/gt5_modjson.h). Where two mods change the same thing,
+the one that comes first wins; status lists every such pair per mod ("conflicts": what, and who wins). Game code is
+the exception: scripts/mods.py builds both versions in and the name that sorts first wins, whatever the order.
+
+mods-index.json (the launcher's Find mods window reads it from the published repository; MODDING.md has the format):
+{"format": 1, "mods": [{"name", "title", "author", "version", "description", "changes": [...], "releases": [...],
+"eboots": [...], "zip": "https://...", "size": n, "sha256": "...", "page": "https://..."}]}. index-entry makes one
+from a zip; index-check says what is wrong with an index and whether each zip given is the one its entry names.
 
 A mod zip holds one mod.json, at the top or in one folder, and may have text files (.txt, .md) and a picture
 (preview.png / .jpg) beside it. Nothing else is ever copied out of a zip: a mod is data this port reads, never a
@@ -18,7 +32,8 @@ checks it at a re-lift, so a mod with a mistake is refused here instead of stopp
   fits     yes / no (made for another release or update of the game: it does nothing here) / unknown (no EBOOT)
   built    for a mod that changes the game's code: whether the game was built with it (analysis/insn_patches.json,
            which the last re-lift wrote); "no" means it does nothing until the game is built again
-  clashes  other mods that change the same place
+  clashes  other mods that change the same place (any kind: code, data, car values, event values, files)
+  conflicts  the same, one entry per other mod and kind: {"with": folder, "name", "kind", "what", "count", "wins": folder}
   mistake  why the game can't be built while this mod is here
 """
 import argparse
@@ -174,25 +189,106 @@ def read_writes(lst):
     return out
 
 
-def check_data(m, eb):
-    """The "data" part. -> (state, detail, [(addr, length)]): none | unknown | other | ok | error."""
-    part = m.get("data")
-    if not nonempty_lists(part):
-        return "none", "", []
+def data_lists(m):
+    """The "data" part's lists of writes, or None when one can't be read."""
     lists = []
-    for key, lst in part.items():
+    for key, lst in (m.get("data") or {}).items():
         if isinstance(lst, list) and not lst:
             continue
         w = read_writes(lst)
         if w is None:
-            return "error", "a \"data\" list holds {addr, orig, new} with orig and new as hex bytes of one length", []
+            return None
         lists.append(w)
+    return lists
+
+
+def check_data(m, eb):
+    """The "data" part. -> (state, detail, [(addr, orig, new)]): none | unknown | other | ok | error."""
+    part = m.get("data")
+    if not nonempty_lists(part):
+        return "none", "", []
+    lists = data_lists(m)
+    if lists is None:
+        return "error", "a \"data\" list holds {addr, orig, new} with orig and new as hex bytes of one length", []
     if eb is None:
         return "unknown", "", []
     for w in lists:                     # the first list whose every "orig" is there is the one the game writes
         if all(eb.data(a, len(o)) == o for a, o, _ in w):
-            return "ok", "", [(a, len(o)) for a, o, _ in w]
+            return "ok", "", w
     return "other", "none of its lists matches this copy of the game", []
+
+
+def data_on_top(m, eb, written):
+    """A mod made on top of mods before it (src/gt5_moddata.cpp): its first list whose every "orig" is what the EBOOT
+    holds once their writes are in (written: {addr: (byte, folder)}). -> (writes, {folders under it}) or None."""
+    for w in data_lists(m) or []:
+        under = set()
+        ok = True
+        for a, o, _ in w:
+            have = eb.data(a, len(o))
+            if have is None:
+                ok = False
+                break
+            b = bytearray(have)
+            for i in range(len(o)):
+                if a + i in written:
+                    b[i] = written[a + i][0]
+                    under.add(written[a + i][1])
+            if bytes(b) != o:
+                ok = False
+                break
+        if ok and under:
+            return w, under
+    return None
+
+
+def car_fields(m):
+    """{(car label, field)} of the "cars" part ("*" = every car), as src/gt5_carstats.cpp tells them apart."""
+    out = set()
+    cars = m.get("cars")
+    if isinstance(cars, dict):
+        for car, fields in cars.items():
+            if isinstance(fields, dict):
+                out |= {(str(car).lower(), str(f)) for f in fields}
+    return out
+
+
+EVENT_TAGS = {"experience": ["point"], "laps": ["race_limit_laps"],
+              "opponents": ["ai_skill", "ai_skill_breaking", "ai_skill_cornering"]}
+
+
+def event_fields(m):
+    """{(event file, tag)} of the "events" part ("*" = every event file), as src/gt5_modevents.cpp keys them."""
+    out = set()
+    ev = m.get("events")
+    if isinstance(ev, dict):
+        for key, fields in ev.items():
+            if not isinstance(fields, dict):
+                continue
+            k = str(key).replace("\\", "/").lower()
+            if len(k) > 4 and k.endswith(".xml"):
+                k = k[:-4]
+            k = k.lstrip("/")
+            if k.startswith("textdata/gt5/"):
+                k = k[13:]
+            if k:
+                out |= {(k, t) for f in fields for t in EVENT_TAGS.get(f, [f])}
+    return out
+
+
+def file_paths(folder, limit=50000):
+    """The paths a mod's files folder replaces, as src/gt5_modfiles.cpp keys them (lower case, '/')."""
+    root = Path(folder) / "files"
+    out = set()
+    try:
+        for p in root.rglob("*"):
+            if p.is_file():
+                out.add("/".join(x for x in p.relative_to(root).as_posix().lower().split("/") if x))
+                if len(out) >= limit:
+                    break
+    except (OSError, ValueError):
+        pass
+    return out
 
 
 def check_cars(m):
@@ -252,7 +348,10 @@ def describe(name, m, eb, gt5, files=False):
          "description": s("description"), "source": s("source"), "default": m.get("default") is True,
          "switch": "GT5_MOD_" + name.replace("-", "_").upper(),
          "code": cs != "none", "data": ds != "none", "cars": ks != "none", "events": es != "none", "files": bool(files),
-         "mistake": "", "why": "", "built": None, "clashes": [], "_code": cp, "_data": dr}
+         "mistake": "", "why": "", "built": None, "clashes": [], "conflicts": [], "on_top": [],
+         "_code": cp, "_data": [(a, len(o)) for a, o, _ in dr], "_dataw": dr, "_dstate": ds, "_ddetail": dd,
+         "_cars": car_fields(m) if ks == "ok" else set(), "_events": event_fields(m) if es == "ok" else set(),
+         "_files": set(), "_m": m}
     for state, detail in ((cs, cd), (ds, dd), (ks, kd), (es, ed)):
         if state == "error":
             r["mistake"] = detail
@@ -272,15 +371,86 @@ def describe(name, m, eb, gt5, files=False):
     return r
 
 
+def mod_order(mods_dir, folders):
+    """The folders in the mods' order, as src/gt5_modjson.h's mod_folders() reads it: the ones GT5/mods/order.txt
+    names (one a line, '#' lines skipped, names compared in any case), then the others in name order."""
+    folders = sorted(folders)
+    try:
+        text = (Path(mods_dir) / "order.txt").read_text(encoding="utf-8-sig", errors="replace")
+    except OSError:
+        return folders
+    out, taken = [], set()
+    for line in text.splitlines():
+        line = line.strip()
+        if not line or line.startswith("#"):
+            continue
+        for f in folders:
+            if f not in taken and f.lower() == line.lower():
+                taken.add(f)
+                out.append(f)
+                break
+    return out + [f for f in folders if f not in taken]
+
+
+def apply_data_order(mods, eb):
+    """The "data" parts in the mods' order (src/gt5_moddata.cpp): a mod that writes bytes a mod before it writes is
+    left out whole (its conflict says so); a mod made on top of one before it (its "orig" is what that one wrote)
+    goes on after it and fits."""
+    written = {}
+    for r in mods:
+        if r["_dstate"] == "other" and eb is not None and not r["mistake"]:
+            top = data_on_top(r["_m"], eb, written)
+            if top:
+                r["_dataw"], under = top
+                r["_data"] = [(a, len(o)) for a, o, _ in r["_dataw"]]
+                r["on_top"] = sorted(under)
+                r["_dstate"] = "ok"
+                if r["fits"] is False and r["why"] == r["_ddetail"]:
+                    r["fits"], r["why"] = True, ""
+        if r["_dstate"] != "ok":
+            continue
+        if not r["on_top"] and any(a + i in written for a, o, _ in r["_dataw"] for i in range(len(o))):
+            continue                    # left out: the mod before it keeps those bytes
+        for a, _, n in r["_dataw"]:
+            for i, b in enumerate(n):
+                written[a + i] = (b, r["folder"])
+
+
+def conflict_what(kind, items):
+    """A few words for the first thing two mods both change."""
+    x = sorted(items)[0]
+    if kind in ("code", "data"):
+        return "0x%08X" % x
+    if kind in ("cars", "events"):
+        return ("* " if x[0] == "*" else x[0] + " ") + x[1]
+    return x
+
+
 def find_clashes(mods):
-    """Mods that change the same instruction or the same bytes: each gets the others' names."""
+    """Mods (in the mods' order) that change the same thing. Each gets the other's name in "clashes" and an entry in
+    "conflicts" per kind with who wins: the one that comes first, but for game code the name that sorts first
+    (scripts/mods.py), and not for a mod made on top of the other's data."""
     for i, a in enumerate(mods):
         for b in mods[i + 1:]:
+            found = []
             code = {x[0] for x in a["_code"]} & {x[0] for x in b["_code"]}
-            data = any(x < y + m and y < x + n for x, n in a["_data"] for y, m in b["_data"])
-            if code or data:
+            if code:
+                found.append(("code", code, a if a["name"] <= b["name"] else b))
+            data = {x for x, n in b["_data"] for y, m in a["_data"] if x < y + m and y < x + n}
+            if data and a["folder"] not in b["on_top"]:
+                found.append(("data", data, a))
+            for kind in ("cars", "events", "files"):
+                both = a["_" + kind] & b["_" + kind]
+                if both:
+                    found.append((kind, both, a))
+            if found and b["name"] not in a["clashes"]:
                 a["clashes"].append(b["name"])
                 b["clashes"].append(a["name"])
+            for kind, items, win in found:
+                what = conflict_what(kind, items)
+                for x, y in ((a, b), (b, a)):
+                    x["conflicts"].append({"with": y["folder"], "name": y["name"], "kind": kind, "what": what,
+                                           "count": len(items), "wins": win["folder"]})
 
 
 def public(r):
@@ -291,8 +461,10 @@ def status(gt5):
     eb = load_eboot(gt5)
     mods = []
     d = Path(gt5) / "mods"
-    for mj in sorted(d.glob("*/mod.json")) if d.is_dir() else []:
-        folder = mj.parent.name
+    found = {mj.parent.name: mj for mj in d.glob("*/mod.json")} if d.is_dir() else {}
+    order = mod_order(d, list(found))
+    for folder in order:
+        mj = found[folder]
         try:
             m = json.loads(mj.read_text(encoding="utf-8-sig"))
             if not isinstance(m, dict):
@@ -300,14 +472,19 @@ def status(gt5):
         except (OSError, ValueError) as e:
             mods.append({"name": folder, "folder": folder, "title": "", "author": "", "version": "", "url": "",
                          "description": "", "source": "", "default": False, "switch": "", "code": False, "data": False,
-                         "cars": False, "events": False, "files": False, "fits": False, "why": "", "built": None, "clashes": [], "_code": [], "_data": [],
+                         "cars": False, "events": False, "files": False, "fits": False, "why": "", "built": None, "clashes": [],
+                         "conflicts": [], "on_top": [], "_code": [], "_data": [],
                          "mistake": f"mod.json can't be read ({e})"})
             continue
         r = describe(str(m.get("name") or folder), m, eb, gt5, has_files(mj.parent))
         r["folder"] = folder
+        if r["files"]:
+            r["_files"] = file_paths(mj.parent)
         mods.append(r)
-    find_clashes([m for m in mods if m["fits"]])
-    return {"eboot": eb.sha1 if eb else "", "mods": [public(m) for m in mods]}
+    fit = [m for m in mods if "_m" in m]
+    apply_data_order(fit, eb)
+    find_clashes([m for m in fit if m["fits"]])
+    return {"eboot": eb.sha1 if eb else "", "order": order, "mods": [public(m) for m in mods]}
 
 
 # ---- a mod as a zip or a folder -------------------------------------------------------------------------------------
@@ -406,6 +583,22 @@ def check_package(src, gt5, rename=None):
     return name, r, raw, extras, left
 
 
+def check_sha256(src, want):
+    """--sha256: the zip must be this very file (the launcher's mod list names it), before anything is read from it."""
+    if not want:
+        return
+    if not re.fullmatch(r"[0-9a-fA-F]{64}", want):
+        raise Refused("hash", "--sha256 takes 64 hex digits")
+    if not Path(src).is_file():
+        raise Refused("hash", "Only a zip file can be checked against the mod list")
+    h = hashlib.sha256()
+    with open(src, "rb") as f:
+        for block in iter(lambda: f.read(1 << 20), b""):
+            h.update(block)
+    if h.hexdigest().lower() != want.lower():
+        raise Refused("hash", "This zip is not the file the mod list names (it differs from it): nothing was installed")
+
+
 def install(src, gt5, replace=False):
     name, r, raw, extras, left = check_package(src, gt5)
     dest = Path(gt5) / "mods" / name
@@ -465,6 +658,138 @@ def export(folder, out, gt5, rename=None):
     return r
 
 
+# ---- mods-index.json: the list of mods the launcher's Find mods window shows ---------------------------------------
+# One file in the published repository. The launcher downloads it only when the player presses Get the list, shows
+# each entry, and downloads a mod's zip only when the player presses Install on it, from the "zip" link (https only),
+# then checks its size and SHA-256 against the entry and installs it with "install <zip> --sha256 <hex>".
+
+INDEX_KEYS = {"name": str, "title": str, "author": str, "version": str, "description": str, "changes": list,
+              "releases": list, "eboots": list, "zip": str, "size": int, "sha256": str, "page": str}
+INDEX_NEEDED = ("name", "title", "author", "zip", "size", "sha256", "changes")
+CHANGES = ("code", "data", "cars", "events")
+HTTPS = re.compile(r"https://[A-Za-z0-9.-]+(?::[0-9]{1,5})?/[^\s\"<>]*")
+
+
+def file_sha256(path):
+    h = hashlib.sha256()
+    with open(path, "rb") as f:
+        for block in iter(lambda: f.read(1 << 20), b""):
+            h.update(block)
+    return h.hexdigest()
+
+
+def eboots_of(m):
+    """The EBOOT SHA-1s a mod's code and data lists are for: ["*"] when one is for every copy, [] when it has
+    neither (car values and events fit every copy)."""
+    keys = set()
+    for part in ("patches", "data"):
+        p = m.get(part)
+        if isinstance(p, dict):
+            keys |= {str(k).upper() if k != "*" else "*" for k, v in p.items() if isinstance(v, list) and v}
+    return ["*"] if "*" in keys else sorted(keys)
+
+
+def index_entry(src, gt5, url, page="", releases=""):
+    """The index entry for a mod zip, from its mod.json and the zip's own bytes."""
+    if not HTTPS.fullmatch(url or ""):
+        raise Refused("url", "--url must be the https link the zip can be downloaded from")
+    if page and not HTTPS.fullmatch(page):
+        raise Refused("url", "--page must be an https link")
+    if not Path(src).is_file():
+        raise Refused("nofile", f"There's no file {src}")
+    name, r, raw, _, _ = check_package(src, gt5)
+    m = json.loads(raw.decode("utf-8-sig"))
+    s = lambda k, n: (str(m.get(k)) if isinstance(m.get(k), (str, int, float)) else "")[:n]
+    e = {"name": name, "title": s("title", 80) or name, "author": s("author", 60), "version": s("version", 20),
+         "description": s("description", 300), "changes": [k for k in CHANGES if r[k]],
+         "releases": [x.strip() for x in releases.split(",") if x.strip()], "eboots": eboots_of(m),
+         "zip": url, "size": Path(src).stat().st_size, "sha256": file_sha256(src)}
+    if page:
+        e["page"] = page
+    return e
+
+
+def index_problems(index):
+    """What is wrong with a mods-index.json (parsed): a list of sentences, empty when nothing is."""
+    out = []
+    if not isinstance(index, dict) or index.get("format") != 1 or not isinstance(index.get("mods"), list):
+        return ["the file is {\"format\": 1, \"mods\": [...]}"]
+    seen = set()
+    for i, e in enumerate(index["mods"]):
+        where = f"entry {i + 1}"
+        if not isinstance(e, dict):
+            out.append(f"{where}: not an object")
+            continue
+        where = f"entry {i + 1} ({e.get('name')})"
+        for k in INDEX_NEEDED:
+            if k not in e:
+                out.append(f"{where}: no \"{k}\"")
+        for k, v in e.items():
+            if k not in INDEX_KEYS:
+                out.append(f"{where}: \"{k}\" is not a field of an entry")
+            elif not isinstance(v, INDEX_KEYS[k]) or isinstance(v, bool):
+                out.append(f"{where}: \"{k}\" is a {INDEX_KEYS[k].__name__}")
+        name = e.get("name")
+        if isinstance(name, str):
+            if not NAME.fullmatch(name) or name in RESERVED:
+                out.append(f"{where}: \"name\" is lowercase letters, digits and dashes, and not one of the port's own")
+            if name in seen:
+                out.append(f"{where}: a second entry named {name}")
+            seen.add(name)
+        if isinstance(e.get("zip"), str) and not (HTTPS.fullmatch(e["zip"]) and e["zip"].lower().split("?")[0].endswith(".zip")):
+            out.append(f"{where}: \"zip\" is an https link to a .zip")
+        if isinstance(e.get("page"), str) and not HTTPS.fullmatch(e["page"]):
+            out.append(f"{where}: \"page\" is an https link")
+        if isinstance(e.get("sha256"), str) and not re.fullmatch(r"[0-9a-f]{64}", e["sha256"]):
+            out.append(f"{where}: \"sha256\" is 64 lowercase hex digits")
+        if isinstance(e.get("size"), int) and not 0 < e["size"] <= MAX_JSON + MAX_EXTRA * MAX_PICTURE + (1 << 20):
+            out.append(f"{where}: \"size\" is the zip's size in bytes (a mod zip is small)")
+        if isinstance(e.get("changes"), list) and (not e["changes"] or any(c not in CHANGES for c in e["changes"])):
+            out.append(f"{where}: \"changes\" lists some of {', '.join(CHANGES)}")
+        if isinstance(e.get("eboots"), list) and any(not (x == "*" or re.fullmatch(r"[0-9A-F]{40}", str(x))) for x in e["eboots"]):
+            out.append(f"{where}: \"eboots\" holds EBOOT SHA-1s (40 capital hex digits) or \"*\"")
+        for k, n in (("title", 80), ("author", 60), ("version", 20), ("description", 300)):
+            if isinstance(e.get(k), str) and len(e[k]) > n:
+                out.append(f"{where}: \"{k}\" is longer than {n} characters")
+        if isinstance(e.get("releases"), list) and any(not isinstance(x, str) or len(x) > 40 for x in e["releases"]):
+            out.append(f"{where}: \"releases\" holds short names such as \"Europe 2.11\"")
+    return out
+
+
+def index_check(index_file, zips, gt5):
+    """The index's problems, then each zip against the entry of its mod's name."""
+    try:
+        index = json.loads(Path(index_file).read_text(encoding="utf-8-sig"))
+    except (OSError, ValueError) as e:
+        raise Refused("badjson", f"The index can't be read ({e})")
+    problems = index_problems(index)
+    entries = {e.get("name"): e for e in index.get("mods", []) if isinstance(e, dict)} if isinstance(index, dict) else {}
+    for z in zips:
+        try:
+            name, r, raw, _, _ = check_package(z, gt5)
+        except Refused as e:
+            problems.append(f"{z}: {e.text}")
+            continue
+        e = entries.get(name)
+        if e is None:
+            problems.append(f"{z}: the index has no entry named {name}")
+            continue
+        m = json.loads(raw.decode("utf-8-sig"))
+        if e.get("size") != Path(z).stat().st_size:
+            problems.append(f"{z}: {Path(z).stat().st_size} bytes, the entry says {e.get('size')}")
+        if e.get("sha256") != file_sha256(z):
+            problems.append(f"{z}: its SHA-256 is not the entry's (the entry is for another copy of the zip)")
+        if sorted(e.get("changes") or []) != sorted(k for k in CHANGES if r[k]):
+            problems.append(f"{z}: it changes {', '.join(k for k in CHANGES if r[k])}, the entry says {', '.join(e.get('changes') or [])}")
+        if sorted(e.get("eboots") or []) != eboots_of(m):
+            problems.append(f"{z}: its lists are for {', '.join(eboots_of(m)) or 'every copy'}, the entry says {', '.join(e.get('eboots') or []) or 'every copy'}")
+        for k in ("title", "author", "version"):
+            mine = str(m.get(k) or "")
+            if k in e and mine and e[k] != mine[:len(e[k])]:
+                problems.append(f"{z}: its {k} is {mine!r}, the entry says {e[k]!r}")
+    return {"entries": len(entries), "problems": problems}
+
+
 def words(r):
     kinds = [k for k, on in (("the game's code", r["code"]), ("the game's data", r["data"]), ("car stats", r["cars"]),
                              ("the game's events", r.get("events")), ("files of the game", r.get("files"))) if on]
@@ -477,37 +802,70 @@ def words(r):
         line += "\n    can't tell whether it fits: there's no GT5\\input\\EBOOT.elf here"
     if r["built"] is False:
         line += "\n    not in the game yet: build the game again (launcher: Mods, Build the game again)"
-    if r["clashes"]:
+    kinds = {"code": "game code", "data": "game data", "cars": "car values", "events": "event values", "files": "game files"}
+    for c in r.get("conflicts") or []:
+        win = "this one wins" if c["wins"] == r.get("folder") else f"{c['name']} wins"
+        rule = " (game code: the name that sorts first)" if c["kind"] == "code" else " (it comes first)"
+        line += f"\n    {c['name']} changes the same {kinds[c['kind']]} ({c['what']}" + \
+                (f" and {c['count'] - 1} more" if c["count"] > 1 else "") + f"): {win}{rule}"
+    if r.get("on_top"):
+        line += "\n    made on top of " + ", ".join(r["on_top"]) + ": goes on after it"
+    if r["clashes"] and not r.get("conflicts"):
         line += "\n    changes the same place as " + ", ".join(r["clashes"])
     return line
 
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
-    ap.add_argument("what", choices=["status", "check", "install", "export"])
+    ap.add_argument("what", choices=["status", "check", "install", "export", "index-entry", "index-check"])
     ap.add_argument("args", nargs="*")
     ap.add_argument("--gt5", default=str(ROOT), help="the GT5 folder (default: this script's)")
     ap.add_argument("--json", action="store_true")
     ap.add_argument("--replace", action="store_true")
     ap.add_argument("--as", dest="rename", default=None)
+    ap.add_argument("--sha256", default="", help="check / install: refuse a zip that is not this file")
+    ap.add_argument("--url", default="", help="index-entry: the https link the zip is downloaded from")
+    ap.add_argument("--page", default="", help="index-entry: an https page about the mod (optional)")
+    ap.add_argument("--releases", default="", help="index-entry: the game releases it is for, in words, comma-separated")
     a = ap.parse_args()
     for s in (sys.stdout, sys.stderr):
         try:
             s.reconfigure(encoding="utf-8")
         except (AttributeError, ValueError):
             pass
-    need = {"status": 0, "check": 1, "install": 1, "export": 2}[a.what]
-    if len(a.args) != need:
+    need = {"status": 0, "check": 1, "install": 1, "export": 2, "index-entry": 1}.get(a.what)
+    if need is not None and len(a.args) != need:
         ap.error(f"{a.what} takes {need} argument(s)")
+    if a.what == "index-check" and not a.args:
+        ap.error("index-check takes the index file, then any zips to check against it")
     if a.rename is not None and not NAME.fullmatch(a.rename):
         ap.error("--as takes lowercase letters, digits and dashes")
     try:
+        if a.what == "index-entry":
+            e = index_entry(a.args[0], a.gt5, a.url, a.page, a.releases)
+            print(json.dumps({"ok": True, "entry": e}) if a.json else json.dumps(e, indent=2, ensure_ascii=False))
+            return 0
+        if a.what == "index-check":
+            r = index_check(a.args[0], a.args[1:], a.gt5)
+            r["ok"] = not r["problems"]
+            if a.json:
+                print(json.dumps(r))
+            else:
+                print(f"{r['entries']} entr{'y' if r['entries'] == 1 else 'ies'}; " +
+                      ("nothing wrong." if r["ok"] else f"{len(r['problems'])} problem(s):"))
+                for p in r["problems"]:
+                    print("    " + p)
+            return 0 if r["ok"] else 1
+        if a.what in ("check", "install"):
+            check_sha256(a.args[0], a.sha256)
         if a.what == "status":
             r = status(a.gt5)
             if a.json:
                 print(json.dumps(r))
             else:
                 print(f"This copy of the game: {r['eboot'] or 'no GT5/input/EBOOT.elf'}")
+                if len(r["order"]) > 1:
+                    print("Order (the first wins where two change the same thing; GT5\\mods\\order.txt): " + ", ".join(r["order"]))
                 for m in r["mods"]:
                     print(words(m))
                 if not r["mods"]:

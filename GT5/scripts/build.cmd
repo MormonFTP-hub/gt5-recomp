@@ -67,6 +67,17 @@ if not exist "%~dp0..\build\build.ninja" (
     "-DCMAKE_C_COMPILER=%CLANGCL%" ^
     "-DCMAKE_CXX_COMPILER=%CLANGCL%" "-DGT5_CPU=%GT5_CPU%" %TOOLARGS% || exit /b 1
 )
+REM GT5_HEAVY_JOBS=auto or a number (opt-in, off when unset): the lifted PPU files get a job pool of their own
+REM (GT5_HEAVY_JOBS in CMakeLists.txt) and the other files the memory that is left (scripts\jobs_plan.ps1 prints
+REM both counts). The build folder is told when the pool's depth changes; turning it on or off compiles the lifted
+REM files once.
+set "HEAVY=0"
+set "PLANJOBS="
+if defined GT5_HEAVY_JOBS for /f "tokens=1,2" %%a in ('powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0jobs_plan.ps1" -Heavy "%GT5_HEAVY_JOBS%"') do set "PLANJOBS=%%a" & set "HEAVY=%%b"
+set "OLDHEAVY=0"
+if exist "%~dp0..\build\CMakeCache.txt" for /f "tokens=1,* delims==" %%a in ('findstr /b /c:"GT5_HEAVY_JOBS:STRING=" "%~dp0..\build\CMakeCache.txt"') do set "OLDHEAVY=%%b"
+if not "%OLDHEAVY%"=="%HEAVY%" cmake -S "%~dp0.." -B "%~dp0..\build" "-DGT5_HEAVY_JOBS=%HEAVY%" || exit /b 1
+if "%GT5_JOBS%"=="" if not "%HEAVY%"=="0" if not "%PLANJOBS%"=="0" set "GT5_JOBS=%PLANJOBS%"
 REM Parallel jobs: one per thread, but at most one per 2 GB of RAM (the largest generated files need
 REM about 1 GB each to compile, and running out of memory fails the build).
 if not "%GT5_JOBS%"=="" goto have_jobs

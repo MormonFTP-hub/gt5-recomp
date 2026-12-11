@@ -61,10 +61,12 @@
 #include <mutex>
 #include <string>
 
+#include "gt5_find.h"
 #include "ppu_context.h"
 
 extern "C" unsigned char* vm_base;
 extern "C" void ps3_on_loaded(void (*fn)(void));
+extern "C" int gt5_ppu_hook_in_build(const char* name, unsigned* addr, int* how);   // gt5_carstats.cpp
 extern "C" double gt5_setting_float(const char* key, double if_unset);
 extern "C" void gt5_settings_on_change(const char* key,
                                        void (*fn)(const char* key, const char* old_value, const char* new_value, void* user),
@@ -195,12 +197,42 @@ void setting_changed(const char*, const char*, const char*, void*)
     read_settings();   // takes effect for the next race parameter the game builds
 }
 
+// [releases] The interior reader by its instructions: lwz r9,0xA6C(rN); addi r9,r9,0xA24|0xA2C; (one); lwz r0,0(r9).
+// One in each of Europe 1.00 (0x001692AC, +0xA24), Asia 1.00 (0x001692B0, +0xA24), 2.11 (0x0016FDDC, +0xA2C) and 2.17
+// (0x0016FF2C, +0xA2C); none in Asia 2.01 (wip_v0102\overhaul\releases\INVENTORY.md). Until the overhaul only the
+// Europe 1.00 and 2.11 places were looked at; they are still the answer there (gt5_find_expect). The switch acts only
+// where the build has the wrap race_enter and the reader is inside the wrapped function, so a release without that
+// wrap gets no menu row it cannot act on.
+uint32_t find_interior_reader()
+{
+    static const uint32_t kWords[] = {0x81200A6Cu, 0x39290A00u, 0, 0x80090000u};
+    static const uint32_t kMasks[] = {0xFFE0FFFFu, 0xFFFFFF00u, 0, 0xFFFFFFFFu};
+    auto shape = [](uint32_t ea) {
+        if (!gt5_find_in_code(ea)) return false;
+        for (int k = 0; k < 4; k++)
+            if ((rd32(ea + 4 * k) & kMasks[k]) != kWords[k]) return false;
+        const uint32_t d = rd32(ea + 4) & 0xFFFF;
+        return d == 0xA24 || d == 0xA2C;
+    };
+    uint32_t at[8], found = 0;
+    const int n = gt5_find_pattern_all(kWords, kMasks, 4, at, 8);
+    int good = 0;
+    for (int i = 0; i < n && i < 8; i++)
+        if (shape(at[i])) { found = at[i]; good++; }
+    if (good != 1) found = 0;
+    const uint32_t r = gt5_find_expect("the car interior reader", found, 0x001692AC, 0x0016FDDC);
+    return shape(r) ? r : 0;
+}
+
 void race_cars_loaded()
 {
-    if (rd32(0x001692AC) == 0x813B0A6Cu && rd32(0x001692B0) == 0x39290A24u && rd32(0x001692B8) == 0x80090000u)
-        g_scene_quality = 0xA24;
-    else if (rd32(0x0016FDDC) == 0x81390A6Cu && rd32(0x0016FDE0) == 0x39290A2Cu && rd32(0x0016FDE8) == 0x80090000u)
-        g_scene_quality = 0xA2C;
+    const uint32_t reader = find_interior_reader();
+    unsigned wrapped_at = 0;
+    const bool wrapped = gt5_ppu_hook_in_build("race_enter", &wrapped_at, nullptr) != 0;
+    // Otherwise the switch has nothing to act through: read_settings says "ignored" when it is set, and the
+    // [features] block says why (gt5_features.cpp, no_interior).
+    if (reader && wrapped && reader > wrapped_at && reader - wrapped_at < 0x800)
+        g_scene_quality = rd32(reader + 4) & 0xFFFF;
     g_interior_ok = g_scene_quality != 0;
     if (call_target(0x000A4C64) == 0x00538AF0u) g_script_ret = 0x000A4C68;
     else if (call_target(0x000A3670) == 0x00496410u) g_script_ret = 0x000A3674;

@@ -1,6 +1,7 @@
 # A texture pack from a zip, into GT5\textures\replace\<name> (the launcher's Mods page: Install a texture pack).
 # The game reads every picture in textures\replace and the folders in it, by the names it dumps them with
-# (PS3_TEX_DUMP=1 writes them to textures\dump); a pack moved to textures\off is kept but not used. DirectX 12 only.
+# (PS3_TEX_DUMP=1 writes them to textures\dump); a pack moved to textures\off is kept but not used. DirectX 12 and
+# Vulkan on Windows; not the Linux build.
 #   powershell -ExecutionPolicy Bypass -File add_texpack.ps1 <pack.zip> [-Gt5 <GT5 folder>]
 param([Parameter(Mandatory = $true, Position = 0)][string]$Zip, [string]$Gt5 = "")
 $ErrorActionPreference = "Stop"

@@ -1,8 +1,9 @@
 # Modding
 
 There are four ways into the port, from no code at all to changing the PC side itself. The launcher's
-**Mods** page has the ones a player uses in one place: the mods in `GT5\mods` (a tick each, and an RPCS3
-patch's settings; **Install a mod (.zip)** and **Share** move them between players), RPCS3's community patches, the GT5 Master Mod and other mods for the game's files (and
+**Mods** page has the ones a player uses in one place: the mods in `GT5\mods` (a tick each, their order, and an
+RPCS3 patch's settings; **Install a mod (.zip)** and **Share** move them between players, and **Find mods...**
+lists the ones players have shared), RPCS3's community patches, the GT5 Master Mod and other mods for the game's files (and
 the Master Mod's Debug Cam add-on, a tick), texture packs, and Course Maker tracks to export and import
 (README: [Course Maker tracks](README.md#course-maker-tracks)). Whatever you make, share **your own work only**: never the game's files, `gt5.exe` builds or the generated code.
 When you've made something, tell us with the
@@ -18,8 +19,8 @@ your new content and instructions or a tool, never files that came off the disc.
 ## 2. Textures and HD texture packs
 
 GT5's textures can be written out as files and swapped for your own, at any size, the way HD texture
-packs are made for GT4 on PCSX2. This works with the DirectX 12 renderer (the default); the Vulkan
-renderer, and so Linux, doesn't do it yet.
+packs are made for GT4 on PCSX2. This works with both renderers on Windows, DirectX 12 (the default) and
+Vulkan, with the same files and names; the Linux build doesn't do it yet.
 
 **Dumping.** Add `set "PS3_TEX_DUMP=1"` to `GT5\settings.bat` (or `play.bat`) and play: every texture
 the game shows is written once to `GT5\textures\dump\`, on a background thread. Drive the tracks and
@@ -68,6 +69,9 @@ start the game uses it instead of its own.
   `replace\`).
 - `logs\play.err` shows how many files were found (`[texpack] replace: N texture file(s)`), each file
   where it's first used, any file it can't use and why, and what it did every 10 s.
+- With Vulkan, two things differ: a DXT file that two of the game's textures with different channel
+  mappings share is used for the first only (the second keeps the game's own; the log says so), and BC7
+  files need a graphics chip with BC support (all desktop ones have it).
 
 **Sharing.** Dumped textures come off the game disc: never share them, not even a few as examples or
 "originals for comparison". Share only textures you made yourself, as your own download, and never on
@@ -124,7 +128,8 @@ A patch can also name its place by the code around it, for every release at once
 under `"*"` as `{"find": "8089001C 88A90019 7C8407B4", "new": "0x38800002"}`. The first word of that run of
 instruction words is replaced (`"at"` picks another), and the run must turn up exactly once in the EBOOT,
 or the mod is left out for that copy. Two mods may replace the same instruction; with both on, the one
-whose name sorts first wins. `GT5\mods\half-rate` works this way: it makes the game draw 30 frames a
+whose name sorts first wins (for the game's code only; everything else follows the mods' order, **Order and
+overlaps** below). `GT5\mods\half-rate` works this way: it makes the game draw 30 frames a
 second at real speed (it steps its simulation twice a frame), for about half the frames' work.
 
 **Sharing a mod.** A mod travels as a zip: its `mod.json`, at the top or in one folder, with text files
@@ -143,8 +148,8 @@ second at real speed (it steps its simulation twice a frame), for about half the
   mod whose `orig` doesn't match under that EBOOT's own SHA-1 is refused, because it would stop the next
   build of the game. A mod with no list for the player's copy is installed and marked as doing nothing there.
 - `scripts\mod_tool.py status` says for every mod in `GT5\mods` whether it fits this copy of the game,
-  whether the game was built with it, and which other mods change the same place; the Mods page shows the
-  same under each mod.
+  whether the game was built with it, and what it changes that another mod changes too, and which of the two
+  wins; the Mods page shows the same under each mod.
 
 `GT5\mods\unlock-fps` is the example of the format, and of what a one-instruction change can and can't
 do. It takes out the game's own wait for the next screen refresh (RPCS3's "Unlock FPS" patch is the same
@@ -252,43 +257,55 @@ GT5\mods\my-cars\files\specdb\GT5_JP3009\GENERIC_CAR.dbt
 - With the mod on, the game gets your file whenever it loads the file of that path; with the mod off it
   gets its own. The game's files on disk never change and nothing is built: a tick on the launcher's Mods
   page (or `GT5_MOD_<NAME>`), and it takes effect at the next start (`logs\play.err`: `[modfiles] ...`).
-- It covers the files the game loads whole: the car database's tables (`specdb\...`), the game's texts
-  (`projects\...\rtext.rt2`), XML and text lists (`textdata\...`), fonts, the menus' sound banks, scripts,
-  event and course data, the music list. What the dump below writes is what a mod can replace. It does
-  **not** cover what the game streams or reads piece by piece: car and track models, textures, car
-  sounds, music, movies, the game's scripts and the menus' own packs. Those come from the game's own data
-  (section 1; for textures, section 2) unless the switch below is on.
-- **Streamed files (experimental, off unless you add the line).** `set "GT5_MODS_STREAM=1"` in
-  `GT5\settings.bat` lets a mod's `files` folder reach the files the game reads piece by piece too. At the
-  start the port sets the mods' files out in a `gt5mods` folder inside the game's data folder on the PC
-  (as links, which take no room; as copies when the mods are on another drive), and when the game looks up
-  a path that a mod has, it is sent to that file and opens and reads it itself. With `GT5_MODS_LOG=1` the
-  log has a `[modfiles] sent ...` line for each. Tried here only at the start of the game, with two of its
-  scripts and a menu pack: models, textures, sounds, music and movies have not been tried, so some kinds
-  may not work yet. Say what you find in the
-  [discussions](https://github.com/MormonFTP-hub/gt5-recomp/discussions).
+- It covers every file of the game's own data that the game opens by its path, in two ways:
+  - The files the game loads whole: the car database's tables (`specdb\...`), the game's texts
+    (`projects\...\rtext.rt2`), XML and text lists (`textdata\...`), fonts, the menus' sound banks, event
+    and course data, the music list. The port hands the mod's file over in place of the game's.
+  - The files the game streams or reads piece by piece: car and track models, textures, sounds, the game's
+    scripts and the menus' packs. At the start the port sets the mods' files out in a `gt5mods` folder
+    inside the game's data folder on the PC (`hdd0\game\<title>\USRDIR`; as links, which take no room, or
+    as copies when the mods are on another drive), and when the game looks a path up that a mod has, it is
+    sent to that file and opens, sizes and reads it itself. This part is still experimental and
+    off until `set "GT5_MODS_STREAM=1"` is in `GT5\settings.bat`; without it a mod reaches the files loaded
+    whole. Tried so far only at the start of the game, with two of its scripts and a menu
+    pack: models, textures, sounds and music have not been tried, so some kinds may not work yet. Say what
+    you find in the [discussions](https://github.com/MormonFTP-hub/gt5-recomp/discussions).
+
+  A file inside one of the game's own pack files (a menu pack's pictures, say) is not a path of its own:
+  replace the whole pack. A new file (a path the game's data doesn't have) is used only when something the
+  game reads names it, and it doesn't show up when the game lists a folder.
+- **Finding a file's path.** `set "GT5_MODS_DUMP=paths"` in `GT5\settings.bat` writes
+  `GT5\mods_dump\paths.txt` while you play: every file of the game's data it opens, in the order it first
+  did, and how (`whole`: loaded whole; `size`: its size was asked; `open`: opened by its path, so a file
+  with `open` and not `whole` is streamed or read in pieces; `mod`: a mod's file was handed over). Play the
+  part you want to change, then look the file up there.
 - To get a file to start from, add `set "GT5_MODS_DUMP=1"` to `GT5\settings.bat`, start the game and go to
-  the part you want to change. Every file the game loads this way is written, unpacked, to
-  `GT5\mods_dump\` under its path. Copy the one you want into your mod's `files` folder, keep its path,
-  and change it. Take the line out again when you have your files. `set "GT5_MODS_LOG=1"` lists each mod
-  file in `logs\play.err` as the game takes it (`[modfiles] served ...`), so you can see that yours was used.
+  the part you want to change. Every file the game loads whole is written, unpacked, to
+  `GT5\mods_dump\` under its path (and `paths.txt` is written as above). Copy the one you want into your
+  mod's `files` folder, keep its path, and change it. Take the line out again when you have your files.
+  `set "GT5_MODS_LOG=1"` lists each mod file in `logs\play.err` as the game takes it
+  (`[modfiles] served ...` for a file loaded whole, `[modfiles] sent ...` for one it reads itself), so you
+  can see that yours was used.
 - A file the game does not load whole never reaches the dump by itself. Name it and the game loads it once
   at the start, so the dump has it: `set "GT5_MODS_FETCH=scripts/gt5/bootstrap.adc;scripts/gt5/init_sound.adc"`
-  beside the dump line (paths with `;` between them). To find a file's path, `set "GT5_MODS_LOG=2"` lists
-  every path the game looks up as you play (`[modfiles] path: ...`).
-- A mod file has to be unpacked (the dump writes them that way), not empty and at most 256 MB. Some files
-  are loaded into room the game set aside beforehand: a mod file larger than that room is not taken, and
-  the game reads its own (the log says so). The same goes for the few files the game reads with a key.
-  When two mods bring the same file, the mod whose folder name sorts first wins.
+  beside the dump line (paths with `;` between them, as `paths.txt` writes them). `set "GT5_MODS_LOG=2"`
+  also lists every path the game looks up in `logs\play.err` (`[modfiles] path: ...`).
+- A mod file has to be unpacked (the dump writes them that way; a file the game keeps packed starts with
+  the bytes `C5 EE F7 FF`, and such a mod file is left out), not empty and at most 256 MB. Some files are
+  loaded into room the game set aside beforehand: a mod file larger than that room is not taken, and the
+  game reads its own (the log says so). The same goes for the few files the game reads with a key.
+  When two mods bring the same file, the one higher on the Mods page wins (**Order and overlaps** below).
 - A file you wrote yourself is yours to share: zip the mod's folder and have people unpack it into
   `GT5\mods` (**Open the mods folder**). The launcher's **Share...** and **Install a mod (.zip)...** leave a
   `files` folder out. A changed copy of a game file still holds the game's data: share your changes (a
   script, or a list others apply to their own dump), not the file.
 - In LAN play and online parties, a player with such a mod on has `-mod` at the end of their name.
-- It works on the releases whose code it knows (Europe 1.00 and 2.11 so far); on another release the
-  game reads its own files. Checked on Europe 1.00 on Windows, at start-up only: the game took a test
-  mod's car table, a text file and a font list, and loaded other fonts as the changed list said. 2.11
-  and the Linux build are untried, and so is a changed file in a race.
+- The game's file code is found by its instructions, not by a fixed address, in all five releases this
+  port knows: Europe 1.00, Asia 1.00 and 2.01, Europe / US 2.11 and Europe 2.17 (US 2.11 is expected to be
+  Europe 2.11's code); on any other copy the game reads its own files. Checked on Europe 1.00 on Windows, at start-up only:
+  the game took a test mod's car table, a text file and a font list, loaded other fonts as the changed list
+  said, and read two scripts and a menu pack from a mod's folder. The other releases, the Linux build and a
+  changed file in a race are untried.
 
 **Events.** The launcher's **Mods** page has an **Events...** window: prize money, experience and laps
 for every event of the career at once (`x2` doubles, a number sets, `+1` adds). It writes a mod like any
@@ -330,6 +347,51 @@ other, `GT5\mods\event-changes\mod.json`, and you can write the same part by han
   same size), and a start of the game with such a mod on. Not tried: an event in the game. Whether 2.11
   keeps its events in the same files has not been looked at.
 
+**Order and overlaps.** The mods have an order: the list on the launcher's Mods page, top first, kept in
+`GT5\mods\order.txt` (one mod folder a line; lines starting with `#` are notes; folders it doesn't name come
+after, in name order). The ▲ and ▼ beside a mod move it. When two mods that are on change the same thing,
+the one that comes first wins and the other's change to that one thing is left out (the rest of it still
+applies), and the log says so:
+
+| Both change | What is left out of the later mod | `logs\play.err` |
+|---|---|---|
+| The same file (`files`) | its copy of that file | `[modfiles] <mod>: <path> left out (the mod X has it too, and comes first)` |
+| The same car field (`cars`) | that field for that car; for `"*"`, that field for every car | `[carstats] <mod>: <car> <field> left out: the mod X changes it too, and comes first` |
+| The same event field (`events`) | that field in that event file | `[events] <mod>: <file> <field> left out: ...` |
+| Bytes of the game's data (`data`) | its whole `data` list for this copy | `[mods] data: <mod> left out: it changes bytes the mod X changes too, and that one comes first (...)` |
+| The same instruction (`patches`) | as above: the name that sorts first wins, whatever the order | |
+
+A `data` list made for use on top of another mod (its `orig` bytes are that mod's `new` ones) is not an
+overlap: it is written after it (`..., on top of the mod X`). At the start the log names the order when there
+are two or more mods (`[mods] order (mods\order.txt, the first wins where two change the same thing): a, b`).
+`mod_tool.py status` lists every such pair (`"conflicts"`), and the Mods page shows them in plain words
+under each mod ("This mod and X both change car values; X wins.").
+
+**The shared list (Find mods).** The launcher's **Find mods...** shows `mods-index.json` from the published
+repository, which lists mods players have shared in the Workshop Discord's #gt5-mods forum. Nothing is
+downloaded until the player presses **Get the list** (that file) or **Install** (that one mod's zip, from its
+`zip` address, https only). The launcher checks the zip's size and SHA-256 against the entry before it
+installs it the way **Install a mod (.zip)...** does, and `mod_tool.py` checks the SHA-256 once more. The
+file:
+
+```json
+{"format": 1, "mods": [
+  {"name": "light-fiat", "title": "Light Fiat", "author": "you", "version": "1.0",
+   "description": "A lighter, stronger Fiat 500.", "changes": ["cars"], "releases": ["Europe 1.00"],
+   "eboots": [], "zip": "https://example.com/light-fiat.zip", "size": 812,
+   "sha256": "<64 hex digits>", "page": "https://example.com/light-fiat"}
+]}
+```
+
+- `name` is the mod's name (its folder), `changes` some of `code`, `data`, `cars` and `events`, `eboots` the
+  EBOOT SHA-1s its `patches` and `data` lists are for (`["*"]` for a list that finds its place by the code
+  around it, `[]` when it has neither: it fits every copy), `releases` words for people. `page` is optional.
+- `mod_tool.py index-entry <mod.zip> --url <https link to the zip> [--page <link>] [--releases "Europe 1.00"]`
+  prints the entry for a zip, from its `mod.json` and its bytes. `mod_tool.py index-check mods-index.json
+  [<mod.zip>...]` says what is wrong with the file, and whether each zip is the one its entry names.
+- A mod with a `files` folder can't be in the list: a mod zip doesn't carry one.
+- `GT5_LAUNCHER_MODS_INDEX=<file or https address>` makes the window read another list (for testing one).
+
 To try a data change without making a mod, use `set "PS3_POKE32=<address>=<value>"` (hex, big-endian
 32-bit words, comma separated; `logs\play.err` shows the old values). A change that has to work out
 its values while the game loads does as `GT5\src\gt5_widescreen.cpp` does for ultrawide: a function
@@ -354,7 +416,7 @@ by `GT5\patches\ps3recomp.patch`:
 | Area | Where |
 |---|---|
 | Graphics (the RSX drawn with Direct3D 12) | `libs/video/rsx_live_draw.c`, `rsx_dispatch.c`, `rsx_fp_decompiler.c` (shaders) |
-| Texture dumps and packs | `libs/video/rsx_texpack.c` (files, hashes), `rsx_live_draw.c` (`ld_tp_*`) |
+| Texture dumps and packs | `libs/video/rsx_texpack.c` (files, hashes), `rsx_live_draw.c` (`ld_tp_*`, DirectX 12), `rsx_draw_engine.c` (`eng_tp_*`, Vulkan) |
 | Controller | `libs/input/cellPad.c` |
 | Sound | `libs/audio/cellAudio.c` |
 | Movies | `libs/codec/` |
@@ -378,7 +440,7 @@ port yet. Each line says where such a mod would start. If you start on one, say 
 | Mod | Where it would start |
 |---|---|
 | More in the car data feed (`README.md`: Car data for other programs): the car's place on the track and which way it points, tyres, suspension, wheel speeds | `GT5\src\gt5_telemetry.cpp` reads what was found so far; these are not kept as plain numbers and still have to be traced in the game's code. |
-| Engine sound packs | The game's car sound files (in its own data: section 1), one set per car. They are streamed: a mod's `files` folder reaches them only with the experimental `GT5_MODS_STREAM=1` (section 3, **Files**), which has not been tried with sounds. |
+| Engine sound packs | The game's car sound files (in its own data: section 1), one set per car. They are streamed, which a mod's `files` folder reaches (section 3, **Files**; `paths.txt` names them), but that has not been tried with sounds yet. |
 | Career changes: new events, prize cars, bigger grids, harder computer drivers | Prize money, experience and laps are done (section 3, **Events**), and the same `"events"` part reaches any other number of an event file. New events and prize cars need whole files: a mod's `files` folder (section 3, **Files**) with the event XML, and the prize-car tables still have to be found. |
 | More HUD pieces (a radar, tyre data, sector times) | The port's own overlay: `ui_build_car` in `GT5\src\menu\gt5_menu_ui.cpp` draws the pedal display and the lap time difference from the car data. |
 | More colour looks (film grain, a vignette, a LUT file), and the same for Vulkan and with frame generation | `GT5\src\menu\gt5_look_dx12.cpp`: one pixel shader over the finished picture, with a stand-alone test idea in its `model()`. |
@@ -386,9 +448,9 @@ port yet. Each line says where such a mod would start. If you start on one, say 
 | Photo Mode pictures above 1080p | The screenshot key (`README.md`: Screenshots) already saves the window's picture at its full size. For the game's own photos: the Photo Mode render target's size, with the render-resolution setting as the example. |
 | Screenshots on Vulkan and with frame generation | `GT5\src\menu\gt5_shot_dx12.cpp` copies the back buffer on the menu's own list (`gt5_menu_overlay_blit`). Vulkan's menu file and frame generation's presenter have no such step yet. |
 | More car numbers in the Car stats window (gears and final drive with the save handled properly, tyre grip, an engine from another car) | `"cars"` already takes any column by table and offset, and the table above lists the ones found so far. Tyre grip is per tyre compound, not per car, so it needs a part of its own; the rest has to be worked out (`GT5_CARSTATS_LOG=1`). |
-| More in the save editor (cars, paint, event results) | `GT5\scripts\save_edit.py` reads and writes the credits and the levels (`README.md`: Credits and levels), and its first lines say how the save file is laid out. The garage and the results are in the SQLite database in the file's second block (`t_garage` with one `carparameter` blob per car, still to be worked out). |
+| More in the save editor (a car's colour, repainting, paint of a new colour, event results) | `GT5\scripts\save_edit.py` does the credits, the levels, adding a car as a gift coupon, removing a car and copying a paint item (`README.md`: Credits and levels, Garage and gifts); its first lines say how the save file is laid out. Still to be worked out: most of a car's `carparameter` blob in `t_garage`, what painting a car changes, and a paint item's third number. A save before and after each of those, in the game, would settle it. |
 | Random prize cars and randomized careers | The same databases as the career changes, written by a script into a mod's `files` folder. |
-| Models, textures, sounds and liveries from a mod's `files` folder | `GT5\src\gt5_modfiles.cpp` serves the files the game loads whole, and with `GT5_MODS_STREAM=1` its path lookup hook sends the streamed ones to the mod's file. That part has only been tried with scripts and a menu pack: each kind of file still has to be tried, and the formats worked out. |
+| Models, textures, sounds and liveries from a mod's `files` folder | `GT5\src\gt5_modfiles.cpp` serves the files the game loads whole, and its path lookup hook sends the streamed ones to the mod's file. That part has only been tried with scripts and a menu pack: each kind of file still has to be tried, and the formats worked out (`GT5_MODS_DUMP=paths` names the files). |
 | New HD texture packs, and a pack maker that upscales a whole dump | Section 2. |
 
 Also welcome: tuning the steering-wheel support (button and pedal defaults for more wheels, rev lights),

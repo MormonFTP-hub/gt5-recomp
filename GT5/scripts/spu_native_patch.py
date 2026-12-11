@@ -275,9 +275,39 @@ def main():
             done.append("no direct branches (not a WWS job's code or the job manager)")
     if tail:
         text += nl + '#include "spu_native.h"' + nl + nl.join(tail) + nl
-    open(dst, "w", encoding="latin-1", newline="").write(text)
+    same = write_if_changed(dst, text)
     print(f"[spu-native] {image}: {len(tail) // 8 + locals().get('n_hooked', 0)} function(s) switched"
-          + (f", {', '.join(done)}" if done else ""))
+          + (f", {', '.join(done)}" if done else "") + (" (unchanged)" if same else ""))
+
+
+def write_if_changed(dst, text):
+    """Write the copy only when its text changed, and whole: a new file beside it, then renamed over it.
+
+    The copy unchanged keeps its time, so the build (restat) leaves its object alone: a change to
+    natives.txt, spu_jobs.c or this script no longer recompiles all 43 copies, only those whose text it
+    changes. A build stopped while this ran leaves the old copy or the new one, never half of one.
+    True when the copy was already this text.
+    """
+    import os
+    try:
+        with open(dst, encoding="latin-1", newline="") as f:
+            if f.read() == text:
+                return True
+    except OSError:
+        pass
+    tmp = dst + ".tmp"
+    with open(tmp, "w", encoding="latin-1", newline="") as f:
+        f.write(text)
+    try:
+        os.replace(tmp, dst)
+    except OSError:                       # held open elsewhere (a virus scanner): write it in place, as before
+        with open(dst, "w", encoding="latin-1", newline="") as f:
+            f.write(text)
+        try:
+            os.remove(tmp)
+        except OSError:
+            pass
+    return False
 
 
 if __name__ == "__main__":

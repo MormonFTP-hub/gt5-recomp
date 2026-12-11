@@ -40,6 +40,57 @@ get_filename_component(PS3RECOMP_DIR "${PS3RECOMP_DIR}" ABSOLUTE)
 set(RECOMP_DIR "${GT5_DIR}/generated")
 set(SPU_DIR "${GT5_DIR}/spu")
 
+# GT5_CHECK_ONLY=ON: the hand-written code checked without the game (GT5/linux/check_build.sh; the share repository runs
+# it on every push, .github/workflows/linux-build.yml). In place of the game's lifted code: the runtime's smoke title
+# (tools/make_smoke_elf.py writes a stand-in ppu_recomp.h from the lifter's own preamble, and
+# runtime/ppu/tests/smoke/smoke_recomp.c is its program); the table of the runtime's functions is made here the way
+# setup.sh's lift makes it (tools/gen_hle_nids.py --all). The rest is a player's build, compiled and linked, so a
+# function only the Windows build defines (GitHub #112) or a source only the Windows list has (#97) stops here first.
+# Left out: the lifted code, the SPU jobs and their native functions, the mods' generated file (all made from the
+# player's game). The program it links is not for playing.
+option(GT5_CHECK_ONLY "the hand-written sources compiled and linked without game data (check_build.sh)" OFF)
+if(GT5_CHECK_ONLY)
+    find_package(Python3 COMPONENTS Interpreter REQUIRED)
+    set(RECOMP_DIR "${CMAKE_BINARY_DIR}/check_recomp")
+    set(SPU_DIR "${CMAKE_BINARY_DIR}/check_no_spu")
+    set(GT5_CHECK_NIDS "${CMAKE_BINARY_DIR}/check_nids/ppu_hle_nids.cpp")
+    file(MAKE_DIRECTORY "${RECOMP_DIR}" "${CMAKE_BINARY_DIR}/check_nids")
+    execute_process(COMMAND "${Python3_EXECUTABLE}" "${PS3RECOMP_DIR}/tools/make_smoke_elf.py"
+                            --out "${RECOMP_DIR}/smoke.elf" --header "${RECOMP_DIR}/ppu_recomp.h"
+                    RESULT_VARIABLE _chk_rc)
+    if(NOT _chk_rc EQUAL 0 OR NOT EXISTS "${RECOMP_DIR}/ppu_recomp.h")
+        message(FATAL_ERROR "GT5_CHECK_ONLY: ${PS3RECOMP_DIR}/tools/make_smoke_elf.py made no ppu_recomp.h")
+    endif()
+    execute_process(COMMAND "${Python3_EXECUTABLE}" "${PS3RECOMP_DIR}/tools/gen_hle_nids.py"
+                            --out "${GT5_CHECK_NIDS}" --all
+                    RESULT_VARIABLE _chk_rc)
+    if(NOT _chk_rc EQUAL 0 OR NOT EXISTS "${GT5_CHECK_NIDS}")
+        message(FATAL_ERROR "GT5_CHECK_ONLY: ${PS3RECOMP_DIR}/tools/gen_hle_nids.py made no function table")
+    endif()
+    # The sources the Windows build compiles that this list leaves out on purpose (ship.ps1's $notOnLinux, less the
+    # three GT5_LINUX_DETAIL brings): any other src/gt5_*.cpp of GT5/CMakeLists.txt missing here stops the check.
+    set(GT5_WINDOWS_ONLY gt5_governor.cpp gt5_threadstats.cpp gt5_ticks.cpp gt5_volread.cpp gt5_rigstate.cpp)
+    if(EXISTS "${GT5_DIR}/CMakeLists.txt")
+        file(READ "${GT5_DIR}/CMakeLists.txt" _chk_win)
+        file(READ "${CMAKE_CURRENT_SOURCE_DIR}/CMakeLists.txt" _chk_lin)
+        string(REGEX MATCHALL "src/gt5_[A-Za-z0-9_]+\\.cpp" _chk_srcs "${_chk_win}")
+        list(REMOVE_DUPLICATES _chk_srcs)
+        set(_chk_missing "")
+        foreach(_s ${_chk_srcs})
+            string(REPLACE "src/" "" _n "${_s}")
+            string(FIND "${_chk_lin}" "${_s}" _at)
+            if(_at EQUAL -1 AND NOT _n IN_LIST GT5_WINDOWS_ONLY)
+                list(APPEND _chk_missing "${_n}")
+            endif()
+        endforeach()
+        if(_chk_missing)
+            message(FATAL_ERROR "GT5/CMakeLists.txt builds ${_chk_missing}, which this list neither builds nor names as "
+                "Windows-only (GT5_WINDOWS_ONLY here, $notOnLinux in ship.ps1): add each to one of them.")
+        endif()
+    endif()
+    message(STATUS "Check only:      no game data; the runtime's smoke title stands in for the lifted code")
+endif()
+
 if(NOT EXISTS "${RECOMP_DIR}/ppu_recomp.h")
     message(FATAL_ERROR "No ppu_recomp.h in ${RECOMP_DIR}. Run setup.sh first: it generates the game code from your EBOOT.elf.")
 endif()
@@ -80,6 +131,10 @@ list(LENGTH RECOMP_SOURCES RECOMP_SOURCE_COUNT)
 message(STATUS "Lifted sources:  ${RECOMP_SOURCE_COUNT} file(s)")
 
 set(HLE_NID_TABLE "${GT5_DIR}/src/gen/ppu_hle_nids.cpp")
+if(GT5_CHECK_ONLY)   # the smoke title's program and the table made above (no lifted code, no lift's table)
+    set(RECOMP_SOURCES "${PS3RECOMP_DIR}/runtime/ppu/tests/smoke/smoke_recomp.c")
+    set(HLE_NID_TABLE "${GT5_CHECK_NIDS}")
+endif()
 set(PS3RECOMP_SCAFFOLD
     "${PS3RECOMP_DIR}/runtime/ppu/tests/boot_main.cpp"
     "${PS3RECOMP_DIR}/runtime/ppu/ppu_loader.cpp"
@@ -126,6 +181,9 @@ add_executable(gt5
     "${GT5_DIR}/src/gt5_arrayguard.cpp"
     "${GT5_DIR}/src/gt5_ehcatch.cpp"
     "${GT5_DIR}/src/gt5_onemake.cpp"
+    "${GT5_DIR}/src/gt5_find.cpp"
+    "${GT5_DIR}/src/gt5_features.cpp"
+    "${GT5_DIR}/src/gt5_framerate.cpp"
     "${GT5_DIR}/src/gt5_glyph_art.c"
     # pthread_create with a second try at a bigger stack: SDL 2.30.0's PulseAudio thread asks for less than
     # this program's smallest and the game hung on a black screen (GitHub #20, 24 Nov 2026)
@@ -136,8 +194,45 @@ add_executable(gt5
     ${SPU_SOURCES}
 )
 file(GLOB GT5_MOD_SOURCES CONFIGURE_DEPENDS "${GT5_DIR}/src/gen/mods.cpp")
-if(GT5_MOD_SOURCES)
+if(GT5_MOD_SOURCES AND NOT GT5_CHECK_ONLY)
     target_sources(gt5 PRIVATE ${GT5_MOD_SOURCES})
+    # GT5_SPEED=30 (Frame rate 30, the Steam Deck preset) switches the half-rate mod's pacer while the game runs, as
+    # on Windows (src/gt5_framerate.cpp hands the switch to the runtime): only when the mod applies to this EBOOT.
+    # Without GT5_SPEED nothing changes. Before, this file was Windows-only and GT5_SPEED did nothing here.
+    set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${GT5_MOD_SOURCES}")
+    file(STRINGS "${GT5_MOD_SOURCES}" _half_rate REGEX "int g_mod_half_rate")
+    if(_half_rate)
+        set_property(SOURCE "${GT5_DIR}/src/gt5_framerate.cpp" APPEND PROPERTY COMPILE_DEFINITIONS GT5_HAVE_HALF_RATE=1)
+        message(STATUS "Frame rate:      60 and 30 (the half-rate mod's switch; GT5_SPEED=30)")
+    else()
+        message(STATUS "Frame rate:      60 only (no half-rate mod for this EBOOT)")
+    endif()
+endif()
+
+# Two parts the Windows build has always had, here only when asked (off: the Linux build as it was). setup.sh turns
+# both on with GT5_LINUX_FULL=1 (and keeps the choice for later builds). Compile-checked only when written (overhaul
+# job linux, 10 Dec 2026): not yet run in a race on Linux.
+# GT5_LINUX_DETAIL: the Detail settings of GT5/settings.sh (PS3_CAR_DETAIL, PS3_WORLD_DETAIL, PS3_CAR_NO_SHADOW,
+#   PS3_CAR_NO_REFLECT, PS3_SHADOW_DIST / CASCADES / RATE, PS3_LIGHT_SHADOWS, PS3_NO_CROWD, PS3_NO_WINDOW_FX ...):
+#   src/gt5_carlod.cpp, gt5_carshadow.cpp and gt5_envshadow.cpp. With their settings unset they change nothing.
+#   Without them those settings do nothing on Linux. (Automatic detail, gt5_governor.cpp, stays Windows-only.)
+# GT5_PPU_NATIVE: the build-time hooks and native PPU functions of src/native/ppu_natives.txt (the block near the end).
+#   Without it these do nothing on Linux: mod files that replace a game file, car-stats mods, Cars in a race and No car
+#   interiors (PS3_RACE_CARS, PS3_NO_INTERIOR), No rear-view mirror, the music rows (*_KEEP, POSTRACE), the chase
+#   camera's mount, the crash guards (array guard, exception catch) and the environment-map and far-shadow rates.
+#   Two of its hooks are in gt5_envshadow.cpp, so it brings GT5_LINUX_DETAIL with it.
+option(GT5_LINUX_DETAIL "the Detail settings (src/gt5_carlod.cpp, gt5_carshadow.cpp, gt5_envshadow.cpp)" OFF)
+option(GT5_PPU_NATIVE "build-time hooks and native PPU functions (src/native/ppu_natives.txt)" OFF)
+if(GT5_PPU_NATIVE AND NOT GT5_LINUX_DETAIL)
+    message(STATUS "Detail settings: on, as GT5_PPU_NATIVE needs gt5_envshadow.cpp's hooks")
+    set(GT5_LINUX_DETAIL ON)
+endif()
+if(GT5_LINUX_DETAIL)
+    target_sources(gt5 PRIVATE
+        "${GT5_DIR}/src/gt5_carlod.cpp"
+        "${GT5_DIR}/src/gt5_carshadow.cpp"
+        "${GT5_DIR}/src/gt5_envshadow.cpp")
+    message(STATUS "Detail settings: built in (GT5_LINUX_DETAIL)")
 endif()
 
 target_include_directories(gt5 PRIVATE
@@ -432,6 +527,49 @@ if(_dbi_args AND SPU_JOB_SOURCES)
     endif()
 endif()
 
+# Native PPU functions and the build-time hooks (GT5_PPU_NATIVE above; off unless asked): the Windows build's step
+# (GT5/CMakeLists.txt, "Native PPU"), the same script and list. A lifted file holding a listed function is compiled
+# from a copy in which that function is renamed func_<ADDR>_lifted and a function with the old name picks the native
+# form or the lifted one at run time (GT5_PPU_NATIVE=0 in settings.sh: lifted, as before), or runs the hook around it.
+# Only where the lifted text (or the game's code) is the one the line was proven on; everything else stays lifted.
+if(GT5_PPU_NATIVE AND EXISTS "${GT5_NATIVE_DIR}/ppu_natives.txt")
+    find_program(GT5_PYTHON NAMES python3 python HINTS "${GT5_DIR}/../venv/bin")
+    set(_ppu_nat_list "${GT5_NATIVE_DIR}/ppu_natives.txt")
+    set(_ppu_nat_files "")
+    if(GT5_PYTHON)
+        set(_ppu_nat_script "${GT5_DIR}/scripts/ppu_native_patch.py")
+        set(_ppu_nat_gen "${GT5_NATIVE_DIR}/gen_ppu_leaf.py")
+        # A re-lift rewrites ppu_recomp.h, so configuring again then looks again.
+        set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS
+            "${_ppu_nat_list}" "${RECOMP_DIR}/ppu_recomp.h" "${_ppu_nat_script}" "${_ppu_nat_gen}")
+        execute_process(COMMAND "${GT5_PYTHON}" "${_ppu_nat_script}" --where "${_ppu_nat_list}" "${RECOMP_DIR}"
+                        OUTPUT_VARIABLE _ppu_nat_files RESULT_VARIABLE _ppu_nat_rc OUTPUT_STRIP_TRAILING_WHITESPACE)
+        if(NOT _ppu_nat_rc EQUAL 0)
+            set(_ppu_nat_files "")
+        endif()
+    endif()
+    foreach(_f ${_ppu_nat_files})
+        set(_in "${RECOMP_DIR}/${_f}")
+        set(_out "${CMAKE_BINARY_DIR}/ppu_native/${_f}")
+        add_custom_command(OUTPUT "${_out}"
+            COMMAND "${GT5_PYTHON}" "${_ppu_nat_script}" "${_in}" "${_out}" "${_ppu_nat_list}"
+            DEPENDS "${_in}" "${_ppu_nat_list}" "${_ppu_nat_script}" "${_ppu_nat_gen}"
+            COMMENT "Native PPU functions in ${_f}" VERBATIM)
+        set_source_files_properties("${_in}" PROPERTIES HEADER_FILE_ONLY ON)
+        target_sources(gt5 PRIVATE "${_out}")
+        set_source_files_properties("${_out}" PROPERTIES
+            INCLUDE_DIRECTORIES "${GT5_NATIVE_DIR}" COMPILE_OPTIONS "-O2;-w;${GT5_CPU_PPU_FLAGS};-ffp-contract=off")
+    endforeach()
+    if(_ppu_nat_files)
+        file(MAKE_DIRECTORY "${CMAKE_BINARY_DIR}/ppu_native")
+        target_sources(gt5 PRIVATE "${GT5_NATIVE_DIR}/ppu_native.cpp")
+        list(LENGTH _ppu_nat_files _ppu_nat_n)
+        message(STATUS "Native PPU:      functions and hooks in ${_ppu_nat_n} lifted file(s) (GT5_PPU_NATIVE=0 at run time: lifted)")
+    else()
+        message(STATUS "Native PPU:      none for this copy of the game")
+    endif()
+endif()
+
 target_link_libraries(gt5 PRIVATE ps3recomp_runtime SDL2::SDL2 ${CMAKE_DL_LIBS} m pthread)
 # thread_stack.c's pthread_create has to be in the program's dynamic symbols so that SDL's calls reach it. The
 # linker puts it there anyway because libSDL2 uses pthread_create; this says so outright where the linker can.
@@ -441,3 +579,12 @@ if(GT5_LINK_EXPORT_SYMBOL)
     target_link_options(gt5 PRIVATE "LINKER:--export-dynamic-symbol=pthread_create")
 endif()
 set_target_properties(gt5 PROPERTIES LINKER_LANGUAGE CXX)
+
+if(GT5_CHECK_ONLY)
+    # The link reports every name it can't find as a warning instead of stopping at the first, and check_build.sh
+    # sorts them: names only the lifted game code supplies (GT5/linux/check_lifted_symbols.txt) pass, any other fails.
+    target_link_options(gt5 PRIVATE "LINKER:--warn-unresolved-symbols")
+    if(GT5_PPU_NATIVE)   # no lifted file to patch here, but its switch and counters are hand-written: compiled too
+        target_sources(gt5 PRIVATE "${GT5_NATIVE_DIR}/ppu_native.cpp")
+    endif()
+endif()

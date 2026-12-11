@@ -132,7 +132,7 @@ foreach ($k in $pkgs) {
     }
     Say "Installing $name ..." White
     $why = ""; $skipped = $false; $lastPct = -1
-    & $py -I $tool pkg $k.File $hddGame --keys-dir $keys 2>&1 | ForEach-Object {
+    & $py -I -X utf8 $tool pkg $k.File $hddGame --keys-dir $keys 2>&1 | ForEach-Object {
         $l = "$_"
         if ($l -match '^PKG_PROGRESS\s+(\d+)\s+(\d+)') {
             $pct = if ([double]$Matches[2] -gt 0) { [int]([math]::Floor(100.0 * [double]$Matches[1] / [double]$Matches[2] / 10) * 10) } else { 100 }

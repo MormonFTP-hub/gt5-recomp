@@ -22,6 +22,13 @@ if ($env:GT5_GIT_SAFE -ne "1") {
     $env:GIT_CONFIG_COUNT = "$($gn + 1)"; $env:GT5_GIT_SAFE = "1"
 }
 $base = $PSScriptRoot
+# The temporary folder of everything this starts (Python, pip, the compiler): this folder's .gt5\tmp when the PC's own
+# trips the tools up (missing, letters outside plain ASCII in its path, a short 8.3 name such as USERNA~1).
+# GT5-Installer.bat and update.ps1 do the same.
+if ($base -notmatch '[^\x20-\x7E]' -and ((-not $env:TEMP) -or -not (Test-Path -LiteralPath $env:TEMP) -or $env:TEMP -match '[^\x20-\x7E]|~\d')) {
+    $env:TEMP = Join-Path $base ".gt5\tmp"; $env:TMP = $env:TEMP
+    New-Item -ItemType Directory -Force -Path $env:TEMP | Out-Null
+}
 # Git: the PC's own, else the port's own portable copy in tools\git (get-git.ps1; nothing installed in Windows).
 $ownGit = Join-Path $base "tools\git\cmd"
 if (-not (Get-Command git -ErrorAction SilentlyContinue) -and (Test-Path -LiteralPath (Join-Path $ownGit "git.exe"))) { $env:Path = "$ownGit;$env:Path" }
@@ -115,14 +122,15 @@ function Get-PyVer([string]$p) { return "$(& $p -c "import sys; print('%d.%d.%d%
 function Test-VenvIsOwn {
     $cfg = Join-Path $venv "pyvenv.cfg"
     if (-not (Test-Path -LiteralPath $cfg)) { return $false }
-    $h = (Get-Content -LiteralPath $cfg | Where-Object { $_ -match '^\s*home\s*=' } | Select-Object -First 1) -replace '^\s*home\s*=\s*', ''
+    $h = (Get-Content -LiteralPath $cfg -Encoding UTF8 | Where-Object { $_ -match '^\s*home\s*=' } | Select-Object -First 1) -replace '^\s*home\s*=\s*', ''
     return ("$h".Trim().TrimEnd('\') -ieq (Split-Path $ownPy -Parent))
 }
 # This folder was moved or copied (to an SSD, another drive): an environment that names a Python that isn't there
 # any more, or another copy's own, doesn't start (or would use that copy's): it is made again below.
+# (Python writes pyvenv.cfg in UTF-8; read in the PC's code page, a folder name outside plain ASCII never matched.)
 $vcfg = Join-Path $venv "pyvenv.cfg"
 if (Test-Path -LiteralPath $vcfg) {
-    $vh = ((Get-Content -LiteralPath $vcfg | Where-Object { $_ -match '^\s*home\s*=' } | Select-Object -First 1) -replace '^\s*home\s*=\s*', '').Trim().TrimEnd('\')
+    $vh = ((Get-Content -LiteralPath $vcfg -Encoding UTF8 | Where-Object { $_ -match '^\s*home\s*=' } | Select-Object -First 1) -replace '^\s*home\s*=\s*', '').Trim().TrimEnd('\')
     $otherCopy = ($vh -match '\\tools\\python$') -and -not ($vh -ieq (Split-Path $ownPy -Parent))
     if ($vh -and ($otherCopy -or -not (Test-Path -LiteralPath (Join-Path $vh "python.exe")))) {
         Write-Host "            This folder was moved or copied: making the Python environment again here."
@@ -180,7 +188,12 @@ if (-not $vsOk) {
 function Find-Toolchain {
     $rec = Join-Path $base ".gt5\toolchain-path.txt"
     $cands = @($env:GT5_TOOLCHAIN)
-    if (Test-Path $rec) { $cands += [Console]::OutputEncoding.GetString([IO.File]::ReadAllBytes($rec)).Trim() }
+    if (Test-Path -LiteralPath $rec) {
+        # UTF-8 when GT5-Installer.bat ran get-toolchain.ps1 (its console is UTF-8), else that console's code page.
+        $b = [IO.File]::ReadAllBytes($rec)
+        try { $cands += (New-Object Text.UTF8Encoding($false, $true)).GetString($b).Trim() }
+        catch { $cands += [Console]::OutputEncoding.GetString($b).Trim() }
+    }
     $cands += Join-Path (Split-Path $base -Parent) "toolchain"
     foreach ($c in $cands) { if ($c -and (Test-Path -LiteralPath (Join-Path $c "gt5-toolchain.txt"))) { return $c } }
 }
@@ -248,7 +261,7 @@ function Unlock-Exe([string]$from) {
     if (-not (Test-Path -LiteralPath $tool) -or -not (Test-Path -LiteralPath $py)) { return "this copy lacks the unlock tool" }
     $why = ""; $tmp = "$elf.unlock"
     Remove-Item -LiteralPath $tmp -Force -ErrorAction SilentlyContinue
-    & $py -I $tool eboot $from $tmp --keys-dir (Join-Path $base "tools\ps3_keys") 2>&1 | ForEach-Object {
+    & $py -I -X utf8 $tool eboot $from $tmp --keys-dir (Join-Path $base "tools\ps3_keys") 2>&1 | ForEach-Object {
         if ("$_" -match '^PS3_UNLOCK_FAIL\s+\d+\s+\w+:\s*(.*)$') { $why = $Matches[1].Trim() }
     }
     $global:LASTEXITCODE = 0
@@ -348,8 +361,32 @@ if (Test-Path -LiteralPath $pcCheck) {
 }
 Push-Location $gt5
 & $py "scripts\lift_stamp.py" --check | Out-Null
-if ($LASTEXITCODE -ne 0) {
-    Write-Host "Generating the game code from your EBOOT.elf (about 10 minutes)..."
+$needLift = ($LASTEXITCODE -ne 0)
+# How long it takes on this PC (scripts\update_estimate.py): "GT5_ESTIMATE total lift build finish" (seconds) for
+# the installer, a plain line for the log. A first guess from this PC's processor; each run here records its own
+# times (.gt5\build-times.json), so the next estimate is this PC's own. Never a stop.
+$estScript = Join-Path $gt5 "scripts\update_estimate.py"
+$estLift = 0; $estBuild = 0
+$firstBuild = -not (Test-Path -LiteralPath "build\gt5.exe")
+if (Test-Path -LiteralPath $estScript) {
+    foreach ($l in @(& $py $estScript estimate --full $(if ($firstBuild) { "1" } else { "0" }) --relift $(if ($needLift) { "1" } else { "0" }) 2>$null)) {
+        Write-Host $l
+        if ("$l" -match '^GT5_ESTIMATE \d+ (\d+) (\d+) ') { $estLift = [int]$Matches[1]; $estBuild = [int]$Matches[2] }
+    }
+}
+function Get-AboutText([int]$secs, [string]$otherwise) {
+    if ($secs -lt 60) { return $otherwise }
+    $m = [int][math]::Round($secs / 60)
+    if ($m -gt 20) { $m = [int]([math]::Round($m / 5) * 5) }
+    return "about $m minutes on this PC"
+}
+$sw = [Diagnostics.Stopwatch]::StartNew()
+if ($needLift) {
+    Write-Host "Generating the game code from your EBOOT.elf ($(Get-AboutText $estLift 'about 10 minutes'))..."
+    # A setup run again after the game was built (a game update, a moved folder): what the lift writes again with
+    # the same text keeps its old time (scripts\keep_times.py), so the build compiles only what changed.
+    $keepTimes = Test-Path -LiteralPath "scripts\keep_times.py"
+    if ($keepTimes) { & $py "scripts\keep_times.py" save }
     & powershell -NoProfile -ExecutionPolicy Bypass -File "scripts\relift.ps1"
     if ($LASTEXITCODE -ne 0) {
         # Seen on a player's PC: a step stopped with an error from inside Python itself that no line of the
@@ -363,10 +400,12 @@ if ($LASTEXITCODE -ne 0) {
         & powershell -NoProfile -ExecutionPolicy Bypass -File "scripts\relift.ps1"
     }
     if ($LASTEXITCODE -ne 0) { Write-Host "Generating the game code failed twice (Python $pyVer)."; Pop-Location; Stop-Setup "converting the game's code didn't finish." }
+    if ($keepTimes) { & $py "scripts\keep_times.py" restore }
+    if (Test-Path -LiteralPath $estScript) { & $py $estScript record relift ([int]$sw.Elapsed.TotalSeconds) }
 } else {
     Write-Host "The game code is already generated and current."
 }
-Write-Host "Building gt5.exe (the first build takes 20 to 50 minutes)..."
+Write-Host "Building gt5.exe ($(if ($firstBuild) { "the first build takes $(Get-AboutText $estBuild '20 to 50 minutes')" } else { 'only what changed' }))..."
 # The parts the game is built with or gets next to it are set up here, not on first use: Vulkan (the second
 # renderer) before the build, so this one build has both renderers; AMD FSR 3 and, on a PC with an NVIDIA RTX
 # card, NVIDIA DLSS after it. Their scripts (GT5\scripts\add_*.ps1) write their whole text to GT5\logs and pass
@@ -382,8 +421,10 @@ if ($addOns) {
     $r = Invoke-AddOn (Join-Path $gt5 "scripts\add_vulkan.ps1") @("-Prepare") "add_vulkan" $logs
     if ($r -eq 0) { Write-Host "  Vulkan: built in" } elseif ($r -eq 1) { Write-Host "  Vulkan: left out this time (DirectX 12 only; GT5\logs\add_vulkan.log says why). The next update tries again." }
 }
+$sw = [Diagnostics.Stopwatch]::StartNew()
 cmd /c "scripts\build.cmd gt5"
 $built = $LASTEXITCODE
+if ($built -eq 0 -and (Test-Path -LiteralPath $estScript)) { & $py $estScript record-build (Join-Path $gt5 "build") ([int]$sw.Elapsed.TotalSeconds) }
 if ($built -ne 0 -and $addOns -and (Test-VulkanInBuild)) {
     # The game must build even when Vulkan doesn't (a newer compiler that its code doesn't suit, say): once more
     # without it, which rebuilds only the runtime. The next update tries Vulkan again.

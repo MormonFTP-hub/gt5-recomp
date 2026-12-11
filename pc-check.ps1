@@ -41,7 +41,7 @@ function Use-GoodProcessors {
         Write-Host "            Checking this PC (a minute or two)..."
         $tmp = Join-Path ([IO.Path]::GetTempPath()) ("gt5_pc_check_" + [guid]::NewGuid().ToString("N") + ".json")
         $rounds = if ($Again) { 6 } else { 4 }
-        & $Py -I $script --rounds $rounds --json $tmp | Out-Null
+        & $Py -I -X utf8 $script --rounds $rounds --json $tmp | Out-Null
         if (-not (Test-Path -LiteralPath $tmp)) { Write-Host "            (the check could not run here; going on without it)"; return }
         $new = @()
         try {

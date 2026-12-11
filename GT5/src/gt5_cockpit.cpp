@@ -76,6 +76,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "gt5_find.h"
 #include "ppu_context.h"
 
 extern "C" unsigned char* vm_base;
@@ -139,6 +140,7 @@ extern "C" void gt5_telemetry_start(void);
 // The game on the player's Discord profile (gt5_discord.cpp): started here as well, after the car's data.
 extern "C" void gt5_discord_start(void);
 extern "C" int race_mirror_onboard_enter(uint32_t cam);   // gt5_mirror.cpp [bumper]: before the camera's update
+extern "C" int gt5_ppu_hook_in_build(const char* name, unsigned* addr, int* how);   // gt5_carstats.cpp [chasecam]
 
 float player_steer()
 {
@@ -1109,10 +1111,11 @@ const int32_t kChaseMount = 1;            // the view behind the car: the only k
 const uint32_t kStateMountUp = 0x2D4;     // a camera state: its mount's height (the car's number, metres)
 const uint32_t kStateMountBack = 0x2D8;   // and its distance back
 
-// The function the build-time hook is on (src/native/ppu_natives.txt, hook:chase_mount), where each release with a
-// pinned line has it, and its first words (word 7 is a `bl`, compared by its opcode only): the same in both.
-const uint32_t kChaseFnAt[] = {0x00523DF8, 0x0048272C};   // Europe 1.00; Europe and US 2.11
-const char* const kChaseFnName[] = {"Europe 1.00", "2.11"};
+// The function the build-time hook is on (src/native/ppu_natives.txt, hook:chase_mount) and its first words (word 7
+// is a `bl`, compared by its opcode only; word 9 makes the camera state's +0x2D0 block the fix writes in). [releases]
+// Until the overhaul this was looked for at the two places the hook's lines were made for (Europe 1.00 0x00523DF8,
+// Europe / US 2.11 0x0048272C); now at the place the build's hook is on, so the menu row and the log follow what the
+// build has. The same words are at one place in each of the five releases looked at (overhaul\releases\INVENTORY.md).
 const uint32_t kChaseFnWords[] = {0xF821FF41, 0x7C0802A6, 0xFBA100A8, 0x7C9D2378, 0x7C641B78,
                                   0x38610070, 0xF80100D0, 0x48000001, 0x38000070, 0x3BBD02D0};
 const int kChaseFnN = (int)(sizeof kChaseFnWords / sizeof kChaseFnWords[0]);
@@ -1121,7 +1124,7 @@ float s_chase_back = 1.0f;     // the share of each car's own distance kept
 float s_chase_up = 1.0f;       // and of its height
 unsigned s_chase_gen = ~0u;    // the settings generation they were read at
 volatile bool s_chase_live;    // gt5_hook_chase_mount has run: the hook is in this build
-int s_chase_at = -1;           // kChaseFnAt index whose words match this executable, -1 = none
+uint32_t s_chase_fn;           // the function the build's hook is on, when its words are kChaseFnWords; 0 = none
 
 // A share of the car's own, from a percent setting: unset, 0 or not a number = 1 (the game's); else 25..300 %.
 float chase_share(const char* key)
@@ -1149,23 +1152,29 @@ void chase_read()
 // At load: which of the hooked functions this executable has (for the menu and the log).
 void chase_start()
 {
-    for (int i = 0; i < (int)(sizeof kChaseFnAt / sizeof kChaseFnAt[0]) && s_chase_at < 0; i++) {
+    unsigned at = 0;
+    bool words = false;
+    if (gt5_ppu_hook_in_build("chase_mount", &at, nullptr) && gt5_find_in_code(at)) {
         int k = 0;
         for (; k < kChaseFnN; k++) {
-            const uint32_t w = rd32(kChaseFnAt[i] + 4 * k);
+            const uint32_t w = rd32(at + 4 * k);
             if (kChaseFnWords[k] == 0x48000001u ? (w & 0xFC000003u) != 0x48000001u : w != kChaseFnWords[k]) break;
         }
-        if (k == kChaseFnN) s_chase_at = i;
+        words = k == kChaseFnN;
+        if (words) s_chase_fn = at;
     }
     const float back = chase_share("PS3_CHASE_DIST"), up = chase_share("PS3_CHASE_HEIGHT");
     if (back == 1.0f && up == 1.0f) return;   // the game as it is: nothing to say
-    if (s_chase_at >= 0)
+    if (s_chase_fn)
         fprintf(stderr, "[chasecam] PS3_CHASE_DIST %.0f %%, PS3_CHASE_HEIGHT %.0f %%: for the chase view's camera"
-                        " (0x%08X, %s layout); a \"chase view of a car\" line follows when a race uses it\n",
-                back * 100.0f, up * 100.0f, kChaseFnAt[s_chase_at], kChaseFnName[s_chase_at]);
+                        " (0x%08X, %s); a \"chase view of a car\" line follows when a race uses it\n",
+                back * 100.0f, up * 100.0f, s_chase_fn, gt5_find_release_name());
+    else if (at)
+        fprintf(stderr, "[chasecam] PS3_CHASE_DIST / PS3_CHASE_HEIGHT are set; the chase view's hook is in this build"
+                        " (0x%08X) but its code is not the one it was made for: the hook still runs\n", at);
     else
-        fprintf(stderr, "[chasecam] PS3_CHASE_DIST / PS3_CHASE_HEIGHT are set, but this executable isn't one the chase"
-                        " view's hook is made for (Europe 1.00, Europe and US 2.11): ignored\n");
+        fprintf(stderr, "[chasecam] PS3_CHASE_DIST / PS3_CHASE_HEIGHT are set, but the chase view's hook is not in"
+                        " this build for this version of the game (%s): ignored\n", gt5_find_release_name());
 }
 
 // After the game copied a car's numbers for a view into a camera state (st): the chase view's height and distance
@@ -1287,6 +1296,6 @@ extern "C" void gt5_hook_chase_mount(ppu_context*, uint64_t, uint64_t r4, uint64
     chase_fix((uint32_t)r4, (int32_t)(uint32_t)r5);
 }
 
-// For the in-game menu: whether the chase view's distance and height can be set (this executable is one the hook is
-// pinned for, or the hook has already run).
-extern "C" int gt5_chasecam_found(void) { return s_chase_at >= 0 || s_chase_live ? 1 : 0; }
+// For the in-game menu: whether the chase view's distance and height can be set (the build's hook is on the function
+// it was made for, or the hook has already run).
+extern "C" int gt5_chasecam_found(void) { return s_chase_fn || s_chase_live ? 1 : 0; }

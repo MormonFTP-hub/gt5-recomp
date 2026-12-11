@@ -1,6 +1,8 @@
 // What the mods in GT5/mods share at run time: a small JSON reader for mod.json (written by our scripts or by hand),
-// reading a file whole, hex bytes, and whether a mod is on (GT5_MOD_<NAME>: 1 on, 0 off, else its "default").
-// Used by gt5_moddata.cpp ("data") and gt5_carstats.cpp ("cars").
+// reading a file whole, hex bytes, whether a mod is on (GT5_MOD_<NAME>: 1 on, 0 off, else its "default") and the
+// mods' order (mod_folders: which one wins when two change the same thing).
+// Used by gt5_moddata.cpp ("data"), gt5_carstats.cpp ("cars"), gt5_modevents.cpp ("events"), gt5_modfiles.cpp
+// (a files folder).
 #pragma once
 #include <ctype.h>
 #include <stdint.h>
@@ -209,7 +211,21 @@ inline bool mod_on(const std::string& name, const JVal& doc, std::string* env)
     return d && d->kind == JVal::Bool && d->b;
 }
 
-// The mod folders in GT5/mods (relative to the working folder, the GT5 folder), in name order.
+inline bool same_name(const std::string& a, const std::string& b)
+{
+    if (a.size() != b.size()) return false;
+    for (size_t i = 0; i < a.size(); i++)
+        if (tolower((unsigned char)a[i]) != tolower((unsigned char)b[i])) return false;
+    return true;
+}
+
+// The mod folders in GT5/mods (relative to the working folder, the GT5 folder), in the player's order: first the
+// folders GT5/mods/order.txt names (one a line, the top of the launcher's Mods page first; the launcher's Up and Down
+// write it; '#' lines and names with no folder are skipped), then every other folder in name order. With no order.txt
+// it is name order, as before it existed. When two mods change the same thing (a file of the game, a car's value, an
+// event's number, the same bytes of data) the one that comes first wins, and the other's change to that thing is left
+// out (each module logs it). Game-code changes are the exception: scripts/mods.py builds them in by name, so there
+// the name that sorts first wins whatever the order (changing that needs a re-lift release).
 inline std::vector<std::filesystem::path> mod_folders()
 {
     std::vector<std::filesystem::path> folders;
@@ -219,7 +235,31 @@ inline std::vector<std::filesystem::path> mod_folders()
     for (std::filesystem::directory_iterator it(dir, ec), end; !ec && it != end; it.increment(ec))
         if (it->is_directory(ec)) folders.push_back(it->path());
     std::sort(folders.begin(), folders.end());
-    return folders;
+    std::string text;
+    if (folders.size() < 2 || !read_file(dir / "order.txt", &text)) return folders;
+    std::vector<std::filesystem::path> out;
+    std::vector<char> taken(folders.size(), 0);
+    size_t b = text.size() >= 3 && !memcmp(text.data(), "\xEF\xBB\xBF", 3) ? 3 : 0;
+    while (b < text.size()) {
+        size_t e = text.find('\n', b);
+        if (e == std::string::npos) e = text.size();
+        std::string line = text.substr(b, e - b);
+        b = e + 1;
+        while (!line.empty() && (line.back() == '\r' || line.back() == ' ' || line.back() == '\t')) line.pop_back();
+        size_t s = 0;
+        while (s < line.size() && (line[s] == ' ' || line[s] == '\t')) s++;
+        line.erase(0, s);
+        if (line.empty() || line[0] == '#') continue;
+        for (size_t i = 0; i < folders.size(); i++)
+            if (!taken[i] && same_name(folders[i].filename().string(), line)) {
+                taken[i] = 1;
+                out.push_back(folders[i]);
+                break;
+            }
+    }
+    for (size_t i = 0; i < folders.size(); i++)
+        if (!taken[i]) out.push_back(folders[i]);
+    return out;
 }
 
 }  // namespace gt5mod

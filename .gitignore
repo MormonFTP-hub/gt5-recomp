@@ -62,6 +62,7 @@ backups/
 # Build output and fetched dependencies
 GT5/build/
 GT5/build-linux/
+GT5/build-check/
 build/
 ps3recomp/
 ffmpeg/

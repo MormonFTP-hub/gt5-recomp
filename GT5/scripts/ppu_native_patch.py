@@ -50,6 +50,34 @@ ELF_PIN = re.compile(r"elf:([0-9]{1,5}):([0-9a-f]{40})")
 _elf_cache = {}
 
 
+def write_if_changed(dst, text):
+    """Write the copy only when its text changed, and whole: a new file beside it, then renamed over it.
+
+    The copy unchanged keeps its time, so the build (restat) leaves its object alone: a change to the list or
+    to this script no longer recompiles all 21 copies, only those whose text it changes. A build stopped while
+    this ran leaves the old copy or the new one, never half of one. True when the copy was already this text.
+    """
+    try:
+        with open(dst, encoding="latin-1", newline="") as f:
+            if f.read() == text:
+                return True
+    except OSError:
+        pass
+    tmp = dst + ".tmp"
+    with open(tmp, "w", encoding="latin-1", newline="") as f:
+        f.write(text)
+    try:
+        os.replace(tmp, dst)
+    except OSError:                       # held open elsewhere (a virus scanner): write it in place, as before
+        with open(dst, "w", encoding="latin-1", newline="") as f:
+            f.write(text)
+        try:
+            os.remove(tmp)
+        except OSError:
+            pass
+    return False
+
+
 def elf_for(gdir):
     """The executable a lift was made from: GT5/input/EBOOT.elf beside GT5/generated."""
     return os.path.normpath(os.path.join(os.path.abspath(gdir), "..", "input", "EBOOT.elf"))
@@ -204,8 +232,8 @@ def patch(src, dst, listing):
         body = "\n".join(["", "/* ppu_native_patch.py: native forms of the functions GT5/src/native/ppu_natives.txt lists */",
                           '#include "ppu_native.h"', ""] + tail)
         text += body.replace("\n", nl)
-    open(dst, "w", encoding="latin-1", newline="").write(text)
-    msg = f"[ppu-native] {os.path.basename(src)}: {len(done)} function(s) native"
+    same = write_if_changed(dst, text)
+    msg = f"[ppu-native] {os.path.basename(src)}: {len(done)} function(s) native" + (" (unchanged)" if same else "")
     if kept:
         msg += "; stay lifted: " + ", ".join(kept)
     print(msg)

@@ -22,6 +22,8 @@
 // are taken from the indentation of the lines, digits it loses are given back as spaces, so the buffer, its size and
 // everything the game knows about the file stay as they were. A file with no room for it is left as it is (logged).
 // A file a mod replaces (its files folder) is taken as the mod wrote it.
+// Two mods with the same field for the same file (or both for "*"): the one that comes first in the mods' order
+// (gt5_modjson.h, the launcher's Mods page) keeps it; a file's own entry still comes before "*" of any mod.
 //
 // GT5_EVENTS_LOG=1: one line per event file changed ("[events] aspec_race/r101: 48 number(s) changed").
 #include <stdint.h>
@@ -77,9 +79,21 @@ bool tag_name_ok(const std::string& s)
     return true;
 }
 
-void add_field(Fields* f, const std::string& tag, const Op& op)
+std::map<std::string, std::string> g_owner;   // "<file key>|<tag>" -> the mod whose change it is
+
+// [order] The first mod in the mods' order (gt5_modjson.h, the launcher's Mods page) with a field of a file keeps it;
+// another mod's change to the same field of the same file is left out (logged).
+void add_field(Fields* f, const std::string& file, const std::string& tag, const Op& op, const std::string& mod)
 {
-    if (f->emplace(tag, op).second) g_count++;   // the first mod (by name) with a field keeps it
+    if (f->emplace(tag, op).second) {
+        g_count++;
+        g_owner[file + "|" + tag] = mod;
+        return;
+    }
+    const std::string& first = g_owner[file + "|" + tag];
+    if (first != mod)
+        fprintf(stderr, "[events] %s: %s %s left out: the mod %s changes it too, and comes first\n", mod.c_str(),
+                file.c_str(), tag.c_str(), first.c_str());
 }
 
 void collect()
@@ -128,13 +142,13 @@ void collect()
                     bad++;
                     continue;
                 }
-                if (fv.first == "experience") add_field(&f, "point", op);
-                else if (fv.first == "laps") add_field(&f, "race_limit_laps", op);
+                if (fv.first == "experience") add_field(&f, key, "point", op, name);
+                else if (fv.first == "laps") add_field(&f, key, "race_limit_laps", op, name);
                 else if (fv.first == "opponents") {
-                    add_field(&f, "ai_skill", op);
-                    add_field(&f, "ai_skill_breaking", op);
-                    add_field(&f, "ai_skill_cornering", op);
-                } else add_field(&f, fv.first, op);
+                    add_field(&f, key, "ai_skill", op, name);
+                    add_field(&f, key, "ai_skill_breaking", op, name);
+                    add_field(&f, key, "ai_skill_cornering", op, name);
+                } else add_field(&f, key, fv.first, op, name);
                 n++;
             }
         }

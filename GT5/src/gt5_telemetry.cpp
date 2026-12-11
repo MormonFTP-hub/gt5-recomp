@@ -94,6 +94,8 @@ extern "C" int gt5_music_wanted(void);
 extern "C" void gt5_ticks_wrap_for_telemetry(void);
 // gt5_governor.cpp: 1 when automatic detail is on, which wants to know when the player drives. [gov]
 extern "C" int gt5_governor_wanted(void);
+// gt5_rigstate.cpp: 1 when the test rig's state feed is on (GT5_RIG=1), which wants the car and the radar. [rig]
+extern "C" int gt5_rig_wanted(void);
 #endif
 extern "C" void gt5_settings_on_change(const char* key,
                                        void (*fn)(const char* key, const char* old_value, const char* new_value, void* user),
@@ -1350,6 +1352,11 @@ void refresh()
     const bool hud = gt5_setting_bool("GT5_HUD_INPUTS", 0) != 0 || gt5_setting_bool("GT5_HUD_DELTA", 0) != 0;
     // [radar] the radar needs the player's car (and the race's car list, which comes with it)
     const bool radar = gt5_setting_bool("GT5_HUD_RADAR", 0) != 0;
+#ifdef _WIN32
+    const bool rig = gt5_rig_wanted() != 0;   // [rig] the test rig steers by the cars around (the menu draws nothing for it)
+#else
+    const bool rig = false;
+#endif
     if (radar && !s_radar_ok) {
         static bool said;
         if (!said) {
@@ -1358,12 +1365,13 @@ void refresh()
                             " no radar\n");
         }
     }
-    s_radar_want.store(radar && s_radar_ok);
+    s_radar_want.store((radar || rig) && s_radar_ok);
     // [/radar]
     const bool want = fmt != FMT_OFF || hud || (radar && s_radar_ok) || gt5_discord_wanted() != 0 ||   // [radar] + radar
                       gt5_music_wanted() != 0
 #ifdef _WIN32
                       || gt5_governor_wanted() != 0   // [gov]
+                      || rig                          // [rig]
 #endif
                       ;
     if (want && !gt5_telemetry_found()) {

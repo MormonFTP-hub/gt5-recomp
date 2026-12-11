@@ -60,12 +60,15 @@ extern "C" void gt5_carlod_gov_attach(int on);                                 /
 extern "C" void gt5_carlod_gov_caps(float car, float shadow_car, float shadow_dist, int layers, int no_car_shadow,
                                     int shadow_near);
 extern "C" unsigned gt5_carlod_gov_draws(void);                                // [gov] car render calls so far
+extern "C" int gt5_car_shadow_rough_found(void);                               // [rough] the roughest-level bit is found
+extern "C" void gt5_carlod_gov_rough(int on);                                  // [rough] cap: roughest models in shadows
 // gt5_carshadow.cpp
 extern "C" int gt5_carshadow_found(void);                                      // the nearest-cars rule can act here
 // gt5_envshadow.cpp
 extern "C" int gt5_envshadow_found(void);
 extern "C" int gt5_envshadow_gov_attach(void);                                 // [gov] 0 = the rate can't act here
 extern "C" void gt5_envshadow_gov_rate(int rate);
+extern "C" int gt5_envshadow_gov_far(int n);                                   // [far] 0 = can't act here
 // gt5_ticks.cpp
 extern "C" void gt5_ticks_wrap_for_governor(void);                             // [gov] org_update calls us each pass
 
@@ -118,21 +121,25 @@ struct Step {
     int rate;            // sun shadows redrawn at most every rate/60 s (as PS3_SHADOW_RATE); 1 = not held down
     int visible;         // 1 = a change the eye sees at once: a try back from it waits twice as long
     const char* what;    // for the log
+    // Overhaul job `shadow` (wip_v0102\overhaul\shadow\DESIGN.md; gains not measured): after `what` so the rows above
+    // keep their columns.
+    int shadow_rough = 0;  // 1 = the cars' roughest models in the shadow pass (as PS3_CAR_SHADOW_ROUGH, gt5_carlod.cpp)
+    int far_rate = 1;      // the farther sun shadow layers drawn every far_rate-th run (as PS3_SHADOW_FAR_RATE); 1 = not
 };
 const Step kSteps[] = {
     {0.00f, 0.00f, 0.00f, -1, -1, 0, 1, 0, "your own detail"},
     {0.70f, 0.00f, 0.00f, -1, -1, 0, 1, 0, "far cars simpler (car detail 70 %)"},
     {0.70f, 0.00f, 0.75f, -1, -1, 0, 1, 0, "shorter sun shadows (75 %)"},
-    {0.70f, 0.25f, 0.75f, -1, -1, 0, 1, 0, "simpler cars in the shadow pass (25 %)"},
-    {0.50f, 0.25f, 0.50f, -1, -1, 0, 1, 0, "car detail 50 %, sun shadows 50 %"},
-    {0.50f, 0.25f, 0.50f,  2, -1, 0, 1, 1, "2 sun shadow layers"},
-    {0.50f, 0.25f, 0.50f,  2,  3, 0, 1, 1, "car shadows: yours and the 3 nearest"},
-    {0.50f, 0.25f, 0.50f,  2,  1, 0, 1, 1, "car shadows: yours and the nearest"},
-    {0.50f, 0.25f, 0.50f,  2,  0, 0, 1, 1, "car shadows: only yours"},
-    {0.50f, 0.00f, 0.50f,  2, -1, 1, 1, 1, "no car shadows"},
-    {0.50f, 0.00f, 0.50f,  1, -1, 1, 1, 1, "1 sun shadow layer"},
-    {0.50f, 0.00f, 0.50f,  1, -1, 1, 2, 0, "sun shadows redrawn 30 times a second"},
-    {0.20f, 0.00f, 0.25f,  1, -1, 1, 2, 0, "the lowest: car detail 20 %, sun shadows 25 %"},
+    {0.70f, 0.25f, 0.75f, -1, -1, 0, 1, 0, "simpler cars in the shadow pass (25 %, or their simplest models)", 1},
+    {0.50f, 0.25f, 0.50f, -1, -1, 0, 1, 0, "car detail 50 %, sun shadows 50 %, far shadow layers every 2nd run", 1, 2},
+    {0.50f, 0.25f, 0.50f,  2, -1, 0, 1, 1, "2 sun shadow layers", 1, 2},
+    {0.50f, 0.25f, 0.50f,  2,  3, 0, 1, 1, "car shadows: yours and the 3 nearest", 1, 2},
+    {0.50f, 0.25f, 0.50f,  2,  1, 0, 1, 1, "car shadows: yours and the nearest", 1, 2},
+    {0.50f, 0.25f, 0.50f,  2,  0, 0, 1, 1, "car shadows: only yours", 1, 2},
+    {0.50f, 0.00f, 0.50f,  2, -1, 1, 1, 1, "no car shadows", 0, 2},
+    {0.50f, 0.00f, 0.50f,  1, -1, 1, 1, 1, "1 sun shadow layer", 0, 2},
+    {0.50f, 0.00f, 0.50f,  1, -1, 1, 2, 0, "sun shadows redrawn 30 times a second", 0, 2},
+    {0.20f, 0.00f, 0.25f,  1, -1, 1, 2, 0, "the lowest: car detail 20 %, sun shadows 25 %", 0, 2},
 };
 const int kNSteps = (int)(sizeof kSteps / sizeof kSteps[0]);
 const int kStepOnlyYours = 8;          // default_start
@@ -142,12 +149,13 @@ const int kStepNoCarShadow = 9;
 struct Caps {
     float car, shadow_car, shadow_dist;
     int layers, shadow_near, no_car_shadow, rate;
+    int rough, far_n;                    // [shadow job] roughest models in the shadow pass (0/1); far layers' rate (1 = each run)
 };
 bool same(const Caps& a, const Caps& b)
 {
     return fabsf(a.car - b.car) < 1e-4f && fabsf(a.shadow_car - b.shadow_car) < 1e-4f &&
            fabsf(a.shadow_dist - b.shadow_dist) < 1e-4f && a.layers == b.layers && a.shadow_near == b.shadow_near &&
-           a.no_car_shadow == b.no_car_shadow && a.rate == b.rate;
+           a.no_car_shadow == b.no_car_shadow && a.rate == b.rate && a.rough == b.rough && a.far_n == b.far_n;
 }
 
 // ---- state: all of it on the race thread (gt5_governor_pass) ---------------------------------------------------------
@@ -160,18 +168,19 @@ bool s_half;                       // the 30 fps game: GT5_SPEED=30 in a build w
 // What this executable can change, asked once the game runs (every ps3_on_loaded finder has run by then).
 bool s_attached, s_usable, s_live;
 bool s_can_tell_driving, s_have_car, s_have_car_shadow, s_have_near, s_have_shadow, s_have_rate;
+bool s_have_rough, s_have_far;     // [shadow job] gt5_carlod.cpp [rough], gt5_envshadow.cpp [far]
 int s_lp;                          // logical processors this process may use (0 = not known)
 // The player's own settings, as gt5_carlod.cpp / gt5_carshadow.cpp / gt5_envshadow.cpp read them, and the steps that
 // change something.
-Caps s_pl = {1.0f, 1.0f, 1.0f, -1, -1, 0, 1};
+Caps s_pl = {1.0f, 1.0f, 1.0f, -1, -1, 0, 1, 0, 1};
 bool s_pl_rough, s_pl_sun_off;
 int s_list[kNSteps], s_n;          // steps in use, least held down first (s_list[0] = the ceiling)
 int s_pos;                         // where in s_list the race is now
 // The caps: aimed at, drawn now (car detail and shadow distances slide), last handed over.
-Caps s_tgt = {1.0f, 1.0f, 1.0f, -1, -1, 0, 1}, s_cur = {1.0f, 1.0f, 1.0f, -1, -1, 0, 1};
+Caps s_tgt = {1.0f, 1.0f, 1.0f, -1, -1, 0, 1, 0, 1}, s_cur = {1.0f, 1.0f, 1.0f, -1, -1, 0, 1, 0, 1};
 bool s_capped;                     // the caps are on: a race is being driven (or stopped for under kReleaseAfter)
 float s_h_car = -1.0f, s_h_scar = -1.0f, s_h_sdist = -1.0f;
-int s_h_layers = -2, s_h_near = -2, s_h_ncs = -1, s_h_rate = -1;
+int s_h_layers = -2, s_h_near = -2, s_h_ncs = -1, s_h_rate = -1, s_h_rough = -1, s_h_far = -1;
 // The half second being collected.
 double s_w_t0, s_last_pass_us;
 unsigned s_w_passes, s_w_held;
@@ -271,6 +280,8 @@ Step usable(const Step& s)
     if (!s_have_near || !s_have_car_shadow || s_pl_sun_off) u.shadow_near = -1;
     if (!s_have_rate || s_pl_sun_off || s_half) u.rate = 1;        // at 30 fps frames are 33 ms apart: a rate of 2 skips none
     if (u.no_car_shadow) u.shadow_car = 0.0f;
+    if (!s_have_rough || s_pl_rough || s_pl_sun_off || u.no_car_shadow) u.shadow_rough = 0;   // [shadow job]
+    if (!s_have_far || s_pl_sun_off) u.far_rate = 1;
     return u;
 }
 
@@ -286,9 +297,12 @@ Caps drawn(const Step& u)
     if (u.shadow_near >= 0 && (e.shadow_near < 0 || u.shadow_near < e.shadow_near)) e.shadow_near = u.shadow_near;
     if (u.no_car_shadow) e.no_car_shadow = 1;
     if (u.rate > e.rate) e.rate = u.rate;
+    if (u.shadow_rough) e.rough = 1;   // [shadow job]
+    if (u.far_rate > e.far_n) e.far_n = u.far_rate;
     if (e.no_car_shadow) {             // the cars aren't in the shadow pass: their factor and count there mean nothing
         e.shadow_car = e.car;
         e.shadow_near = -1;
+        e.rough = s_pl.rough;
     }
     return e;
 }
@@ -343,6 +357,17 @@ void hand_over()
         gt5_envshadow_gov_rate(rate);
         s_h_rate = rate;
     }
+    // [shadow job] Only where the player's own is lower detail already does nothing.
+    const int rough = s_cur.rough && !s_pl.rough && !s_cur.no_car_shadow ? 1 : 0;
+    if (rough != s_h_rough && s_have_rough) {
+        gt5_carlod_gov_rough(rough);
+        s_h_rough = rough;
+    }
+    const int far_n = s_cur.far_n > s_pl.far_n ? s_cur.far_n : 1;
+    if (far_n != s_h_far && s_have_far) {
+        gt5_envshadow_gov_far(far_n);
+        s_h_far = far_n;
+    }
 }
 
 // What to aim at now. Not capped: the player's own, at once.
@@ -371,6 +396,8 @@ void ramp(float dt)
     s_cur.shadow_near = s_tgt.shadow_near;
     s_cur.no_car_shadow = s_tgt.no_car_shadow;
     s_cur.rate = s_tgt.rate;
+    s_cur.rough = s_tgt.rough;
+    s_cur.far_n = s_tgt.far_n;
     hand_over();
 }
 
@@ -750,6 +777,12 @@ void read_settings()
     s_pl.rate = s_have_rate ? (int)lround(r) : 1;
     s_pl_rough = s_have_shadow && gt5_setting_float("PS3_WORLD_ROUGHEST", 0.0) > 0.5;
     s_pl_sun_off = s_pl.layers == 0 && (gt5_envshadow_found() & 2) != 0;   // gt5_envshadow.cpp [off]
+    // [shadow job] PS3_CAR_SHADOW_ROUGH (gt5_carlod.cpp [rough]) and PS3_SHADOW_FAR_RATE 1..4 (gt5_envshadow.cpp [far]).
+    s_pl.rough = s_have_rough && !s_pl.no_car_shadow && gt5_setting_float("PS3_CAR_SHADOW_ROUGH", 0.0) > 0.5 ? 1 : 0;
+    double fr = gt5_setting_float("PS3_SHADOW_FAR_RATE", 1.0);
+    if (!(fr == fr) || fr < 1.0) fr = 1.0;
+    if (fr > 4.0) fr = 4.0;
+    s_pl.far_n = s_have_far ? (int)lround(fr) : 1;
 }
 
 // Once, the first pass with the setting on (every finder has run by then): what this executable has, and the steps.
@@ -763,6 +796,8 @@ void attach()
     s_have_near = s_have_car_shadow && gt5_carshadow_found() != 0;
     s_have_shadow = (gt5_world_shadow_found() & 1) != 0;
     s_have_rate = (gt5_envshadow_found() & 1) != 0;          // gt5_envshadow_gov_attach's own test
+    s_have_rough = s_have_car_shadow && gt5_car_shadow_rough_found() != 0;   // [shadow job]
+    s_have_far = (gt5_envshadow_found() & 8) != 0;           // gt5_envshadow_gov_far's own test
     read_settings();
     build_list();
     s_tgt = s_cur = s_pl;
@@ -795,9 +830,11 @@ void go_live(double now_us)
     steps[0] = 0;
     for (int i = 1; i < s_n && n + 8 < sizeof steps; i++) n += (size_t)snprintf(steps + n, sizeof steps - n, "%s%d", i > 1 ? " " : "", s_list[i]);
     fprintf(stderr, "[gov] automatic detail on: steps %s in use (of 1-%d), from step %d; %d logical processors; car detail %s, "
-                    "car shadows %s, nearest-car shadows %s, shadow distance and layers %s, shadow redraws %s here\n",
+                    "car shadows %s, nearest-car shadows %s, shadow distance and layers %s, shadow redraws %s, simplest "
+                    "cars in shadows %s, far shadow layers %s here\n",
             steps, kNSteps - 1, s_list[0], s_lp, s_have_car ? "yes" : "no", s_have_car_shadow ? "yes" : "no",
-            s_have_near ? "yes" : "no", s_have_shadow ? "yes" : "no", s_have_rate ? "yes" : "no");
+            s_have_near ? "yes" : "no", s_have_shadow ? "yes" : "no", s_have_rate ? "yes" : "no",
+            s_have_rough ? "yes" : "no", s_have_far ? "yes" : "no");
 }
 
 // The setting went off (or nothing is left to lower): the race's summary, and the picture back to the player's own at

@@ -87,8 +87,10 @@ $onPath = Get-Command rpcs3.exe -ErrorAction SilentlyContinue
 if ($onPath) { $rpcs3 += $onPath.Source }
 $roots = @("$env:USERPROFILE\Downloads", "$env:USERPROFILE\Desktop", "$env:USERPROFILE\Documents", "$env:LOCALAPPDATA",
            "$env:ProgramFiles", "${env:ProgramFiles(x86)}")
-$roots += @(Get-PSDrive -PSProvider FileSystem -ErrorAction SilentlyContinue | ForEach-Object {
-    $_.Root; Join-Path $_.Root "Games"; Join-Path $_.Root "Emulators"; Join-Path $_.Root "Downloads" })
+# The PC's own drives only: looking on a network drive that isn't connected can wait half a minute for each path.
+$roots += @([IO.DriveInfo]::GetDrives() | Where-Object { "$($_.DriveType)" -eq "Fixed" -and $_.IsReady } | ForEach-Object {
+    $r = $_.RootDirectory.FullName
+    $r; Join-Path $r "Games"; Join-Path $r "Emulators"; Join-Path $r "Downloads" })
 foreach ($r in $roots) {
     if (-not $r -or -not (Test-Path -LiteralPath $r)) { continue }
     foreach ($d in @(Get-ChildItem -LiteralPath $r -Directory -Filter "*rpcs3*" -ErrorAction SilentlyContinue)) {
@@ -148,7 +150,8 @@ foreach ($bin in $cands) {
         Move-Item (Join-Path $work "EBOOT.BIN") $out -Force   # already unlocked (some mods ship it so)
     } elseif ($py -and (Test-Path -LiteralPath $tool)) {
         Write-Host "  unlocking $bin ..."
-        & $py -I $tool eboot (Join-Path $work "EBOOT.BIN") $out --keys-dir (Join-Path $base "tools\ps3_keys") 2>&1 | ForEach-Object {
+        # -X utf8: a path it prints with letters outside the PC's code page no longer stops it (-I leaves out PYTHONIOENCODING).
+        & $py -I -X utf8 $tool eboot (Join-Path $work "EBOOT.BIN") $out --keys-dir (Join-Path $base "tools\ps3_keys") 2>&1 | ForEach-Object {
             if ("$_" -match '^PS3_UNLOCK_FAIL\s+\d+\s+\w+:\s*(.*)$') { $why = $Matches[1].Trim() }
         }
     }

@@ -1,0 +1,41 @@
+# The Linux build, checked on every push and pull request without any game files: GT5's hand-written code and the
+# ps3recomp runtime compiled for Linux and linked against the runtime's smoke title (GT5/linux/check_build.sh).
+# A source only the Windows list has (GitHub #97) or a function only the Windows build defines (#112) fails here
+# instead of at a player's setup. Nothing is published; no game data is used or made.
+name: Linux build
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: linux-build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build tools and libraries (what setup.sh installs on Ubuntu)
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends git python3 clang lld cmake ninja-build pkg-config \
+            libsdl2-dev libvulkan-dev glslang-dev glslang-tools libavcodec-dev libavformat-dev
+
+      - name: Compile and link the hand-written code for Linux
+        run: bash GT5/linux/check_build.sh "$RUNNER_TEMP/gt5-check"
+
+      - name: Keep the log when it fails
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: check_build-log
+          path: ${{ runner.temp }}/gt5-check/check_build.log
+          if-no-files-found: ignore

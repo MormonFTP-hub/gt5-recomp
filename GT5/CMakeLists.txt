@@ -107,6 +107,7 @@ add_executable(gt5
     src/gt5_discord.cpp
     src/gt5_music.cpp
     src/gt5_ticks.cpp
+    src/gt5_rigstate.cpp
     src/gt5_carlod.cpp
     src/gt5_carshadow.cpp
     src/gt5_mirror.cpp
@@ -126,6 +127,8 @@ add_executable(gt5
     src/gt5_carstats.cpp
     src/gt5_modfiles.cpp
     src/gt5_modevents.cpp
+    src/gt5_find.cpp
+    src/gt5_features.cpp
     src/gt5_glyph_art.c
     ${PS3RECOMP_SCAFFOLD}
     ${HLE_NID_TABLE}
@@ -245,6 +248,17 @@ else()
 endif()
 set(GT5_NATIVE_AVX2_ONLY native_w018CAD00.c native_cad00.c native_w01606C00.c native_w0163C080.c)
 message(STATUS "Processor level: ${GT5_CPU}")
+# -DGT5_DEBUG_LINES=ON (off by default; overhaul 11, faster builds): the generated code -- the lifted PPU files, the
+# SPU files and the natives, everything built with the level's flags above -- keeps only line tables in its debug
+# information (clang-cl: the last of /Z7 and -gline-tables-only wins), not its types and locals. A crash or a
+# profile is still named by function and line (SymFromAddr, llvm-symbolizer); the objects, the PDB and the link
+# get smaller and lighter. The code itself is the same. Turning it on or off compiles the generated code once.
+option(GT5_DEBUG_LINES "line tables only in the debug information of the generated code" OFF)
+if(GT5_DEBUG_LINES)
+    list(APPEND GT5_CPU_SPU_FLAGS -gline-tables-only)
+    list(APPEND GT5_CPU_PPU_FLAGS -gline-tables-only)
+    message(STATUS "Debug info:      line tables only for the generated code (GT5_DEBUG_LINES)")
+endif()
 # The SPU interpreter (the runtime's one file with guest fused multiply-adds: spu__dfmx) gets the same fix.
 if(GT5_CPU STREQUAL "avx" OR GT5_CPU STREQUAL "sse42")
     set_property(SOURCE "${PS3RECOMP_DIR}/runtime/spu/spu_interp.c" TARGET_DIRECTORY ps3recomp_runtime
@@ -553,6 +567,38 @@ target_compile_definitions(gt5 PRIVATE _CRT_SECURE_NO_WARNINGS)
 set(GT5_RECOMP_OPTIONS "/w;/bigobj;-O2;${GT5_CPU_PPU_FLAGS};-ffp-contract=off")
 set_source_files_properties(${RECOMP_SOURCES} PROPERTIES COMPILE_OPTIONS "${GT5_RECOMP_OPTIONS}")
 
+# -DGT5_PPU_HOT_LIST=<file> (empty by default; overhaul 11, faster builds): the lifted PPU functions that no profile
+# saw run are compiled without optimisation, which takes a fraction of the time of -O2 for most of the lifted code.
+# The file names the functions that did run (any func_XXXXXXXX in it: prof.ps1 / profsym.py output from several
+# kinds of play, or a list); those, and every function they call directly (so nothing hot loses an inlined
+# callee), stay at -O2 exactly as today. scripts/ppu_cold.py writes one header per lifted file with the others
+# marked optnone, force-included into that file alone. A function the list missed still runs correctly, only
+# slower: the list has to come from every kind of play (races, menus, replays, Photo Mode, B-Spec, the dealers...).
+# Changes the generated code of the cold functions; turning it on or off compiles every lifted file once.
+set(GT5_PPU_HOT_LIST "" CACHE FILEPATH "functions to keep at -O2; the other lifted PPU functions without optimisation (empty: all at -O2)")
+set(_gt5_cold_dir "")
+if(GT5_PPU_HOT_LIST)
+    find_program(GT5_PYTHON NAMES python python3
+                 HINTS "${CMAKE_CURRENT_SOURCE_DIR}/../venv/Scripts" "${CMAKE_CURRENT_SOURCE_DIR}/../venv/bin")
+    set(_cold_script "${CMAKE_CURRENT_SOURCE_DIR}/scripts/ppu_cold.py")
+    set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${GT5_PPU_HOT_LIST}" "${_cold_script}" "${RECOMP_DIR}/ppu_recomp.h")
+    execute_process(COMMAND "${GT5_PYTHON}" "${_cold_script}" "${GT5_PPU_HOT_LIST}" "${RECOMP_DIR}" "${CMAKE_BINARY_DIR}/ppu_cold"
+                    RESULT_VARIABLE _cold_rc OUTPUT_VARIABLE _cold_out ERROR_VARIABLE _cold_out
+                    OUTPUT_STRIP_TRAILING_WHITESPACE ERROR_STRIP_TRAILING_WHITESPACE)
+    if(_cold_rc EQUAL 0)
+        set(_gt5_cold_dir "${CMAKE_BINARY_DIR}/ppu_cold")
+        message(STATUS "Cold PPU code:   ${_cold_out}")
+        foreach(_s ${RECOMP_SOURCES})
+            get_filename_component(_n "${_s}" NAME_WE)
+            if(EXISTS "${_gt5_cold_dir}/${_n}.h")
+                set_source_files_properties("${_s}" PROPERTIES COMPILE_OPTIONS "${GT5_RECOMP_OPTIONS};/FI${_gt5_cold_dir}/${_n}.h")
+            endif()
+        endforeach()
+    else()
+        message(WARNING "GT5_PPU_HOT_LIST: ppu_cold.py stopped (${_cold_out}); every lifted function stays at -O2")
+    endif()
+endif()
+
 # Native PPU functions (src/native/ppu_natives.txt, scripts/ppu_native_patch.py, src/native/gen_ppu_leaf.py): a
 # lifted file that holds a listed function is compiled from a copy in which that function is renamed
 # func_<ADDR>_lifted and a switch with the old name picks the native form or the lifted one at run time
@@ -591,6 +637,10 @@ if(GT5_PPU_NATIVE AND EXISTS "${_ppu_nat_list}")
         target_sources(gt5 PRIVATE "${_out}")
         set_source_files_properties("${_out}" PROPERTIES
             INCLUDE_DIRECTORIES "${GT5_NATIVE_DIR}" COMPILE_OPTIONS "${GT5_RECOMP_OPTIONS}")
+        get_filename_component(_n "${_f}" NAME_WE)
+        if(_gt5_cold_dir AND EXISTS "${_gt5_cold_dir}/${_n}.h")   # GT5_PPU_HOT_LIST, above
+            set_source_files_properties("${_out}" PROPERTIES COMPILE_OPTIONS "${GT5_RECOMP_OPTIONS};/FI${_gt5_cold_dir}/${_n}.h")
+        endif()
     endforeach()
     if(_ppu_nat_files)
         file(MAKE_DIRECTORY "${CMAKE_BINARY_DIR}/ppu_native")
@@ -605,3 +655,52 @@ endif()
 # Keep symbols so crash RVAs can be symbolized.
 target_compile_options(gt5 PRIVATE /Z7)
 target_link_options(gt5 PRIVATE /DEBUG /INCREMENTAL:NO)
+
+# -DGT5_HEAVY_JOBS=<n> (0, off, by default; overhaul 11, faster builds; scripts\build.cmd sets it from
+# GT5_HEAVY_JOBS): the lifted PPU files -- about 7 MB of C++ each, 1 to 1.7 GB of memory and most of a minute to
+# compile -- are compiled at most <n> at a time, in a job pool of their own, while the build's other jobs (the
+# runtime, the SPU files, the PC parts: small and quick) fill the rest of the processor. Today one job count has to
+# suit both, so a PC with 8 GB runs everything 3 at a time. For a pool of its own the lifted files have to be a
+# target of their own (CMake pools are per target): gt5_ppu, an object library with gt5's own include folders,
+# definitions and options, whose objects gt5 links where its lifted files were. The flags of every object stay the
+# same (check: tools\flags_diff.py on the two build.ninja files); the objects move to another folder, so turning it
+# on or off compiles the lifted files once, and the exe's objects come in another order (the native copies move up
+# beside the other lifted files).
+set(GT5_HEAVY_JOBS 0 CACHE STRING "lifted PPU files compiled at most this many at a time, in a pool of their own (0: off)")
+if(GT5_HEAVY_JOBS GREATER 0)
+    get_target_property(_all gt5 SOURCES)
+    set(_heavy "")
+    set(_rest "")
+    set(_placed OFF)
+    foreach(_s ${_all})
+        set(_hfo OFF)
+        if(_s MATCHES "ppu_recomp_[0-9]+\\.cpp$")
+            get_source_file_property(_hfo "${_s}" HEADER_FILE_ONLY)
+        endif()
+        if(_s MATCHES "ppu_recomp_[0-9]+\\.cpp$" AND NOT _hfo)
+            list(APPEND _heavy "${_s}")
+            if(NOT _placed)
+                list(APPEND _rest "$<TARGET_OBJECTS:gt5_ppu>")
+                set(_placed ON)
+            endif()
+        else()
+            list(APPEND _rest "${_s}")
+        endif()
+    endforeach()
+    if(_heavy)
+        add_library(gt5_ppu OBJECT ${_heavy})
+        foreach(_p INCLUDE_DIRECTORIES COMPILE_DEFINITIONS COMPILE_OPTIONS)
+            get_target_property(_v gt5 ${_p})
+            if(_v)
+                set_property(TARGET gt5_ppu PROPERTY ${_p} "${_v}")
+            endif()
+        endforeach()
+        # The runtime's usage requirements, as gt5 gets them (an object library links nothing).
+        target_link_libraries(gt5_ppu PRIVATE ps3recomp_runtime)
+        set_property(TARGET gt5 PROPERTY SOURCES "${_rest}")
+        set_property(GLOBAL APPEND PROPERTY JOB_POOLS gt5_heavy=${GT5_HEAVY_JOBS})
+        set_property(TARGET gt5_ppu PROPERTY JOB_POOL_COMPILE gt5_heavy)
+        list(LENGTH _heavy _heavy_n)
+        message(STATUS "Lifted PPU jobs: at most ${GT5_HEAVY_JOBS} of ${_heavy_n} at a time (GT5_HEAVY_JOBS)")
+    endif()
+endif()

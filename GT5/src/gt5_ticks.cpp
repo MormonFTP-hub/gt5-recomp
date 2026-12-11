@@ -80,6 +80,11 @@ extern "C" unsigned cellGcm_refresh_us(void);   // 16683 unless PS3_REFRESH_HZ (
 extern "C" int ps3_ab_on(const char* what);      // PS3_AB_PERIOD / PS3_AB_WHAT (sys_ppu_thread.c): -1 = not listed
 extern "C" void gt5_telemetry_org_seen(uint32_t self);   // gt5_telemetry.cpp: the race data's Organizer [radar-org]
 extern "C" void gt5_governor_pass(double now_us, double beat_us, int held);   // gt5_governor.cpp: automatic detail [gov]
+// [freeze] runtime boot_main.cpp (freeze_report.inc): a counter the freeze watch reads as "the game moved on"
+extern "C" void ps3_freeze_progress(const char* name, const volatile unsigned* counter);
+static volatile unsigned s_fz_passes;
+extern "C" void gt5_rig_loaded(void);    // gt5_rigstate.cpp: the test rig's state feed (GT5_RIG=1) [rig]
+extern "C" void gt5_rig_pass(int held);  // gt5_rigstate.cpp: one vblank pass of the Organizer [rig]
 
 struct gt5_func_entry {
     uint64_t addr;
@@ -110,6 +115,7 @@ void (*s_vblank)(ppu_context*);
 bool s_wrapped;
 bool s_wrap_asked;             // gt5_telemetry.cpp wants the Organizer (radar, lap data): wrapped whatever the settings
 std::atomic<bool> s_gov{false};   // [gov] GT5_AUTO_DETAIL has been on: each pass calls gt5_governor_pass (set elsewhere)
+std::atomic<bool> s_rig{false};   // [rig] GT5_RIG: each pass calls gt5_rig_pass (set by gt5_ticks_wrap_for_rig)
 
 volatile int s_cap = 1;        // GT5_TICK_CATCHUP
 volatile int s_idle_only = 1;  // GT5_TICK_CATCHUP_IDLE
@@ -433,9 +439,11 @@ void org_update(ppu_context* ctx)
     if (cyc) cyc_now(&c1, &w1);
     if (s_prio == 3) tick_auto(t0, t1, beat);
     if (s_gov.load(std::memory_order_relaxed)) gt5_governor_pass(t1, beat, held ? 1 : 0);   // [gov] off: this one load
+    if (s_rig.load(std::memory_order_relaxed)) gt5_rig_pass(held ? 1 : 0);                  // [rig] off: this one load
 
     // Log.
     s_passes++;
+    s_fz_passes = s_fz_passes + 1u;   // [freeze] never reset: the freeze report's "race ticks" counter
     s_extra += (unsigned)extra;
     s_held += held ? 1u : 0u;
     s_busy_us += (unsigned)(t1 - t0);
@@ -479,6 +487,8 @@ void ticks_refresh()
     if (!s_wrapped && s_update && s_step && s_vblank && (s_cap > 1 || s_log || s_prio || s_seg_ab || s_wrap_asked)) {
         wr32(s_upd_opd, s_upd_opd);   // the vtable call now lands on org_update (one aligned word)
         s_wrapped = true;
+        // [freeze] each pass is the game moving on (menus, races, replays): the freeze watch counts them too
+        ps3_freeze_progress("game passes (GTFramework Organizer updates)", &s_fz_passes);
         fprintf(stderr, "[ticks] Organizer update wrapped (descriptor 0x%08X, game code 0x%08X, holder +0x%X)\n",
                 s_upd_opd, s_upd_code, s_holder);
     }
@@ -488,6 +498,7 @@ void ticks_setting_changed(const char*, const char*, const char*, void*) { ticks
 
 void gt5_ticks_apply()
 {
+    gt5_rig_loaded();   // [rig] first: it wraps the page functions before any guest code runs (off: returns at once)
     static const char kName[] = "N11GTFramework9Organizer4ImplE";
     s_vt = find_vtable(kName, sizeof kName);
     if (!s_vt) { fprintf(stderr, "[ticks] GTFramework::Organizer::Impl isn't in this executable: left alone\n"); return; }
@@ -531,6 +542,15 @@ extern "C" void gt5_ticks_wrap_for_telemetry(void)
 extern "C" void gt5_ticks_wrap_for_governor(void)
 {
     s_gov.store(true, std::memory_order_relaxed);
+    s_wrap_asked = true;
+    ticks_refresh();
+}
+
+// [rig] gt5_rigstate.cpp, when GT5_RIG=1 (from gt5_rig_loaded, at load): keep the update wrapped and hand each pass
+// to the rig's tick counter.
+extern "C" void gt5_ticks_wrap_for_rig(void)
+{
+    s_rig.store(true, std::memory_order_relaxed);
     s_wrap_asked = true;
     ticks_refresh();
 }

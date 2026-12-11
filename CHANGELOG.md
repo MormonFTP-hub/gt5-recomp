@@ -9,6 +9,88 @@ release on the tested rig in [STATUS.md](STATUS.md) unless a day says otherwise.
 
 ## 10 Dec 2026
 
+🏷️ Released as **v0.1.221**
+
+🧊 **A report file when the game freezes or crashes**
+- Seven open reports say "the game froze" or "it just stopped" with nothing in the log to say where. When the game makes no progress for 12 seconds (no new picture asked for, no file read, no shader built; a load that still reads or builds gets 36), crashes, or loses the graphics card, it now writes one file, `GT5\logs\freeze_<date>-<time>.txt` (`crash_...` for a crash): what each of the game's threads was doing and what it was waiting for (and who holds it), where each PC thread was, the graphics state and the last draws, your settings, and the last 200 log lines, with your Windows user name removed.
+- The launcher shows one line after such a run with a **Make a report** button: it makes a `.zip` with the report, the logs and your settings (no saves) and opens the report page. Nothing is sent by itself. A report whose last part is `== after` was a long stall the game recovered from; it is kept but not shown as a freeze.
+- `PS3_FREEZE_REPORT=0` turns it off, `PS3_FREEZE_S=<seconds>` changes the wait.
+
+🚗 **Two more shadow settings for slow processors (both off unless you turn them on)**
+- **Simplest cars in shadows** (F1 menu Performance page, launcher Detail page; `PS3_CAR_SHADOW_ROUGH=1`): the cars' shadows are drawn from the cars' simplest models. Shadows draw every car again for each shadow layer, and the simplest model has a fraction of the parts. The cars you see are unchanged; a shadow's outline can be a little coarser.
+- **Far shadows redrawn** (`PS3_SHADOW_FAR_RATE=2`, `3`, `4`): the nearest shadow layer is redrawn every time as before; each farther layer takes turns and is kept in between. Far shadows of moving cars can trail slightly.
+- Automatic detail (v0.1.220) uses both as further steps when it is on.
+- Found in Europe 1.00, Asia 1.00 and 2.01, Europe / US 2.11 and Europe 2.17; **Far shadows redrawn** needs the game code rebuilt once (the update does it).
+
+🎨 **Shaders ready before the first race**
+- The step before the game starts that prepares the shaders your game has used before now also prepares the ones that were made under other settings (a different resolution, anti-aliasing or shadow setting), so changing a setting no longer brings the first-visit stutter back. It reads the game's own shader programs when the saved list does not have them, keeps its memory use bounded, and cleans up after an interrupted run.
+- Launcher > Display > **Prepare shaders before playing** > **Off** skips the step. The log has one `[race-shaders]` line per race: how many shaders had to be made while you drove.
+
+🎞️ **Frame rate 30 beside Frame generation**
+- Launcher > Display: **Frame rate** (60 / 30) now sits just above **Frame generation**, with a plain explanation: for PCs that can't hold 60, the game draws 30 pictures a second and still runs at real speed, with less work for the processor. With 30 chosen and frame generation off, one line points at the next row, which can show 60 again. Nothing switches by itself.
+- Vulkan: frame generation now fills a 30 fps game back up to 60 as DirectX 12 already did (before, it made no pictures at 30). `LD_FRAMEGEN_FILL=0` gives the old behaviour.
+- At 30 the `[stutter]` line in the log says that every frame is about 33 ms, so its "over 25 ms" count is all of them.
+
+⏪ **Update channels and going back**
+- Launcher > Updates has a new row **Updates**: **Newest** (every release as it comes out, as until now), **Weekly** (a release players have tried for a few days) and **Stable** (the release tried longest). Until a release has been moved to Weekly or Stable those two give the newest one too, so nothing changes for anyone today.
+- **Back to vX**: each update now keeps the build it replaces (the game, the launcher and the small plug-ins). The button on the Updates page, or `update.ps1 -Back`, puts it back in seconds, with nothing to build, as long as your game files, game-code mods and processor setting are the ones it was built for; otherwise it builds as usual. Saves and settings are not touched. **Update now** brings the newer version back.
+- A release that turned out bad can be taken back: installs on it are offered the one before.
+
+⏱️ **Updates and the installer say how long they will take**
+- Before an update the window says **About N minutes on this PC**, worked out from what the update changes and this PC's own earlier build times; the progress bar follows that, and the line under it names what is being built in plain words. The installer says how long the first install takes before you press Install.
+- An update that was closed half-way picks up cleanly more often: left-over lock files are removed and a half-applied patch is undone first.
+- The copies of the game's code that carry the built-in fixes are no longer rewritten when nothing in them changed, so they are not compiled again for nothing.
+
+🖥️ **Picture: HDR, detail distance (all off unless you turn them on)**
+- **HDR** (F1 menu > Display, DirectX 12, Windows HDR on): the finished picture is widened for an HDR screen: sun, glare, lights and chrome get brighter, menus and the race display stay at the white level you choose (**HDR white level**, **HDR peak brightness**). It is made from the game's finished 8-bit picture, so expect some banding in skies. Screenshots and recordings stay as they were; frame generation is not used while HDR is on.
+- **Detail distance** (launcher Detail page, F1 Performance page: 150 / 200 / 300 %, for fast PCs): cars and track objects keep their detailed models farther away. It multiplies **Car detail** and **Track detail**.
+- For testers: `LD_AA_VIEW=1|2|3` shows what DLSS / FSR are given (motion, depth, where each motion value comes from); `LD_HUD_SCALE=50..150` and `LD_HUD_SIDES=edges` resize the race display and move its left and right groups to the screen edges on ultrawide (no menu rows yet).
+
+🔊 **Sound: 5.1 / 7.1 and late sound (off unless you turn them on)**
+- Launcher > Game > Sound > **Speakers**: Stereo (as until now), 5.1, 7.1. The game is told the output has that many channels and its own surround mix goes to your speakers; on a stereo device it is folded down. `AUDIO_SWAP_SIDE_BACK=1` if side and back speakers are the wrong way round.
+- For crackling sound on slow processors, three switches to try: `AUDIO_LEAD_ADAPT=1` (the device plays on through a late sound block instead of a gap), `AUDIO_CONCEAL=1` (the edges of a gap are faded), `AUDIO_CHAIN_PRIO=2` (the game's sound jobs get a higher priority). The log's sound line each minute now says how much silence was really heard.
+
+🎮 **Profiles for a wheel or controller**
+- Launcher > Controls, last part: pick a device (or "every wheel" / "every controller"), set what each button does by clicking the row and pressing the button, choose which axis steers and which are the pedals, and give each axis its own response curve (dead zone, linearity, end points), with a small drawing. Saved as a text file in `GT5\controls`; a profile for one model wins over the general one, and the `PS3_WHEEL_*` switches still have the last word. Without a profile nothing changes.
+- For a wheel that stops answering mid-race (#34): the profile's reconnect box makes the game reopen the wheel when its readings have not moved at all for 20 seconds in a race.
+
+🌐 **Online parties: a relay takes over sooner**
+- When two PCs cannot reach each other directly, or lose each other mid-race, the relay now takes over after about 1.5 seconds (it was 8 to 10), and each game is told the other's ports at once (before, the room list could stay empty for several seconds). Anyone can run a relay of their own: `GT5Link.exe --relay-server 20460` on a PC with that UDP port open, then `GT5_LINK_RELAY=<address>:20460` for the host.
+
+🗂️ **What your game version has**
+- Launcher > Help > Game version and DLC > **What this version has...** lists every feature that depends on the game's code and whether it was found in your release; rows a release lacks are greyed with the reason. The game writes the same list at each start (`[features]` in the log).
+
+🐧 **Linux and Steam Deck**
+- `./play.sh deck` (or `GT5_PRESET=deck`) is a preset for the Deck's screen and processor; `PS3_WINDOW_SIZE` now sizes the window on Linux too. A check that the Linux build still compiles runs on GitHub with every change (it needs no game data).
+
+🛋️ **The launcher from the sofa: controller, big screen, Basics, search**
+- The launcher can be used with a controller or the keyboard alone: D-pad / stick or the arrow keys move a blue outline, **A** / Enter changes a setting, **B** / Esc goes back, **LB** / **RB** change page, **Start** plays, **Y** searches. The controller is read only while the launcher is the window in front and the game isn't running. The mouse works as before.
+- **Big-screen layout** (Basics page, **F11**, or the controller's View button): the launcher fills the screen with larger text, for a TV or a handheld. It is offered once on a small screen or at the first controller press and never turns on by itself.
+- A **Basics** page comes first, with the handful of settings most players change (detail preset, resolution, languages, triggers, button symbols). A new install shows Basics and **Advanced**; an install that already has settings keeps every page, with Basics added on top.
+- A **search box** in the header finds any setting on any page by its name, its help text or its switch name, in the launcher's language.
+- If the new keys get in your way: `set "GT5_LAUNCHER_NAV=0"` in `GT5\settings.bat` turns the controller and the arrow-key moving off.
+
+🧯 **An installer that says what is wrong before it starts**
+- The first page now checks the folder and the PC before anything is downloaded and says in one sentence what to change: not enough free space (worked out from your game's real size), a folder in OneDrive or on a network drive, letters the build tools cannot read, a path that is too long, a folder Windows protects, an encrypted or incomplete game dump, a Windows version that is too old.
+- When a step stops, the window says which step, the line from the log that matters, and what to do about it (14 known causes: disk full, antivirus took a file, no internet, damaged certificates, the Windows SDK, and so on), instead of "see Details". The installer's log is kept as `GT5\logs\install.log` and goes into **Make a report**.
+- Pressing Install again carries on after the last finished step and says so.
+- Folders with Japanese, Chinese or Cyrillic letters in the PC's user name no longer break the helper scripts (their text is read and written as UTF-8, and temporary files move into the install folder when the PC's own temp folder cannot be used).
+
+🧩 **Mods: order, a garage editor, texture packs on Vulkan**
+- **Mods page**: mods have an order (the top one wins), with a note where two mods change the same thing.
+- **Find mods...** opens the shared list of mods (downloaded only when you ask; the list starts empty and fills from the #gt5-mods forum).
+- **Garage and gifts** (beside Credits and levels): add a car as a coupon, remove a car, add paint items. It works on a copy and keeps the save it replaces.
+- Texture packs (`textures\replace`) now work on Vulkan too.
+- For mod makers: `GT5_MODS_DUMP=paths` lists every file the game asks for; a mod's `files` folder can also replace the files the game streams (music, videos, car and track parts) with `set "GT5_MODS_STREAM=1"`: still experimental and off without it.
+
+🧰 **Under the hood**
+- One list of settings (`GT5\config\settings.toml`) now generates the launcher's Detail page and its F1 menu rows, so a setting can no longer exist in one place and be missing in the other; a check fails when the code has a switch the list does not know (1,577 switches today).
+- A test rig (`GT5\scripts\rig`): starts the game hidden and muted, drives the menus into an Arcade race from the game's own state (screen, menu cursor, race phase, lap, position), takes pictures and writes a result sheet per release, renderer and preset. Off unless `GT5_RIG=1`. Here it went from a cold start to the green light of a 12-car Arcade race on its own.
+- The project's own code and its changes to the PS3 runtime are now kept in version history on the development PC, one entry per release, so any earlier release can be rebuilt and compared.
+- The start-up hook list holds 64 entries (16 were all but used up).
+
+Checked here: a real update of an older install (v0.1.160, game version 2.11 with the Master Mod) to this version: it built, kept the old build, went back in 15 seconds and came forward again in 25, and the updated game ran its menus at 60 fps for five minutes. The test rig drove Europe 1.00 from a cold start to the green light of a 12-car Arcade race on its own. The built-in checks pass: controller profiles (40), the party lobby and link (216, with a v0.1.162 link mixed in), the installer's checks (133), update channels and going back, the mod tool. The installer's window ran all seven steps on an existing install. The launcher compiles in all six languages and its pages were looked at as pictures; with 7.1 chosen the game opens an eight-channel sound port; a made-up freeze writes its report. Not tried: almost none of this in a race. In particular the two shadow settings, HDR (it needs a Windows HDR screen), Detail distance, 5.1 / 7.1 by ear, the late-sound switches, a profile with a real wheel, the launcher with a real controller and its big-screen layout, the installer on a Japanese or Chinese Windows, the relay between two real PCs, the garage editor on a real save, texture packs on Vulkan and the Deck preset. The picture, sound, shadow and profile settings are all off until you turn them on. Logs and reports from any of them are welcome.
+
 🏷️ Released as **v0.1.220**
 
 🚗 **Car shadows only for your car and the nearest ones** (JohnnyGusta's logs)
