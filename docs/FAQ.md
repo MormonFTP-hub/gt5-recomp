@@ -508,6 +508,15 @@ the whole `<title ID>-GAME` folder (and `-BKUP` if there is one) from RPCS3's
 `dev_hdd0\home\00000001\savedata`. Copy the folder, not the files in it; the title ID must match your disc.
 Updates never touch `GT5\gamedata`.
 
+The pictures of your garage's cars are kept apart from the save, in RPCS3's
+`dev_hdd0\game\<title ID>\USRDIR\car`. Copy that `car` folder into `GT5\hdd0\game\<title ID>\USRDIR` as well;
+without it your cars show only their maker's badge in car lists.
+
+Use the save with the game version RPCS3 had (RPCS3's game list shows it, for example 02.17). If that is an
+update, bring the port to the same version first: Launcher > **Help** > **Game version and DLC**. A save from
+another version may not load fully: a 2.11 save we tried on 1.00 was not read at all, and the game's first
+autosave replaced it with a new game, so keep your copy.
+
 <a id="processor-check"></a>
 **Q: The launcher says some processors gave wrong answers. What does that mean?**
 
