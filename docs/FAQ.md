@@ -512,10 +512,12 @@ The pictures of your garage's cars are kept apart from the save, in RPCS3's
 `dev_hdd0\game\<title ID>\USRDIR\car`. Copy that `car` folder into `GT5\hdd0\game\<title ID>\USRDIR` as well;
 without it your cars show only their maker's badge in car lists.
 
-Use the save with the game version RPCS3 had (RPCS3's game list shows it, for example 02.17). If that is an
+Use the save with the game version RPCS3 had (RPCS3's game list shows it, for example 02.11). If that is an
 update, bring the port to the same version first: Launcher > **Help** > **Game version and DLC**. A save from
-another version may not load fully: a 2.11 save we tried on 1.00 was not read at all, and the game's first
-autosave replaced it with a new game, so keep your copy.
+a later version does not work fully on 1.00: a 2.11 save loads and shows your progress, cars and credits, but
+GT Mode does not respond to the controller or the keyboard (the game says so on screen when it starts). A 2.11
+save with the Master Mod is not read at all, and the game's first autosave replaces it with a new game. Keep
+your copy from RPCS3, and copy it over again once the port has the same version.
 
 <a id="processor-check"></a>
 **Q: The launcher says some processors gave wrong answers. What does that mean?**

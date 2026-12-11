@@ -129,6 +129,7 @@ add_executable(gt5
     src/gt5_modevents.cpp
     src/gt5_find.cpp
     src/gt5_features.cpp
+    src/gt5_savever.cpp
     src/gt5_cpus.cpp
     src/gt5_glyph_art.c
     ${PS3RECOMP_SCAFFOLD}

@@ -183,6 +183,7 @@ add_executable(gt5
     "${GT5_DIR}/src/gt5_onemake.cpp"
     "${GT5_DIR}/src/gt5_find.cpp"
     "${GT5_DIR}/src/gt5_features.cpp"
+    "${GT5_DIR}/src/gt5_savever.cpp"
     "${GT5_DIR}/src/gt5_framerate.cpp"
     "${GT5_DIR}/src/gt5_cpus.cpp"
     "${GT5_DIR}/src/gt5_glyph_art.c"

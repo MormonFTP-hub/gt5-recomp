@@ -9,6 +9,14 @@ release on the tested rig in [STATUS.md](STATUS.md) unless a day says otherwise.
 
 ## 11 Dec 2026
 
+🏷️ Released as **v0.1.226**
+
+💾 **A save from a later version of the game is named on 1.00** (Day_dreamer1217)
+- A save copied from RPCS3 is usually from 2.11 or 2.17, while the port runs the disc's 1.00 until you change the version. 1.00 loads such a save and shows your progress, but GT Mode does not respond to the controller or the keyboard. A player's US 2.11 save did this here on Europe 1.00 too.
+- On 1.00 the game now looks at the save when it starts. When the save is from a later version, it says so on screen for 30 seconds and in one `[save]` line in the log, with where to change the version: launcher > **Help** > **Game version and DLC**. The save is only read.
+- The FAQ's part on moving a save from RPCS3 says the same, and to copy the save over again once the port is on the save's version: 1.00 can change it when it saves.
+- Checked here: the check on five saves (two Europe 1.00 saves are left alone; Asia 2.01, Europe 2.11 and the player's US 2.11 are named), and a start of the game with the player's save. Not tried on a player's PC: to be confirmed by players.
+
 🏷️ Released as **v0.1.225**
 
 🎮 **G29 and G923: +, -, the red dial, Enter and PS can reach the game** (naki)
