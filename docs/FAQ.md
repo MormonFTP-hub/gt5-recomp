@@ -115,14 +115,20 @@ off or change the key.
 **Q: Can I hide the HUD for a video or a screenshot?**
 
 Yes: **F7**, and F7 again to bring it back (or **Hide the HUD** on the F1 menu's Game page). While it is
-hidden, nothing is drawn over the 3D picture: the speedometer, map and lap times go, and so do the game's
-own menus over a race or replay, its pause bar too. Pausing is not the same thing: the game's own pause
-screen takes away only the dials at the bottom and keeps the times, map, standings and pause bar. For a
-clean picture of a paused race, pause first and then press F7; F7 again brings the pause screen back.
-Screens without a 3D picture are not touched. It is never saved: the HUD is there again at the next
-start. `set "GT5_HUD_KEY=F9"` in `settings.bat` picks another key, `none` no key. If F7 is one of your
-driving keys, it stays yours. Together with the [free camera](#free-camera) it gives clean replay shots
-and clean shots of a paused race.
+hidden, the speedometer, map and lap times go, and so do the game's own menus over a race or replay, its
+pause bar too. Only the bumper view's mirror stays; the cockpit and chase views don't have it. Screens
+without a 3D picture are not touched. It is never saved: the HUD is there again at the next start.
+`set "GT5_HUD_KEY=F9"` in `settings.bat` picks another key, `none` no key. If F7 is one of your driving
+keys, it stays yours. Together with the [free camera](#free-camera) it gives clean replay shots and clean
+shots of a paused race.
+
+Pausing is not the same thing. The game's own pause screen takes away the dials, tyres and fuel at the
+bottom and keeps the position, times, map and standings if they were on screen when you paused. They come
+on as the race starts: pause before that, while the game still shows the cars from outside, and the
+pause bar is all there is. For a clean picture of a paused race at any time, pause first and then press
+F7; F7 again brings the pause screen back. On 2.11 the game has its own switches too, on the pause bar's
+third button (**Quick Options**): **Race Info Display** and **Track Map Display Mode**, both with an
+**Off** that the game keeps until you change it back.
 
 <a id="screenshots"></a>
 **Q: How do I take a screenshot?**

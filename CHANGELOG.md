@@ -10,7 +10,7 @@ release on the tested rig in [STATUS.md](STATUS.md) unless a day says otherwise.
 ## 11 Dec 2026
 
 📚 **FAQ: Hide the HUD on a paused race** (Keroppi)
-- A paused race shows the game's own pause screen, which takes away only the dials at the bottom and keeps the times, map, standings and pause bar. Press F7 after pausing to hide the rest, the pause bar too; F7 again brings the pause screen back. The FAQ now says so (it used to say to bring the HUD back before pausing).
+- The game's own pause screen takes away the dials, tyres and fuel, and keeps the position, times, map and standings if they were on screen when you paused. Pause before the start, while the game still shows the cars from outside, and only the pause bar is there. This comes from the game's own scripts, not from the port. For a clean picture at any time, pause and then press F7; F7 again brings the pause screen back. The FAQ now says so (it used to say to bring the HUD back before pausing), and that the bumper view's mirror stays with F7.
 
 🏷️ Released as **v0.1.227**
 
