@@ -7,6 +7,15 @@ release on the tested rig in [STATUS.md](STATUS.md) unless a day says otherwise.
 > or repeated frames (fixed on 4 Nov and 9 Nov), so treat them as rough before-and-after comparisons.
 > From 9 Nov on, numbers are the game's own frames.
 
+## 12 Dec 2026
+
+🏷️ Released as **v0.1.229**
+
+🎁 **Garage and gifts: remove many gifts at once** (dwhittz)
+- The list of gifts takes more than one now: **Select all** (or Ctrl+A), Ctrl+click to add or leave out one, Shift+click for everything between two. **Remove from Gifts** (or the Delete key) then takes them all out in one go, after one question that says how many there are and how many of them are car coupons. The whole save is backed up first, as before.
+- Without the launcher: `save_edit.py remove-gift --ids 3,7-900`.
+- Checked here on a copy of a save with 3,016 gifts: all but four selected and removed in one go, and the four left were the right ones. Not tried in the game: to be confirmed by players.
+
 ## 11 Dec 2026
 
 🏷️ Released as **v0.1.228**

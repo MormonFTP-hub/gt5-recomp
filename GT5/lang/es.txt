@@ -1414,3 +1414,6 @@ All licences:	Todas las licencias:
 Set every test...	Cambiar todas...
 Nothing to change: the save already has those medals.	Nada que cambiar: la partida ya tiene esas medallas.
 This save has no licence tests yet. Open the licences in GT Mode once, then try again.	Esta partida aún no tiene pruebas de licencia. Abre las licencias en el Modo GT una vez y vuelve a intentarlo.
+Select all	Seleccionar todo
+{0} selected. Ctrl and Shift work as in Explorer.	{0} seleccionados. Ctrl y Mayús funcionan como en el Explorador.
+Take these {0} gifts out of Gifts? {1} of them are car coupons. Restore a backup puts them back.	¿Quitar estos {0} regalos de Regalos? {1} de ellos son vales de coche. Restaurar una copia los devuelve.

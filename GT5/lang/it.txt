@@ -1414,3 +1414,6 @@ All licences:	Tutte le patenti:
 Set every test...	Cambia tutto...
 Nothing to change: the save already has those medals.	Niente da cambiare: il salvataggio ha già queste medaglie.
 This save has no licence tests yet. Open the licences in GT Mode once, then try again.	Questo salvataggio non ha ancora prove di patente. Apri una volta le patenti nella Modalità GT, poi riprova.
+Select all	Seleziona tutto
+{0} selected. Ctrl and Shift work as in Explorer.	{0} selezionati. Ctrl e Maiusc funzionano come in Esplora file.
+Take these {0} gifts out of Gifts? {1} of them are car coupons. Restore a backup puts them back.	Togliere questi {0} regali da Regali? {1} sono biglietti auto. Ripristina un backup li riporta.

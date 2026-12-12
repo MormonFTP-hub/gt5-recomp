@@ -97,11 +97,13 @@ gifts waiting in GT Mode, with the game closed:
   its own prize cars: open it there and the game puts the car in your garage, in a colour of its choosing.
 - **Remove from the garage** takes a car out. Not the car you drive, a car lent online, or the last one.
 - **One more** beside a paint item in Gifts gives you another of it (a paint item is used up when you paint
-  a car with it). **Remove from Gifts** takes a car coupon or a paint item out.
+  a car with it).
+- **Remove from Gifts** takes car coupons and paint items out, one or many: **Select all** (or Ctrl+A) takes the
+  whole list, Ctrl+click adds or leaves out one, and Shift+click takes everything between two.
 
 The whole save is backed up first, every time, and the window names the zip, so **Restore a backup...**
 undoes any change. Without the launcher: `save_edit.py garage`, `cars`, `add-car --label <label>`,
-`remove-car --id <n>`, `add-paint --gift <n>` and `remove-gift --id <n>`.
+`remove-car --id <n>`, `add-paint --gift <n>` and `remove-gift --id <n>` (several: `--ids 3,7-900`).
 
 Not tried in the game yet: whether the game opens a coupon written this way, and the game after a car was
 taken out. A colour of your choice, repainting a car, and paint of a new colour are not worked out. If the

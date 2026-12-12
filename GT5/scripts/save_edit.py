@@ -25,7 +25,7 @@ Commands:
               prize car. Open it in GT Mode (Gifts) and the game makes the car and puts it in the garage itself.
   remove-car  --id N: take car number N out of the garage (not the car you drive, not the last car).
   add-paint   --gift N [--count K]: K more copies (default 1) of paint item N that is already in Gifts.
-  remove-gift --id N: take a car coupon or a paint item out of Gifts.
+  remove-gift --id N: take a car coupon or a paint item out of Gifts; --ids 3,7-900 takes several out at once.
   Every change backs the whole save up first, like set.
 
 Options:
@@ -39,6 +39,7 @@ Options:
   --set WHAT=RESULT  set-licences: see above.
   --label L        add-car: the car's label, as `cars` lists it (e.g. beat_f_92).
   --id N           remove-car: the car's number in `garage`; remove-gift: the gift's number.
+  --ids LIST       remove-gift: several gifts' numbers, with commas and ranges (3,7-900).
   --gift N         add-paint: the number of a paint item in Gifts.
   --count N        add-car: 1 to 10 coupons; add-paint: 1 to 20 copies.
   --force          Change the save even though gt5.exe is running (the game writes its own copy back later).
@@ -755,26 +756,44 @@ def cmd_add_paint(a):
     return edit(a, change, lambda i: "Saved: %d more paint item(s) %s in Gifts." % (i["count"], i["paint"]))
 
 
+def id_list(text):
+    """"3", "3,7" or "3,7-900" as a sorted list of numbers."""
+    out = set()
+    for part in text.split(","):
+        m = re.fullmatch(r"\s*(\d+)(?:\s*-\s*(\d+))?\s*", part)
+        lo, hi = (int(m.group(1)), int(m.group(2) or m.group(1))) if m else (1, 0)
+        if hi < lo or hi - lo > 100000:
+            raise Fail("range", "--ids %s: use numbers and ranges, such as 3,7-900" % text)
+        out.update(range(lo, hi + 1))
+    return sorted(out)
+
+
 def cmd_remove_gift(a):
-    if a.id is None:
-        raise Fail("nothing", "Name the gift with --id (its number in save_edit.py garage)")
+    ids = ([a.id] if a.id is not None else []) + (id_list(a.ids) if a.ids else [])
+    if not ids:
+        raise Fail("nothing", "Name the gift with --id (its number in save_edit.py garage), or several with --ids 3,7-900")
     first = {}
 
     def change(d, raw, spans, own):
-        g = _gift(d, a.id)
-        if g is None:
-            raise Fail("id", "There's no gift %d; nothing was changed" % a.id)
-        if (g.get("type_id"), g.get("category_id")) not in (CAR_GIFT, PAINT_GIFT):
-            raise Fail("kind", "Gift %d is not a car coupon or a paint item; it is left to the game" % a.id)
-        if own:
-            first.update(g)
-        elif g != first:
-            raise Fail("id", "the second copy has another gift there")
-        d.con.execute("DELETE FROM t_itembox_user WHERE itembox_id = ?", (a.id,))
-        return {"removed": a.id, "name": g.get("code") if (g.get("type_id"), g.get("category_id")) == CAR_GIFT
-                else g.get("item_name") or ""}
+        have = {g["itembox_id"]: g for g in d.rows("SELECT * FROM t_itembox_user")}
+        names = []
+        for gid in ids:
+            g = have.get(gid)
+            if g is None:
+                raise Fail("id", "There's no gift %d; nothing was changed" % gid)
+            kind = (g.get("type_id"), g.get("category_id"))
+            if kind not in (CAR_GIFT, PAINT_GIFT):
+                raise Fail("kind", "Gift %d is not a car coupon or a paint item; it is left to the game" % gid)
+            if own:
+                first[gid] = g
+            elif g != first[gid]:
+                raise Fail("id", "the second copy has another gift there")
+            names.append(g.get("code") if kind == CAR_GIFT else g.get("item_name") or "")
+        d.con.executemany("DELETE FROM t_itembox_user WHERE itembox_id = ?", [(gid,) for gid in ids])
+        return {"removed": ids[0] if len(ids) == 1 else ids, "count": len(ids), "name": names[0] if len(ids) == 1 else ""}
 
-    return edit(a, change, lambda i: "Saved: gift %d (%s) is no longer in Gifts." % (i["removed"], i["name"]))
+    return edit(a, change, lambda i: "Saved: gift %d (%s) is no longer in Gifts." % (i["removed"], i["name"])
+                if i["count"] == 1 else "Saved: %d gifts are no longer in Gifts." % i["count"])
 
 
 # ---------------------------------------------------------------- the licences (the same database, t_license)
@@ -907,6 +926,7 @@ def main():
     ap.add_argument("--set", action="append", metavar="WHAT=RESULT")
     ap.add_argument("--label")
     ap.add_argument("--id", type=int)
+    ap.add_argument("--ids", metavar="LIST")
     ap.add_argument("--gift", type=int)
     ap.add_argument("--count", type=int)
     ap.add_argument("--gt5", default=str(ROOT))

@@ -1153,6 +1153,9 @@ namespace Gt5Launcher
             { "ge.more", new[] { "One more", "再来一个" } },
             { "ge.giftrm", new[] { "Remove from Gifts", "从礼物中移除" } },
             { "ge.gift.ask", new[] { "Take gift {0} ({1}) out of Gifts?", "把礼物 {0}（{1}）从礼物中移除？" } },
+            { "ge.selall", new[] { "Select all", "全选" } },
+            { "ge.giftsel", new[] { "{0} selected. Ctrl and Shift work as in Explorer.", "已选 {0} 项。可像资源管理器一样使用 Ctrl 和 Shift。" } },
+            { "ge.gifts.ask", new[] { "Take these {0} gifts out of Gifts? {1} of them are car coupons. Restore a backup puts them back.", "把这 {0} 件礼物从礼物中移除？其中 {1} 件是车辆兑换券。可以用“恢复备份”找回。" } },
             { "ge.coupon", new[] { "Car coupon: {0}", "车辆兑换券：{0}" } },
             { "ge.paint", new[] { "Paint item: {0}", "涂装道具：{0}" } },
             { "ge.other", new[] { "Other gift", "其他礼物" } },
@@ -3003,10 +3006,10 @@ namespace Gt5Launcher
         readonly ListView cars, gifts, pick;
         readonly TextBox find;
         readonly NumericUpDown count;
-        readonly FlatButton removeCar, more, removeGift, add;
+        readonly FlatButton removeCar, more, removeGift, selectAll, add;
         readonly Label state;
         readonly List<string> labels = new List<string>();
-        bool busy, labelsOk;
+        bool busy, labelsOk, giftsMoved;
 
         public GarageForm(Paths p, Func<bool> running)
         {
@@ -3032,15 +3035,35 @@ namespace Gt5Launcher
             cars.SelectedIndexChanged += delegate { Buttons(); };
             gifts = NewList(460, y, 420, 210);
             gifts.Columns.Add("", 60); gifts.Columns.Add("", 340);
-            gifts.SelectedIndexChanged += delegate { Buttons(); };
+            gifts.MultiSelect = true;
+            // One event for every row that changes: thousands at once with Select all, so the buttons follow once, after them.
+            gifts.SelectedIndexChanged += delegate
+            {
+                if (giftsMoved) return;
+                giftsMoved = true;
+                BeginInvoke((MethodInvoker)delegate
+                {
+                    giftsMoved = false;
+                    Buttons();
+                    int n = gifts.SelectedItems.Count;
+                    if (!busy && n > 1) state.Text = string.Format(T.Get("ge.giftsel"), n);
+                });
+            };
+            gifts.KeyDown += delegate (object o, KeyEventArgs e)
+            {
+                if (e.Control && e.KeyCode == Keys.A) { SelectAllGifts(); e.Handled = e.SuppressKeyPress = true; }
+                else if (e.KeyCode == Keys.Delete && removeGift.Enabled) { RemoveGift(); e.Handled = true; }
+            };
             y += 218;
             removeCar = new FlatButton(T.Get("ge.remove"), Look.Panel, Look.NavHot) { Location = new Point(x, y), Size = new Size(220, 32), Enabled = false };
             removeCar.Click += delegate { RemoveCar(); };
-            more = new FlatButton(T.Get("ge.more"), Look.Panel, Look.NavHot) { Location = new Point(460, y), Size = new Size(140, 32), Enabled = false };
+            selectAll = new FlatButton(T.Get("ge.selall"), Look.Panel, Look.NavHot) { Location = new Point(460, y), Size = new Size(130, 32), Font = Look.F(9f, FontStyle.Regular), Enabled = false };
+            selectAll.Click += delegate { SelectAllGifts(); };
+            more = new FlatButton(T.Get("ge.more"), Look.Panel, Look.NavHot) { Location = new Point(596, y), Size = new Size(110, 32), Font = Look.F(9f, FontStyle.Regular), Enabled = false };
             more.Click += delegate { MorePaint(); };
-            removeGift = new FlatButton(T.Get("ge.giftrm"), Look.Panel, Look.NavHot) { Location = new Point(610, y), Size = new Size(200, 32), Enabled = false };
+            removeGift = new FlatButton(T.Get("ge.giftrm"), Look.Panel, Look.NavHot) { Location = new Point(712, y), Size = new Size(168, 32), Font = Look.F(9f, FontStyle.Regular), Enabled = false };
             removeGift.Click += delegate { RemoveGift(); };
-            Controls.Add(removeCar); Controls.Add(more); Controls.Add(removeGift);
+            Controls.Add(removeCar); Controls.Add(selectAll); Controls.Add(more); Controls.Add(removeGift);
             y += 46;
             Controls.Add(new Label { Text = T.Get("ge.add"), Font = Look.F(10.5f, FontStyle.Bold), AutoSize = true, Location = new Point(x, y) });
             y += 28;
@@ -3077,14 +3100,55 @@ namespace Gt5Launcher
 
         static Dictionary<string, object> Picked(ListView l) { return l.SelectedItems.Count == 1 ? l.SelectedItems[0].Tag as Dictionary<string, object> : null; }
 
+        // The selected gifts that can be taken out: car coupons and paint items (anything else is left to the game).
+        List<Dictionary<string, object>> PickedGifts()
+        {
+            var list = new List<Dictionary<string, object>>();
+            foreach (ListViewItem it in gifts.SelectedItems)
+            {
+                var g = it.Tag as Dictionary<string, object>;
+                string kind = g == null ? "" : ModTools.Str(g, "kind");
+                if (kind == "paint" || kind == "car") list.Add(g);
+            }
+            return list;
+        }
+
+        void SelectAllGifts()
+        {
+            if (busy) return;
+            gifts.BeginUpdate();
+            foreach (ListViewItem it in gifts.Items) it.Selected = true;
+            gifts.EndUpdate();
+            gifts.Focus();
+        }
+
+        // Gift numbers as save_edit.py's --ids takes them: 3,7-900 (thousands of numbers would not fit a command line).
+        static string Ids(List<Dictionary<string, object>> list)
+        {
+            var n = new List<int>();
+            foreach (var g in list) { int v; if (int.TryParse(ModTools.Str(g, "id"), NumberStyles.None, CultureInfo.InvariantCulture, out v)) n.Add(v); }
+            n.Sort();
+            var sb = new StringBuilder();
+            for (int i = 0; i < n.Count; )
+            {
+                int j = i;
+                while (j + 1 < n.Count && n[j + 1] == n[j] + 1) j++;
+                if (sb.Length > 0) sb.Append(',');
+                sb.Append(n[i].ToString(CultureInfo.InvariantCulture));
+                if (j > i) sb.Append('-').Append(n[j].ToString(CultureInfo.InvariantCulture));
+                i = j + 1;
+            }
+            return sb.ToString();
+        }
+
         void Buttons()
         {
             var c = Picked(cars);
             removeCar.Enabled = !busy && c != null && !ModTools.True(c, "in_use") && !ModTools.True(c, "friend") && cars.Items.Count > 1;
             var g = Picked(gifts);
-            string kind = g == null ? "" : ModTools.Str(g, "kind");
-            more.Enabled = !busy && kind == "paint";
-            removeGift.Enabled = !busy && (kind == "paint" || kind == "car");
+            more.Enabled = !busy && g != null && ModTools.Str(g, "kind") == "paint";
+            removeGift.Enabled = !busy && PickedGifts().Count > 0;
+            selectAll.Enabled = !busy && gifts.Items.Count > 0;
             find.Enabled = count.Enabled = labelsOk && !busy;
             add.Enabled = !busy && labelsOk && pick.SelectedItems.Count == 1;
         }
@@ -3218,10 +3282,18 @@ namespace Gt5Launcher
 
         void RemoveGift()
         {
-            var g = Picked(gifts);
-            if (g == null) return;
+            var list = PickedGifts();
+            if (busy || list.Count == 0) return;
+            if (list.Count > 1)
+            {
+                int coupons = 0;
+                foreach (var x in list) if (ModTools.Str(x, "kind") == "car") coupons++;
+                if (!Ask(string.Format(T.Get("ge.gifts.ask"), list.Count, coupons))) return;
+                Change(new List<string> { "remove-gift", "--ids", Ids(list) }, false);
+                return;
+            }
+            var g = list[0];
             string kind = ModTools.Str(g, "kind"), id = ModTools.Str(g, "id");
-            if (kind != "paint" && kind != "car") return;
             if (!Ask(string.Format(T.Get("ge.gift.ask"), id, kind == "car" ? ModTools.Str(g, "code") : ModTools.Str(g, "name")))) return;
             Change(new List<string> { "remove-gift", "--id", id }, false);
         }
