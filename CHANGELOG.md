@@ -9,6 +9,15 @@ release on the tested rig in [STATUS.md](STATUS.md) unless a day says otherwise.
 
 ## 12 Dec 2026
 
+🏷️ Released as **v0.1.230**
+
+🔧 **DirectX 12: the graphics stopping on AMD cards at 1440p and up, or with FSR** (YouSunkMyBattleship, #140; Miichi5, #129)
+- While a new shader is being made, a stand-in shader draws in its place. It always names the game's vertex textures, and their table was only set for the few draws that have one. On NVIDIA cards that never showed. An AMD card reads the table first, found a number left over from the pass before it (a scaled copy at 1440p and up, the motion pass with FSR) and read memory at that address: a page fault, and Windows resets the card. At 1080p without FSR there is no such pass, so it ran.
+- The addresses in YouSunkMyBattleship's reports are those numbers: 1/213 at 1440p and 1/320 at double size, the heights of the copy just before. The table is now always set, with empty textures when there are none.
+- Two more faults found on the way, not the cause: a 1x1 reflection texture read as a flat picture while a render resolution is on, and an empty colour target bound in sharper car shadows.
+- The report after the graphics stop now also lists where the renderer's buffers are and how many stand-in draws there were.
+- Checked here on an NVIDIA card with Direct3D's own checks on: menus and the demo race, 1080p and 1440p, with and without FSR, no errors left and no difference seen in the picture. There is no AMD card here, so the fix is to be confirmed by players.
+
 🏷️ Released as **v0.1.229**
 
 🎁 **Garage and gifts: remove many gifts at once** (dwhittz)

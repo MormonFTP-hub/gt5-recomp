@@ -142,10 +142,10 @@ went yet. [What needs a tester](docs/TESTING.md) says how to turn each on and wh
 - **Freezes with no cause found yet:** [#10](https://github.com/MormonFTP-hub/gt5-recomp/issues/10),
   [#74](https://github.com/MormonFTP-hub/gt5-recomp/issues/74), [#83](https://github.com/MormonFTP-hub/gt5-recomp/issues/83),
   [#93](https://github.com/MormonFTP-hub/gt5-recomp/issues/93), [#95](https://github.com/MormonFTP-hub/gt5-recomp/issues/95),
-  [#129](https://github.com/MormonFTP-hub/gt5-recomp/issues/129), [#130](https://github.com/MormonFTP-hub/gt5-recomp/issues/130).
+  [#130](https://github.com/MormonFTP-hub/gt5-recomp/issues/130).
   When the game stops for 12 seconds, crashes or loses the graphics card, it now writes one report file
   (`GT5\logs\freeze_<date>-<time>.txt`, or `crash_...`), and the launcher's **Make a report** puts it in a zip to
-  attach. After a start where the graphics card stopped responding (#129), the next start records more by itself.
+  attach. After a start where the graphics card stopped responding, the next start records more by itself.
 - **Linux on AMD (RADV):** the road and cars missing ([#82](https://github.com/MormonFTP-hub/gt5-recomp/issues/82)),
   or a black picture late in a long session ([#99](https://github.com/MormonFTP-hub/gt5-recomp/issues/99)).
   The most likely cause, a full table of graphics pipelines, is handled since v0.1.208; to be confirmed by
@@ -158,7 +158,9 @@ went yet. [What needs a tester](docs/TESTING.md) says how to turn each on and wh
 - **Some graphics glitches remain.** If a track looks wrong,
   [report it](https://github.com/MormonFTP-hub/gt5-recomp/issues/new/choose) with the track, its time and
   weather, and a screenshot.
-- **Fixed, waiting for a player's word:** car lamps after a photo in Photo Travel
+- **Fixed, waiting for a player's word:** the graphics stopping on AMD cards at 1440p and up, or with FSR
+  ([#140](https://github.com/MormonFTP-hub/gt5-recomp/issues/140),
+  [#129](https://github.com/MormonFTP-hub/gt5-recomp/issues/129), v0.1.230), car lamps after a photo in Photo Travel
   ([#128](https://github.com/MormonFTP-hub/gt5-recomp/issues/128), v0.1.219), helmet and suit colours on 2.xx
   (v0.1.219), car stats on North America 2.11 (v0.1.213), rainbow paint on the car select screen after a long
   session (v0.1.210), vibration on a DualSense over Bluetooth (v0.1.207).
