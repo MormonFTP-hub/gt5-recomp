@@ -198,7 +198,7 @@ that GitHub accepts ([more](docs/FAQ.md#attach-log)).
 | Free camera? | Yes: **F6** in a race or replay ([more](docs/FAQ.md#free-camera)). |
 | Hide the HUD? | Yes: **F7** ([more](docs/FAQ.md#hide-hud)). |
 | Screenshots? | Yes: **F8** saves the picture as a PNG ([more](docs/FAQ.md#screenshots)). |
-| Change my credits or level? | Yes: launcher, Mods, Credits and levels ([more](docs/MODS-AND-SAVES.md#save-edit)). |
+| Change my credits, level or licences? | Yes: launcher, Mods, Credits and levels ([more](docs/MODS-AND-SAVES.md#save-edit)) and Licences ([more](docs/MODS-AND-SAVES.md#licence-edit)). |
 | A profile picture of my own? | Yes: launcher, Mods, Profile pictures ([more](docs/MODS-AND-SAVES.md#profile-pictures)). |
 | Show the game on my Discord profile? | Yes, as an option, with an application ID of your own ([more](docs/FAQ.md#discord)). |
 | SimHub dashboards, rev lights, bass shakers? | Yes, as an option: car data over UDP ([more](docs/FAQ.md#car-data)). |
@@ -331,6 +331,12 @@ Your whole save as one zip, and back again: [Save backups](docs/MODS-AND-SAVES.m
 ### Credits and levels
 
 Change the credits and the A-Spec and B-Spec levels in your save: [Credits and levels](docs/MODS-AND-SAVES.md#save-edit).
+
+<a id="licence-edit"></a>
+
+### Licences
+
+Change the medals of your licence tests: [Licences](docs/MODS-AND-SAVES.md#licence-edit).
 
 <a id="garage-edit"></a>
 

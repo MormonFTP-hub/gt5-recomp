@@ -9,6 +9,17 @@ release on the tested rig in [STATUS.md](STATUS.md) unless a day says otherwise.
 
 ## 11 Dec 2026
 
+🏷️ Released as **v0.1.228**
+
+🪪 **Change your licence results from the launcher** (Giovana 575)
+- New window: **Mods** > **Save backups** > **Licences...** shows the medal you have in each of the 60 licence tests (B, A, IC, IB, IA, S). Click a test to change it, or set a whole licence or everything at once: not done, bronze, silver or gold. Nothing is written until you press Save, and the whole save is backed up first, so Restore a backup... undoes it.
+- The game does the rest the next time you go into GT Mode: it gives the prize cars of the licences that are now complete, and its licence menu opens the next licence. Each licence still needs its A-Spec level.
+- Without the launcher: `save_edit.py licences` and `save_edit.py set-licences --set B=gold --set A-3=silver`.
+- Checked here: copies of three saves (Europe 1.00, and a player's US 2.11 one) changed and read back, with only the licence results different; and the game on Europe 1.00 with five licences set to gold: GT Mode gave their 15 prize cars and the licence menu showed the gold cups. Not tried in the game: a 2.xx save after a change, and driving a test again afterwards. To be confirmed by players.
+
+🧩 **Launcher: installing the Master Mod over a copy you put in by hand** (brocolison)
+- The launcher only recognises a Master Mod it installed itself, so a game with a hand-copied one says Not installed and the LAN play page stays greyed. Installing it from the launcher replaces the copy and keeps the saves. The Master Mod window and the LAN guide now say so.
+
 📚 **FAQ: Hide the HUD on a paused race** (Keroppi)
 - The game's own pause screen takes away the dials, tyres and fuel, and keeps the position, times, map and standings if they were on screen when you paused. Pause before the start, while the game still shows the cars from outside, and only the pause bar is there. This comes from the game's own scripts, not from the port. For a clean picture at any time, pause and then press F7; F7 again brings the pause screen back. The FAQ now says so (it used to say to bring the HUD back before pausing), and that the bumper view's mirror stays with F7.
 

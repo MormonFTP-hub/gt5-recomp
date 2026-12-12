@@ -52,7 +52,8 @@ B-Spec levels in your save and lets you change them, with the game closed: credi
 most the game lets you hold), levels from 0 to 40. The whole save is backed up first and the window names
 the zip, so **Restore a backup...** undoes it. With a higher level in the save, the game tells you level by
 level what it opens the next time you go into GT Mode, with its own messages. The experience points are
-left as they are. Cars and paint are in [Garage and gifts](#garage-edit); event results can't be changed yet.
+left as they are. Licence results are in [Licences](#licence-edit), cars and paint in
+[Garage and gifts](#garage-edit); event results can't be changed yet.
 
 Without the launcher: `venv\Scripts\python.exe GT5\scripts\save_edit.py show`, and
 `... save_edit.py set --credits 500000 --aspec-level 20` (also `--bspec-level`, `--aspec-exp` and
@@ -61,6 +62,29 @@ Without the launcher: `venv\Scripts\python.exe GT5\scripts\save_edit.py show`, a
 Tried so far in the game's menus on the European 1.00 release only; a race after a level change, and a
 2.xx save in the game after an edit, have not been tried. If the game does something odd after a change,
 put the backup back and please report it.
+
+<a id="licence-edit"></a>
+## Licences
+
+Launcher > **Mods** > **Save backups** > **Licences...** shows the medal you have in each of the 60 licence
+tests (B, A, IC, IB, IA and S, ten each) and lets you change them, with the game closed. Click a test to go
+from not done to bronze, silver and gold, or use the list at the end of a row for all ten tests of that
+licence; **All licences** sets every test. Nothing is written until you press **Save**, and the whole save is
+backed up first, so **Restore a backup...** undoes it.
+
+A licence is complete when all ten of its tests have a medal. The game does the rest itself the next time you
+go into GT Mode: it gives the prize cars you have not had yet (one for all bronze, one for all silver or
+better, one for all gold) and opens the next licence. Each licence still needs its A-Spec level, as in the game:
+A 3, IC 6, IB 9, IA 12 and S 15 ([Credits and levels](#save-edit)). Your best times stay as they are; a test
+set back to not done loses its time.
+
+Without the launcher: `venv\Scripts\python.exe GT5\scripts\save_edit.py licences`, and
+`... save_edit.py set-licences --set B=gold --set A-3=silver` (`--set all=bronze` for everything, `none` for not
+done).
+
+Tried in the game on the European 1.00 release: the prize cars arrived and the licence menu showed the new
+results. A 2.xx save in the game after a change, and driving a test again afterwards, have not been tried. If the
+game does something odd after a change, put the backup back and please report it.
 
 <a id="garage-edit"></a>
 ## Garage and gifts

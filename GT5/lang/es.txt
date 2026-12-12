@@ -403,7 +403,7 @@ Newest on the mod's site: {0}	Más reciente en el sitio del mod: {0}
 The mod's site couldn't be reached just now.	No se pudo acceder al sitio del mod en este momento.
 Takes the game to update 2.11 first (the version the mod needs; downloads {0} MB from Sony), then downloads the Master Mod for your release (about 400 MB) and installs it, then builds the game for 2.11 (about 20 minutes).	Primero lleva el juego a la actualización 2.11 (la versión que necesita el mod; descarga {0} MB de Sony), luego descarga el Master Mod para tu edición del juego (unos 400 MB) y lo instala, y después compila el juego para la 2.11 (unos 20 minutos).
 Takes the game to update 2.11 first (the version the mod needs; its updates are already downloaded), then downloads the Master Mod for your release (about 400 MB) and installs it, then builds the game for 2.11 (about 20 minutes).	Primero lleva el juego a la actualización 2.11 (la versión que necesita el mod; sus actualizaciones ya están descargadas), luego descarga el Master Mod para tu edición del juego (unos 400 MB) y lo instala, y después compila el juego para la 2.11 (unos 20 minutos).
-Downloads the Master Mod {0} made for your release (about 400 MB) and installs it. The first start afterwards takes longer.	Descarga el Master Mod {0} hecho para tu edición del juego (unos 400 MB) y lo instala. El primer inicio después tarda más.
+Downloads the Master Mod {0} made for your release (about 400 MB) and installs it. A copy you put in by hand is replaced; your saves stay. The first start afterwards takes longer.	Descarga el Master Mod {0} hecho para tu edición del juego (unos 400 MB) y lo instala. Si lo copiaste a mano, sustituye esa copia; tus partidas guardadas se conservan. El primer inicio después tarda más.
 Downloads the Master Mod {0} and puts it in place of the one installed. Your saves stay.	Descarga el Master Mod {0} y lo pone en lugar del instalado. Tus partidas guardadas se conservan.
 You have the newest version.	Tienes la versión más reciente.
 Try again later. A zip you downloaded yourself from the mod's site installs with From a zip.	Inténtalo más tarde. Un zip que hayas descargado tú mismo del sitio del mod se instala con Desde un zip.
@@ -1404,3 +1404,13 @@ Check again	Comprobar de nuevo
 What to do	Qué hacer
 Checking the processors	Comprobando los procesadores
 The processors were checked again.	Los procesadores se han comprobado de nuevo.
+# launcher: the Licences window (Mods > Save backups)
+Licences...	Licencias...
+Licences	Licencias
+The medal you have in each licence test. Click a test to change it, or use the list at the end of the row for all ten, then press Save. The whole save is backed up first, so Restore a backup... on the Mods page undoes it. When all ten tests of a licence have a medal, the licence is complete and the game gives its prize cars the next time you go into GT Mode. Close the game first.	La medalla que tienes en cada prueba de licencia. Haz clic en una prueba para cambiarla, o usa la lista del final de la fila para las diez, y pulsa Guardar. Antes se hace una copia de seguridad de toda la partida, así que Restaurar una copia... en la página Mods lo deshace. Cuando las diez pruebas de una licencia tienen medalla, la licencia está completa y el juego da sus coches de premio la próxima vez que entres en el modo GT. Cierra el juego antes.
+Not done	Sin hacer
+Set all ten...	Cambiar las diez...
+All licences:	Todas las licencias:
+Set every test...	Cambiar todas...
+Nothing to change: the save already has those medals.	Nada que cambiar: la partida ya tiene esas medallas.
+This save has no licence tests yet. Open the licences in GT Mode once, then try again.	Esta partida aún no tiene pruebas de licencia. Abre las licencias en el Modo GT una vez y vuelve a intentarlo.

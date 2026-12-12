@@ -1163,6 +1163,20 @@ namespace Gt5Launcher
             { "ge.inuse", new[] { "That is the car you drive (or lend online). Pick another car in the game first.", "这是你当前驾驶（或在线出借）的车辆。请先在游戏中选择另一辆车。" } },
             { "ge.last", new[] { "That is the last car in the garage.", "这是车库中的最后一辆车。" } },
             { "ge.full", new[] { "Gifts is full.", "礼物已满。" } },
+            // Licences (scripts\save_edit.py licences / set-licences).
+            { "mods.saves.lic", new[] { "Licences...", "驾照..." } },
+            { "lc.title", new[] { "Licences", "驾照" } },
+            { "lc.intro", new[] { "The medal you have in each licence test. Click a test to change it, or use the list at the end of the row for all ten, then press Save. The whole save is backed up first, so Restore a backup... on the Mods page undoes it. When all ten tests of a licence have a medal, the licence is complete and the game gives its prize cars the next time you go into GT Mode. Close the game first.",
+                                  "每项驾照测试中你获得的奖牌。点击某项测试即可更改，或用行末的列表一次设置全部十项，然后按“保存”。修改前会先备份整个存档，可用模组页面的“恢复备份...”撤销。某个驾照的十项测试都有奖牌时，该驾照即完成，下次进入 GT 模式时游戏会发放奖励车辆。请先关闭游戏。" } },
+            { "lc.gold", new[] { "Gold", "金" } },
+            { "lc.silver", new[] { "Silver", "银" } },
+            { "lc.bronze", new[] { "Bronze", "铜" } },
+            { "lc.none", new[] { "Not done", "未完成" } },
+            { "lc.row", new[] { "Set all ten...", "设置全部十项..." } },
+            { "lc.everything", new[] { "All licences:", "全部驾照：" } },
+            { "lc.every", new[] { "Set every test...", "设置所有测试..." } },
+            { "lc.same", new[] { "Nothing to change: the save already has those medals.", "无需更改：存档中已是这些奖牌。" } },
+            { "lc.new", new[] { "This save has no licence tests yet. Open the licences in GT Mode once, then try again.", "此存档还没有驾照测试。请先在 GT 模式中打开一次驾照，然后再试。" } },
             { "mods.saves.pics", new[] { "Profile pictures...", "个人资料图片..." } },
             { "pp.title", new[] { "Profile pictures", "个人资料图片" } },
             { "pp.intro", new[] { "Your profile pictures from the game. To make one, go to GT Mode > Basic Information > Take Profile Picture in the game and pick any of the nine. Then choose it here and use a picture of your own: it is cut to a square and saved over the game's picture. Leave GT Mode and go back in to see it. The game's picture is kept, so Put the game's back undoes it.",
@@ -1591,7 +1605,7 @@ namespace Gt5Launcher
             { "mm.offline", new[] { "The mod's site couldn't be reached just now.", "暂时无法连接模组官网。" } },
             { "mm.do.ver", new[] { "Takes the game to update 2.11 first (the version the mod needs; downloads {0} MB from Sony), then downloads the Master Mod for your release (about 400 MB) and installs it, then builds the game for 2.11 (about 20 minutes).", "先把游戏更新到 2.11（模组需要的版本；从 Sony 下载 {0} MB），再下载适合你版本的 Master Mod（约 400 MB）并安装，然后为 2.11 构建游戏（约 20 分钟）。" } },
             { "mm.do.ver0", new[] { "Takes the game to update 2.11 first (the version the mod needs; its updates are already downloaded), then downloads the Master Mod for your release (about 400 MB) and installs it, then builds the game for 2.11 (about 20 minutes).", "先把游戏更新到 2.11（模组需要的版本；所需更新已下载），再下载适合你版本的 Master Mod（约 400 MB）并安装，然后为 2.11 构建游戏（约 20 分钟）。" } },
-            { "mm.do.new", new[] { "Downloads the Master Mod {0} made for your release (about 400 MB) and installs it. The first start afterwards takes longer.", "下载适合你版本的 Master Mod {0}（约 400 MB）并安装。之后的第一次启动会比较慢。" } },
+            { "mm.do.new", new[] { "Downloads the Master Mod {0} made for your release (about 400 MB) and installs it. A copy you put in by hand is replaced; your saves stay. The first start afterwards takes longer.", "下载适合你版本的 Master Mod {0}（约 400 MB）并安装。你手动复制的版本会被替换；你的存档不变。之后的第一次启动会比较慢。" } },
             { "mm.do.upd", new[] { "Downloads the Master Mod {0} and puts it in place of the one installed. Your saves stay.", "下载 Master Mod {0} 并替换已安装的版本。你的存档不变。" } },
             { "mm.do.same", new[] { "You have the newest version.", "你已经是最新版本。" } },
             { "mm.do.offline", new[] { "Try again later. A zip you downloaded yourself from the mod's site installs with From a zip.", "请稍后再试。你自己从模组官网下载的 zip 可以用“从 zip 安装”安装。" } },
@@ -2101,6 +2115,16 @@ namespace Gt5Launcher
         // mod_tool.py: mods as zips and what each mod does on this copy of the game; save_backup.py: the save as a zip.
         public static string Tool(Paths P) { return Path.Combine(P.Gt5, "scripts", "mod_tool.py"); }
         public static string SaveTool(Paths P) { return Path.Combine(P.Gt5, "scripts", "save_backup.py"); }
+        // The list of objects at k in a script's answer (empty when there is none).
+        public static List<Dictionary<string, object>> Rows(Dictionary<string, object> r, string k)
+        {
+            var list = new List<Dictionary<string, object>>();
+            object o;
+            if (r != null && r.TryGetValue(k, out o) && o is System.Collections.IEnumerable && !(o is string))
+                foreach (object x in (System.Collections.IEnumerable)o) { var d = x as Dictionary<string, object>; if (d != null) list.Add(d); }
+            return list;
+        }
+
         public static string SaveEditTool(Paths P) { return Path.Combine(P.Gt5, "scripts", "save_edit.py"); }
         public static bool Ready(Paths P, string script) { return File.Exists(script) && File.Exists(Py(P)); }
 
@@ -3051,15 +3075,6 @@ namespace Gt5Launcher
             return l;
         }
 
-        static List<Dictionary<string, object>> Rows(Dictionary<string, object> r, string k)
-        {
-            var list = new List<Dictionary<string, object>>();
-            object o;
-            if (r != null && r.TryGetValue(k, out o) && o is System.Collections.IEnumerable && !(o is string))
-                foreach (object x in (System.Collections.IEnumerable)o) { var d = x as Dictionary<string, object>; if (d != null) list.Add(d); }
-            return list;
-        }
-
         static Dictionary<string, object> Picked(ListView l) { return l.SelectedItems.Count == 1 ? l.SelectedItems[0].Tag as Dictionary<string, object> : null; }
 
         void Buttons()
@@ -3101,7 +3116,7 @@ namespace Gt5Launcher
                 var r = ModTools.Json(o);
                 if (code != 0 || r == null || !ModTools.True(r, "ok")) { state.Text = Why(r, o, e); Buttons(); return; }
                 cars.BeginUpdate(); cars.Items.Clear();
-                foreach (var c in Rows(r, "cars"))
+                foreach (var c in ModTools.Rows(r, "cars"))
                 {
                     string name = ModTools.Str(c, "name");
                     if (name == "") name = ModTools.Str(c, "name_jp");
@@ -3114,7 +3129,7 @@ namespace Gt5Launcher
                 }
                 cars.EndUpdate();
                 gifts.BeginUpdate(); gifts.Items.Clear();
-                foreach (var g in Rows(r, "gifts"))
+                foreach (var g in ModTools.Rows(r, "gifts"))
                 {
                     string kind = ModTools.Str(g, "kind");
                     string what = kind == "car" ? string.Format(T.Get("ge.coupon"), ModTools.Str(g, "code"))
@@ -3138,7 +3153,7 @@ namespace Gt5Launcher
                 var r = ModTools.Json(o);
                 if (code != 0 || r == null || !ModTools.True(r, "ok")) { if (state.Text == "") state.Text = Why(r, o, e); return; }
                 labels.Clear();
-                foreach (var c in Rows(r, "cars")) { string l = ModTools.Str(c, "label"); if (l != "") labels.Add(l); }
+                foreach (var c in ModTools.Rows(r, "cars")) { string l = ModTools.Str(c, "label"); if (l != "") labels.Add(l); }
                 labelsOk = labels.Count > 0;
                 FillPick();
             });
@@ -3217,6 +3232,201 @@ namespace Gt5Launcher
             string label = pick.SelectedItems[0].Text;
             if (!labels.Contains(label)) { state.Text = T.Get("ge.nolabel"); return; }
             Change(new List<string> { "add-car", "--label", label, "--count", ((int)count.Value).ToString(CultureInfo.InvariantCulture) }, true);
+        }
+    }
+
+    // ---- Licences (Mods page, Save backups): scripts\save_edit.py's licences and set-licences ------------------------
+    // Six licences of ten tests. A click on a test goes not done > bronze > silver > gold > not done; the lists set a
+    // whole licence, or everything. Nothing is written before Save, which sends only the tests that differ; the script
+    // backs the whole save up first. The prize cars and the next licence's opening are left to the game.
+    class LicencesForm : Form
+    {
+        [DllImport("dwmapi.dll")] static extern int DwmSetWindowAttribute(IntPtr h, int attr, ref int v, int size);
+        static readonly string[] Names = { "B", "A", "IC", "IB", "IA", "S" };
+        static readonly string[] Medals = { "none", "bronze", "silver", "gold" };
+        static readonly string[] MedalText = { "lc.none", "lc.bronze", "lc.silver", "lc.gold" };
+        static readonly Color[] Back = { Look.Panel, Color.FromArgb(150, 92, 48), Color.FromArgb(176, 182, 192), Color.FromArgb(222, 184, 64) };
+        static readonly Color[] Fore = { Look.Dim, Color.FromArgb(255, 244, 232), Color.FromArgb(20, 22, 30), Color.FromArgb(20, 22, 30) };
+        const int L = 6, N = 10;
+        readonly Paths P;
+        readonly Func<bool> gameRunning;
+        readonly FlatButton[,] cells = new FlatButton[L, N];
+        readonly int[,] now = new int[L, N], saved = new int[L, N];
+        readonly ComboBox[] whole = new ComboBox[L + 1];      // the last one sets every licence
+        readonly Label state;
+        readonly FlatButton save;
+        bool busy, ok, quiet;
+
+        public LicencesForm(Paths p, Func<bool> running)
+        {
+            P = p; gameRunning = running;
+            Text = T.Get("lc.title");
+            ClientSize = new Size(940, 470);
+            StartPosition = FormStartPosition.CenterParent;
+            FormBorderStyle = FormBorderStyle.FixedSingle; MaximizeBox = false; MinimizeBox = false; ShowInTaskbar = false;
+            BackColor = Look.Bg; ForeColor = Look.Text; Font = Look.F(10f, FontStyle.Regular);
+            try { Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath); } catch { }
+            int x = 20, y = 16;
+            Controls.Add(new Label { Text = T.Get("lc.title"), Font = Look.F(14f, FontStyle.Bold), AutoSize = true, Location = new Point(x, y) });
+            y += 40;
+            var intro = new Label { Text = T.Get("lc.intro"), ForeColor = Look.Dim, Font = Look.F(9f, FontStyle.Regular), Location = new Point(x, y),
+                                    MaximumSize = new Size(900, 0), AutoSize = true };
+            Controls.Add(intro);
+            y += intro.PreferredHeight + 12;
+            const int cw = 68, left = 60;
+            for (int t = 0; t < N; t++)
+                Controls.Add(new Label { Text = (t + 1).ToString(CultureInfo.InvariantCulture), ForeColor = Look.Dim, Font = Look.F(9f, FontStyle.Regular), AutoSize = false,
+                                         Location = new Point(left + t * cw, y), Size = new Size(cw - 4, 18), TextAlign = ContentAlignment.MiddleCenter });
+            y += 20;
+            for (int c = 0; c < L; c++)
+            {
+                Controls.Add(new Label { Text = Names[c], Font = Look.F(10.5f, FontStyle.Bold), AutoSize = true, Location = new Point(x, y + 5) });
+                for (int t = 0; t < N; t++)
+                {
+                    int cc = c, tt = t;
+                    var b = new FlatButton("", Look.Panel, Look.NavHot) { Location = new Point(left + t * cw, y), Size = new Size(cw - 4, 30), Font = Look.F(8.5f, FontStyle.Regular),
+                                                                          Enabled = false, TabStop = true };
+                    b.Click += delegate { if (busy || !ok) return; now[cc, tt] = (now[cc, tt] + 1) % Medals.Length; Draw(); state.Text = ""; };
+                    cells[c, t] = b;
+                    Controls.Add(b);
+                }
+                whole[c] = NewList(left + N * cw + 8, y + 2, "lc.row", c);
+                y += 36;
+            }
+            y += 4;
+            Controls.Add(new Label { Text = T.Get("lc.everything"), AutoSize = false, Location = new Point(left + N * cw - 300, y), Size = new Size(296, 28), TextAlign = ContentAlignment.MiddleRight });
+            whole[L] = NewList(left + N * cw + 8, y + 2, "lc.every", -1);
+            y += 44;
+            if (y + 58 > ClientSize.Height) ClientSize = new Size(ClientSize.Width, y + 58);      // a longer text in another language
+            state = new Label { ForeColor = Look.Text, Font = Look.F(9f, FontStyle.Regular), AutoSize = false, Location = new Point(x, ClientSize.Height - 54), Size = new Size(630, 44),
+                                TextAlign = ContentAlignment.MiddleLeft };
+            Controls.Add(state);
+            save = new FlatButton(T.Get("cs.save"), Look.Blue, Color.FromArgb(90, 160, 240)) { Location = new Point(670, ClientSize.Height - 48), Size = new Size(120, 34), Enabled = false };
+            save.Click += delegate { Save(); };
+            var close = new FlatButton(T.Get("uw.close"), Look.Panel, Look.NavHot) { Location = new Point(800, ClientSize.Height - 48), Size = new Size(120, 34) };
+            close.Click += delegate { Close(); };
+            Controls.Add(save); Controls.Add(close);
+            Draw();
+            Shown += delegate { try { int on = 1; DwmSetWindowAttribute(Handle, 20, ref on, 4); } catch { } ReadSave(); };
+        }
+
+        // A list that sets one licence's ten tests (c), or every licence's (c = -1), then shows its own name again.
+        ComboBox NewList(int x, int y, string title, int c)
+        {
+            var cb = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, FlatStyle = FlatStyle.Flat, BackColor = Look.Panel, ForeColor = Look.Text, Location = new Point(x, y), Width = 172,
+                                    Font = Look.F(9f, FontStyle.Regular), Enabled = false };
+            cb.Items.Add(T.Get(title));
+            foreach (string m in MedalText) cb.Items.Add(T.Get(m));
+            cb.SelectedIndex = 0;
+            cb.SelectedIndexChanged += delegate
+            {
+                int m = cb.SelectedIndex - 1;
+                if (quiet || m < 0) return;
+                if (!busy && ok)
+                {
+                    for (int l = 0; l < L; l++) if (c < 0 || l == c) for (int t = 0; t < N; t++) now[l, t] = m;
+                    state.Text = "";
+                }
+                quiet = true; cb.SelectedIndex = 0; quiet = false;
+                Draw();
+            };
+            Controls.Add(cb);
+            return cb;
+        }
+
+        bool Differs()
+        {
+            for (int c = 0; c < L; c++) for (int t = 0; t < N; t++) if (now[c, t] != saved[c, t]) return true;
+            return false;
+        }
+
+        void Draw()
+        {
+            bool on = ok && !busy;
+            for (int c = 0; c < L; c++)
+                for (int t = 0; t < N; t++)
+                {
+                    var b = cells[c, t];
+                    int m = ok ? now[c, t] : 0;
+                    b.Text = m == 0 ? "-" : T.Get(MedalText[m]);
+                    b.AccessibleName = Names[c] + "-" + (t + 1).ToString(CultureInfo.InvariantCulture) + ": " + T.Get(MedalText[m]);
+                    b.Normal = b.BackColor = Back[m]; b.ForeColor = Fore[m];
+                    b.Hot = b.FlatAppearance.MouseOverBackColor = b.FlatAppearance.MouseDownBackColor = m == 0 ? Look.NavHot : ControlPaint.Light(Back[m], 0.3f);
+                    b.Enabled = on;
+                }
+            foreach (var cb in whole) cb.Enabled = on;
+            save.Enabled = on && Differs();
+        }
+
+        string Why(Dictionary<string, object> r, string o, string e)
+        {
+            switch (ModTools.Str(r, "why"))
+            {
+                case "nosave": return T.Get("save.nosave");
+                case "game": return T.Get("fail.game");
+                case "layout": case "many": case "check": return T.Get("se.layout");
+                case "nolicences": return T.Get("lc.new");
+            }
+            return string.Format(T.Get("se.fail"), r != null ? ModTools.Str(r, "text") : ModTools.LastLine(o, e));
+        }
+
+        // The script's "licences" list into the cells; false when it is not six licences of ten.
+        bool Fill(Dictionary<string, object> r)
+        {
+            var read = new int[L, N];
+            int seen = 0;
+            foreach (var l in ModTools.Rows(r, "licences"))
+            {
+                int c = Array.IndexOf(Names, ModTools.Str(l, "name"));
+                if (c < 0) return false;
+                foreach (var t in ModTools.Rows(l, "tests"))
+                {
+                    int n, m = Array.IndexOf(Medals, ModTools.Str(t, "result"));
+                    if (!int.TryParse(ModTools.Str(t, "n"), NumberStyles.None, CultureInfo.InvariantCulture, out n) || n < 1 || n > N || m < 0) return false;
+                    read[c, n - 1] = m; seen++;
+                }
+            }
+            if (seen != L * N) return false;
+            Array.Copy(read, now, read.Length); Array.Copy(read, saved, read.Length);
+            return true;
+        }
+
+        void ReadSave()
+        {
+            busy = true; Draw();
+            state.Text = T.Get("se.wait");
+            ModTools.Run(this, P, new List<string> { ModTools.SaveEditTool(P), "licences", "--json" }, delegate (int code, string o, string e)
+            {
+                busy = false;
+                var r = ModTools.Json(o);
+                if (code != 0 || r == null || !ModTools.True(r, "ok")) state.Text = Why(r, o, e);
+                else { ok = Fill(r); state.Text = ok ? "" : T.Get("se.layout"); }
+                Draw();
+            });
+        }
+
+        void Save()
+        {
+            if (busy || !ok) return;
+            if (gameRunning != null && gameRunning()) { state.Text = T.Get("fail.game"); return; }
+            var a = new List<string> { ModTools.SaveEditTool(P), "set-licences", "--json" };
+            for (int c = 0; c < L; c++)
+                for (int t = 0; t < N; t++)
+                    if (now[c, t] != saved[c, t]) { a.Add("--set"); a.Add(Names[c] + "-" + (t + 1).ToString(CultureInfo.InvariantCulture) + "=" + Medals[now[c, t]]); }
+            if (a.Count == 3) { state.Text = T.Get("lc.same"); return; }
+            busy = true; Draw();
+            state.Text = T.Get("se.saving");
+            ModTools.Run(this, P, a, delegate (int code, string o, string e)
+            {
+                busy = false;
+                var r = ModTools.Json(o);
+                if (code != 0 || r == null || !ModTools.True(r, "ok")) { state.Text = Why(r, o, e); Draw(); return; }
+                Fill(r);
+                string zip = ModTools.Str(r, "backup");
+                state.Text = zip == "" ? T.Get("lc.same") : string.Format(T.Get("se.saved"), zip);
+                if (ModTools.Str(r, "second_copy") == "left") state.Text += " " + T.Get("ge.left");
+                Draw();
+            });
         }
     }
 
@@ -10259,6 +10469,9 @@ namespace Gt5Launcher
             sb5.Click += delegate { OpenProfilePics(); };
             var sb6 = PageButton(p, T.Get("mods.saves.garage"), 500, y, 200);
             sb6.Click += delegate { OpenGarage(); };
+            y += 42;
+            var sb7 = PageButton(p, T.Get("mods.saves.lic"), 0, y, 260);
+            sb7.Click += delegate { OpenLicences(); };
             y += 46;
 
             // Ghost laps: off unless ticked (GT5_GHOSTS); ticked, the Ghosts window's button shows.
@@ -10818,6 +11031,16 @@ namespace Gt5Launcher
             if (GameRunning() || running) { strip.Note("mods.saves", "fail.game"); return; }
             if (!ModTools.Ready(P, ModTools.SaveEditTool(P))) { strip.Note("mods.saves", "fail.update"); return; }
             using (var f = new GarageForm(P, GameRunning)) f.ShowDialog(this);
+            RebuildModsPage();
+        }
+
+        // Licences (scripts\save_edit.py): the same checks as Credits and levels.
+        void OpenLicences()
+        {
+            if (strip.Busy) { status.Text = T.Get("busy"); return; }
+            if (GameRunning() || running) { strip.Note("mods.saves", "fail.game"); return; }
+            if (!ModTools.Ready(P, ModTools.SaveEditTool(P))) { strip.Note("mods.saves", "fail.update"); return; }
+            using (var f = new LicencesForm(P, GameRunning)) f.ShowDialog(this);
             RebuildModsPage();
         }
 

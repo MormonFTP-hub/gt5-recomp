@@ -1,11 +1,13 @@
 #!/usr/bin/env python3
-r"""Show and change the credits, the A-Spec and B-Spec levels, the garage and the gifts in GT5's save.
+r"""Show and change the credits, the A-Spec and B-Spec levels, the licences, the garage and the gifts in GT5's save.
 
 Run it with the install's own Python, from the GT5 folder, with the game closed:
 
     ..\venv\Scripts\python.exe scripts\save_edit.py show
     ..\venv\Scripts\python.exe scripts\save_edit.py set --credits 500000
     ..\venv\Scripts\python.exe scripts\save_edit.py set --aspec-level 20 --bspec-level 20
+    ..\venv\Scripts\python.exe scripts\save_edit.py licences
+    ..\venv\Scripts\python.exe scripts\save_edit.py set-licences --set B=gold --set A-3=silver
     ..\venv\Scripts\python.exe scripts\save_edit.py garage
     ..\venv\Scripts\python.exe scripts\save_edit.py add-car --label s14_silvia_qs_aero_96
 
@@ -13,6 +15,9 @@ Commands:
   show        Print the save's credits, A-Spec and B-Spec levels and experience.
   set         Change the ones named. The whole save is backed up first (save_backup.py: GT5\save_backups, the
               launcher's Restore a backup... puts it back), then only those numbers are written.
+  licences    List the 60 licence tests (B, A, IC, IB, IA and S, ten each) and the medal you have in each.
+  set-licences  --set WHAT=RESULT, as many times as you like, done in order. WHAT is a licence (B), one of its tests
+              (B-7) or all; RESULT is gold, silver, bronze or none (not done yet).
   garage      List the cars in the garage (number, name, colour, the one you drive) and the gifts waiting in
               GT Mode's Gifts (car coupons and paint items).
   cars        List the cars the game itself can give (the labels add-car takes), read from the save's db\system.db.
@@ -31,6 +36,7 @@ Options:
   --bspec-exp N    B-Spec experience points, 0 to 99,999,999.
   --gt5 DIR        The GT5 folder (default: the one this script is in).
   --title-id ID    Which save, when there is more than one release's (e.g. BCES00569).
+  --set WHAT=RESULT  set-licences: see above.
   --label L        add-car: the car's label, as `cars` lists it (e.g. beat_f_92).
   --id N           remove-car: the car's number in `garage`; remove-gift: the gift's number.
   --gift N         add-paint: the number of a paint item in Gifts.
@@ -51,6 +57,14 @@ list, 09 a map, 0A an object, 0C 0D 0E 0F unsigned numbers of 1, 2, 4 and 8 byte
 block is the game's own tree of settings and progress (user_profile/cash, aspec_point, bspec_point,
 aspec_lv, bspec_lv); the second holds one SQLite database (the garage and the event results). Numbers are
 changed in place, so the file keeps its size and everything else in it its place.
+
+The licence tests are rows of that database (t_license): category 0 to 5 is B, A, IC, IB, IA, S, category_index 0 to 9
+the test, result -1 not done, 0 gold, 1 silver, 2 bronze. A licence is complete when none of its ten is -1. When a
+licence is complete the game itself does the rest the next time you go into GT Mode (its scripts' EventPresentUtil:
+the prize car for all bronze, all silver or better, all gold, each once) and in its licence menu (the message that the
+next licence is open; user_profile/game_flags/license_category_clear, a bit per licence, says it was shown). So
+set-licences writes the results, and takes a licence's bit away when that licence is no longer complete. A test set to
+none also loses its best time and place; otherwise they stay as they are.
 
 The garage and the gifts are rows of that database (t_garage, t_itembox_user). For them the database is changed
 with SQLite itself and put back as the second block; the header's size of block 2 follows, the header's other
@@ -566,9 +580,19 @@ def cmd_cars(a):
     return r, "%d cars the game gives:\n%s" % (len(cars), "\n".join("  " + c["label"] for c in cars))
 
 
+def with_numbers(raw, spans, numbers):
+    """The file with these plain numbers of block 1 changed in place (path -> value)."""
+    out = bytearray(raw)
+    for path, v in numbers.items():
+        at, t = spans[path]
+        struct.pack_into(FMT[t], out, at, v)
+    return bytes(out)
+
+
 def edit(a, change, said):
     """Back the whole save up, then change the game's copy and the -BKUP copy (2.xx) of the save with
     change(d, raw, spans, own): it changes the open database d, or raises Fail when it can't be done on that copy.
+    Numbers of block 1 to change with it are left in the "numbers" it returns (path -> value), taken out again here.
     The game's copy must take the change; a -BKUP copy that can't is left as it is (and said so)."""
     import save_backup
     if save_backup.game_running() and not a.force:
@@ -587,7 +611,7 @@ def edit(a, change, said):
             continue
         try:
             info = change(d, raw, spans, own)
-            data = with_db(raw, d.done())
+            data = with_db(with_numbers(raw, spans, info.pop("numbers", {})), d.done())
         except sqlite3.Error as e:
             if own:
                 raise Fail("layout", "The save's database couldn't be changed (%s); nothing was changed" % e)
@@ -753,7 +777,122 @@ def cmd_remove_gift(a):
     return edit(a, change, lambda i: "Saved: gift %d (%s) is no longer in Gifts." % (i["removed"], i["name"]))
 
 
-COMMANDS = {"show": cmd_show, "set": cmd_set, "garage": cmd_garage, "cars": cmd_cars, "add-car": cmd_add_car,
+# ---------------------------------------------------------------- the licences (the same database, t_license)
+LICENCES = ("B", "A", "IC", "IB", "IA", "S")          # the game's LicenseUtil CATEGORY, 0 to 5
+TESTS = 10                                             # tests in each
+RESULTS = {"none": -1, "gold": 0, "silver": 1, "bronze": 2}
+RESULT_NAMES = {v: k for k, v in RESULTS.items()}
+NO_TIME = 1209599999                                   # the game's MAX_LAPTIME1000: no best time yet
+CLEAR_FLAGS = "user_profile/game_flags/license_category_clear"
+LICENCE_COLS = {"license_id", "category", "category_index", "result", "best_time", "best_score", "best_order"}
+
+
+def licence_rows(d):
+    """{(licence 0-5, test 0-9): its row}, every one of the 60; Fail when the save does not have them as expected."""
+    if not LICENCE_COLS <= set(d.cols("t_license")):
+        raise Fail("layout", "The save's t_license is laid out in a way this tool does not know; nothing was changed")
+    rows = d.rows("SELECT * FROM t_license")
+    if not rows:
+        raise Fail("nolicences", "This save has no licence tests yet: open the licences in GT Mode once, then try again")
+    out = {(r["category"], r["category_index"]): r for r in rows}
+    if len(rows) != len(out) or set(out) != {(c, t) for c in range(len(LICENCES)) for t in range(TESTS)} \
+            or any(r["result"] not in RESULT_NAMES for r in rows):
+        raise Fail("layout", "The save's licence tests are not as this tool knows them; nothing was changed")
+    return out
+
+
+def licence_view(rows):
+    out = []
+    for c, name in enumerate(LICENCES):
+        tests = []
+        for t in range(TESTS):
+            r = rows[(c, t)]
+            tests.append({"n": t + 1, "result": RESULT_NAMES[r["result"]],
+                          "time": None if r["best_time"] in (None, NO_TIME) else r["best_time"],
+                          "place": r["best_order"] if (r["best_order"] or 0) > 0 else None})
+        out.append({"name": name, "tests": tests, "complete": all(t["result"] != "none" for t in tests)})
+    return out
+
+
+def cmd_licences(a):
+    tid, game, _ = save_folders(a.gt5, a.title_id)
+    raw, spans, d = open_copy(game)
+    try:
+        lic = licence_view(licence_rows(d))
+    except sqlite3.Error as e:
+        raise Fail("layout", "The save's licence tests couldn't be read (%s)" % e)
+    finally:
+        d.close()
+    lines = ["%s: %d of %d licence tests done" % (tid, sum(t["result"] != "none" for l in lic for t in l["tests"]),
+                                                  len(LICENCES) * TESTS)]
+    for l in lic:
+        lines.append("  %-2s %s" % (l["name"], "  ".join("%d %s" % (t["n"], "-" if t["result"] == "none" else t["result"])
+                                                         for t in l["tests"])))
+    return {"title_id": tid, "licences": lic}, "\n".join(lines)
+
+
+def licence_wants(sets):
+    """The --set options as {(licence, test): result}; a later one wins."""
+    want = {}
+    for s in sets or []:
+        m = re.fullmatch(r"\s*([A-Za-z]+)(?:-(\d+))?\s*=\s*([A-Za-z]+)\s*", s)
+        name, test, res = (m.group(1).upper(), m.group(2), m.group(3).lower()) if m else ("", None, "")
+        if res not in RESULTS or (name != "ALL" and name not in LICENCES) or (name == "ALL" and test) \
+                or (test and not 1 <= int(test) <= TESTS):
+            raise Fail("range", "--set %s: use a licence (%s), one of its tests (B-1 to B-%d) or all, then = and gold, "
+                                "silver, bronze or none" % (s, ", ".join(LICENCES), TESTS))
+        for c in range(len(LICENCES)) if name == "ALL" else (LICENCES.index(name),):
+            for t in range(TESTS) if not test else (int(test) - 1,):
+                want[(c, t)] = RESULTS[res]
+    if not want:
+        raise Fail("nothing", "Name at least one licence or test with --set (e.g. --set B=gold --set A-3=silver)")
+    return want
+
+
+def cmd_set_licences(a):
+    want = licence_wants(a.set)
+    tid, game, _ = save_folders(a.gt5, a.title_id)
+    _, _, d = open_copy(game)
+    try:
+        rows = licence_rows(d)
+    finally:
+        d.close()
+    if all(rows[k]["result"] == v for k, v in want.items()):
+        return ({"title_id": tid, "changed": 0, "backup": "", "licences": licence_view(rows)},
+                "Nothing to change: the save already has those results.")
+
+    def change(d, raw, spans, own):
+        rows = licence_rows(d)
+        n = 0
+        for k, v in want.items():
+            r = rows[k]
+            if r["result"] == v:
+                continue
+            n += 1
+            if v == RESULTS["none"]:
+                d.con.execute("UPDATE t_license SET result = ?, best_time = ?, best_score = 0, best_order = -1 "
+                              "WHERE license_id = ?", (v, NO_TIME, r["license_id"]))
+            else:
+                d.con.execute("UPDATE t_license SET result = ? WHERE license_id = ?", (v, r["license_id"]))
+        lic = licence_view(licence_rows(d))
+        info = {"changed": n, "licences": lic}
+        flags = _num(raw, spans, CLEAR_FLAGS)
+        if flags is not None:
+            keep = flags & ~sum(1 << c for c, l in enumerate(lic) if not l["complete"])
+            if keep != flags:
+                info["numbers"] = {CLEAR_FLAGS: keep}
+        return info
+
+    def said(i):
+        text = "Saved: %d licence test(s) changed." % i["changed"]
+        if any(l["complete"] for l in i["licences"]):
+            text += " The next time you go into GT Mode the game gives the prize cars you have not had yet."
+        return text
+
+    return edit(a, change, said)
+
+
+COMMANDS = {"show": cmd_show, "set": cmd_set, "licences": cmd_licences, "set-licences": cmd_set_licences, "garage": cmd_garage, "cars": cmd_cars, "add-car": cmd_add_car,
             "remove-car": cmd_remove_car, "add-paint": cmd_add_paint, "remove-gift": cmd_remove_gift}
 
 
@@ -765,6 +904,7 @@ def main():
     ap.add_argument("--bspec-level", type=int)
     ap.add_argument("--aspec-exp", type=int)
     ap.add_argument("--bspec-exp", type=int)
+    ap.add_argument("--set", action="append", metavar="WHAT=RESULT")
     ap.add_argument("--label")
     ap.add_argument("--id", type=int)
     ap.add_argument("--gift", type=int)

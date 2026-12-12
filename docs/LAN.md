@@ -11,7 +11,9 @@ at update 2.11 with the [Master Mod](GAME-VERSIONS.md#game-mods) (the same Maste
 garage: without one the game closes when you create a room.
 
 1. Launcher > **LAN play**: tick **Play on a local network**, type your name, and pick **This PC**: the
-   network the other PCs are on. The page is greyed until the game is at 2.11 with the Master Mod.
+   network the other PCs are on. The page is greyed until the game is at 2.11 with the Master Mod. A Master Mod
+   you copied in by hand isn't recognised: install it once with **Mods** > **GT5 Master Mod** > **Install it**. That
+   replaces your copy; your save is backed up first and stays.
 2. **Play**. Windows may ask once whether the game may use the network: allow it.
 3. **To host:** **Online Race** > **LAN Battle** > **Create New**, set up the race, **OK**. When everyone is
    in, each player picks **Go to Track**, and the host **Start Race**.
