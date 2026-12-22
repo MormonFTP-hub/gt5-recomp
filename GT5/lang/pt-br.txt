@@ -1326,6 +1326,11 @@ Turning off the Debug Cam add-on	Desligando o complemento Debug Cam
 Debug Cam add-on on.	Complemento Debug Cam ligado.
 Debug Cam add-on off.	Complemento Debug Cam desligado.
 Debug Cam add-on not changed. See the log.	Complemento Debug Cam não alterado. Veja o log.
+Finishing the add-on change	Concluindo a mudança do complemento
+The add-on is off: its change was cut short. Turn it on again on the Mods page.	O complemento está desligado: a mudança foi interrompida. Ligue-o de novo na página Mods.
+Removing a half-installed mod	Removendo um mod instalado pela metade
+The mod is out: it was only half installed. Install it again on the Mods page.	Mod removido: estava instalado pela metade. Instale-o de novo na página Mods.
+Install the GT5 Master Mod again.	Instale o GT5 Master Mod de novo.
 GT5 Sound mod	GT5 Sound mod
 Get it (3.1 GB)...	Baixar (3,1 GB)...
 Add its zip...	Adicionar o zip...

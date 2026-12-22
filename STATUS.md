@@ -1,6 +1,6 @@
 # Current state
 
-What works, what doesn't, and what each release of the game has, as of v0.1.251 (17 December 2026). Every change,
+What works, what doesn't, and what each release of the game has, as of v0.1.272 (21 December 2026). Every change,
 with dates, is in [CHANGELOG.md](CHANGELOG.md); settings nobody has tried in a race yet are in
 [What needs a tester](docs/TESTING.md).
 
@@ -109,7 +109,7 @@ lists every such feature and whether your release has it; the game writes the sa
   steering, monitor choice, ultrawide, Automatic detail and car-stats mods. The Detail settings and the parts
   that hook into the game's code (mirrors, reflections, the chase camera, mods that replace game files) are in
   every build since v0.1.272, not yet tried in a race. `play.sh` names any
-  setting the Linux build doesn't use. v0.1.248 didn't build on Linux; v0.1.249 does again.
+  setting the Linux build doesn't use.
 - **Steam Deck**: the Linux build runs in a distrobox. A player's Deck gave 15 to 20 frames a second in races,
   with pauses of up to 0.8 seconds ([#44](https://github.com/MormonFTP-hub/gt5-recomp/pull/44)); the car list
   runs at about 60 since v0.1.166. `bash setup.sh --deck` (v0.1.248) turns the Deck settings on for every start;
@@ -277,6 +277,19 @@ GitHub and in the [Workshop Discord](https://discord.gg/9cVPS7r5Ha).
 
 The last releases; all of them are in [CHANGELOG.md](CHANGELOG.md) and [VERSIONS.md](VERSIONS.md).
 
+- **v0.1.272** (21 Dec): short menus; Linux gets the native parts and Detail settings it lacked; Vulkan draws faster;
+  updates that build the whole game again ask first.
+- **v0.1.271** (21 Dec): old save backups restore; cut-off updates finish; the launcher notices a game that closed by
+  itself; more textures kept on Vulkan (#82, #99, #143, #183).
+- **v0.1.270** (21 Dec): the coloured noise on garage pictures is gone (#157).
+- **v0.1.269** (21 Dec): gear ratios in the car stats mod.
+- **v0.1.267 and v0.1.268** (20-21 Dec): gentler DualSense vibration (#159); the mouse pointer hides while you play
+  (#185); assigning wheel buttons no longer works the menu too (#177).
+- **v0.1.262 to v0.1.266** (18-19 Dec): black walls and boards (#157); fewer texture stutters; start a new game from
+  the launcher (#181).
+- **v0.1.259 to v0.1.261** (18 Dec): the F1 menu takes the first click; no game update over the Master Mod (#170).
+- **v0.1.252 to v0.1.258** (18 Dec): the wheel and pedals window, Run cooler, the race maker, the Linux settings
+  program; fixes for what v0.1.248 added; no Visual C++ Redistributable needed.
 - **v0.1.251** (17 Dec): levels set in the save stay set.
 - **v0.1.250** (17 Dec): the Real-ESRGAN button of the HD pack maker works.
 - **v0.1.249** (17 Dec): Linux and the Steam Deck build again.
@@ -295,10 +308,6 @@ The last releases; all of them are in [CHANGELOG.md](CHANGELOG.md) and [VERSIONS
   steering; own shop music with the Sound mod.
 - **v0.1.232 to v0.1.237** (13-14 Dec): cleaner made frames and DLSS; FSR 4; the GT5 Sound mod; the sky on 2.11;
   frame generation only in replays.
-- **v0.1.224 to v0.1.231** (11-12 Dec): Original in the Detail list; G29 and G923 buttons; save notices and the
-  launcher's save windows; the AMD graphics stop (#140, #129); ultrawide list text; B-Spec driver names.
-- **v0.1.222 and v0.1.223** (10-11 Dec): the PC check for processors that calculate wrongly; a benchmark log line
-  (`GT5_BENCH=1`); the game's log on a thread of its own.
 
 ---
 

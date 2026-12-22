@@ -69,7 +69,7 @@ if(GT5_CHECK_ONLY)
     endif()
     # The sources the Windows build compiles that this list leaves out on purpose (ship.ps1's $notOnLinux, less the
     # three GT5_LINUX_DETAIL brings): any other src/gt5_*.cpp of GT5/CMakeLists.txt missing here stops the check.
-    set(GT5_WINDOWS_ONLY gt5_governor.cpp gt5_bspeclight.cpp gt5_idlerate.cpp gt5_cpuline.cpp gt5_threadstats.cpp gt5_ticks.cpp gt5_volread.cpp gt5_rigstate.cpp gt5_texcars.cpp)
+    set(GT5_WINDOWS_ONLY gt5_governor.cpp gt5_bspeclight.cpp gt5_idlerate.cpp gt5_cpuline.cpp gt5_ticks.cpp gt5_volread.cpp gt5_rigstate.cpp gt5_texcars.cpp)
     if(EXISTS "${GT5_DIR}/CMakeLists.txt")
         file(READ "${GT5_DIR}/CMakeLists.txt" _chk_win)
         file(READ "${CMAKE_CURRENT_SOURCE_DIR}/CMakeLists.txt" _chk_lin)
@@ -129,6 +129,15 @@ add_subdirectory("${PS3RECOMP_DIR}" "${CMAKE_BINARY_DIR}/ps3recomp_sdk" EXCLUDE_
 file(GLOB RECOMP_SOURCES CONFIGURE_DEPENDS "${RECOMP_DIR}/*.cpp")
 list(LENGTH RECOMP_SOURCES RECOMP_SOURCE_COUNT)
 message(STATUS "Lifted sources:  ${RECOMP_SOURCE_COUNT} file(s)")
+option(GT5_PPU_NATIVE "build-time hooks and native PPU functions (src/native/ppu_natives.txt)" OFF)
+include("${GT5_DIR}/cmake/ppu_fast.cmake")
+if(NOT GT5_CHECK_ONLY)
+    set(_gt5_hooks "")
+    if(GT5_PPU_NATIVE)
+        set(_gt5_hooks "${GT5_DIR}/src/native/ppu_natives.txt")
+    endif()
+    gt5_ppu_fast(RECOMP_SOURCES "${GT5_DIR}" "${_gt5_hooks}")
+endif()
 
 set(HLE_NID_TABLE "${GT5_DIR}/src/gen/ppu_hle_nids.cpp")
 if(GT5_CHECK_ONLY)   # the smoke title's program and the table made above (no lifted code, no lift's table)
@@ -163,6 +172,7 @@ endif()
 add_executable(gt5
     "${GT5_DIR}/src/gt5_longjmp.cpp"
     "${GT5_DIR}/src/gt5_debug.cpp"
+    "${GT5_DIR}/src/gt5_threadstats.cpp"
     "${GT5_DIR}/src/gt5_widescreen.cpp"
     "${GT5_DIR}/src/gt5_cockpit.cpp"
     "${GT5_DIR}/src/gt5_headtrack.cpp"
@@ -198,6 +208,8 @@ add_executable(gt5
     # pthread_create with a second try at a bigger stack: SDL 2.30.0's PulseAudio thread asks for less than
     # this program's smallest and the game hung on a black screen (GitHub #20, 24 Nov 2026)
     "${CMAKE_CURRENT_SOURCE_DIR}/thread_stack.c"
+    # the program's code on 2 MB pages (GT5_HUGE_CODE)
+    "${CMAKE_CURRENT_SOURCE_DIR}/huge_code.c"
     ${PS3RECOMP_SCAFFOLD}
     ${HLE_NID_TABLE}
     ${RECOMP_SOURCES}
@@ -232,7 +244,6 @@ endif()
 #   camera's mount, the crash guards (array guard, exception catch) and the environment-map and far-shadow rates.
 #   Two of its hooks are in gt5_envshadow.cpp, so it brings GT5_LINUX_DETAIL with it.
 option(GT5_LINUX_DETAIL "the Detail settings (src/gt5_carlod.cpp, gt5_carshadow.cpp, gt5_envshadow.cpp)" OFF)
-option(GT5_PPU_NATIVE "build-time hooks and native PPU functions (src/native/ppu_natives.txt)" OFF)
 if(GT5_PPU_NATIVE AND NOT GT5_LINUX_DETAIL)
     message(STATUS "Detail settings: on, as GT5_PPU_NATIVE needs gt5_envshadow.cpp's hooks")
     set(GT5_LINUX_DETAIL ON)
@@ -301,12 +312,13 @@ target_sources(gt5 PRIVATE "${GT5_DIR}/src/gt5_cpuguard.c")
 set_source_files_properties("${GT5_DIR}/src/gt5_cpuguard.c" PROPERTIES COMPILE_DEFINITIONS "GT5_CPU_LEVEL=${GT5_CPU_LEVEL_N}")
 
 # The same code generation as the Windows build, so both run the game the same way: the lifted PPU
-# code at -O2 with the instructions every AVX2 CPU has (MOVBE folds the byte swap of each big-endian
+# code at -Os (busy code 7 % smaller than at -O2, as fast) with the instructions every AVX2 CPU has (MOVBE folds the byte swap of each big-endian
 # guest access into the access), SPU code with AVX2/FMA and the PS3's round-toward-zero floats. No
 # FMA contraction anywhere: floating-point results match the Windows build's. -mfma lets ppu_vmx.h
-# do vmaddfp/vnmsubfp four lanes at once with the same results (contraction stays off).
+# do vmaddfp/vnmsubfp four lanes at once with the same results (contraction stays off). No stack checks in the lifted
+# code (some distributions turn them on): its host arrays are vector registers with fixed indices.
 set_source_files_properties(${RECOMP_SOURCES} PROPERTIES
-    COMPILE_OPTIONS "-O2;-w;${GT5_CPU_PPU_FLAGS};-ffp-contract=off")
+    COMPILE_OPTIONS "-Os;-w;-fno-stack-protector;${GT5_CPU_PPU_FLAGS};-ffp-contract=off")
 if(SPU_SOURCES)
     set_source_files_properties(${SPU_SOURCES} PROPERTIES
         INCLUDE_DIRECTORIES "${PS3RECOMP_DIR}/runtime/spu"
@@ -552,8 +564,8 @@ endif()
 # from a copy in which that function is renamed func_<ADDR>_lifted and a function with the old name picks the native
 # form or the lifted one at run time (GT5_PPU_NATIVE=0 in settings.sh: lifted, as before), or runs the hook around it.
 # Only where the lifted text (or the game's code) is the one the line was proven on; everything else stays lifted.
-if(GT5_PPU_NATIVE AND EXISTS "${GT5_NATIVE_DIR}/ppu_natives.txt")
-    find_program(GT5_PYTHON NAMES python3 python HINTS "${GT5_DIR}/../venv/bin")
+if(GT5_PPU_NATIVE AND NOT GT5_PPU_FAST_ON AND EXISTS "${GT5_NATIVE_DIR}/ppu_natives.txt")
+    find_program(GT5_PYTHON NAMES python python3 HINTS "${GT5_DIR}/../venv/bin")
     set(_ppu_nat_list "${GT5_NATIVE_DIR}/ppu_natives.txt")
     set(_ppu_nat_files "")
     if(GT5_PYTHON)
@@ -578,7 +590,7 @@ if(GT5_PPU_NATIVE AND EXISTS "${GT5_NATIVE_DIR}/ppu_natives.txt")
         set_source_files_properties("${_in}" PROPERTIES HEADER_FILE_ONLY ON)
         target_sources(gt5 PRIVATE "${_out}")
         set_source_files_properties("${_out}" PROPERTIES
-            INCLUDE_DIRECTORIES "${GT5_NATIVE_DIR}" COMPILE_OPTIONS "-O2;-w;${GT5_CPU_PPU_FLAGS};-ffp-contract=off")
+            INCLUDE_DIRECTORIES "${GT5_NATIVE_DIR}" COMPILE_OPTIONS "-Os;-w;-fno-stack-protector;${GT5_CPU_PPU_FLAGS};-ffp-contract=off")
     endforeach()
     if(_ppu_nat_files)
         file(MAKE_DIRECTORY "${CMAKE_BINARY_DIR}/ppu_native")

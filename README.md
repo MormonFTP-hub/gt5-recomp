@@ -39,8 +39,9 @@ GT5 Prologue ports.
 **It is a static recompilation.** The game's own code is translated once, on your PC, into a Windows program:
 
 - The code for the PS3's main processor (PowerPC) is translated into C++, and the code for its helper
-  processors (the SPUs) into C, by the tools of [ps3recomp](https://github.com/sp00nznet/ps3recomp). Clang then
-  compiles them for your x64 processor.
+  processors (the SPUs) into C, by the tools of [ps3recomp](https://github.com/sp00nznet/ps3recomp). A step of this
+  port (`GT5/scripts/ppu_opt.py`) then rewrites the C++ so that it runs faster, and Clang compiles it all for your
+  x64 processor.
 - Everything around the game is written anew for the PC: the PS3's system libraries, its graphics chip (drawn
   with Direct3D 12 or Vulkan), sound, controllers, files and saves. No PS3 system software file is needed.
 - No emulator runs the game. `gt5.exe` is the game, compiled. It starts no other program and loads nothing
