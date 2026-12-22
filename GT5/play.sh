@@ -107,6 +107,8 @@ if [ "${1:-}" = deck ] || [ "${GT5_PRESET:-}" = deck ]; then
     # Deck about 14 % more frames a second on the starting grid with the same brightness (AlexWooz, GitHub #44),
     # and three sessions on a Deck with it on without a fault (zarif98, #44). VK_RB_ASYNC=0 in settings.sh: off.
     deck VK_RB_ASYNC 1
+    # The graphics clock at 1100 MHz while the game runs, instead of Auto (linux/deck_gpu.sh, near the end of this file).
+    deck GT5_DECK_GPU_CLOCK 1100
     # The log shows it took: "[RSX vulkan] window 1280x800 (PS3_WINDOW_SIZE)".
     # The settings program reads "[play.sh] Steam Deck settings: on (play.sh deck)." at the top of logs/play.err to
     # show the Deck's values after such a start (linux/settings_menu.py PLAY_DECK_NOTE): keep the two the same.
@@ -173,4 +175,8 @@ fi
 { [ -n "${notes:-}" ] && printf '%s\n' "$notes" | sed 's/^/[play.sh] /'; } > "$HERE/logs/play.err"
 [ -n "${notes:-}" ] && printf '%s\n' "$notes"
 echo "Starting (logs: $HERE/logs)"
+# Steam Deck: the graphics clock for as long as this process lives (it becomes the game in the last line), then Auto again.
+if [ "${GT5_DECK_GPU_CLOCK:-0}" != 0 ]; then
+    bash "$HERE/linux/deck_gpu.sh" "$GT5_DECK_GPU_CLOCK" $$ < /dev/null > /dev/null 2>> "$HERE/logs/play.err" &
+fi
 exec "$GAME" "$HERE/input/EBOOT.elf" > "$HERE/logs/play.out" 2>> "$HERE/logs/play.err"
