@@ -1858,6 +1858,195 @@ static __attribute__((noinline)) void nx_compare(spu_context* ctx)
     }
     free(save);
 }
+/* ---- 0xAB00's vertex loop (0xAD30; GT5_XFORM) ------------------------------------------------------------------
+ * Before the triangle loop, 0xAB00 projects the batch's vertices: from r10 (positions, a quadword each) to r8 a quadword
+ * each of screen x and y and two masks (z < -|w|, z > |w|), four a pass, ceil(n / 4) passes, n the second word of the
+ * line at r4. With V[k] = the view block's row k (r5 + 0x10 * k) times the batch matrix (r6):
+ *     a = V4 * o.y + V1 * o.x,  b = V4 * o.w + V2 * o.z,  c = V3,  d = V4;   o from r5 + 0x50, the window and pattern
+ *     w = d . p,  s = 1/|w| (frest, fi, one Newton step),
+ *     x = (a . p) * s - 1/64 + (w < 0 ? width : 0),  y = (b . p) * s - 1/64 + (w < 0 ? height : 0)
+ * As lifted code this is one loop of 60 registers and a sixth of the job's time. Here: the same operations in the
+ * same order, eight vertices at a time, before the lifted 0xAB00 runs; that then finds no vertices to project (the
+ * line's word is 0 while it sets itself up: it makes one pass, which leaves junk in the first four results) and
+ * goes on to 0xAF88, where nt_end puts the word, its copy in r11 and those four results back. No interrupt is
+ * pending when this starts, and the job manager's handler, should one come in between, does not look at the job's line.
+ * The lifted loop does it all when GT5_XFORM=0, for patterns 1 and 5 (they go on elsewhere), without a batch matrix,
+ * when results and positions overlap, and when a value leaves the range where the host's floats are the SPU's
+ * (every operation's result is looked at): it writes the same quadwords again.
+ * GT5_XFORM=2: both run, the results compared: "[cull-xf] compared N, MISMATCH M". */
+static int g_nt_on = -1;
+static volatile long long g_nt_cmp, g_nt_bad;
+static SPU_THREAD_LOCAL struct { const spu_context* ctx; uint32_t line, count, out, size; uint8_t first[64]; uint8_t* side; } t_nt;
+#ifdef NC_HARNESS
+static long long g_nt_stat[1];             /* batches projected here */
+long long nc_nt_stat(int i) { return i == 0 ? g_nt_stat[0] : i == 1 ? g_nt_cmp : g_nt_bad; }
+void (*g_nc_nt_probe)(spu_context*);
+void nc_nt_mode(int m) { g_nt_on = m; }
+#endif
+static __attribute__((noinline)) int nt_init(void)
+{
+    const char* e = getenv("GT5_XFORM");
+    g_nt_on = (e && e[0] == '0') ? 0 : (e && e[0] == '2') ? 2 : 1;
+    if (g_nt_on != 1) { fprintf(stderr, "[cull-xf] GT5_XFORM=%d%s\n", g_nt_on, g_nt_on == 2 ? " (both run, compared)" : " (lifted)"); fflush(stderr); }
+    return g_nt_on;
+}
+/* spu_frest and spu_fi, eight lanes (the helpers' integer rules; native_cad00.c has the same two) */
+static inline __m256i nt_frest8(__m256i x)
+{
+    const __m256i exp = _mm256_and_si256(_mm256_srli_epi32(x, 23), _mm256_set1_epi32(0xFF));
+    const __m256i idx = _mm256_and_si256(_mm256_srli_epi32(x, 18), _mm256_set1_epi32(0x1F));
+    const __m256i* const lut = (const __m256i*)spu_frest_fraction_lut;
+    /* four rows of eight, picked by idx bits 3 and 4 */
+    const __m256 b3 = _mm256_castsi256_ps(_mm256_slli_epi32(idx, 28)), b4 = _mm256_castsi256_ps(_mm256_slli_epi32(idx, 27));
+    const __m256 r0 = _mm256_castsi256_ps(_mm256_permutevar8x32_epi32(_mm256_loadu_si256(lut), idx));
+    const __m256 r1 = _mm256_castsi256_ps(_mm256_permutevar8x32_epi32(_mm256_loadu_si256(lut + 1), idx));
+    const __m256 r2 = _mm256_castsi256_ps(_mm256_permutevar8x32_epi32(_mm256_loadu_si256(lut + 2), idx));
+    const __m256 r3 = _mm256_castsi256_ps(_mm256_permutevar8x32_epi32(_mm256_loadu_si256(lut + 3), idx));
+    const __m256i fr = _mm256_castps_si256(_mm256_blendv_ps(_mm256_blendv_ps(r0, r1, b3), _mm256_blendv_ps(r2, r3, b3), b4));
+    __m256i rexp = _mm256_sub_epi32(_mm256_set1_epi32(253), exp);
+    rexp = _mm256_andnot_si256(_mm256_cmpgt_epi32(exp, _mm256_set1_epi32(252)), rexp);
+    rexp = _mm256_blendv_epi8(rexp, _mm256_set1_epi32(255), _mm256_cmpeq_epi32(exp, _mm256_setzero_si256()));
+    return _mm256_or_si256(_mm256_or_si256(_mm256_and_si256(x, _mm256_set1_epi32((int)0x80000000u)), _mm256_slli_epi32(rexp, 23)),
+                           _mm256_and_si256(fr, _mm256_set1_epi32(0x7FFFFF)));
+}
+static inline __m256i nt_fi8(__m256i w, __m256i est)
+{
+    const __m256i y = _mm256_and_si256(w, _mm256_set1_epi32(0x7FFFF)), exp = _mm256_and_si256(_mm256_srli_epi32(est, 23), _mm256_set1_epi32(0xFF));
+    const __m256i b19 = _mm256_slli_epi32(_mm256_and_si256(_mm256_srli_epi32(est, 10), _mm256_set1_epi32(0x1FFF)), 19);
+    const __m256i sy = _mm256_madd_epi16(_mm256_and_si256(est, _mm256_set1_epi32(0x3FF)), _mm256_and_si256(y, _mm256_set1_epi32(0x7FFF)));
+    const __m256i sy2 = _mm256_add_epi32(sy, _mm256_slli_epi32(_mm256_madd_epi16(_mm256_and_si256(est, _mm256_set1_epi32(0x3FF)), _mm256_srli_epi32(y, 15)), 15));
+    const __m256i big = _mm256_cmpeq_epi32(_mm256_max_epu32(b19, sy2), b19), d = _mm256_sub_epi32(b19, sy2);
+    const __m256i frac = _mm256_and_si256(_mm256_blendv_epi8(_mm256_srli_epi32(d, 8), _mm256_srli_epi32(d, 9), big), _mm256_set1_epi32(0x7FFFFF));
+    const __m256i e2 = _mm256_sub_epi32(exp, _mm256_andnot_si256(big, _mm256_set1_epi32(1)));
+    const __m256i r = _mm256_or_si256(_mm256_or_si256(_mm256_and_si256(est, _mm256_set1_epi32((int)0x80000000u)), _mm256_slli_epi32(e2, 23)), frac);
+    return _mm256_andnot_si256(_mm256_or_si256(_mm256_cmpeq_epi32(exp, _mm256_setzero_si256()), _mm256_cmpeq_epi32(e2, _mm256_setzero_si256())), r);
+}
+/* What the loop works with: the four rows, and what is added where w is negative */
+typedef struct { float a[4], b[4], c[4], d[4], width, height; } nt_consts;
+static __attribute__((noinline)) void nt_setup(const spu_context* ctx, uint32_t view, uint32_t mat, nt_consts* k)
+{
+    u128 M[4], V[4];
+    for (uint32_t i = 0; i < 4; i++) M[i] = spu_ls_read128(ctx, mat + 16u * i);
+    for (uint32_t i = 0; i < 4; i++) {
+        const u128 L = spu_ls_read128(ctx, view + 16u + 16u * i);
+#define NT_SPLAT(q, w) spu_shufb((q), (q), spu_splat_u32(0x00010203u + 0x04040404u * (w)))
+        u128 v = spu_fm(M[0], NT_SPLAT(L, 0));
+        v = spu_fma(M[1], NT_SPLAT(L, 1), v); v = spu_fma(M[2], NT_SPLAT(L, 2), v); v = spu_fma(M[3], NT_SPLAT(L, 3), v);
+        V[i] = v;
+    }
+    const u128 q = spu_ls_read128(ctx, view);
+    const u128 win = spu_csflt(spu_shufb(q, q, spu_ls_read128(ctx, 0x110F0)), 155);       /* x0 x1 y0 y1 of the window */
+    const uint32_t pat = ctx->ls[view];
+    const u128 odd = spu_fsmbi(0x0F0F);
+    const u128 off = spu_fa(pat ? spu_ilh(0xBE80) : spu_il(0), spu_ilhu(0x3F00));         /* patterns 1 and 5 have another */
+    const u128 o = spu_fa(spu_fs(spu_ls_read128(ctx, view + 0x50u), spu_and(odd, spu_rotqbyi(win, 12))), spu_and(odd, off));
+    const u128 a = spu_fma(V[3], NT_SPLAT(o, 1), spu_fm(V[0], NT_SPLAT(o, 0)));
+    const u128 b = spu_fma(V[3], NT_SPLAT(o, 3), spu_fm(V[1], NT_SPLAT(o, 2)));
+#undef NT_SPLAT
+    const u128 ext = spu_fs(spu_shlqbyi(win, 4), win);
+    memcpy(k->a, &a, 16); memcpy(k->b, &b, 16); memcpy(k->c, &V[2], 16); memcpy(k->d, &V[3], 16);
+    memcpy(&k->width, &ext._u32[0], 4); memcpy(&k->height, &ext._u32[2], 4);
+}
+/* the results of `groups` times four vertices; 0: a value out of range */
+static __attribute__((noinline)) int nt_project(const uint8_t* pos, uint8_t* out, uint32_t groups, const nt_consts* k)
+{
+    const __m256i bsw = _mm256_broadcastsi128_si256(_mm_setr_epi8(3, 2, 1, 0, 7, 6, 5, 4, 11, 10, 9, 8, 15, 14, 13, 12));
+    const __m256i sign = _mm256_set1_epi32((int)0x80000000u), mag = _mm256_set1_epi32(0x7FFFFFFF);
+    const __m256 one = _mm256_set1_ps(1.0f), eps = _mm256_set1_ps(0.015625f), zero = _mm256_setzero_ps();
+    const __m256 W = _mm256_set1_ps(k->width), H = _mm256_set1_ps(k->height);
+    __m256i acc = _mm256_setzero_si256();
+#define NT_R(x) ({ const __m256 _x = (x); acc = _mm256_max_epu32(acc, _mm256_and_si256(_mm256_castps_si256(_x), mag)); _x; })
+#define NT_ROW(r) NT_R(_mm256_fmadd_ps(Z, _mm256_broadcast_ss(&k->r[2]), NT_R(_mm256_fmadd_ps(Y, _mm256_broadcast_ss(&k->r[1]), \
+                  NT_R(_mm256_fmadd_ps(X, _mm256_broadcast_ss(&k->r[0]), _mm256_broadcast_ss(&k->r[3])))))))
+    for (uint32_t g = 0; g < groups; g += 2) {
+        const uint32_t up = g + 1u < groups ? 64u : 0u;                          /* an odd last group: its four twice */
+        const uint8_t* const s = pos + 64u * g;
+#define NT_LD(i) _mm256_shuffle_epi8(_mm256_inserti128_si256(_mm256_castsi128_si256(_mm_loadu_si128((const __m128i*)(s + 16 * (i)))), \
+                                                             _mm_loadu_si128((const __m128i*)(s + up + 16 * (i))), 1), bsw)
+        const __m256i p0 = NT_LD(0), p1 = NT_LD(1), p2 = NT_LD(2), p3 = NT_LD(3);
+#undef NT_LD
+        const __m256i l0 = _mm256_unpacklo_epi32(p0, p1), l1 = _mm256_unpacklo_epi32(p2, p3), h0 = _mm256_unpackhi_epi32(p0, p1), h1 = _mm256_unpackhi_epi32(p2, p3);
+        const __m256 X = _mm256_castsi256_ps(_mm256_unpacklo_epi64(l0, l1)), Y = _mm256_castsi256_ps(_mm256_unpackhi_epi64(l0, l1));
+        const __m256 Z = _mm256_castsi256_ps(_mm256_unpacklo_epi64(h0, h1));
+        const __m256 a = NT_ROW(a), b = NT_ROW(b), c = NT_ROW(c);
+        const __m256i d = _mm256_castps_si256(_mm256_add_ps(NT_ROW(d), zero));    /* -0 is 0 on the SPU: no sign */
+        const __m256i w = _mm256_and_si256(d, mag), nw = _mm256_or_si256(d, sign);
+        const __m256 wf = _mm256_castsi256_ps(w), f = _mm256_castsi256_ps(nt_fi8(w, nt_frest8(w)));
+        const __m256 r = NT_R(_mm256_fmadd_ps(f, NT_R(_mm256_fnmadd_ps(wf, f, one)), f));
+        const __m256 neg = _mm256_and_ps(_mm256_castsi256_ps(_mm256_srai_epi32(d, 31)), one);
+        const __m256 x = NT_R(_mm256_fmadd_ps(neg, W, NT_R(_mm256_fmsub_ps(a, r, eps)))), y = NT_R(_mm256_fmadd_ps(neg, H, NT_R(_mm256_fmsub_ps(r, b, eps))));
+        const __m256i xi = _mm256_shuffle_epi8(_mm256_castps_si256(_mm256_add_ps(x, zero)), bsw), yi = _mm256_shuffle_epi8(_mm256_castps_si256(_mm256_add_ps(y, zero)), bsw);
+        const __m256i n = _mm256_castps_si256(_mm256_cmp_ps(_mm256_castsi256_ps(nw), c, _CMP_GT_OQ)), m = _mm256_castps_si256(_mm256_cmp_ps(c, wf, _CMP_GT_OQ));
+        const __m256i t0 = _mm256_unpacklo_epi32(xi, yi), t1 = _mm256_unpackhi_epi32(xi, yi), t2 = _mm256_unpacklo_epi32(n, m), t3 = _mm256_unpackhi_epi32(n, m);
+        const __m256i v0 = _mm256_unpacklo_epi64(t0, t2), v1 = _mm256_unpackhi_epi64(t0, t2), v2 = _mm256_unpacklo_epi64(t1, t3), v3 = _mm256_unpackhi_epi64(t1, t3);
+        uint8_t* const o = out + 64u * g;
+        _mm256_storeu_si256((__m256i*)o, _mm256_permute2x128_si256(v0, v1, 0x20)); _mm256_storeu_si256((__m256i*)(o + 32), _mm256_permute2x128_si256(v2, v3, 0x20));
+        if (up) { _mm256_storeu_si256((__m256i*)(o + 64), _mm256_permute2x128_si256(v0, v1, 0x31)); _mm256_storeu_si256((__m256i*)(o + 96), _mm256_permute2x128_si256(v2, v3, 0x31)); }
+    }
+#undef NT_ROW
+#undef NT_R
+    return _mm256_movemask_epi8(_mm256_cmpgt_epi32(acc, _mm256_set1_epi32(0x7F7FFFFE))) == 0;   /* below FLT_MAX all */
+}
+/* at 0xAB00: the vertices, and the line's word taken away */
+static __attribute__((noinline)) void nt_begin(spu_context* ctx, int on)
+{
+    uint8_t* const ls = ctx->ls;
+    const uint32_t line = ctx->gpr[4]._u32[0] & NC_LSM & ~15u, view = ctx->gpr[5]._u32[0], mat = ctx->gpr[6]._u32[0];
+    const uint32_t out = ctx->gpr[8]._u32[0], pos = ctx->gpr[10]._u32[0], count = nc_be32(ls, line + 4);
+    if (!nc_be32(ls, line) || count - 1u >= 0x4000u || ((view | mat | out | pos) & 15u)) return;
+    const uint32_t size = ((count + 3u) & ~3u) * 16u;
+    if (out > SPU_LS_SIZE - size || pos > SPU_LS_SIZE - size || view > SPU_LS_SIZE - 0x60u || mat > SPU_LS_SIZE - 0x40u || !mat) return;
+#define NT_APART(a, n) (out + size <= (a) || (a) + (n) <= out)
+    if (!NT_APART(pos, size) || !NT_APART(line, 16u) || !NT_APART(view, 0x60u) || !NT_APART(mat, 0x40u)) return;
+#undef NT_APART
+    const uint32_t pat = ls[view];
+    if (pat == 1u || pat == 5u) return;
+    nt_consts k;
+    nt_setup(ctx, view, mat, &k);
+    if (on == 2) {
+        if (!t_nt.side && !(t_nt.side = (uint8_t*)malloc(0x40000u))) return;
+        if (!nt_project(ls + pos, t_nt.side, size / 64u, &k)) return;
+        t_nt.ctx = ctx; t_nt.count = 0; t_nt.out = out; t_nt.size = size;
+        return;
+    }
+    if (!nt_project(ls + pos, ls + out, size / 64u, &k)) return;
+    t_nt.ctx = ctx; t_nt.line = line; t_nt.count = count; t_nt.out = out;
+    memcpy(t_nt.first, ls + out, 64);
+    memset(ls + line + 4u, 0, 4);
+#ifdef NC_HARNESS
+    g_nt_stat[0]++;
+    if (g_nc_nt_probe) g_nc_nt_probe(ctx);
+#endif
+}
+/* at 0xAF88: the word, its copy in r11, and the first four results back */
+static __attribute__((noinline)) void nt_end(spu_context* ctx)
+{
+    uint8_t* const ls = ctx->ls;
+    t_nt.ctx = NULL;
+    if (!t_nt.count) {                                       /* GT5_XFORM=2: the lifted loop has run */
+        const long long n = __atomic_add_fetch(&g_nt_cmp, 1, __ATOMIC_RELAXED);
+        if (memcmp(ls + t_nt.out, t_nt.side, t_nt.size)) {
+            const long long b = __atomic_add_fetch(&g_nt_bad, 1, __ATOMIC_RELAXED);
+            uint32_t o = 0; while (ls[t_nt.out + o] == t_nt.side[o]) o++;
+            if (b <= 8) fprintf(stderr, "[cull-xf] MISMATCH at byte %X of %X: native %08X, lifted %08X\n", o, t_nt.size, nc_be32(t_nt.side, o & ~3u), nc_be32(ls, t_nt.out + (o & ~3u)));
+        }
+        if ((n & 0x3FF) == 0) { fprintf(stderr, "[cull-xf] compared %lld, MISMATCH %lld\n", n, (long long)g_nt_bad); fflush(stderr); }
+        return;
+    }
+    const uint32_t be = __builtin_bswap32(t_nt.count);
+    memcpy(ls + t_nt.line + 4u, &be, 4);
+    ctx->gpr[11]._u32[1] = t_nt.count;
+    memcpy(ls + t_nt.out, t_nt.first, 64);
+}
+static inline __attribute__((always_inline)) void nt_enter(spu_context* ctx)
+{
+    t_nt.ctx = NULL;
+    int on = g_nt_on;
+    if (NC_UNLIKELY(on < 0)) on = nt_init();
+    if (NC_LIKELY(on) && !NATIVE_GEO_IRQ_PENDING(ctx) && (g_spu_ls_rdiag | g_spu_ls_wdiag) == 0 && (_mm_getcsr() & SPU_MXCSR_RZFZ) == SPU_MXCSR_RZFZ && ncc_ok(ctx, NCC_IMAGE))
+        nt_begin(ctx, on);
+}
+
 #ifdef NC_HARNESS
 long long nc_nx_stat(int i) { return g_nx_stat[i]; }
 #endif
@@ -1869,6 +2058,7 @@ static SPU_SV void nx_AF88(spu_context* ctx)
 #ifdef NC_HARNESS
     if (g_nc_af88_probe) g_nc_af88_probe(ctx);
 #endif
+    if (NC_LIKELY(t_nt.ctx == ctx)) nt_end(ctx);                     /* GT5_XFORM: the vertices are projected */
     int on = g_nx_on;
     if (NC_UNLIKELY(on < 0)) on = nx_init();
     if (NC_UNLIKELY(on == 2)) { nx_compare(ctx); SPU_RET(ctx); }
@@ -1888,6 +2078,916 @@ SPU_SV void NC_NATIVE(0000AF88)(spu_context* ctx)
     __attribute__((musttail)) return nx_AF88(ctx);
 }
 
+/* ---- the batch's vertex data in and out: 0x9200, 0x9400, 0x9410, 0x95C0 and 0xB9C0, 0xBC40, 0xBEC0, 0xC1C0,
+ * 0xC440 (GT5_VTX) ---------------------------------------------------------------------------------------------
+ * What the job does with each vertex attribute: the first four unpack it from the batch's packed arrays into a
+ * quadword of four floats a vertex, the other five pack such quadwords, picked by the vertex map, into the
+ * interleaved block the graphics card reads. On the SPU each is a loop of four vertices a pass, entered again
+ * through a branch to a register, 60-80 registers live across it: as lifted code every pass stored and reloaded all of
+ * them, and the ten loops were a third of a job's time. Here: one loop over the vertices.
+ *
+ *  in:  (r3 source, r4 its stride, r5 destination, r6 components, r7 vertices, r8 scale, r9 bias)
+ *    0x9200  half floats -> floats            0x9400  bytes, 0x9410  signed 16-bit: value * scale + bias
+ *    0x95C0  one word, 10:11:11 bits (z y x), signed: (x y z 0) * scale' + bias'
+ *  out: (r3 source, r4 destination, r5 its stride, r6 components, r7 vertex map (u16: vertex * 16, or + 8), r8 vertices,
+ *        r9 scale, r10 bias); f = value * scale + bias, one rounding
+ *    0xB9C0  the words as they are            0xBC40  signed 16-bit: f * 65536 cut to an integer, its upper half
+ *    0xBEC0  half floats from f, cut          0xC1C0  bytes: f cut, 0 to 255
+ *    0xC440  one word, 10:11:11 bits (z y x), signed
+ *
+ * What comes out is every byte the lifted loops leave in local store, nothing else read or written. They take
+ * the vertices in K = 1, 2, 4.. rounds (K from a table by the stride: K strides are whole quadwords) of four
+ * streams; for the packed result that order does not show, as the vertices' bytes do not overlap (checked). In the
+ * unpacking loops it shows in one place: components past r6 come from whatever follows the vertex in its quadword
+ * pair, and when the r6 components end in the first quadword, the second is the one loaded for the first vertex of
+ * the stream (nv_in's s2). Floats: the host's operation under the SPU mode is the lifted code's own as long as
+ * every component that is kept stays below FLT_MAX (native_common.h has the rules); 65536, 2^31 are folded
+ * into the scale, an exact change while nothing leaves the range. A result out of range: the lifted loop does
+ * the whole call again, over the same bytes. Of the registers the lifted loops leave, r8 and r9 of the unpacking ones
+ * are reproduced (0x8880's loop puts them on its stack for the next attribute); the callers read no other of r2-r79
+ * after the call but what they set again, and r0, r1, r80-r127 are untouched, as the lifted code leaves them.
+ * The lifted loops run when GT5_VTX=0, the image is not the one this was written for (NCC_IMAGE), an interrupt is
+ * pending, an LS diagnostic is on, the mode is not the SPU's or an argument is not as described.
+ * GT5_VTX=2: both run, every destination byte compared: "[cull-vtx] compared N, MISMATCH M". */
+#ifdef NATIVE_HOOKED
+SPU_SV void gt5_w018CAD00_spu_func_00009200_orig_sv(spu_context* ctx);
+SPU_SV void gt5_w018CAD00_spu_func_00009400_orig_sv(spu_context* ctx);
+SPU_SV void gt5_w018CAD00_spu_func_00009410_orig_sv(spu_context* ctx);
+SPU_SV void gt5_w018CAD00_spu_func_000095C0_orig_sv(spu_context* ctx);
+SPU_SV void gt5_w018CAD00_spu_func_0000B9C0_orig_sv(spu_context* ctx);
+SPU_SV void gt5_w018CAD00_spu_func_0000BC40_orig_sv(spu_context* ctx);
+SPU_SV void gt5_w018CAD00_spu_func_0000BEC0_orig_sv(spu_context* ctx);
+SPU_SV void gt5_w018CAD00_spu_func_0000C1C0_orig_sv(spu_context* ctx);
+SPU_SV void gt5_w018CAD00_spu_func_0000C440_orig_sv(spu_context* ctx);
+#else
+SPU_SV void NC_LIFTED(00009200)(spu_context* ctx);
+SPU_SV void NC_LIFTED(00009400)(spu_context* ctx);
+SPU_SV void NC_LIFTED(00009410)(spu_context* ctx);
+SPU_SV void NC_LIFTED(000095C0)(spu_context* ctx);
+SPU_SV void NC_LIFTED(0000B9C0)(spu_context* ctx);
+SPU_SV void NC_LIFTED(0000BC40)(spu_context* ctx);
+SPU_SV void NC_LIFTED(0000BEC0)(spu_context* ctx);
+SPU_SV void NC_LIFTED(0000C1C0)(spu_context* ctx);
+SPU_SV void NC_LIFTED(0000C440)(spu_context* ctx);
+#endif
+#define NV_INL static inline __attribute__((always_inline))
+enum { NV_IN_HALF, NV_IN_U8, NV_IN_S16, NV_IN_PACK, NV_OUT_F32, NV_OUT_S16, NV_OUT_HALF, NV_OUT_U8, NV_OUT_PACK };
+static int g_nv_on = -1;
+static volatile long long g_nv_cmp, g_nv_bad;
+#ifdef NC_HARNESS
+long long nc_nv_stat(int i) { return i ? g_nv_bad : g_nv_cmp; }
+void nc_nv_mode(int m) { g_nv_on = m; }
+#endif
+static __attribute__((noinline)) int nv_init(void)
+{
+    const char* e = getenv("GT5_VTX");
+    g_nv_on = (e && e[0] == '0') ? 0 : (e && e[0] == '2') ? 2 : 1;
+    if (g_nv_on != 1) { fprintf(stderr, "[cull-vtx] GT5_VTX=%d%s\n", g_nv_on, g_nv_on == 2 ? " (both run, compared)" : " (lifted)"); fflush(stderr); }
+    return g_nv_on;
+}
+NV_INL int nv_guard(const spu_context* ctx)
+{
+    return !NATIVE_GEO_IRQ_PENDING(ctx) && (g_spu_ls_rdiag | g_spu_ls_wdiag) == 0 &&
+           (_mm_getcsr() & SPU_MXCSR_RZFZ) == SPU_MXCSR_RZFZ && ncc_ok(ctx, NCC_IMAGE);
+}
+NV_INL __m128i nv_reg(const spu_context* ctx, int r) { return _mm_loadu_si128((const __m128i*)&ctx->gpr[r]); }
+NV_INL __m128i nv_bsw(__m128i x) { return _mm_shuffle_epi8(x, _mm_setr_epi8(3, 2, 1, 0, 7, 6, 5, 4, 11, 10, 9, 8, 15, 14, 13, 12)); }
+NV_INL __m128 nv_mul(__m128 a, float k) { return _mm_mul_ps(a, _mm_set1_ps(k)); }
+/* every lane a zero or a normal number below 2^65 */
+NV_INL int nv_const_ok(__m128i x)
+{
+    const __m128i a = _mm_and_si128(x, _mm_set1_epi32(0x7FFFFFFF)), z = _mm_cmpeq_epi32(a, _mm_setzero_si128());
+    const __m128i n = _mm_and_si128(_mm_cmpgt_epi32(a, _mm_set1_epi32(0x007FFFFF)), _mm_cmplt_epi32(a, _mm_set1_epi32(0x60000000)));
+    return _mm_movemask_epi8(_mm_or_si128(z, n)) == 0xFFFF;
+}
+/* log2 of K for a stride: the job's table at 0x10B50 */
+NV_INL uint32_t nv_rounds(const uint8_t* ls, uint32_t stride) { return ls[0x10B50u + ((stride + 3u) & 15u)] & 7u; }
+static const int32_t k_nv_lanes[5][4] = { { 0, 0, 0, 0 }, { -1, 0, 0, 0 }, { -1, -1, 0, 0 }, { -1, -1, -1, 0 }, { -1, -1, -1, -1 } };
+
+/* ---- packing: 1 = done, 0 = nothing written or a value out of range: the lifted loop */
+NV_INL void nv_put(uint8_t* d, __m128i x, uint32_t size)
+{
+    switch (size) {
+    case 1:  d[0] = (uint8_t)_mm_cvtsi128_si32(x); break;
+    case 2:  _mm_storeu_si16(d, x); break;
+    case 3:  _mm_storeu_si16(d, x); d[2] = (uint8_t)_mm_extract_epi8(x, 2); break;
+    case 4:  _mm_storeu_si32(d, x); break;
+    case 6:  _mm_storeu_si32(d, x); { const uint16_t w = (uint16_t)_mm_extract_epi16(x, 2); memcpy(d + 4, &w, 2); } break;
+    case 8:  _mm_storel_epi64((__m128i*)d, x); break;
+    case 12: _mm_storel_epi64((__m128i*)d, x); { const uint32_t w = (uint32_t)_mm_extract_epi32(x, 2); memcpy(d + 8, &w, 4); } break;
+    default: _mm_storeu_si128((__m128i*)d, x); break;
+    }
+}
+NV_INL __m128i nv_out_loop(const uint8_t* src, uint8_t* d, uint32_t stride, const uint8_t* map, uint32_t count, const int kind, const uint32_t n,
+                           const uint32_t size, __m128 a, __m128 b, __m128i lanes)
+{
+    __m128i acc = _mm_setzero_si128();
+    const __m128i absm = _mm_and_si128(lanes, _mm_set1_epi32(0x7FFFFFFF));
+    const __m128 top = _mm_set1_ps(2147483520.0f);                        /* the last float below 2^31 */
+    for (uint32_t i = 0; i < count; i++, d += stride) {
+        uint16_t m; memcpy(&m, map + 2u * i, 2);
+        const __m128i raw = _mm_loadu_si128((const __m128i*)(src + (__builtin_bswap16(m) & 0xFFF0u)));
+        if (kind == NV_OUT_F32) { nv_put(d, raw, size); continue; }
+        const __m128 f = _mm_fmadd_ps(_mm_castsi128_ps(nv_bsw(raw)), a, b);
+        const __m128i fi = _mm_castps_si128(f);
+        acc = _mm_max_epu32(acc, _mm_and_si128(fi, absm));
+        if (kind == NV_OUT_S16) {
+            const __m128i v = _mm_cvttps_epi32(_mm_min_ps(f, top));
+            nv_put(d, _mm_shuffle_epi8(v, _mm_setr_epi8(3, 2, 7, 6, 11, 10, 15, 14, -1, -1, -1, -1, -1, -1, -1, -1)), size);
+        } else if (kind == NV_OUT_U8) {
+            const __m128i v = _mm_cvttps_epi32(_mm_min_ps(_mm_max_ps(f, _mm_setzero_ps()), _mm_set1_ps(255.0f)));
+            nv_put(d, _mm_shuffle_epi8(v, _mm_setr_epi8(0, 4, 8, 12, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1)), size);
+        } else if (kind == NV_OUT_HALF) {
+            const __m128i e = _mm_and_si128(fi, _mm_set1_epi32(0x78000000));
+            __m128i h = _mm_or_si128(_mm_and_si128(_mm_slli_epi32(fi, 3), _mm_set1_epi32(0x3FFF0000)), _mm_and_si128(fi, _mm_set1_epi32((int)0xC0000000u)));
+            h = _mm_blendv_epi8(h, _mm_set1_epi32(0x7BFF0000), _mm_cmpgt_epi32(e, _mm_set1_epi32(0x40000000)));
+            h = _mm_andnot_si128(_mm_cmpgt_epi32(_mm_set1_epi32(0x38000000), e), h);
+            nv_put(d, _mm_shuffle_epi8(h, _mm_setr_epi8(3, 2, 7, 6, 11, 10, 15, 14, -1, -1, -1, -1, -1, -1, -1, -1)), size);
+        } else {                                                          /* NV_OUT_PACK */
+            __m128i v = _mm_cvttps_epi32(_mm_min_ps(f, top));
+            v = _mm_srlv_epi32(_mm_and_si128(v, _mm_setr_epi32((int)0xFFE00000u, (int)0xFFE00000u, (int)0xFFC00000u, 0)), _mm_setr_epi32(21, 10, 0, 0));
+            v = _mm_or_si128(v, _mm_unpackhi_epi64(v, v));
+            v = _mm_or_si128(v, _mm_shuffle_epi32(v, 0x55));
+            const uint32_t w = __builtin_bswap32((uint32_t)_mm_cvtsi128_si32(v)); memcpy(d, &w, 4);
+        }
+        (void)n;
+    }
+    return acc;
+}
+static __attribute__((noinline)) __m128i nv_out_any(const uint8_t* src, uint8_t* d, uint32_t stride, const uint8_t* map, uint32_t count, int kind, uint32_t n, uint32_t size, __m128 a, __m128 b, __m128i lanes)
+{
+    switch (kind) {
+    case NV_OUT_F32:  return nv_out_loop(src, d, stride, map, count, NV_OUT_F32,  n, size, a, b, lanes);
+    case NV_OUT_S16:  return nv_out_loop(src, d, stride, map, count, NV_OUT_S16,  n, size, a, b, lanes);
+    case NV_OUT_HALF: return nv_out_loop(src, d, stride, map, count, NV_OUT_HALF, n, size, a, b, lanes);
+    default:          return nv_out_loop(src, d, stride, map, count, NV_OUT_U8,   n, size, a, b, lanes);
+    }
+}
+static int nv_out(spu_context* ctx, const int kind)
+{
+    if (NC_UNLIKELY(!nv_guard(ctx))) return 0;
+    uint8_t* const ls = ctx->ls;
+    const uint32_t src = ctx->gpr[3]._u32[0], dst = ctx->gpr[4]._u32[0], stride = ctx->gpr[5]._u32[0], map = ctx->gpr[7]._u32[0], count = ctx->gpr[8]._u32[0];
+    const uint32_t n = kind == NV_OUT_PACK ? 3u : ctx->gpr[6]._u32[0];
+    const uint32_t size = kind == NV_OUT_PACK ? 4u : kind == NV_OUT_F32 ? 4u * n : kind == NV_OUT_U8 ? n : 2u * n;
+    if (count - 1u >= 8192u || n - 1u >= 4u || stride < 12u || stride > 256u || (stride & 3u) || size > stride) return 0;
+    if ((src & 15u) || (map & 15u) || src >= SPU_LS_SIZE || dst >= SPU_LS_SIZE || map >= SPU_LS_SIZE) return 0;
+    const uint32_t dend = dst + (count - 1u) * stride + size, mend = map + 2u * count;
+    if (dend > SPU_LS_SIZE || mend > SPU_LS_SIZE) return 0;
+    /* the vertices the map names, inside local store; the destination clear of them and of the map */
+    __m128i hi = _mm_setzero_si128(), any = hi;
+    const __m128i bs = _mm_setr_epi8(1, 0, 3, 2, 5, 4, 7, 6, 9, 8, 11, 10, 13, 12, 15, 14);
+    uint32_t i = 0;
+    for (; i + 8u <= count; i += 8) {
+        const __m128i v = _mm_shuffle_epi8(_mm_loadu_si128((const __m128i*)(ls + map + 2u * i)), bs);
+        hi = _mm_max_epu16(hi, v); any = _mm_or_si128(any, v);
+    }
+    for (; i < count; i++) {
+        const __m128i v = _mm_cvtsi32_si128((int)nc_be16(ls, map + 2u * i));
+        hi = _mm_max_epu16(hi, v); any = _mm_or_si128(any, v);
+    }
+    if (!_mm_testz_si128(any, _mm_set1_epi16(3))) return 0;              /* the lifted loop adds two entries as one word: these bits would get into the address */
+    const __m128i inv = _mm_minpos_epu16(_mm_xor_si128(hi, _mm_set1_epi16(-1)));
+    const uint32_t send = src + ((0xFFFFu - ((uint32_t)_mm_cvtsi128_si32(inv) & 0xFFFFu)) & 0xFFF0u) + 16u;
+    if (send > SPU_LS_SIZE || (dst < send && src < dend) || (dst < mend && map < dend)) return 0;
+    if (kind == NV_OUT_F32) {
+        if (size == 12u) nv_out_loop(ls + src, ls + dst, stride, ls + map, count, NV_OUT_F32, 3, 12, _mm_setzero_ps(), _mm_setzero_ps(), hi);
+        else nv_out_any(ls + src, ls + dst, stride, ls + map, count, NV_OUT_F32, n, size, _mm_setzero_ps(), _mm_setzero_ps(), hi);
+        return 1;
+    }
+    __m128i A = nv_reg(ctx, 9), B = nv_reg(ctx, 10);
+    if (kind == NV_OUT_PACK) {
+        const u128 c = spu_ls_read128(ctx, 0x10BC0), d = spu_ls_read128(ctx, 0x10BD0);
+        const u128 a2 = spu_fm(c, ctx->gpr[9]), b2 = spu_fma(ctx->gpr[10], c, d);
+        memcpy(&A, &a2, 16); memcpy(&B, &b2, 16);
+    }
+    if (!nv_const_ok(A) || !nv_const_ok(B)) return 0;
+    __m128 a = _mm_castsi128_ps(A), b = _mm_castsi128_ps(B);
+    if (kind == NV_OUT_S16) { a = nv_mul(a, 65536.0f); b = nv_mul(b, 65536.0f); }
+    if (kind == NV_OUT_PACK) { a = nv_mul(a, 2147483648.0f); b = nv_mul(b, 2147483648.0f); }
+    const __m128i lanes = _mm_loadu_si128((const __m128i*)k_nv_lanes[n]);
+    __m128i acc;
+    if (kind == NV_OUT_PACK) acc = nv_out_loop(ls + src, ls + dst, stride, ls + map, count, NV_OUT_PACK, 3, 4, a, b, lanes);
+    else if (kind == NV_OUT_S16 && size == 4u) acc = nv_out_loop(ls + src, ls + dst, stride, ls + map, count, NV_OUT_S16, 2, 4, a, b, lanes);
+    else if (kind == NV_OUT_U8 && size == 4u) acc = nv_out_loop(ls + src, ls + dst, stride, ls + map, count, NV_OUT_U8, 4, 4, a, b, lanes);
+    else if (kind == NV_OUT_HALF && size == 8u) acc = nv_out_loop(ls + src, ls + dst, stride, ls + map, count, NV_OUT_HALF, 4, 8, a, b, lanes);
+    else acc = nv_out_any(ls + src, ls + dst, stride, ls + map, count, kind, n, size, a, b, lanes);
+    /* below FLT_MAX (Inf and NaN are above it): lanes that count only */
+    return _mm_movemask_epi8(_mm_cmpgt_epi32(acc, _mm_set1_epi32(0x7F7FFFFE))) == 0;
+}
+
+/* ---- unpacking */
+NV_INL __m128i nv_in_one(__m128i x, const int kind, __m128 a, __m128 b)      /* x: the lanes' values, or half << 16 */
+{
+    if (kind == NV_IN_HALF) {
+        const __m128i m = _mm_andnot_si128(_mm_set1_epi32(0x70000000), _mm_srai_epi32(x, 3));
+        const __m128i z = _mm_cmpeq_epi32(_mm_and_si128(x, _mm_set1_epi32(0x7FFF0000)), _mm_setzero_si128());
+        return _mm_add_epi32(m, _mm_andnot_si128(z, _mm_set1_epi32(0x38000000)));
+    }
+    return spu__x8_flush(_mm_castps_si128(_mm_fmadd_ps(_mm_cvtepi32_ps(x), a, b)));
+}
+NV_INL void nv_in_loop(const uint8_t* s, uint32_t step, uint8_t* d, uint32_t dstep, uint32_t count, const int kind, const int two, const uint8_t* s2,
+                       __m128i c0, __m128i c1, __m128 a, __m128 b, __m128i pat)
+{
+    for (uint32_t i = 0; i < count; i++, s += step, d += dstep) {
+        __m128i x;
+        if (!two) x = _mm_shuffle_epi8(_mm_loadu_si128((const __m128i*)s), pat);
+        else {
+            const uintptr_t k = (uintptr_t)s & 15u;                              /* local store is 16-aligned (checked) */
+            x = _mm_or_si128(_mm_shuffle_epi8(_mm_loadu_si128((const __m128i*)(s - k)), c0),
+                             _mm_shuffle_epi8(_mm_loadu_si128((const __m128i*)(s2 + (size_t)step * (i & 3u))), c1));
+        }
+        if (kind == NV_IN_S16) x = _mm_srai_epi32(x, 16);
+        _mm_storeu_si128((__m128i*)d, nv_bsw(nv_in_one(x, kind, a, b)));
+    }
+}
+static int nv_in(spu_context* ctx, const int kind)
+{
+    if (NC_UNLIKELY(!nv_guard(ctx))) return 0;
+    uint8_t* const ls = ctx->ls;
+    const uint32_t src = ctx->gpr[3]._u32[0], stride = ctx->gpr[4]._u32[0], dst = ctx->gpr[5]._u32[0], count = ctx->gpr[7]._u32[0];
+    const uint32_t n = kind == NV_IN_PACK ? 3u : ctx->gpr[6]._u32[0], size = kind == NV_IN_PACK ? 4u : kind == NV_IN_U8 ? n : 2u * n;
+    if (((uintptr_t)ls & 15u) || count - 1u >= 8192u || n - 1u >= 4u || stride < 4u || stride > 256u || (stride & 3u)) return 0;
+    if ((dst & 15u) || src >= SPU_LS_SIZE || dst >= SPU_LS_SIZE) return 0;
+    const uint32_t sbeg = src & ~15u, dend = dst + 16u * count;
+    const uint32_t kl = nv_rounds(ls, stride), K = 1u << kl;
+    const uint32_t send = src + (count - 1u) * stride + 32u, lead = src + (4u * K - 1u) * stride + 32u;   /* the streams' first quadword pairs: read whatever the count */
+    if (send > SPU_LS_SIZE || lead > SPU_LS_SIZE || dend > SPU_LS_SIZE || ((K * stride) & 15u)) return 0;
+    if ((dst < send && sbeg < dend) || (dst < lead && sbeg < dend)) return 0;
+    const uint8_t* const s = ls + src;
+    uint8_t* const d = ls + dst;
+    const __m128i none = _mm_setzero_si128();
+    if (kind == NV_IN_PACK) {
+        const u128 c0 = spu_ls_read128(ctx, 0x10BA0), c1 = spu_ls_read128(ctx, 0x10B90);
+        const u128 bb = spu_fma(c0, ctx->gpr[8], ctx->gpr[9]), aa = spu_fm(ctx->gpr[8], c1);
+        __m128i A, B; memcpy(&A, &aa, 16); memcpy(&B, &bb, 16);
+        if (!nv_const_ok(A) || !nv_const_ok(B)) return 0;
+        /* scale' is at least 2^-126 or 0 (a normal number): times 2^-31 it may not be, so the integer takes the 2^-31 */
+        const __m128 a = _mm_castsi128_ps(A), b = _mm_castsi128_ps(B), k = _mm_set1_ps(1.0f / 2147483648.0f);
+        for (uint32_t i = 0; i < count; i++) {
+            uint32_t w; memcpy(&w, s + (size_t)i * stride, 4);
+            const __m128i x = _mm_and_si128(_mm_sllv_epi32(_mm_set1_epi32((int)__builtin_bswap32(w)), _mm_setr_epi32(21, 10, 0, 32)),
+                                            _mm_setr_epi32((int)0xFFE00000u, (int)0xFFE00000u, (int)0xFFC00000u, 0));
+            const __m128 f = _mm_mul_ps(_mm_cvtepi32_ps(x), k);
+            _mm_storeu_si128((__m128i*)(d + 16u * i), nv_bsw(spu__x8_flush(_mm_castps_si128(_mm_fmadd_ps(f, a, b)))));
+        }
+        ctx->gpr[8] = aa; ctx->gpr[9] = bb;
+        return 1;
+    }
+    const __m128i A = nv_reg(ctx, 8), B = nv_reg(ctx, 9);
+    if (kind != NV_IN_HALF && (!nv_const_ok(A) || !nv_const_ok(B))) return 0;
+    const __m128 a = _mm_castsi128_ps(A), b = _mm_castsi128_ps(B);
+    /* where each lane's bytes are from the vertex's first byte (little-endian lanes; -1: zero) */
+    const __m128i pat = kind == NV_IN_U8 ? _mm_setr_epi8(0, -1, -1, -1, 1, -1, -1, -1, 2, -1, -1, -1, 3, -1, -1, -1)
+                                         : _mm_setr_epi8(-1, -1, 1, 0, -1, -1, 3, 2, -1, -1, 5, 4, -1, -1, 7, 6);
+    const uint32_t wide = kind == NV_IN_U8 ? 4u : 8u;                         /* the four components' bytes */
+    for (uint32_t j = 0; j < K; j++) {
+        if (j >= count) break;
+        const uint32_t nj = (count - j + K - 1u) >> kl;                          /* the vertices of this round */
+        const uint8_t* const sj = s + j * stride;
+        uint8_t* const dj = d + 16u * j;
+        const uint32_t al = (src + j * stride) & 15u;
+        if (al + wide <= 16u || al + size > 16u) {                             /* all in the first quadword, or both loaded a vertex */
+            if (kind == NV_IN_S16) nv_in_loop(sj, stride << kl, dj, 16u << kl, nj, NV_IN_S16, 0, NULL, none, none, a, b, pat);
+            else if (kind == NV_IN_U8) nv_in_loop(sj, stride << kl, dj, 16u << kl, nj, NV_IN_U8, 0, NULL, none, none, a, b, pat);
+            else nv_in_loop(sj, stride << kl, dj, 16u << kl, nj, NV_IN_HALF, 0, NULL, none, none, a, b, pat);
+        } else {
+            /* the second quadword: the stream's first vertex's */
+            const __m128i at = _mm_add_epi8(pat, _mm_set1_epi8((char)al)), zero = _mm_cmpgt_epi8(none, pat);
+            const __m128i in0 = _mm_cmpgt_epi8(_mm_set1_epi8(16), at);
+            const __m128i c0 = _mm_or_si128(_mm_or_si128(at, zero), _mm_xor_si128(in0, _mm_set1_epi8(-1)));
+            const __m128i c1 = _mm_or_si128(_mm_or_si128(_mm_sub_epi8(at, _mm_set1_epi8(16)), zero), in0);
+            const uint8_t* const s2 = sj - al + 16;
+            if (kind == NV_IN_S16) nv_in_loop(sj, stride << kl, dj, 16u << kl, nj, NV_IN_S16, 1, s2, c0, c1, a, b, pat);
+            else if (kind == NV_IN_U8) nv_in_loop(sj, stride << kl, dj, 16u << kl, nj, NV_IN_U8, 1, s2, c0, c1, a, b, pat);
+            else nv_in_loop(sj, stride << kl, dj, 16u << kl, nj, NV_IN_HALF, 1, s2, c0, c1, a, b, pat);
+        }
+    }
+    if (kind == NV_IN_HALF) { ctx->gpr[8] = spu_sfi(spu_rotqby(spu_ls_read128(ctx, 0x10B50), ctx->gpr[4]), 0); ctx->gpr[9] = spu_ilhu(0x7000); }
+    return 1;
+}
+/* GT5_VTX=2: the native loop on the side, then the lifted one from the same state; all of local store compared; the
+ * lifted result stays */
+static __attribute__((noinline)) void nv_compare(spu_context* ctx, uint32_t at, SPU_SV void (*lifted)(spu_context*), int (*native)(spu_context*, int), int kind)
+{
+    static SPU_THREAD_LOCAL uint8_t* side;
+    if (!side) side = (uint8_t*)malloc(2u * SPU_LS_SIZE);
+    const uint32_t link = ctx->gpr[0]._u32[0];
+    const u128 a[8] = { ctx->gpr[3], ctx->gpr[4], ctx->gpr[5], ctx->gpr[6], ctx->gpr[7], ctx->gpr[8], ctx->gpr[9], ctx->gpr[10] };
+    u128 n8 = a[5], n9 = a[6];
+    int done = 0;
+    if (side) {
+        memcpy(side, ctx->ls, SPU_LS_SIZE);
+        done = native(ctx, kind);
+        memcpy(side + SPU_LS_SIZE, ctx->ls, SPU_LS_SIZE);
+        memcpy(ctx->ls, side, SPU_LS_SIZE);
+        n8 = ctx->gpr[8]; n9 = ctx->gpr[9]; ctx->gpr[8] = a[5]; ctx->gpr[9] = a[6];
+    }
+    { int32_t _si = (int32_t)ctx->image_id; ctx->host_depth++; lifted(ctx); spu_drain_call(ctx, link); ctx->host_depth--; spu_img_restore(ctx, _si); }
+    if (!done) return;
+    const long long k = __atomic_add_fetch(&g_nv_cmp, 1, __ATOMIC_RELAXED);
+    const int regs = at < 0xA000u && (memcmp(&n8, &ctx->gpr[8], 16) || memcmp(&n9, &ctx->gpr[9], 16));
+    if (regs || memcmp(side + SPU_LS_SIZE, ctx->ls, SPU_LS_SIZE)) {
+        const long long m = __atomic_add_fetch(&g_nv_bad, 1, __ATOMIC_RELAXED);
+        uint32_t o = 0; while (o < SPU_LS_SIZE - 1u && side[SPU_LS_SIZE + o] == ctx->ls[o]) o++;
+        if (m <= 20) fprintf(stderr, "[cull-vtx] MISMATCH %05X at %05X: native %02X, lifted %02X | r3 %08X r4 %08X r5 %08X r6 %08X r7 %08X r8 %08X r9 %08X r10 %08X\n", at, o, side[SPU_LS_SIZE + o], ctx->ls[o],
+                             a[0]._u32[0], a[1]._u32[0], a[2]._u32[0], a[3]._u32[0], a[4]._u32[0], a[5]._u32[0], a[6]._u32[0], a[7]._u32[0]);
+    }
+    if ((k & 0xFFF) == 0) { fprintf(stderr, "[cull-vtx] compared %lld, MISMATCH %lld\n", k, (long long)g_nv_bad); fflush(stderr); }
+}
+#define NV_HOOK(A, F, KIND)                                                                                      \
+    SPU_SV void NC_NATIVE(A)(spu_context* ctx)                                                                   \
+    {                                                                                                            \
+        int on = g_nv_on;                                                                                        \
+        if (NC_UNLIKELY(on < 0)) on = nv_init();                                                                 \
+        if (NC_LIKELY(on == 1) && NC_LIKELY(F(ctx, KIND))) SPU_RET(ctx);                                         \
+        if (NC_UNLIKELY(on == 2)) { nv_compare(ctx, 0x##A##u, NC_ORIG(A), F, KIND); SPU_RET(ctx); }              \
+        __attribute__((musttail)) return NC_ORIG(A)(ctx);                                                        \
+    }
+NV_HOOK(00009200, nv_in, NV_IN_HALF)
+NV_HOOK(00009400, nv_in, NV_IN_U8)
+NV_HOOK(00009410, nv_in, NV_IN_S16)
+NV_HOOK(000095C0, nv_in, NV_IN_PACK)
+NV_HOOK(0000B9C0, nv_out, NV_OUT_F32)
+NV_HOOK(0000BC40, nv_out, NV_OUT_S16)
+NV_HOOK(0000BEC0, nv_out, NV_OUT_HALF)
+NV_HOOK(0000C1C0, nv_out, NV_OUT_U8)
+NV_HOOK(0000C440, nv_out, NV_OUT_PACK)
+
+/* ---- the vertices of a bent batch, 0xC760 and 0xC778 (GT5_SKIN) ----------------------------------------------------
+ * Op 33 moves a batch's vertices by its matrices before the batch goes on (matrix palette skinning). In place, four
+ * vertices a group:
+ *   r3 matrices, 48 bytes each: three rows of x y z and the shift          r7 the program, a byte a group
+ *   r4 weights, a quadword an influence, a word a vertex                   r8 positions, r9 normals, r10 tangents
+ *   r5 list of halfwords (one matrix for all four vertices)                r6 list of 4 halfwords (one each)
+ * 0xC760 does positions and normals, 0xC778 tangents too (0xC740, positions alone, stays lifted: no recorded race runs it).
+ * A program byte's low four bits: 0 the matrices of the group before; 4 one from r5; 2 one each from r6; 6 and 10 the same
+ * two with weights: two influences, a further one while the last halfword read has the 4 in it (r6: its fourth); 8, 12, 14
+ * the end. A halfword is a matrix's place, r6's in the order of vertex 1, 0, 3, 2.
+ * Normals go by the matrix's cofactors, tangents by the matrix, both then to length 1 (frsqest and fi, no further step);
+ * their fourth word stays. A position's fourth word becomes what the PS3's shuffle leaves in it: vertex 3's x and y,
+ * vertex 0's y, 0.
+ * Which product of a sum the PS3 rounds first is not the same everywhere: in the cofactors it depends on where the
+ * matrices came from and on the routine, in a normal's sum in 0xC760 on that too. All of it was read off the routine run on
+ * symbols (every word stored, 6000 random programs, every kind of group after every other).
+ *
+ * As lifted code each number is looked at on its way, and all the matrix work is done with one vertex in a register. Here
+ * the cofactors are kept with the matrices, and what goes in is looked at instead: matrices below 2^16, weights below 2, at
+ * most eight influences, vertices below 2^16. So no matrix gets to 2^20, no cofactor to 2^42, no length squared to 2^122:
+ * the host's operations give the PS3's numbers. A group with a larger number, or a length of 0 (its estimate is no number
+ * for the host), goes through the lifted code's own helpers one operation after the other (sk_exact).
+ * Left behind: the vertices, the stack frame as the PS3 leaves it. NOT the working registers r2-r79: op 33's handler, the
+ * only caller, reads none of them after the call.
+ * The lifted routine runs when GT5_SKIN=0, for nv_guard's reasons, or when an address, a program byte, a matrix or a weight
+ * is not as above or what is written meets what is read. 1 native (default), 2 both run and compared:
+ * "[cull-skin] compared N, MISMATCH M". */
+#ifdef NATIVE_HOOKED
+SPU_SV void gt5_w018CAD00_spu_func_0000C760_orig_sv(spu_context* ctx);
+SPU_SV void gt5_w018CAD00_spu_func_0000C778_orig_sv(spu_context* ctx);
+#else
+SPU_SV void NC_LIFTED(0000C760)(spu_context* ctx);
+SPU_SV void NC_LIFTED(0000C778)(spu_context* ctx);
+#endif
+static int g_sk_on = -1;
+static volatile long long g_sk_cmp, g_sk_bad;
+#ifdef NC_HARNESS                            /* a test program: how often what ran (SK_S_*) */
+enum { SK_S_CALL, SK_S_NATIVE, SK_S_COMPARED, SK_S_BAD, SK_S_EXACT, SK_S_KIND };      /* SK_S_KIND + 16 * (0xC778) + the group's byte */
+long long g_sk_stat[SK_S_KIND + 32];
+#  define SK_STAT(i) (g_sk_stat[i]++)
+void nc_sk_mode(int m) { g_sk_on = m; }
+#else
+#  define SK_STAT(i) ((void)0)
+#endif
+static __attribute__((noinline)) int sk_init(void)
+{
+    const char* e = getenv("GT5_SKIN");
+    g_sk_on = (e && e[0] == '0') ? 0 : (e && e[0] == '2') ? 2 : 1;
+    if (g_sk_on != 1) { fprintf(stderr, "[cull-skin] GT5_SKIN=%d%s\n", g_sk_on, g_sk_on == 2 ? " (both run, compared)" : " (lifted)"); fflush(stderr); }
+    return g_sk_on;
+}
+#define SK_LIM 0x47800000u                   /* 2^16 */
+#define SK_IMG_LO 0x4000u                    /* the job's code and tables: nothing is written there */
+#define SK_IMG_HI 0x11900u
+
+/* The four vertices' matrices as the sums below take them, by row: a | b two 128-bit halves, a lane a vertex.
+ * 0xC760: the position's (x, y, z, shift) | the normal's cofactors (for the group's x, y, z, nothing).
+ * 0xC778: the normal's cofactors | the tangent's matrix, and the position's by itself. */
+typedef struct { __m256 x[3], y[3], z[3], s[3]; __m128 px[3], py[3], pz[3], ps[3]; int swapped; } sk_set;
+
+NV_INL __m256i sk_bsw(__m256i x) { return _mm256_shuffle_epi8(x, _mm256_broadcastsi128_si256(_mm_setr_epi8(3, 2, 1, 0, 7, 6, 5, 4, 11, 10, 9, 8, 15, 14, 13, 12))); }
+NV_INL __m256 sk_ps(__m256i x) { return _mm256_castsi256_ps(x); }
+NV_INL __m256i sk_si(__m256 x) { return _mm256_castps_si256(x); }
+NV_INL __m256 sk_two(__m128 a, __m128 b) { return _mm256_insertf128_ps(_mm256_castps128_ps256(a), b, 1); }
+NV_INL __m256 sk_ld2(const uint8_t* a, const uint8_t* b)
+{
+    return sk_ps(sk_bsw(_mm256_inserti128_si256(_mm256_castsi128_si256(_mm_loadu_si128((const __m128i*)a)), _mm_loadu_si128((const __m128i*)b), 1)));
+}
+NV_INL void sk_st2(uint8_t* a, uint8_t* b, __m256 v)
+{
+    const __m256i x = sk_bsw(sk_si(v));
+    _mm_storeu_si128((__m128i*)a, _mm256_castsi256_si128(x)); _mm_storeu_si128((__m128i*)b, _mm256_extracti128_si256(x, 1));
+}
+/* four vectors a b c d to their first, second, third and fourth numbers, and back */
+#define SK_TURN(V, P, a, b, c, d, X, Y, Z, W) do {                                                       \
+        const V _l0 = P##_unpacklo_ps(a, b), _l1 = P##_unpacklo_ps(c, d);                                \
+        const V _h0 = P##_unpackhi_ps(a, b), _h1 = P##_unpackhi_ps(c, d);                                \
+        X = P##_shuffle_ps(_l0, _l1, 0x44); Y = P##_shuffle_ps(_l0, _l1, 0xEE);                          \
+        Z = P##_shuffle_ps(_h0, _h1, 0x44); W = P##_shuffle_ps(_h0, _h1, 0xEE); } while (0)
+#define SK_TURN4(...) SK_TURN(__m128, _mm, __VA_ARGS__)
+#define SK_TURN8(...) SK_TURN(__m256, _mm256, __VA_ARGS__)
+
+/* fi(x, frsqest(x)) for x > 0 with an exponent the host has: in every row of the estimate's table fi's sum stays at 1 or
+ * more over the whole step (native_w01603480.c, nk_rsqrt), so it is never moved up by a bit */
+NV_INL __m128i sk_rows(__m128i idx)
+{
+    const uint64_t a = (uint64_t)_mm_cvtsi128_si64(idx), b = (uint64_t)_mm_extract_epi64(idx, 1);
+    const uint32_t* const t = spu_frsqest_fraction_lut;
+    return _mm_unpacklo_epi64(_mm_insert_epi32(_mm_cvtsi32_si128((int)t[(uint32_t)a]), (int)t[a >> 32], 1),
+                              _mm_insert_epi32(_mm_cvtsi32_si128((int)t[(uint32_t)b]), (int)t[b >> 32], 1));
+}
+NV_INL __m128 sk_rsqrt4(__m128 s)
+{
+    const __m128i x = _mm_castps_si128(s), f = sk_rows(_mm_and_si128(_mm_srli_epi32(x, 18), _mm_set1_epi32(0x3F)));
+    const __m128i step = _mm_mullo_epi32(_mm_and_si128(f, _mm_set1_epi32(0x3FF)), _mm_and_si128(x, _mm_set1_epi32(0x7FFFF)));
+    const __m128i frac = _mm_srli_epi32(_mm_sub_epi32(_mm_slli_epi32(_mm_srli_epi32(f, 10), 19), step), 9);
+    const __m128i e = _mm_slli_epi32(_mm_srli_epi32(_mm_add_epi32(x, _mm_set1_epi32(1 << 23)), 24), 23);
+    return _mm_castsi128_ps(_mm_add_epi32(_mm_sub_epi32(_mm_set1_epi32(190 << 23), e), frac));
+}
+NV_INL __m256 sk_rsqrt8(__m256 s)
+{
+    const __m256i x = sk_si(s), idx = _mm256_and_si256(_mm256_srli_epi32(x, 18), _mm256_set1_epi32(0x3F));
+    const __m256i f = _mm256_inserti128_si256(_mm256_castsi128_si256(sk_rows(_mm256_castsi256_si128(idx))), sk_rows(_mm256_extracti128_si256(idx, 1)), 1);
+    const __m256i step = _mm256_mullo_epi32(_mm256_and_si256(f, _mm256_set1_epi32(0x3FF)), _mm256_and_si256(x, _mm256_set1_epi32(0x7FFFF)));
+    const __m256i frac = _mm256_srli_epi32(_mm256_sub_epi32(_mm256_slli_epi32(_mm256_srli_epi32(f, 10), 19), step), 9);
+    const __m256i e = _mm256_slli_epi32(_mm256_srli_epi32(_mm256_add_epi32(x, _mm256_set1_epi32(1 << 23)), 24), 23);
+    return sk_ps(_mm256_add_epi32(_mm256_sub_epi32(_mm256_set1_epi32(190 << 23), e), frac));
+}
+
+/* the set from the matrices m[row][x y z shift]; one: from r5 without weights */
+NV_INL void sk_make(sk_set* S, const __m128 m[3][4], const int tan, const int one)
+{
+#define SK_F(a, b, c, d) _mm_fmsub_ps(m[(a) / 10][(a) % 10], m[(b) / 10][(b) % 10], _mm_mul_ps(m[(c) / 10][(c) % 10], m[(d) / 10][(d) % 10]))    /* a*b, not rounded, - c*d */
+#define SK_G(a, b, c, d) _mm_fnmadd_ps(m[(a) / 10][(a) % 10], m[(b) / 10][(b) % 10], _mm_mul_ps(m[(c) / 10][(c) % 10], m[(d) / 10][(d) % 10]))   /* c*d - a*b, not rounded */
+    __m128 cx[3], cy[3], cz[3];
+    cx[0] = SK_G(12, 21, 11, 22);
+    cy[2] = one ? SK_G(0, 12, 2, 10) : SK_F(2, 10, 0, 12);
+    cz[1] = SK_G(0, 21, 1, 20);
+    cz[2] = SK_G(1, 10, 0, 11);
+    if (one) {
+        cy[0] = tan ? SK_G(10, 22, 12, 20) : SK_F(12, 20, 10, 22);
+        cx[1] = tan ? SK_G(1, 22, 2, 21) : SK_F(2, 21, 1, 22);
+        cz[0] = SK_G(11, 20, 10, 21); cy[1] = SK_G(2, 20, 0, 22); cx[2] = SK_G(2, 11, 1, 12);
+    } else {
+        cy[0] = SK_G(10, 22, 12, 20); cx[1] = SK_F(2, 21, 1, 22);
+        cz[0] = SK_F(10, 21, 11, 20); cy[1] = SK_F(0, 22, 2, 20); cx[2] = SK_F(1, 12, 2, 11);
+    }
+#undef SK_F
+#undef SK_G
+    for (int r = 0; r < 3; r++) {
+        if (tan) {
+            S->x[r] = sk_two(cx[r], m[r][0]); S->y[r] = sk_two(cy[r], m[r][1]); S->z[r] = sk_two(cz[r], m[r][2]);
+            S->px[r] = m[r][0]; S->py[r] = m[r][1]; S->pz[r] = m[r][2]; S->ps[r] = m[r][3];
+        } else {
+            /* as the first and the second product of the sums: x and z for the position; for the normal z and x (one), or x and z */
+            S->x[r] = sk_two(m[r][0], one ? cz[r] : cx[r]); S->z[r] = sk_two(m[r][2], one ? cx[r] : cz[r]);
+            S->y[r] = sk_two(m[r][1], cy[r]); S->s[r] = sk_two(m[r][3], _mm_setzero_ps());
+        }
+    }
+    S->swapped = one;
+}
+
+/* one group by the helpers, an operation after the other. swapped: 0xC760's order of a normal's sum */
+static __attribute__((noinline)) void sk_exact(uint8_t* P, uint8_t* N, uint8_t* T, const sk_set* S, int tan, int swapped)
+{
+    SK_STAT(SK_S_EXACT);
+    u128 v[3][4], o[3][4];
+    uint8_t* const at[3] = { P, N, T };
+    for (int k = 0; k < 2 + tan; k++) {
+        __m128 a[4];
+        for (int i = 0; i < 4; i++) a[i] = _mm_castsi128_ps(nv_bsw(_mm_loadu_si128((const __m128i*)(at[k] + 16 * i))));
+        __m128 X, Y, Z, W;
+        SK_TURN4(a[0], a[1], a[2], a[3], X, Y, Z, W);
+        _mm_storeu_ps((float*)&v[k][0], X); _mm_storeu_ps((float*)&v[k][1], Y); _mm_storeu_ps((float*)&v[k][2], Z); _mm_storeu_ps((float*)&v[k][3], W);
+        u128 c[3][4];                                              /* the group's matrices or cofactors: x, y, z, shift */
+        for (int r = 0; r < 3; r++) {
+#define SK_LO(q) _mm256_castps256_ps128(q)
+#define SK_HI(q) _mm256_extractf128_ps(q, 1)
+            __m128 t[4];
+            if (k == 0) { t[0] = tan ? S->px[r] : SK_LO(S->x[r]); t[1] = tan ? S->py[r] : SK_LO(S->y[r]); t[2] = tan ? S->pz[r] : SK_LO(S->z[r]); t[3] = tan ? S->ps[r] : SK_LO(S->s[r]); }
+            else if (!tan) { t[0] = swapped ? SK_HI(S->z[r]) : SK_HI(S->x[r]); t[1] = SK_HI(S->y[r]); t[2] = swapped ? SK_HI(S->x[r]) : SK_HI(S->z[r]); t[3] = _mm_setzero_ps(); }
+            else if (k == 1) { t[0] = SK_LO(S->x[r]); t[1] = SK_LO(S->y[r]); t[2] = SK_LO(S->z[r]); t[3] = _mm_setzero_ps(); }
+            else { t[0] = SK_HI(S->x[r]); t[1] = SK_HI(S->y[r]); t[2] = SK_HI(S->z[r]); t[3] = _mm_setzero_ps(); }
+#undef SK_LO
+#undef SK_HI
+            for (int j = 0; j < 4; j++) _mm_storeu_ps((float*)&c[r][j], t[j]);
+        }
+        for (int r = 0; r < 3; r++) {
+            if (k == 0) o[0][r] = spu_fma(v[0][1], c[r][1], spu_fma(v[0][2], c[r][2], spu_fma(v[0][0], c[r][0], c[r][3])));
+            else if (tan || swapped) o[k][r] = spu_fma(v[k][1], c[r][1], spu_fma(v[k][0], c[r][0], spu_fm(v[k][2], c[r][2])));
+            else o[k][r] = spu_fma(v[k][1], c[r][1], spu_fma(v[k][2], c[r][2], spu_fm(v[k][0], c[r][0])));
+        }
+        if (k == 0) {
+            o[0][3]._u32[0] = o[0][0]._u32[3]; o[0][3]._u32[1] = o[0][1]._u32[3]; o[0][3]._u32[2] = o[0][1]._u32[0]; o[0][3]._u32[3] = 0;
+        } else {
+            const u128 s = spu_fma(o[k][2], o[k][2], spu_fma(o[k][1], o[k][1], spu_fm(o[k][0], o[k][0]))), i = spu_fi(s, spu_frsqest(s));
+            for (int r = 0; r < 3; r++) o[k][r] = spu_fm(o[k][r], i);
+            o[k][3] = v[k][3];
+        }
+        for (int i = 0; i < 4; i++) for (int j = 0; j < 4; j++) nc_st32(at[k], 16u * (uint32_t)i + 4u * (uint32_t)j, o[k][j]._u32[i]);
+    }
+}
+
+NV_INL __m128 sk_fourth(__m128 X, __m128 Y)                         /* a position's fourth words: X3, Y3, Y0, 0 */
+{
+    const __m128 t = _mm_unpackhi_ps(X, Y);
+    return _mm_blend_ps(_mm_shuffle_ps(t, Y, _MM_SHUFFLE(0, 0, 3, 2)), _mm_setzero_ps(), 8);
+}
+/* a group of 0xC760: positions in the low halves, normals in the high ones */
+NV_INL void sk_group2(uint8_t* P, uint8_t* N, const sk_set* S, const int swapped)
+{
+    const __m256 a = sk_ld2(P, N), b = sk_ld2(P + 16, N + 16), c = sk_ld2(P + 32, N + 32), d = sk_ld2(P + 48, N + 48);
+    __m256 X, Y, Z, W, t[3];
+    SK_TURN8(a, b, c, d, X, Y, Z, W);
+    const __m256i ab = _mm256_set1_epi32(0x7FFFFFFF);
+    const __m256i big = _mm256_max_epi32(_mm256_max_epi32(_mm256_and_si256(sk_si(X), ab), _mm256_and_si256(sk_si(Y), ab)), _mm256_and_si256(sk_si(Z), ab));
+    const __m256 u = swapped ? _mm256_blend_ps(X, Z, 0xF0) : X, w = swapped ? _mm256_blend_ps(Z, X, 0xF0) : Z;
+    for (int r = 0; r < 3; r++) t[r] = _mm256_fmadd_ps(Y, S->y[r], _mm256_fmadd_ps(w, S->z[r], _mm256_fmadd_ps(u, S->x[r], S->s[r])));
+    const __m128 s = _mm256_extractf128_ps(_mm256_fmadd_ps(t[2], t[2], _mm256_fmadd_ps(t[1], t[1], _mm256_mul_ps(t[0], t[0]))), 1);
+    const __m128i no = _mm_or_si128(_mm_cmpeq_epi32(_mm_castps_si128(s), _mm_setzero_si128()),
+                                    _mm_cmpgt_epi32(_mm_max_epi32(_mm256_castsi256_si128(big), _mm256_extracti128_si256(big, 1)), _mm_set1_epi32((int)SK_LIM - 1)));
+    if (NC_UNLIKELY(!_mm_testz_si128(no, no))) { sk_exact(P, N, NULL, S, 0, swapped); return; }
+    const __m256 f = sk_two(_mm_set1_ps(1.0f), sk_rsqrt4(s)), zero = _mm256_setzero_ps();
+    for (int r = 0; r < 3; r++) t[r] = _mm256_add_ps(_mm256_mul_ps(t[r], f), zero);              /* + 0: the PS3 has no -0 */
+    const __m256 q = _mm256_blend_ps(_mm256_castps128_ps256(sk_fourth(_mm256_castps256_ps128(t[0]), _mm256_castps256_ps128(t[1]))), W, 0xF0);
+    __m256 o0, o1, o2, o3;
+    SK_TURN8(t[0], t[1], t[2], q, o0, o1, o2, o3);
+    sk_st2(P, N, o0); sk_st2(P + 16, N + 16, o1); sk_st2(P + 32, N + 32, o2); sk_st2(P + 48, N + 48, o3);
+}
+/* a group of 0xC778: normals | tangents, and the positions by themselves */
+NV_INL void sk_group3(uint8_t* P, uint8_t* N, uint8_t* T, const sk_set* S)
+{
+    const __m256 a = sk_ld2(N, T), b = sk_ld2(N + 16, T + 16), c = sk_ld2(N + 32, T + 32), d = sk_ld2(N + 48, T + 48);
+    const __m256 e = sk_ps(sk_bsw(_mm256_loadu_si256((const __m256i*)P))), g = sk_ps(sk_bsw(_mm256_loadu_si256((const __m256i*)(P + 32))));
+    __m256 X, Y, Z, W, t[3];
+    __m128 x, y, z, w, p[3];
+    SK_TURN8(a, b, c, d, X, Y, Z, W);
+    SK_TURN4(_mm256_castps256_ps128(e), _mm256_extractf128_ps(e, 1), _mm256_castps256_ps128(g), _mm256_extractf128_ps(g, 1), x, y, z, w);
+    const __m256i ab = _mm256_set1_epi32(0x7FFFFFFF);
+    const __m256i big = _mm256_max_epi32(_mm256_and_si256(sk_si(X), ab), _mm256_max_epi32(_mm256_and_si256(sk_si(Y), ab), _mm256_and_si256(sk_si(Z), ab)));
+    const __m256i bip = _mm256_max_epi32(_mm256_and_si256(sk_si(sk_two(x, y)), ab), _mm256_castsi128_si256(_mm_and_si128(_mm_castps_si128(z), _mm256_castsi256_si128(ab))));
+    for (int r = 0; r < 3; r++) t[r] = _mm256_fmadd_ps(Y, S->y[r], _mm256_fmadd_ps(X, S->x[r], _mm256_mul_ps(Z, S->z[r])));
+    for (int r = 0; r < 3; r++) p[r] = _mm_fmadd_ps(y, S->py[r], _mm_fmadd_ps(z, S->pz[r], _mm_fmadd_ps(x, S->px[r], S->ps[r])));
+    const __m256 s = _mm256_fmadd_ps(t[2], t[2], _mm256_fmadd_ps(t[1], t[1], _mm256_mul_ps(t[0], t[0])));
+    const __m256i no = _mm256_or_si256(_mm256_cmpeq_epi32(sk_si(s), _mm256_setzero_si256()), _mm256_cmpgt_epi32(_mm256_max_epi32(big, bip), _mm256_set1_epi32((int)SK_LIM - 1)));
+    if (NC_UNLIKELY(!_mm256_testz_si256(no, no))) { sk_exact(P, N, T, S, 1, 1); return; }
+    const __m256 f = sk_rsqrt8(s), zero = _mm256_setzero_ps();
+    for (int r = 0; r < 3; r++) t[r] = _mm256_add_ps(_mm256_mul_ps(t[r], f), zero);
+    for (int r = 0; r < 3; r++) p[r] = _mm_add_ps(p[r], _mm256_castps256_ps128(zero));
+    __m256 o0, o1, o2, o3;
+    SK_TURN8(t[0], t[1], t[2], W, o0, o1, o2, o3);
+    sk_st2(N, T, o0); sk_st2(N + 16, T + 16, o1); sk_st2(N + 32, T + 32, o2); sk_st2(N + 48, T + 48, o3);
+    __m128 p0, p1, p2, p3;
+    SK_TURN4(p[0], p[1], p[2], sk_fourth(p[0], p[1]), p0, p1, p2, p3);
+    _mm256_storeu_si256((__m256i*)P, sk_bsw(sk_si(sk_two(p0, p1)))); _mm256_storeu_si256((__m256i*)(P + 32), sk_bsw(sk_si(sk_two(p2, p3))));
+}
+
+/* the matrices of a group. A row is 16 bytes: rows 0 and 1 of a matrix in one register, row 2 in another */
+NV_INL void sk_turn_rows(__m128 m[3][4], const __m256 a[4], const __m128 b[4])
+{
+    __m256 q[4];
+    SK_TURN8(a[0], a[1], a[2], a[3], q[0], q[1], q[2], q[3]);
+    for (int c = 0; c < 4; c++) { m[0][c] = _mm256_castps256_ps128(q[c]); m[1][c] = _mm256_extractf128_ps(q[c], 1); }
+    SK_TURN4(b[0], b[1], b[2], b[3], m[2][0], m[2][1], m[2][2], m[2][3]);
+}
+NV_INL __m256 sk_rows01(const uint8_t* m) { return sk_ps(sk_bsw(_mm256_loadu_si256((const __m256i*)m))); }
+NV_INL __m128 sk_row2(const uint8_t* m) { return _mm_castsi128_ps(nv_bsw(_mm_loadu_si128((const __m128i*)(m + 32)))); }
+NV_INL void sk_splat(__m128 o[4], __m128 r)
+{
+    o[0] = _mm_shuffle_ps(r, r, 0x00); o[1] = _mm_shuffle_ps(r, r, 0x55); o[2] = _mm_shuffle_ps(r, r, 0xAA); o[3] = _mm_shuffle_ps(r, r, 0xFF);
+}
+static const uint8_t k_sk_order[4] = { 2, 0, 6, 4 };                /* r6's halfword of vertex 0, 1, 2, 3 */
+NV_INL uint32_t sk_meet(uint32_t a, uint32_t an, uint32_t b, uint32_t bn) { return bn && a < b + bn && b < a + an; }
+
+NV_INL int sk_run(spu_context* ctx, const int tan)
+{
+    SK_STAT(SK_S_CALL);
+    if (NC_UNLIKELY(!nv_guard(ctx))) return 0;
+    uint8_t* const ls = ctx->ls;
+    const uint32_t mt = ctx->gpr[3]._u32[0], wt = ctx->gpr[4]._u32[0], l5 = ctx->gpr[5]._u32[0], l6 = ctx->gpr[6]._u32[0], pr = ctx->gpr[7]._u32[0];
+    const uint32_t po = ctx->gpr[8]._u32[0], no = ctx->gpr[9]._u32[0], ta = tan ? ctx->gpr[10]._u32[0] : no, sp = ctx->gpr[1]._u32[0];
+    if ((mt | wt | po | no | ta | sp) & 15u || l5 & 1u || l6 & 15u || (mt | wt | l5 | l6 | pr | po | no | ta | sp) >= SPU_LS_SIZE || sp < 0x4000u || sp > SPU_LS_SIZE - 0x20u) return 0;
+    /* what the program reads: its length, the ends of the lists, the furthest matrix */
+    uint32_t g = 0, p5 = l5, p6 = l6, w = wt, top = 0, odd = 0;
+    for (;; g++) {
+        if (NC_UNLIKELY(pr + g >= SPU_LS_SIZE || p5 > SPU_LS_SIZE - 32u || p6 > SPU_LS_SIZE - 80u || g >= 1024u)) return 0;
+        const uint32_t b = ls[pr + g] & 15u;
+        if (b == 0u) { if (!g) return 0; continue; }
+        if (b == 8u || b == 12u || b == 14u) break;
+        if (b == 4u || b == 6u) {
+            for (uint32_t i = 1;; i++) {
+                const uint32_t h = nc_be16(ls, p5);
+                odd |= h | nc_be16(ls, (p5 & ~15u) | ((p5 - 2u) & 15u));                  /* its neighbour's low bits are address bits 16 and 17 */
+                top = h > top ? h : top; p5 += 2u;
+                if (b == 4u) break;
+                w += 16u;
+                if (i >= 2u && !(h & 4u)) break;
+                if (i == 8u) return 0;
+            }
+        } else if (b == 2u || b == 10u) {
+            for (uint32_t i = 1;; i++) {
+                const uint32_t h0 = nc_be16(ls, p6), h1 = nc_be16(ls, p6 + 2u), h2 = nc_be16(ls, p6 + 4u), h3 = nc_be16(ls, p6 + 6u);
+                const uint32_t a = h0 > h1 ? h0 : h1, c = h2 > h3 ? h2 : h3, d = a > c ? a : c;
+                odd |= h0 | h1 | h2 | h3; top = d > top ? d : top; p6 += 8u;
+                if (b == 2u) break;
+                w += 16u;
+                if (i >= 2u && !(h3 & 4u)) break;
+                if (i == 8u) return 0;
+            }
+        } else return 0;
+    }
+    if (odd & 3u) return 0;
+    if (!g) return 0;
+    const uint32_t n = 64u * g, mn = (top & ~15u) + 48u, fr = sp - 800u;
+    if (po > SPU_LS_SIZE - n || no > SPU_LS_SIZE - n || ta > SPU_LS_SIZE - n || mt > SPU_LS_SIZE - mn || w > SPU_LS_SIZE) return 0;
+    {   /* nothing written may be read, or written twice */
+        const uint32_t wr[4][2] = { { po, n }, { no, n }, { ta, n }, { fr, 832u } }, l0 = l5 & ~15u;
+        for (int i = 0; i < 4; i++) {
+            if (i == 2 && !tan) continue;
+            const uint32_t a = wr[i][0], an = wr[i][1];
+            uint32_t m = sk_meet(a, an, mt, mn) | sk_meet(a, an, wt, w - wt) | sk_meet(a, an, l0, p5 > l5 ? p5 - l0 + 16u : 0u) | sk_meet(a, an, l6, p6 - l6) |
+                         sk_meet(a, an, pr, g + 1u) | sk_meet(a, an, SK_IMG_LO, SK_IMG_HI - SK_IMG_LO);
+            for (int j = i + 1; j < 4; j++) if (j != 2 || tan) m |= sk_meet(a, an, wr[j][0], wr[j][1]);
+            if (m) return 0;
+        }
+    }
+    {   /* the matrices and the weights are what the host can take */
+        const __m128i ab = _mm_set1_epi32(0x7FFFFFFF);
+        __m128i t = _mm_setzero_si128(), v = t;
+        for (uint32_t a = 0; a < mn; a += 16u) t = _mm_max_epi32(t, _mm_and_si128(nv_bsw(_mm_loadu_si128((const __m128i*)(ls + mt + a))), ab));
+        for (uint32_t a = wt; a < w; a += 16u) v = _mm_max_epi32(v, _mm_and_si128(nv_bsw(_mm_loadu_si128((const __m128i*)(ls + a))), ab));
+        const __m128i bad = _mm_or_si128(_mm_cmpgt_epi32(t, _mm_set1_epi32((int)SK_LIM - 1)), _mm_cmpgt_epi32(v, _mm_set1_epi32(0x3FFFFFFF)));
+        if (NC_UNLIKELY(!_mm_testz_si128(bad, bad))) return 0;
+    }
+    /* the frame */
+    _mm_storeu_si128((__m128i*)(ls + fr), nv_bsw(nv_reg(ctx, 1)));
+    for (int r = 80; r < 128; r += 2) _mm256_storeu_si256((__m256i*)(ls + fr + 0x20u + 16u * (uint32_t)(r - 80)), sk_bsw(_mm256_loadu_si256((const __m256i*)&ctx->gpr[r])));
+    _mm_storeu_si128((__m128i*)(ls + sp + 16u), nv_bsw(nv_reg(ctx, 0)));
+
+    sk_set S;
+    const uint8_t* const M = ls + mt;
+    uint8_t* P = ls + po; uint8_t* N = ls + no; uint8_t* T = ls + ta;
+    p5 = l5; p6 = l6; w = wt;
+    for (uint32_t i = 0; i < g; i++, P += 64, N += 64, T += 64) {
+        const uint32_t b = ls[pr + i] & 15u;
+        SK_STAT(SK_S_KIND + (tan ? 16u : 0u) + b);
+        if (b == 0u) {
+            if (!tan && NC_UNLIKELY(!S.swapped)) {                  /* the same matrices, the normal's sum in the other order */
+                for (int r = 0; r < 3; r++) { const __m256 x = S.x[r], z = S.z[r]; S.x[r] = _mm256_blend_ps(x, z, 0xF0); S.z[r] = _mm256_blend_ps(z, x, 0xF0); }
+                S.swapped = 1;
+            }
+        } else {
+            __m128 m[3][4];
+            if (b == 4u) {
+                const uint8_t* const q = M + (nc_be16(ls, p5) & 0xFFF0u);
+                p5 += 2u;
+                sk_splat(m[0], _mm_castsi128_ps(nv_bsw(_mm_loadu_si128((const __m128i*)q)))); sk_splat(m[1], _mm_castsi128_ps(nv_bsw(_mm_loadu_si128((const __m128i*)(q + 16))))); sk_splat(m[2], sk_row2(q));
+                sk_make(&S, m, tan, 1);
+            } else {
+                __m256 a[4]; __m128 c[4];
+                if (b == 2u) {
+                    for (int v = 0; v < 4; v++) { const uint8_t* const q = M + (nc_be16(ls, p6 + k_sk_order[v]) & 0xFFF0u); a[v] = sk_rows01(q); c[v] = sk_row2(q); }
+                    p6 += 8u;
+                } else if (b == 6u) {
+                    for (int k = 0;; k++) {
+                        const uint32_t h = nc_be16(ls, p5);
+                        const uint8_t* const q = M + (h & 0xFFF0u);
+                        const __m256 r01 = sk_rows01(q); const __m128 r2 = sk_row2(q), wv = _mm_castsi128_ps(nv_bsw(_mm_loadu_si128((const __m128i*)(ls + w))));
+                        __m128 e[4];
+                        sk_splat(e, wv);
+                        for (int v = 0; v < 4; v++) {
+                            const __m256 e2 = sk_two(e[v], e[v]);
+                            a[v] = k ? _mm256_fmadd_ps(r01, e2, a[v]) : _mm256_mul_ps(r01, e2);
+                            c[v] = k ? _mm_fmadd_ps(r2, e[v], c[v]) : _mm_mul_ps(r2, e[v]);
+                        }
+                        p5 += 2u; w += 16u;
+                        if (k && !(h & 4u)) break;
+                    }
+                } else {
+                    for (int k = 0;; k++) {
+                        const __m128 wv = _mm_castsi128_ps(nv_bsw(_mm_loadu_si128((const __m128i*)(ls + w))));
+                        __m128 e[4];
+                        sk_splat(e, wv);
+                        for (int v = 0; v < 4; v++) {
+                            const uint8_t* const q = M + (nc_be16(ls, p6 + k_sk_order[v]) & 0xFFF0u);
+                            const __m256 e2 = sk_two(e[v], e[v]), r01 = sk_rows01(q); const __m128 r2 = sk_row2(q);
+                            a[v] = k ? _mm256_fmadd_ps(r01, e2, a[v]) : _mm256_mul_ps(r01, e2);
+                            c[v] = k ? _mm_fmadd_ps(r2, e[v], c[v]) : _mm_mul_ps(r2, e[v]);
+                        }
+                        const uint32_t h = nc_be16(ls, p6 + 6u);
+                        p6 += 8u; w += 16u;
+                        if (k && !(h & 4u)) break;
+                    }
+                }
+                sk_turn_rows(m, a, c);
+                sk_make(&S, m, tan, 0);
+                if (!tan) { sk_group2(P, N, &S, 0); continue; }
+            }
+        }
+        if (tan) sk_group3(P, N, T, &S); else sk_group2(P, N, &S, 1);
+    }
+    SK_STAT(SK_S_NATIVE);
+    return 1;
+}
+static __attribute__((noinline)) int sk_run2(spu_context* ctx) { return sk_run(ctx, 0); }
+static __attribute__((noinline)) int sk_run3(spu_context* ctx) { return sk_run(ctx, 1); }
+#ifdef NC_HARNESS
+int nc_sk_try(spu_context* ctx, int tan) { return tan ? sk_run3(ctx) : sk_run2(ctx); }
+#endif
+
+/* GT5_SKIN=2: the native routine on the side, then the lifted one from the same state; all of local store compared, and
+ * that the lifted one leaves the registers the native one does not touch (r0, r1, r80-r127); the lifted result stays */
+static __attribute__((noinline)) void sk_compare(spu_context* ctx, uint32_t at, SPU_SV void (*lifted)(spu_context*), int (*native)(spu_context*))
+{
+    static SPU_THREAD_LOCAL uint8_t* side;
+    if (!side) side = (uint8_t*)malloc(2u * SPU_LS_SIZE);
+    const uint32_t link = ctx->gpr[0]._u32[0];
+    u128 keep[50];
+    memcpy(keep, &ctx->gpr[0], 32); memcpy(keep + 2, &ctx->gpr[80], 48 * 16);
+    int done = 0;
+    if (side) {
+        memcpy(side, ctx->ls, SPU_LS_SIZE);
+        done = native(ctx);
+        memcpy(side + SPU_LS_SIZE, ctx->ls, SPU_LS_SIZE);
+        memcpy(ctx->ls, side, SPU_LS_SIZE);
+    }
+    { int32_t _si = (int32_t)ctx->image_id; ctx->host_depth++; lifted(ctx); spu_drain_call(ctx, link); ctx->host_depth--; spu_img_restore(ctx, _si); }
+    if (!done) return;
+    const long long k = __atomic_add_fetch(&g_sk_cmp, 1, __ATOMIC_RELAXED);
+    SK_STAT(SK_S_COMPARED);
+    const int regs = memcmp(keep, &ctx->gpr[0], 32) || memcmp(keep + 2, &ctx->gpr[80], 48 * 16);
+    if (regs || memcmp(side + SPU_LS_SIZE, ctx->ls, SPU_LS_SIZE)) {
+        SK_STAT(SK_S_BAD);
+        const long long m = __atomic_add_fetch(&g_sk_bad, 1, __ATOMIC_RELAXED);
+        uint32_t o = 0; while (o < SPU_LS_SIZE - 1u && side[SPU_LS_SIZE + o] == ctx->ls[o]) o++;
+        if (m <= 20) fprintf(stderr, "[cull-skin] MISMATCH %05X%s at %05X: native %02X, lifted %02X | r3 %08X r4 %08X r5 %08X r6 %08X r7 %08X r8 %08X r9 %08X r10 %08X\n", at, regs ? " (registers)" : "",
+                             o, side[SPU_LS_SIZE + o], ctx->ls[o], ctx->gpr[3]._u32[0], ctx->gpr[4]._u32[0], ctx->gpr[5]._u32[0], ctx->gpr[6]._u32[0], ctx->gpr[7]._u32[0], ctx->gpr[8]._u32[0], ctx->gpr[9]._u32[0], ctx->gpr[10]._u32[0]);
+    }
+    if ((k & 0xFFF) == 0) { fprintf(stderr, "[cull-skin] compared %lld, MISMATCH %lld\n", k, (long long)g_sk_bad); fflush(stderr); }
+}
+#define SK_HOOK(A, F)                                                                                            \
+    SPU_SV void NC_NATIVE(A)(spu_context* ctx)                                                                   \
+    {                                                                                                            \
+        int on = g_sk_on;                                                                                        \
+        if (NC_UNLIKELY(on < 0)) on = sk_init();                                                                 \
+        if (NC_LIKELY(on == 1) && NC_LIKELY(F(ctx))) SPU_RET(ctx);                                               \
+        if (NC_UNLIKELY(on == 2)) { sk_compare(ctx, 0x##A##u, NC_ORIG(A), F); SPU_RET(ctx); }                    \
+        __attribute__((musttail)) return NC_ORIG(A)(ctx);                                                        \
+    }
+SK_HOOK(0000C760, sk_run2)
+SK_HOOK(0000C778, sk_run3)
+
+/* ---- the index expansion 0xA3C0 (GT5_INDEX) -----------------------------------------------------------------
+ * (r3 the packed indices, r4 the control bytes, r5 the destination, r6 triangles.) A nibble of control makes one
+ * quadword, two triangles of four halfwords, by the image's shuffle table at 0x10F40: its bytes come from the
+ * quadword before it and from the 16 packed bytes at r3; then r3 moves on by the nibble's 4, 8 or 12 bytes. The
+ * lifted loop is the SPU's pipelined one, a control byte a pass, a pass's two quadwords stored two passes later.
+ * Here: every pass but the last two natively, then the registers as the lifted loop would hold them there (all of
+ * them: r3's other three words move on by the other bytes of the control quadword) and its own entry at 0xA408 for
+ * the last two, which leaves every register and byte as the whole loop does.
+ * The lifted loop runs when GT5_INDEX=0, under six passes, the image is not the one this was written for (NCC_IMAGE:
+ * the table and constants are in it), an interrupt is pending, an LS diagnostic is on, a pointer is out of range or
+ * the destination touches the image, the control bytes or the packed indices.
+ * GT5_INDEX=2: both run from the same state, all of local store and every register compared:
+ * "[cull-index] compared N, MISMATCH M". */
+#ifdef NATIVE_HOOKED
+SPU_SV void gt5_w018CAD00_spu_func_0000A3C0_orig_sv(spu_context* ctx);
+#else
+SPU_SV void NC_LIFTED(0000A3C0)(spu_context* ctx);
+#endif
+SPU_SV void gt5_w018CAD00_spu_func_0000A408_sv(spu_context* ctx);
+static int g_ni_on = -1;
+static volatile long long g_ni_cmp, g_ni_bad;
+#ifdef NC_HARNESS
+long long nc_ni_stat(int i) { return i ? g_ni_bad : g_ni_cmp; }
+void nc_ni_mode(int m) { g_ni_on = m; }
+#endif
+static __attribute__((noinline)) int ni_init(void)
+{
+    const char* e = getenv("GT5_INDEX");
+    g_ni_on = (e && e[0] == '0') ? 0 : (e && e[0] == '2') ? 2 : 1;
+    if (g_ni_on != 1) { fprintf(stderr, "[cull-index] GT5_INDEX=%d%s\n", g_ni_on, g_ni_on == 2 ? " (both run, compared)" : " (lifted)"); fflush(stderr); }
+    return g_ni_on;
+}
+/* 1 = all but the last passes done, the registers set for 0xA408; 0 = nothing changed */
+static int ni_run(spu_context* ctx)
+{
+    uint8_t* const ls = ctx->ls;
+    const uint32_t src = ctx->gpr[3]._u32[0], ctl = ctx->gpr[4]._u32[0], dst = ctx->gpr[5]._u32[0], tris = ctx->gpr[6]._u32[0];
+    if (tris - 1u >= 65536u) return 0;
+    const uint32_t N = ((tris + 3u) >> 2) + 2u, m = N - 2u;                       /* the loop's passes; those done here */
+    if (m < 4u || (dst & 15u) || src >= SPU_LS_SIZE || ctl >= SPU_LS_SIZE || dst < 0x11800u) return 0;
+    const uint32_t dend = dst + 32u * m, cend = ctl + N + 16u;                  /* pass i stores at dst + 32 (i - 2) */
+    if (dend > SPU_LS_SIZE || cend > SPU_LS_SIZE || (dst < cend && (ctl & ~15u) < dend)) return 0;
+    if (NATIVE_GEO_IRQ_PENDING(ctx) || (g_spu_ls_rdiag | g_spu_ls_wdiag) != 0 || !ncc_ok(ctx, NCC_IMAGE)) return 0;
+    /* how far r3 moves in passes 1 .. m-1 (control bytes 0 .. m-2), its four words: word j takes byte (i + 4j) & 15 of
+     * the control quadword where word 0 takes byte i, so over a whole quadword all four move by the same */
+    static const uint8_t k_step[16] = { 4, 4, 8, 8, 4, 4, 8, 8, 8, 8, 12, 12, 8, 8, 12, 12 };
+    const __m128i step = _mm_loadu_si128((const __m128i*)k_step), low = _mm_set1_epi8(15);
+    uint32_t w[4] = { 0, 0, 0, 0 };
+    for (uint32_t q = ctl & ~15u, last = ctl + m - 2u; q <= last; q += 16u) {
+        const __m128i c = _mm_loadu_si128((const __m128i*)(ls + q));
+        const __m128i a = _mm_add_epi8(_mm_shuffle_epi8(step, _mm_and_si128(_mm_srli_epi16(c, 4), low)), _mm_shuffle_epi8(step, _mm_and_si128(c, low)));
+        if (q >= ctl && q + 15u <= last) {
+            const __m128i s = _mm_sad_epu8(a, _mm_setzero_si128());
+            const uint32_t n = (uint32_t)(_mm_cvtsi128_si32(s) + _mm_extract_epi16(s, 4));
+            for (int j = 0; j < 4; j++) w[j] += n;
+        } else {
+            uint8_t b[16]; _mm_storeu_si128((__m128i*)b, a);
+            for (uint32_t i = q < ctl ? ctl & 15u : 0u; i < 16u && q + i <= last; i++)
+                for (uint32_t j = 0; j < 4u; j++) w[j] += b[(i + 4u * j) & 15u];
+        }
+    }
+    const uint32_t send = src + w[0] + 24u * 2u + 48u;                            /* what the last passes load, at most */
+    if (send > SPU_LS_SIZE || (dst < send && (src & ~15u) < dend)) return 0;
+    /* pass 0 works on what the registers hold: r15 after it is the quadword before the first */
+    const u128 r8 = spu_ls_read128(ctx, 0x11190), r11 = spu_ilh(0x303), r9 = spu_ila(0x10F40), r7 = spu_iohl(spu_ilhu(0xA5AA), 0xFAF5);
+    const u128 g16 = spu_shufb(ctx->gpr[18], ctx->gpr[19], ctx->gpr[22]);
+    u128 before = spu_shufb(spu_shufb(ctx->gpr[15], g16, ctx->gpr[17]), g16, spu_ls_read128(ctx, 0x10F40u + ctx->gpr[16]._u32[0]));
+    const __m128i bsw = _mm_setr_epi8(3, 2, 1, 0, 7, 6, 5, 4, 11, 10, 9, 8, 15, 14, 13, 12);
+    __m128i a, b = _mm_shuffle_epi8(_mm_loadu_si128((const __m128i*)&before), bsw);  /* as local store has it */
+    /* the table for pshufb: its entries are 8..15 (the quadword before) or 16..27 (the packed bytes) */
+    __m128i ta[16], tb[16];
+    for (int i = 0; i < 16; i++) {
+        const __m128i k = _mm_loadu_si128((const __m128i*)(ls + 0x10F40 + 16 * i)), hi = _mm_cmpgt_epi8(k, low);
+        ta[i] = _mm_or_si128(k, hi); tb[i] = _mm_or_si128(_mm_sub_epi8(k, _mm_set1_epi8(16)), _mm_andnot_si128(hi, _mm_set1_epi8(-1)));
+    }
+    const uint8_t* p = ls + src;
+    const uint8_t* const c = ls + ctl;
+    uint8_t* d = ls + dst;
+    for (uint32_t i = 0;; i++, d += 32) {
+        const uint32_t h = c[i] >> 4, l = c[i] & 15u;
+        a = _mm_or_si128(_mm_shuffle_epi8(b, ta[h]), _mm_shuffle_epi8(_mm_loadu_si128((const __m128i*)p), tb[h]));
+        p += k_step[h];
+        b = _mm_or_si128(_mm_shuffle_epi8(a, ta[l]), _mm_shuffle_epi8(_mm_loadu_si128((const __m128i*)p), tb[l]));
+        p += k_step[l];
+        if (i == m - 2u) break;                                                   /* these two are r21 and r15: stored by the pass after next */
+        _mm_storeu_si128((__m128i*)d, a); _mm_storeu_si128((__m128i*)(d + 16), b);
+    }
+    /* the registers after pass m - 1 */
+    u128 r3 = ctx->gpr[3], r14 = spu_ai(spu_andi(ctx->gpr[4], 15), -3);
+    const u128 r4 = spu_sf(r14, ctx->gpr[4]);
+    for (int j = 0; j < 4; j++) {
+        r3._u32[j] += w[j];
+        r14._u32[j] += m;
+        ctx->gpr[2]._u32[j] = 32u;
+        ctx->gpr[5]._u32[j] += 16u + 32u * (m - 3u + (uint32_t)j);
+        ctx->gpr[6]._u32[j] = ((ctx->gpr[6]._u32[j] + 3u) >> 2) + 2u - m;
+    }
+    const u128 ck = spu_rotqby(spu_ls_read128(ctx, ctl + m - 1u), spu_ai(r14, -1)), hi = spu_andi(ck, 240), lo = spu_andi(ck, 15);
+    ctx->gpr[3] = r3; ctx->gpr[4] = r4; ctx->gpr[7] = r7; ctx->gpr[8] = r8; ctx->gpr[9] = r9; ctx->gpr[10] = spu_ls_read128(ctx, 0x11440); ctx->gpr[11] = r11;
+    ctx->gpr[12] = spu_rot(r7, spu_rotmi(hi, -3)); ctx->gpr[13] = spu_rot(r7, spu_a(lo, lo)); ctx->gpr[14] = r14;
+    _mm_storeu_si128((__m128i*)&ctx->gpr[15], _mm_shuffle_epi8(b, bsw)); _mm_storeu_si128((__m128i*)&ctx->gpr[21], _mm_shuffle_epi8(a, bsw));
+    ctx->gpr[16] = spu_shli(lo, 4); ctx->gpr[17] = spu_ls_read128(ctx, 0x10F40u + hi._u32[0]);
+    ctx->gpr[18] = spu_ls_read128(ctx, r3._u32[0]); ctx->gpr[19] = spu_ls_read128(ctx, r3._u32[0] + 16u); ctx->gpr[20] = spu_ls_read128(ctx, r3._u32[0] + 32u);
+    { const u128 o = spu_andi(r3, 15); ctx->gpr[22] = spu_a(r8, spu_shufb(o, o, r11)); }
+    return 1;
+}
+/* GT5_INDEX=2: the native passes and the last two on the side, then the lifted loop from the same state: it stays */
+static __attribute__((noinline)) void ni_compare(spu_context* ctx, SPU_SV void (*lifted)(spu_context*))
+{
+    static SPU_THREAD_LOCAL uint8_t* side;
+    static SPU_THREAD_LOCAL u128 g0[128], g1[128];
+    if (!side) side = (uint8_t*)malloc(2u * SPU_LS_SIZE);
+    const uint32_t link = ctx->gpr[0]._u32[0], pc = ctx->pc;
+    int done = 0;
+    if (side) {
+        memcpy(side, ctx->ls, SPU_LS_SIZE); memcpy(g0, ctx->gpr, sizeof g0);
+        if (ni_run(ctx)) {
+            { int32_t _si = (int32_t)ctx->image_id; ctx->host_depth++; gt5_w018CAD00_spu_func_0000A408_sv(ctx); spu_drain_call(ctx, link); ctx->host_depth--; spu_img_restore(ctx, _si); }
+            done = 1; memcpy(side + SPU_LS_SIZE, ctx->ls, SPU_LS_SIZE); memcpy(g1, ctx->gpr, sizeof g1);
+        }
+        memcpy(ctx->ls, side, SPU_LS_SIZE); memcpy(ctx->gpr, g0, sizeof g0); ctx->pc = pc;
+    }
+    { int32_t _si = (int32_t)ctx->image_id; ctx->host_depth++; lifted(ctx); spu_drain_call(ctx, link); ctx->host_depth--; spu_img_restore(ctx, _si); }
+    if (!done) return;
+    const long long k = __atomic_add_fetch(&g_ni_cmp, 1, __ATOMIC_RELAXED);
+    if (memcmp(g1, ctx->gpr, sizeof g1) || memcmp(side + SPU_LS_SIZE, ctx->ls, SPU_LS_SIZE)) {
+        const long long bad = __atomic_add_fetch(&g_ni_bad, 1, __ATOMIC_RELAXED);
+        uint32_t o = 0; while (o < SPU_LS_SIZE - 1u && side[SPU_LS_SIZE + o] == ctx->ls[o]) o++;
+        int r = 0; while (r < 127 && !memcmp(&g1[r], &ctx->gpr[r], 16)) r++;
+        if (bad <= 20) fprintf(stderr, "[cull-index] MISMATCH: first byte %05X, first register r%d | r3 %08X r4 %08X r5 %08X r6 %08X\n", o, r, g0[3]._u32[0], g0[4]._u32[0], g0[5]._u32[0], g0[6]._u32[0]);
+    }
+    if ((k & 0xFFF) == 0) { fprintf(stderr, "[cull-index] compared %lld, MISMATCH %lld\n", k, (long long)g_ni_bad); fflush(stderr); }
+}
+SPU_SV void NC_NATIVE(0000A3C0)(spu_context* ctx)
+{
+    int on = g_ni_on;
+    if (NC_UNLIKELY(on < 0)) on = ni_init();
+    if (NC_LIKELY(on == 1) && NC_LIKELY(ni_run(ctx))) __attribute__((musttail)) return gt5_w018CAD00_spu_func_0000A408_sv(ctx);
+    if (NC_UNLIKELY(on == 2)) { ni_compare(ctx, NC_ORIG(0000A3C0)); SPU_RET(ctx); }
+    __attribute__((musttail)) return NC_ORIG(0000A3C0)(ctx);
+}
+
 /* ---- 0xAB00 ------------------------------------------------------------------------------------ */
 static __attribute__((noinline)) void nc_f6_done(const spu_context* ctx)
 {
@@ -1904,6 +3004,7 @@ static SPU_SV void nc_0000AB00(spu_context* ctx)
     const int m = nc_mode();
     if (NC_LIKELY(m == 0)) {
         if (NC_UNLIKELY(g_nc_ab)) t_pend.ctx = NULL;     /* an "off" period of PS3_AB_WHAT=cull: no batch waits */
+        nt_enter(ctx);
         __attribute__((musttail)) return NC_ORIG(0000AB00)(ctx);
     }
     uint8_t* const ls = ctx->ls;
