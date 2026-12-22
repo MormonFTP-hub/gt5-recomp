@@ -284,7 +284,7 @@ TABLE_ROWS = {it["key"]: it for p in TABLE["pages"] for it in p["items"] if "key
 class TableTest(unittest.TestCase):
     def test_every_launcher_page_and_rows(self):
         ids = [p["id"] for p in TABLE["pages"]]
-        self.assertEqual(ids[:5], ["linux", "display", "detail", "controls", "game"])
+        self.assertEqual(ids[:6], ["linux", "display", "performance", "camera", "controls", "game"])
         self.assertGreater(len(TABLE_ROWS), 140)
         for k in ("LD_RES_TARGET", "GT5_SPEED", "PS3_VIDEO_MODE", "GT5_DETAIL", "PAD_TRIGGERS", "GT5_LAN"):
             self.assertEqual(TABLE_ROWS[k]["linux"], "yes", k)

@@ -45,11 +45,11 @@ Windows.
 <a id="linux-settings"></a>
 
 **Settings:** `bash GT5/play.sh settings` shows the Windows launcher's setting pages in the terminal (Display,
-Detail, Controls, Game, LAN play, and a Linux and Steam Deck page with full screen and the Steam Deck settings).
+Performance, Camera, Controls, Game, LAN play, and a Linux and Steam Deck page with full screen and the Steam Deck settings).
 Move with the arrow keys, change with Enter or left/right, go back with Esc; a controller works too where Linux lets
 the program read it. Each change is saved at once in `GT5/settings.sh` and counts from the next start. A page shows
 the main settings; the rest is under its More. Settings the Linux build doesn't use are last there, greyed with the
-reason, and those that need the full build (below) are marked `*`. It needs only Python 3; `--plain` gives numbered menus, and `--set NAME=value`, `--get NAME`, `--list` and
+reason, and those a build with `GT5_LINUX_FULL=0` leaves out are marked `*`. It needs only Python 3; `--plain` gives numbered menus, and `--set NAME=value`, `--get NAME`, `--list` and
 `--deck on`/`off` work without a menu. You can still edit `GT5/settings.sh` by hand (`export NAME=value` lines, they
 survive updates): the program keeps your own lines. New on 17 Dec and not yet tried on a Linux PC or a Deck.
 
@@ -109,8 +109,9 @@ internal drive; the first build takes one to two hours.
 
 To play from Game Mode: Steam > *Add a Non-Steam Game* > `/usr/bin/distrobox-enter`, with launch options
 `-n gt5 -- bash /home/deck/gt5-recomp/GT5/play.sh` (setup prints the exact line). Leave full screen off.
-Players measured 15 to 20 fps in races before v0.1.272; the Deck's CPU is the limit. Watch mode
-(`export LD_WATCH=1`) suits B-Spec races and replays.
+The Deck's processor is the limit. With the Steam Deck settings below and the frame rate at 60 (`GT5_SPEED=60`),
+AlexWooz measured 46 frames a second on the starting grid and 49 to 51 while driving with test build 46; without
+them 25 on the grid (GitHub #44). Watch mode (`export LD_WATCH=1`) suits B-Spec races and replays.
 
 **Steam Deck settings (optional):** the settings program (`bash GT5/play.sh settings`, Linux and Steam Deck page)
 turns them on and off and says so on a Deck, or inside the box `bash setup.sh --deck` turns them on for every start
@@ -120,12 +121,17 @@ program shows the Deck's values and its Steam Deck row reads "On (play.sh deck)"
 Deck's 1280x800, the game runs at 30 frames a second at its normal speed (as Frame rate 30 on Windows), and
 the Detail settings are those of the Windows launcher's "Very light" step. The picture's brightness sample is read without waiting for
 the graphics chip, as the Windows build does by default (`VK_RB_ASYNC=1`): AlexWooz measured about 14 % more frames a
-second with it on a Deck's starting grid (GitHub #44). Anything else in `GT5/settings.sh` still wins. The settings
-together are untried on a Deck so far.
+second with it on a Deck's starting grid (GitHub #44). Anything else in `GT5/settings.sh` still wins.
 
-- **The Deck's graphics clock:** Quick Access > Performance > Manual GPU Clock at 1100 MHz (with "Use per-game
-  profile"). A race is limited by the processor, and on the Deck's 15 W chip a lower graphics clock leaves the
-  processor more of the power: AlexWooz measured 1100 MHz as fast as 1600 or a little faster (GitHub #44).
+- **60 pictures from 30:** Display > Frame generation > On puts a made picture between two drawn ones, so the screen
+  shows 60 while the game runs at 30. It costs graphics time, not much processor time. Not tried on a Deck yet.
+
+- **The Deck's graphics clock:** on Auto it can stay at 200 MHz during a race: AlexWooz read 14.0 frames a second that
+  way and 17.6 at 1100 MHz (GitHub #44). The Steam Deck settings set it to 1100 MHz while the game runs and put it
+  back on Auto afterwards. They leave it alone while a clock of your own is set, and set it again when Steam puts it
+  back on Auto during the game. `[deck-gpu]` in `logs/play.err` says what happened. `export GT5_DECK_GPU_CLOCK=0` in `GT5/settings.sh` turns this off, another number
+  is another clock. Without the Steam Deck settings, set it yourself: Quick Access > Performance > Manual GPU Clock at
+  1100 MHz (with "Use per-game profile"). 1600 MHz was no faster.
 
 - **A faster build of your own (optional, long):** `bash GT5/scripts/pgo_linux.sh gen`, then `record`, play menus
   and a race and quit with Esc, then `use` and `install`. The game is built a second time from what your play used
