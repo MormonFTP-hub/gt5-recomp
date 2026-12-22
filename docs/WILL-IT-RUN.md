@@ -59,7 +59,7 @@ any processor with only 2 cores, and Windows on ARM (the game is built for x64 p
 
 ## Where to start with the settings
 
-The launcher's **Detail** page has the settings that take work off the processor, and a **Detail** row that sets
+The launcher's **Performance** page has the settings that take work off the processor, and a **Detail preset** row that sets
 them in one step: Original, Lighter, Light, Very light and 1999. The F1 menu in the game has the same rows. What
 each one does: [It's slow on my PC](FAQ.md#slow-pc).
 
@@ -70,11 +70,11 @@ each one does: [It's slow on my PC](FAQ.md#slow-pc).
 | 6 cores with 12 threads, older (Ryzen 5 3600, Intel 10th and 11th generation) | **Lighter**, Car detail at 50 % |
 | Recent 6 or 8 cores (Ryzen 5000 and later, Intel 12th generation and later) | **Original**; Car detail at 50 % if full grids dip |
 
-**Automatic detail** (Detail page) lowers the least visible detail only while the PC can't keep up, and gives
+**Automatic detail** (Performance page) lowers the least visible detail only while the PC can't keep up, and gives
 it back when it can. **Frame rate: 30 fps** runs the game at its own half rate at full speed: a steady 30
 instead of a rate that swings between 30 and 60.
 
-The launcher's **Suggest settings** button (Detail page, since v0.1.248) suggests a step from your
+The launcher's **Suggest settings** button (Performance page, since v0.1.248) suggests a step from your
 processor, graphics card and screen, and later from the numbers of your last drive. It is new and has been
 tried on few PCs: check what it suggests before you press **Apply**.
 
@@ -122,6 +122,6 @@ This is not the same as `pc-check.ps1`, which tests whether a processor calculat
 
 The table grows from players' reports. To add your PC: set `GT5_BENCH=1` ([how](SETTINGS.md)), drive a race,
 and post the `[benchmark]` line from `GT5\logs\play.err` with your processor, graphics card, resolution, the
-number of cars and your Detail step, on the [Discord](https://discord.gg/9cVPS7r5Ha) or with the
+number of cars and your detail preset, on the [Discord](https://discord.gg/9cVPS7r5Ha) or with the
 [tried-it form](https://github.com/MormonFTP-hub/gt5-recomp/issues/new?template=1-tried-it.yml). Leave out
 anything personal; the line itself holds only frame counts and times.
