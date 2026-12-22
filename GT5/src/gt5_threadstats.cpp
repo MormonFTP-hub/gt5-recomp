@@ -12,22 +12,31 @@
 // DirectX 12; threads without a name (the graphics driver's, Windows') count as "other".
 //
 // PS3_THREAD_STATS=0 turns it off, PS3_THREAD_STATS=<seconds> sets the period (1 to 60).
-// Windows only: elsewhere the runtime doesn't name its threads.
+// Windows and Linux: the two read the threads' times differently, the line is the same.
+#if defined(_WIN32) || defined(__linux__)
 #ifdef _WIN32
 #include <windows.h>
 #include <tlhelp32.h>
+#else
+#include <dirent.h>
+#include <pthread.h>
+#include <time.h>
+#include <unistd.h>
+#endif
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
+#include "gt5_busy.h"
+#include "gt5_owncore.h"
+
 extern "C" void ps3_on_loaded(void (*fn)(void));
 extern "C" volatile unsigned long g_gcm_drain_tid;   // cellGcmSys.c: the thread that last walked the FIFO
 
-namespace {
+extern "C" uint8_t* vm_base;
 
-typedef HRESULT(WINAPI* get_desc_fn)(HANDLE, PWSTR*);
-typedef HRESULT(WINAPI* set_desc_fn)(HANDLE, PCWSTR);
+namespace {
 
 struct Kind {
     const char* label;
@@ -42,6 +51,7 @@ const Kind kKinds[] = {
     {"spu threads", "spu"},
     {"spu threads", "raw spu"},
     {"rsx record", "rsx record"},
+    {"rsx vertex", "rsx vertex"},
     {"shader compile", "rsx shader compile"},
     {"shader compile", "vk-shaders"},
     {"shader compile", "vk-prebuild"},
@@ -55,27 +65,127 @@ const int kNumKinds = sizeof kKinds / sizeof kKinds[0];
 const char* const kWalker = "rsx walker";
 const char* const kOther = "other";
 
-struct Thread {
-    DWORD tid;
-    HANDLE h;
-    uint64_t last;   // kernel + user, 100 ns
-    bool seen;
-};
 const int kMaxThreads = 1024;
-Thread s_threads[kMaxThreads];
-int s_count;
 
 struct Sum {
     const char* label;
     double total, top;
     int n;
+    double sys;      // the part of total that the system worked for it
 };
+
+const char* kind_of(unsigned long tid, const char* name)
+{
+    if (tid == g_gcm_drain_tid && strncmp(name, "ppu", 3) != 0) return kWalker;
+    for (int k = 0; k < kNumKinds; k++)
+        if (strncmp(name, kKinds[k].prefix, strlen(kKinds[k].prefix)) == 0) return kKinds[k].label;
+    return kOther;
+}
+
+void add(Sum* sums, int* nsums, const char* label, double v, double sys)
+{
+    int i = 0;
+    while (i < *nsums && strcmp(sums[i].label, label) != 0) i++;
+    if (i == *nsums) {
+        if (*nsums >= 32) return;
+        sums[i] = Sum{label, 0.0, 0.0, 0, 0.0};
+        (*nsums)++;
+    }
+    sums[i].total += v;
+    sums[i].sys += sys;
+    sums[i].n++;
+    if (v > sums[i].top) sums[i].top = v;
+}
+
+// The threads that used the processor in this period, for gt5_busy.cpp.
+gt5_busy_thread s_busy[64];
+int s_nbusy;
+void note_busy(const char* name, const char* kind, unsigned long tid, double v)
+{
+    if (v < 2.0) return;
+    int i = s_nbusy;
+    if (i < 64) s_nbusy++;
+    else {                          // full: in place of the one that used the least
+        i = 0;
+        for (int k = 1; k < 64; k++) if (s_busy[k].used < s_busy[i].used) i = k;
+        if (s_busy[i].used >= v) return;
+    }
+    gt5_busy_thread& b = s_busy[i];
+    snprintf(b.name, sizeof b.name, "%s", name);
+    b.kind = kind;
+    b.tid = tid;
+    b.used = v;
+}
+
+// Every thread of the period, for gt5_owncore.cpp.
+gt5_owncore_thread s_all[kMaxThreads];
+int s_nall;
+double s_walker;
+void note_all(const char* kind, unsigned long tid, double v)
+{
+    if (s_nall < kMaxThreads) s_all[s_nall++] = gt5_owncore_thread{tid, kind};
+    if (tid == g_gcm_drain_tid) s_walker = v;
+}
+
+// The game's own thread ("ppu ...") that used the most in the period: named in the line.
+struct Top {
+    char name[64];
+    double v;
+};
+
+void print_line(Sum* sums, int nsums, double whole, unsigned long seconds, unsigned long cores, const char* busiest_label,
+                double busiest, const Top& top)
+{
+    // Biggest first.
+    for (int a = 0; a < nsums; a++)
+        for (int b = a + 1; b < nsums; b++)
+            if (sums[b].total > sums[a].total) {
+                Sum s = sums[a];
+                sums[a] = sums[b];
+                sums[b] = s;
+            }
+    char line[1024];
+    int len = snprintf(line, sizeof line, "[threads] %lu s, 100 = one core busy:",
+                       seconds);
+    int shown = 0;
+    for (int i = 0; i < nsums && len < (int)sizeof line - 80; i++) {
+        const Sum& s = sums[i];
+        if (s.total < 0.5 && s.n == 1) continue;
+        char sys[32] = "";           // sleeps, wakes, yields, files: named from 2 % of a core on
+        if (s.sys >= 2.0) snprintf(sys, sizeof sys, s.n == 1 ? " (system %.0f)" : ", system %.0f", s.sys);
+        if (s.n == 1)
+            len += snprintf(line + len, sizeof line - len, "%s %s %.0f%s", shown ? " |" : "", s.label,
+                            s.total, sys);
+        else
+            len += snprintf(line + len, sizeof line - len, "%s %s %.0f (%d, top %.0f%s)",
+                            shown ? " |" : "", s.label, s.total, s.n, s.top, sys);
+        shown++;
+    }
+    len += snprintf(line + len, sizeof line - len, " | whole game %.0f of %lu, busiest thread: %s %.0f",
+                    whole, cores * 100, busiest_label, busiest);
+    if (top.v >= 10.0 && len < (int)sizeof line - 80) snprintf(line + len, sizeof line - len, " (%s %.0f)", top.name, top.v);
+    fprintf(stderr, "%s\n", line);
+}
+
+#ifdef _WIN32
+typedef HRESULT(WINAPI* get_desc_fn)(HANDLE, PWSTR*);
+typedef HRESULT(WINAPI* set_desc_fn)(HANDLE, PCWSTR);
+
+struct Thread {
+    DWORD tid;
+    HANDLE h;
+    uint64_t last;   // kernel + user, 100 ns
+    uint64_t sys;    // kernel
+    bool seen;
+};
+Thread s_threads[kMaxThreads];
+int s_count;
 
 uint64_t ft64(const FILETIME& f) { return ((uint64_t)f.dwHighDateTime << 32) | f.dwLowDateTime; }
 
-const char* kind_of(DWORD tid, HANDLE h, get_desc_fn get_desc)
+const char* kind_of(DWORD tid, HANDLE h, get_desc_fn get_desc, char (&name)[64])
 {
-    char name[64] = "";
+    name[0] = 0;
     PWSTR w = NULL;
     if (get_desc && SUCCEEDED(get_desc(h, &w)) && w) {
         int i = 0;
@@ -83,24 +193,7 @@ const char* kind_of(DWORD tid, HANDLE h, get_desc_fn get_desc)
         name[i] = 0;
         LocalFree(w);
     }
-    if (tid == g_gcm_drain_tid && strncmp(name, "ppu", 3) != 0) return kWalker;
-    for (int k = 0; k < kNumKinds; k++)
-        if (strncmp(name, kKinds[k].prefix, strlen(kKinds[k].prefix)) == 0) return kKinds[k].label;
-    return kOther;
-}
-
-void add(Sum* sums, int* nsums, const char* label, double v)
-{
-    int i = 0;
-    while (i < *nsums && strcmp(sums[i].label, label) != 0) i++;
-    if (i == *nsums) {
-        if (*nsums >= 32) return;
-        sums[i] = Sum{label, 0.0, 0.0, 0};
-        (*nsums)++;
-    }
-    sums[i].total += v;
-    sums[i].n++;
-    if (v > sums[i].top) sums[i].top = v;
+    return kind_of((unsigned long)tid, name);
 }
 
 DWORD WINAPI stats_thread(LPVOID arg)
@@ -119,6 +212,7 @@ DWORD WINAPI stats_thread(LPVOID arg)
     LARGE_INTEGER freq, t_last, t_now;
     QueryPerformanceFrequency(&freq);
     QueryPerformanceCounter(&t_last);
+    const LARGE_INTEGER t_begin = t_last;
     FILETIME now_ft;
     GetSystemTimeAsFileTime(&now_ft);
     uint64_t period_start = ft64(now_ft);
@@ -129,6 +223,9 @@ DWORD WINAPI stats_thread(LPVOID arg)
         double whole = 0.0;
         double busiest = 0.0;
         const char* busiest_label = kOther;
+        Top top = {"", 0.0};
+        s_nbusy = s_nall = 0;
+        s_walker = 0.0;
         QueryPerformanceCounter(&t_now);
         const double wall_100ns = (double)(t_now.QuadPart - t_last.QuadPart) * 1e7 / (double)freq.QuadPart;
         t_last = t_now;
@@ -147,7 +244,7 @@ DWORD WINAPI stats_thread(LPVOID arg)
                     if (s_count >= kMaxThreads) continue;
                     HANDLE h = OpenThread(THREAD_QUERY_LIMITED_INFORMATION, FALSE, te.th32ThreadID);
                     if (!h) continue;
-                    s_threads[i] = Thread{te.th32ThreadID, h, 0, false};
+                    s_threads[i] = Thread{te.th32ThreadID, h, 0, 0, false};
                     s_count++;
                     is_new = true;
                 }
@@ -157,14 +254,19 @@ DWORD WINAPI stats_thread(LPVOID arg)
                 if (!GetThreadTimes(t.h, &c, &e, &k, &u)) continue;
                 const uint64_t used = ft64(k) + ft64(u);
                 // A thread started during the period: all of its time is in the period.
-                uint64_t delta = 0;
-                if (!is_new) delta = used - t.last;
-                else if (!first && ft64(c) >= period_start) delta = used;
+                uint64_t delta = 0, dsys = 0;
+                if (!is_new) delta = used - t.last, dsys = ft64(k) - t.sys;
+                else if (!first && ft64(c) >= period_start) delta = used, dsys = ft64(k);
                 t.last = used;
+                t.sys = ft64(k);
                 if (first) continue;
                 const double v = wall_100ns > 0.0 ? 100.0 * (double)delta / wall_100ns : 0.0;
-                const char* label = kind_of(t.tid, t.h, get_desc);
-                add(sums, &nsums, label, v);
+                char name[64];
+                const char* label = kind_of(t.tid, t.h, get_desc, name);
+                if (v > top.v && strncmp(name, "ppu ", 4) == 0) { memcpy(top.name, name, sizeof name); top.v = v; }
+                note_busy(name, label, (unsigned long)t.tid, v);
+                note_all(label, (unsigned long)t.tid, v);
+                add(sums, &nsums, label, v, wall_100ns > 0.0 ? 100.0 * (double)dsys / wall_100ns : 0.0);
                 whole += v;
                 if (v > busiest) {
                     busiest = v;
@@ -186,37 +288,148 @@ DWORD WINAPI stats_thread(LPVOID arg)
         period_start = ft64(now_ft);
 
         if (!first) {
-            // Biggest first.
-            for (int a = 0; a < nsums; a++)
-                for (int b = a + 1; b < nsums; b++)
-                    if (sums[b].total > sums[a].total) {
-                        Sum s = sums[a];
-                        sums[a] = sums[b];
-                        sums[b] = s;
-                    }
-            char line[1024];
-            int len = snprintf(line, sizeof line, "[threads] %lu s, 100 = one core busy:",
-                               (unsigned long)(period_ms / 1000));
-            int shown = 0;
-            for (int i = 0; i < nsums && len < (int)sizeof line - 80; i++) {
-                const Sum& s = sums[i];
-                if (s.total < 0.5 && s.n == 1) continue;
-                if (s.n == 1)
-                    len += snprintf(line + len, sizeof line - len, "%s %s %.0f", shown ? " |" : "", s.label,
-                                    s.total);
-                else
-                    len += snprintf(line + len, sizeof line - len, "%s %s %.0f (%d, top %.0f)",
-                                    shown ? " |" : "", s.label, s.total, s.n, s.top);
-                shown++;
-            }
-            snprintf(line + len, sizeof line - len, " | whole game %.0f of %lu, busiest thread: %s %.0f\n",
-                     whole, (unsigned long)(cores * 100), busiest_label, busiest);
-            fputs(line, stderr);
+            print_line(sums, nsums, whole, (unsigned long)(period_ms / 1000), (unsigned long)cores, busiest_label, busiest, top);
+            gt5_owncore_period(s_all, s_nall, s_walker, wall_100ns * 1e-7);
+            gt5_busy_period(s_busy, s_nbusy, whole, (unsigned long)cores,
+                            (double)(t_now.QuadPart - t_begin.QuadPart) / (double)freq.QuadPart);
         }
         Sleep(period_ms);
     }
     return 0;
 }
+
+#else   // Linux: /proc/self/task
+
+struct Thread {
+    int tid;
+    uint64_t last;   // user + system, clock ticks
+    uint64_t sys;    // system
+    bool seen;
+};
+Thread s_threads[kMaxThreads];
+int s_count;
+
+double now_s()
+{
+    timespec t;
+    clock_gettime(CLOCK_MONOTONIC, &t);
+    return (double)t.tv_sec + (double)t.tv_nsec * 1e-9;
+}
+
+// A thread's name and the time it used so far: "tid (name) state ..." with the times in fields 14 and 15.
+bool read_thread(int tid, char* name, size_t name_size, uint64_t* used, uint64_t* in_sys)
+{
+    char path[64], buf[512];
+    snprintf(path, sizeof path, "/proc/self/task/%d/stat", tid);
+    FILE* f = fopen(path, "r");
+    if (!f) return false;
+    const size_t n = fread(buf, 1, sizeof buf - 1, f);
+    fclose(f);
+    buf[n] = 0;
+    const char* a = strchr(buf, '(');
+    const char* z = strrchr(buf, ')');
+    if (!a || !z || z < a) return false;
+    snprintf(name, name_size, "%.*s", (int)(z - a - 1), a + 1);
+    unsigned long long user = 0, sys = 0;
+    if (sscanf(z + 1, " %*c %*d %*d %*d %*d %*d %*u %*u %*u %*u %*u %llu %llu", &user, &sys) != 2) return false;
+    *used = user + sys;
+    *in_sys = sys;
+    return true;
+}
+
+// How much of the guest's memory lies on 2 MB pages (runtime/platform/huge_mem.h): one line, a minute and five minutes in.
+void huge_line(double minutes)
+{
+    FILE* f = fopen("/proc/self/smaps", "r");
+    if (!f || !vm_base) { if (f) fclose(f); return; }
+    const unsigned long lo = (unsigned long)(uintptr_t)vm_base, hi = lo + 0xFFFFFFFFul;
+    unsigned long a, b, kb, used = 0, big = 0;
+    char l[512];
+    bool in = false;
+    while (fgets(l, sizeof l, f)) {
+        if (sscanf(l, "%lx-%lx ", &a, &b) == 2) in = a < hi && b > lo;
+        else if (in && sscanf(l, "Rss: %lu kB", &kb) == 1) used += kb;
+        else if (in && sscanf(l, "AnonHugePages: %lu kB", &kb) == 1) big += kb;
+    }
+    fclose(f);
+    fprintf(stderr, "[huge-mem] %.0f min in: %lu MB of guest memory in use, %lu MB of it on 2 MB pages (PS3_HUGE_MEM=0: don't ask"
+                    " for them)\n", minutes, used >> 10, big >> 10);
+}
+
+void* stats_thread(void* arg)
+{
+    const long seconds = (long)(intptr_t)arg;
+    pthread_setname_np(pthread_self(), "thread stats");
+    const long cores = sysconf(_SC_NPROCESSORS_ONLN);
+    const double ticks = (double)sysconf(_SC_CLK_TCK);
+    fprintf(stderr, "[threads] every %ld s: the CPU each kind of thread used, 100 = one core busy the whole time, %ld cores"
+                    " here (PS3_THREAD_STATS=0 turns this off)\n",
+            seconds, cores);
+    double t_last = now_s(), huge_at = 60.0;
+    const double t_begin = t_last;
+    for (bool first = true;; first = false) {
+        Sum sums[32];
+        int nsums = 0;
+        double whole = 0.0, busiest = 0.0;
+        const char* busiest_label = kOther;
+        Top top = {"", 0.0};
+        s_nbusy = s_nall = 0;
+        s_walker = 0.0;
+        const double t_now = now_s(), wall = t_now - t_last;
+        t_last = t_now;
+        for (int i = 0; i < s_count; i++) s_threads[i].seen = false;
+        DIR* d = opendir("/proc/self/task");
+        for (dirent* e = d ? readdir(d) : NULL; e; e = readdir(d)) {
+            const int tid = atoi(e->d_name);
+            char name[64];
+            uint64_t used, in_sys;
+            if (tid <= 0 || !read_thread(tid, name, sizeof name, &used, &in_sys)) continue;
+            int i = 0;
+            while (i < s_count && s_threads[i].tid != tid) i++;
+            if (i == s_count) {
+                if (s_count >= kMaxThreads) continue;
+                s_threads[s_count++] = Thread{tid, first ? used : 0, first ? in_sys : 0, false};   // new since the last look: all of its time is
+            }                                                                   // in the period
+            Thread& t = s_threads[i];
+            t.seen = true;
+            const uint64_t delta = used >= t.last ? used - t.last : used;       // (a number used again by another thread)
+            const uint64_t dsys = in_sys >= t.sys ? in_sys - t.sys : in_sys;
+            t.last = used;
+            t.sys = in_sys;
+            if (first) continue;
+            const double v = wall > 0.0 ? 100.0 * (double)delta / ticks / wall : 0.0;
+            if (tid == (int)getpid()) strcpy(name, "ppu main");
+            const char* label = kind_of((unsigned long)tid, name);
+            if (v > top.v && strncmp(name, "ppu ", 4) == 0) { memcpy(top.name, name, sizeof name); top.v = v; }
+            note_busy(name, label, (unsigned long)tid, v);
+            note_all(label, (unsigned long)tid, v);
+            add(sums, &nsums, label, v, wall > 0.0 ? 100.0 * (double)dsys / ticks / wall : 0.0);
+            whole += v;
+            if (v > busiest) {
+                busiest = v;
+                busiest_label = label;
+            }
+        }
+        if (d) closedir(d);
+        for (int i = 0; i < s_count;) {
+            if (s_threads[i].seen) i++;
+            else s_threads[i] = s_threads[--s_count];
+        }
+        const double up = now_s() - t_begin;
+        if (!first) {
+            print_line(sums, nsums, whole, (unsigned long)seconds, (unsigned long)cores, busiest_label, busiest, top);
+            gt5_owncore_period(s_all, s_nall, s_walker, wall);
+            gt5_busy_period(s_busy, s_nbusy, whole, (unsigned long)cores, up);
+        }
+        if (up >= huge_at) {
+            huge_line(up / 60.0);
+            huge_at = huge_at < 300.0 ? 300.0 : 1e18;
+        }
+        sleep((unsigned)seconds);
+    }
+    return NULL;
+}
+#endif
 
 void gt5_threadstats_start()
 {
@@ -226,8 +439,13 @@ void gt5_threadstats_start()
     }
     if (seconds <= 0) return;
     if (seconds > 60) seconds = 60;
+#ifdef _WIN32
     HANDLE h = CreateThread(NULL, 64 * 1024, stats_thread, (LPVOID)(uintptr_t)(seconds * 1000), 0, NULL);
     if (h) CloseHandle(h);
+#else
+    pthread_t h;
+    if (pthread_create(&h, NULL, stats_thread, (void*)(intptr_t)seconds) == 0) pthread_detach(h);
+#endif
 }
 
 const int s_registered = (ps3_on_loaded(gt5_threadstats_start), 0);
