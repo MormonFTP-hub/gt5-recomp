@@ -163,7 +163,7 @@ class DeckTest(Scratch):
         self.m.choose("GT5_PRESET", "deck")
         self.assertEqual(self.file().splitlines()[-1], "export GT5_PRESET=deck")
         self.assertEqual(self.m.value("PS3_WINDOW_SIZE"), ("1280x800", "deck"))
-        self.assertEqual(self.m.value("GT5_SPEED"), ("30", "deck"))
+        self.assertEqual(self.m.value("GT5_SPEED"), ("", "game"))      # 60, the game's own (30 until 22 Dec 2026)
         self.m.choose("PS3_WINDOW_SIZE", "1920x1080")
         self.assertEqual(self.m.value("PS3_WINDOW_SIZE"), ("1920x1080", "file"))
         # "Default" over the Deck block: an empty value (the block fills only names not set at all)
@@ -176,7 +176,7 @@ class DeckTest(Scratch):
     def test_play_sh_deck_block_matches_table(self):
         starts, deck = gen.play_sh()
         self.assertEqual(deck, TABLE["deck"])
-        self.assertEqual(deck.get("GT5_SPEED"), "30")
+        self.assertNotIn("GT5_SPEED", deck)                  # 60: AlexWooz's Deck, 51 to 57 in races (#44)
         self.assertEqual(deck.get("PS3_WINDOW_SIZE"), "1280x800")
         self.assertEqual(starts.get("PS3_VIDEO_MODE"), "720")
         self.assertEqual(deck.get("VK_RB_ASYNC"), "1")      # AlexWooz's +14 % on a Deck (#44)
@@ -284,7 +284,7 @@ TABLE_ROWS = {it["key"]: it for p in TABLE["pages"] for it in p["items"] if "key
 class TableTest(unittest.TestCase):
     def test_every_launcher_page_and_rows(self):
         ids = [p["id"] for p in TABLE["pages"]]
-        self.assertEqual(ids[:5], ["linux", "display", "detail", "controls", "game"])
+        self.assertEqual(ids[:6], ["linux", "display", "performance", "camera", "controls", "game"])
         self.assertGreater(len(TABLE_ROWS), 140)
         for k in ("LD_RES_TARGET", "GT5_SPEED", "PS3_VIDEO_MODE", "GT5_DETAIL", "PAD_TRIGGERS", "GT5_LAN"):
             self.assertEqual(TABLE_ROWS[k]["linux"], "yes", k)
