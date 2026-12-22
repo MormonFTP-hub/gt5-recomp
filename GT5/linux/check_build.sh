@@ -113,5 +113,32 @@ if [ -f "$RC/libs/video/tests/test_rsx_write_watch.c" ]; then
     unit write_watch -I libs/video libs/video/tests/test_rsx_write_watch.c
     unit vk_suballoc -I libs/video libs/video/tests/test_vk_suballoc.c
     unit vp_const_rows -I include -I libs/video libs/video/tests/test_vp_const_rows.c libs/video/rsx_vp_decompiler.c
+    # GT5/linux/huge_code.c: 160 MB of code moved onto 2 MB pages while the program runs
+    unit huge_code "$GT5/linux/test_huge_code.c"
+    # The runtime side of the rewritten game code (scripts/ppu_opt.py): stores, reservations, calls through pointers.
+    # It needs the loader but not the rest of the runtime, so names only the rest has stay open (never called).
+    H="$(dirname "$(find "$OUT/cmake" -name ppu_recomp.h -path '*check_recomp*' | head -n 1)")"
+    F=(-O2 -w -D_GNU_SOURCE -mavx2 -mfma -fno-strict-aliasing -I "$H" -I include -I runtime/ppu -I runtime/spu
+       -I runtime/memory -I runtime/syscalls -I runtime/platform)
+    ( cd "$RC" && "$CXX" -std=c++20 "${F[@]}" -c runtime/ppu/tests/test_ppu_fast.cpp -o "$T/pf_t.o" &&
+      "$CXX" -std=c++20 "${F[@]}" -c runtime/ppu/ppu_loader.cpp -o "$T/pf_l.o" &&
+      "$CC" "${F[@]}" -c runtime/spu/spu_coherency.c -o "$T/pf_c.o" ) >> "$LOG" 2>&1 ||
+        fail "test ppu_fast doesn't compile (see $LOG)"
+    # The rest of the runtime that these two files name is never called here: 64 zero bytes stand in for each name the
+    # linker misses (it names some, then more; --unresolved-symbols=ignore-all makes a program that doesn't start).
+    : > "$T/pf_s.s"; ok=0
+    for i in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20; do
+        if "$CXX" "$T/pf_t.o" "$T/pf_l.o" "$T/pf_c.o" "$T/pf_s.s" -Wl,--no-demangle -o "$T/ppu_fast" -lpthread -ldl -lm \
+            > "$T/pf_link.txt" 2>&1; then ok=1; break; fi
+        grep -oE "undefined (reference to|symbol:) [\`']?[A-Za-z_][A-Za-z0-9_]*" "$T/pf_link.txt" | sed -E "s/.*[ \`']//" |
+            sort -u > "$T/pf_names.txt"
+        [ -s "$T/pf_names.txt" ] || break
+        sed 's/.*/.data\n.balign 16\n.globl &\n&: .zero 64/' "$T/pf_names.txt" >> "$T/pf_s.s"
+    done
+    [ $ok = 1 ] || { tail -n 20 "$T/pf_link.txt"; fail "test ppu_fast doesn't link"; }
+    timeout 240 "$T/ppu_fast" > "$T/ppu_fast.txt" 2>&1
+    rc=$?
+    tail -n 2 "$T/ppu_fast.txt" | sed 's/^/  ppu_fast: /'
+    [ $rc -eq 0 ] || { tail -n 30 "$T/ppu_fast.txt"; fail "test ppu_fast (exit $rc)"; }
 fi
 echo "check_build: OK (GT5's hand-written code and the runtime compile, link and pass their tests on Linux)"

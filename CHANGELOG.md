@@ -9,6 +9,17 @@ release on the tested rig in [STATUS.md](STATUS.md) unless a day says otherwise.
 
 ## 21 Dec 2026
 
+⚙️ **The game's main code runs faster** (Windows and Linux, every version of the game). This is a big update: your PC builds the whole game again once.
+- The converted code of the PS3's main processor is rewritten before it is compiled. The game's registers stay in the PC's own registers, calls go straight to their function, and memory accesses need no range check. In a test outside the game, one of its text routines ran 2.5 times as fast and copying memory 1.4 times. Short routines that already had a hand-written version stay about the same.
+- In 16 race logs players sent us, the thread that runs this code was the busiest one 91 % of the time, and nearly a full core on 6-core PCs. So races should gain, but none has been measured yet. To be confirmed by players.
+- Every one of the game's 77,940 functions was run in the old and the new form from the same six random starts, and the results compared. No function of the game gave another result.
+- `gt5.exe` is a quarter smaller. Building takes about as long as before.
+- On Linux and the Steam Deck the game's code moves to 2 MB memory pages at start, so the processor looks up fewer addresses. In a test on a Linux build machine, a call into code spread over 16 MB took 11 to 20 ns instead of 26 to 31. It needs about 200 MB more memory. `GT5_HUGE_CODE=0` turns it off. Not measured in a race.
+- If the game behaves oddly since this version, tell us and go back with **Back to v0.1.272** on the Updates page.
+
+🎞️ **Frame generation stays even in menus with a car** (dwhittz)
+- The graphics card is kept free when a picture is due, as with `LD_FG_ROOM=1` before, but by itself: while the game holds its full rate, not when the card needs all its time. `LD_FG_ROOM=0` turns it off. DLSS still comes out uneven on that player's G-Sync screen.
+
 🏷️ Released as **v0.1.272**
 
 🐧 **Linux and Steam Deck** (#44, #99). Checked on a Linux build machine and with the renderer's own tests, not yet in a race. To be confirmed by players.

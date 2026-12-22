@@ -23,6 +23,13 @@ endif()
 file(GLOB RECOMP_SOURCES CONFIGURE_DEPENDS "${RECOMP_DIR}/*.cpp")
 list(LENGTH RECOMP_SOURCES RECOMP_SOURCE_COUNT)
 message(STATUS "Lifted sources:  ${RECOMP_SOURCE_COUNT} file(s)")
+option(GT5_PPU_NATIVE "native PPU functions and hooks (src/native/ppu_natives.txt)" ON)
+include("${CMAKE_CURRENT_SOURCE_DIR}/cmake/ppu_fast.cmake")
+set(_gt5_hooks "")
+if(GT5_PPU_NATIVE)
+    set(_gt5_hooks "${CMAKE_CURRENT_SOURCE_DIR}/src/native/ppu_natives.txt")
+endif()
+gt5_ppu_fast(RECOMP_SOURCES "${CMAKE_CURRENT_SOURCE_DIR}" "${_gt5_hooks}")
 
 # Movies decode through FFmpeg, loaded at run time; only its headers are needed to build. get-ffmpeg.ps1 (setup.ps1,
 # update.ps1) puts it in this folder. It is optional: without it the game builds and runs, and only its movies don't
@@ -599,7 +606,9 @@ set_source_files_properties(${RECOMP_SOURCES} PROPERTIES COMPILE_OPTIONS "${GT5_
 # Changes the generated code of the cold functions; turning it on or off compiles every lifted file once.
 set(GT5_PPU_HOT_LIST "" CACHE FILEPATH "functions to keep at -O2; the other lifted PPU functions without optimisation (empty: all at -O2)")
 set(_gt5_cold_dir "")
-if(GT5_PPU_HOT_LIST)
+if(GT5_PPU_HOT_LIST AND GT5_PPU_FAST_ON)
+    message(STATUS "GT5_PPU_HOT_LIST: only with -DGT5_PPU_FAST=OFF")
+elseif(GT5_PPU_HOT_LIST)
     find_program(GT5_PYTHON NAMES python python3
                  HINTS "${CMAKE_CURRENT_SOURCE_DIR}/../venv/Scripts" "${CMAKE_CURRENT_SOURCE_DIR}/../venv/bin")
     set(_cold_script "${CMAKE_CURRENT_SOURCE_DIR}/scripts/ppu_cold.py")
@@ -629,9 +638,10 @@ endif()
 # was proven on (its SHA-1 in the list): every other function, and another release or update of the game, keeps
 # its lifted code. No re-lift; every caller and the function table keep the old name. -DGT5_PPU_NATIVE=OFF: none
 # of it is built.
-option(GT5_PPU_NATIVE "native PPU functions (src/native/ppu_natives.txt)" ON)
+# With GT5_PPU_FAST (cmake/ppu_fast.cmake) this block has nothing to do: that step puts the hooks in, and it does for
+# every function what the native forms did for a few.
 set(_ppu_nat_list "${GT5_NATIVE_DIR}/ppu_natives.txt")
-if(GT5_PPU_NATIVE AND EXISTS "${_ppu_nat_list}")
+if(GT5_PPU_NATIVE AND NOT GT5_PPU_FAST_ON AND EXISTS "${_ppu_nat_list}")
     find_program(GT5_PYTHON NAMES python python3
                  HINTS "${CMAKE_CURRENT_SOURCE_DIR}/../venv/Scripts" "${CMAKE_CURRENT_SOURCE_DIR}/../venv/bin")
     set(_ppu_nat_files "")
@@ -676,7 +686,8 @@ endif()
 
 # Keep symbols so crash RVAs can be symbolized.
 target_compile_options(gt5 PRIVATE /Z7)
-target_link_options(gt5 PRIVATE /DEBUG /INCREMENTAL:NO)
+# 8 MB of stack for the first thread, as on Linux: it runs the game's main thread (1 MB is Windows' default).
+target_link_options(gt5 PRIVATE /DEBUG /INCREMENTAL:NO /STACK:8388608)
 
 # -DGT5_HEAVY_JOBS=<n> (0, off, by default; overhaul 11, faster builds; scripts\build.cmd sets it from
 # GT5_HEAVY_JOBS): the lifted PPU files -- about 7 MB of C++ each, 1 to 1.7 GB of memory and most of a minute to

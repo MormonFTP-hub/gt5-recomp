@@ -129,6 +129,15 @@ add_subdirectory("${PS3RECOMP_DIR}" "${CMAKE_BINARY_DIR}/ps3recomp_sdk" EXCLUDE_
 file(GLOB RECOMP_SOURCES CONFIGURE_DEPENDS "${RECOMP_DIR}/*.cpp")
 list(LENGTH RECOMP_SOURCES RECOMP_SOURCE_COUNT)
 message(STATUS "Lifted sources:  ${RECOMP_SOURCE_COUNT} file(s)")
+option(GT5_PPU_NATIVE "build-time hooks and native PPU functions (src/native/ppu_natives.txt)" OFF)
+include("${GT5_DIR}/cmake/ppu_fast.cmake")
+if(NOT GT5_CHECK_ONLY)
+    set(_gt5_hooks "")
+    if(GT5_PPU_NATIVE)
+        set(_gt5_hooks "${GT5_DIR}/src/native/ppu_natives.txt")
+    endif()
+    gt5_ppu_fast(RECOMP_SOURCES "${GT5_DIR}" "${_gt5_hooks}")
+endif()
 
 set(HLE_NID_TABLE "${GT5_DIR}/src/gen/ppu_hle_nids.cpp")
 if(GT5_CHECK_ONLY)   # the smoke title's program and the table made above (no lifted code, no lift's table)
@@ -198,6 +207,8 @@ add_executable(gt5
     # pthread_create with a second try at a bigger stack: SDL 2.30.0's PulseAudio thread asks for less than
     # this program's smallest and the game hung on a black screen (GitHub #20, 24 Nov 2026)
     "${CMAKE_CURRENT_SOURCE_DIR}/thread_stack.c"
+    # the program's code on 2 MB pages (GT5_HUGE_CODE)
+    "${CMAKE_CURRENT_SOURCE_DIR}/huge_code.c"
     ${PS3RECOMP_SCAFFOLD}
     ${HLE_NID_TABLE}
     ${RECOMP_SOURCES}
@@ -232,7 +243,6 @@ endif()
 #   camera's mount, the crash guards (array guard, exception catch) and the environment-map and far-shadow rates.
 #   Two of its hooks are in gt5_envshadow.cpp, so it brings GT5_LINUX_DETAIL with it.
 option(GT5_LINUX_DETAIL "the Detail settings (src/gt5_carlod.cpp, gt5_carshadow.cpp, gt5_envshadow.cpp)" OFF)
-option(GT5_PPU_NATIVE "build-time hooks and native PPU functions (src/native/ppu_natives.txt)" OFF)
 if(GT5_PPU_NATIVE AND NOT GT5_LINUX_DETAIL)
     message(STATUS "Detail settings: on, as GT5_PPU_NATIVE needs gt5_envshadow.cpp's hooks")
     set(GT5_LINUX_DETAIL ON)
@@ -552,8 +562,8 @@ endif()
 # from a copy in which that function is renamed func_<ADDR>_lifted and a function with the old name picks the native
 # form or the lifted one at run time (GT5_PPU_NATIVE=0 in settings.sh: lifted, as before), or runs the hook around it.
 # Only where the lifted text (or the game's code) is the one the line was proven on; everything else stays lifted.
-if(GT5_PPU_NATIVE AND EXISTS "${GT5_NATIVE_DIR}/ppu_natives.txt")
-    find_program(GT5_PYTHON NAMES python3 python HINTS "${GT5_DIR}/../venv/bin")
+if(GT5_PPU_NATIVE AND NOT GT5_PPU_FAST_ON AND EXISTS "${GT5_NATIVE_DIR}/ppu_natives.txt")
+    find_program(GT5_PYTHON NAMES python python3 HINTS "${GT5_DIR}/../venv/bin")
     set(_ppu_nat_list "${GT5_NATIVE_DIR}/ppu_natives.txt")
     set(_ppu_nat_files "")
     if(GT5_PYTHON)

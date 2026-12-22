@@ -49,7 +49,7 @@ Detail, Controls, Game, LAN play, and a Linux and Steam Deck page with full scre
 Move with the arrow keys, change with Enter or left/right, go back with Esc; a controller works too where Linux lets
 the program read it. Each change is saved at once in `GT5/settings.sh` and counts from the next start. A page shows
 the main settings; the rest is under its More. Settings the Linux build doesn't use are last there, greyed with the
-reason, and those that need the full build (below) are marked `*`. It needs only Python 3; `--plain` gives numbered menus, and `--set NAME=value`, `--get NAME`, `--list` and
+reason, and those a build with `GT5_LINUX_FULL=0` leaves out are marked `*`. It needs only Python 3; `--plain` gives numbered menus, and `--set NAME=value`, `--get NAME`, `--list` and
 `--deck on`/`off` work without a menu. You can still edit `GT5/settings.sh` by hand (`export NAME=value` lines, they
 survive updates): the program keeps your own lines. New on 17 Dec and not yet tried on a Linux PC or a Deck.
 
@@ -122,6 +122,9 @@ the Detail settings are those of the Windows launcher's "Very light" step. The p
 the graphics chip, as the Windows build does by default (`VK_RB_ASYNC=1`): AlexWooz measured about 14 % more frames a
 second with it on a Deck's starting grid (GitHub #44). Anything else in `GT5/settings.sh` still wins. The settings
 together are untried on a Deck so far.
+
+- **60 pictures from 30:** Display > Frame generation > On puts a made picture between two drawn ones, so the screen
+  shows 60 while the game runs at 30. It costs graphics time, not much processor time. Not tried on a Deck yet.
 
 - **The Deck's graphics clock:** Quick Access > Performance > Manual GPU Clock at 1100 MHz (with "Use per-game
   profile"). A race is limited by the processor, and on the Deck's 15 W chip a lower graphics clock leaves the
