@@ -1844,6 +1844,12 @@ namespace Gt5Launcher
             { "dcam.on", new[] { "Debug Cam add-on on.", "Debug Cam 附加组件已开启。" } },
             { "dcam.off", new[] { "Debug Cam add-on off.", "Debug Cam 附加组件已关闭。" } },
             { "dcam.fail", new[] { "Debug Cam add-on not changed. See the log.", "Debug Cam 附加组件未更改。请查看日志。" } },
+            // An add-on's change or a mod's install that was cut short, put right before Play (FinishModChange).
+            { "fix.addon.title", new[] { "Finishing the add-on change", "正在完成附加组件的更改" } },
+            { "fix.addon.done", new[] { "The add-on is off: its change was cut short. Turn it on again on the Mods page.", "附加组件已关闭：上次更改中断。可在模组页重新开启。" } },
+            { "fix.mod.title", new[] { "Removing a half-installed mod", "正在移除未装完的模组" } },
+            { "fix.mod.done", new[] { "The mod is out: it was only half installed. Install it again on the Mods page.", "模组已移除：它未装完。请在模组页重新安装。" } },
+            { "fix.again", new[] { "Install the GT5 Master Mod again.", "请重新安装 GT5 Master Mod。" } },
             // Lunard's GT5 Sound mod (install_mod.ps1 with its zip, then -Addon GT5_Sound_mod): a tick once it is here, else two buttons.
             { "mods.gsm", new[] { "GT5 Sound mod", "GT5 Sound mod" } },
             { "mods.gsm.get", new[] { "Get it (3.1 GB)...", "获取（3.1 GB）..." } },
@@ -10908,6 +10914,7 @@ namespace Gt5Launcher
         static readonly Regex GitSize = new Regex(@",\s*([\d.]+)\s*(KiB|MiB|GiB)");
         static readonly Regex NinjaLine = new Regex(@"^\[(\d+)/(\d+)\]");
         static readonly Regex BytesLine = new Regex(@"([\d.]+)\s*(MB|MiB)\s*(?:of|/)\s*([\d.]+)\s*(MB|MiB)", RegexOptions.IgnoreCase);
+        static readonly Regex FilesLine = new Regex(@"^(\d{1,7}) of (\d{1,7}) files$");    // install_mod.ps1
         static readonly Regex AddProgress = new Regex(@"^GT5_ADD (\w+) (\d+|-) ?(.*)$");
         bool addFmt;       // the script prints GT5_ADD lines: they lead the bar
         string addEnd;     // the words of its last "fail" or "skip" line
@@ -11252,6 +11259,12 @@ namespace Gt5Launcher
                     pct = Math.Min(100, a * 100 / b);
                     figure = string.Format(CultureInfo.InvariantCulture, "{0:0} MB", a);
                 }
+                return;
+            }
+            m = FilesLine.Match(t);
+            if (m.Success)
+            {
+                pct = Math.Min(100, 100.0 * int.Parse(m.Groups[1].Value) / Math.Max(1, int.Parse(m.Groups[2].Value)));
                 return;
             }
             if (t.StartsWith("== ")) { Phase(PhaseOf(t.Substring(3))); return; }
@@ -16562,16 +16575,89 @@ namespace Gt5Launcher
             if (GameRunning() || running) { strip.Note("help.mm", "fail.game"); undo(); return; }
             if (!File.Exists(ModScript())) { strip.Note("help.mm", "fail.update"); undo(); return; }
             var j = new HelperJob { TitleKey = key + (on ? ".title" : ".rtitle"), StartKey = on ? "st.install" : "st.remove", Script = ModScript(),
-                                    Log = "install_mod-addon", DoneKey = key + (on ? ".on" : ".off") };
+                                    Log = "install_mod-addon", DoneKey = key + (on ? ".on" : ".off"), NoCancel = true };
             j.Args.Add("-Addon"); j.Args.Add(name);
             if (!on) j.Args.Add("-Off");
             else if (zip != null) { j.Args.Add("-Zip"); j.Args.Add(zip); }
+            j.Explain = AddonWhy;
             j.Ended = delegate (bool ok)
             {
                 status.Text = T.Get(key + (ok ? (on ? ".on" : ".off") : ".fail"));
                 RebuildModsPage();
             };
             StartJob(j);
+        }
+
+        // Why an add-on's change stopped, from install_mod.ps1's line.
+        static string AddonWhy(string l, bool worked)
+        {
+            if (worked) return null;
+            if (l.Contains("is missing from PDIPFS_before_addon")) return "fix.again";
+            if (l.StartsWith("The mod is only half installed")) return "mod.needmm";
+            return null;
+        }
+
+        // A mod or an add-on whose change was cut short (Cancel, a crash, a power cut): "mod", the add-on's name, or null.
+        // install_mod.ps1 has an "unfinished:" line in its list from the first file to the last. Versions before that line
+        // copied and deleted from the top of the list down, so there the first or the last file the add-on brought is
+        // missing (#193: the game closed itself 13 seconds after each start). One small text file and two looks at the
+        // disk: Play asks this every time.
+        string ModCutShort()
+        {
+            try
+            {
+                string games = Path.Combine(P.Gt5, "hdd0", "game");
+                if (!Directory.Exists(games)) return null;
+                foreach (string g in Directory.GetDirectories(games))
+                {
+                    string usr = Path.Combine(g, "USRDIR"), mod = Path.Combine(usr, "mod_installed.txt"), on = Path.Combine(usr, "addon_installed.txt");
+                    if (!File.Exists(mod)) continue;
+                    foreach (string l in File.ReadLines(mod))
+                    {
+                        if (l.StartsWith("unfinished: ", StringComparison.Ordinal)) return "mod";
+                        if (l.StartsWith("+ ", StringComparison.Ordinal) || l.StartsWith("* ", StringComparison.Ordinal)) break;
+                    }
+                    if (!File.Exists(on)) continue;
+                    string name = null, first = null, last = null;
+                    foreach (string l in File.ReadLines(on))
+                    {
+                        if (l.StartsWith("+ ", StringComparison.Ordinal)) { last = l; if (first == null) first = l; }
+                        else if (l.StartsWith("addon: ", StringComparison.Ordinal)) name = l.Substring(7).Trim();
+                        else if (l.StartsWith("unfinished: ", StringComparison.Ordinal)) return name;
+                    }
+                    if (name == null || first == null) continue;
+                    foreach (string l in new[] { first, last })
+                        if (!File.Exists(Path.Combine(usr, "PDIPFS", l.Substring(2).Trim().Replace('/', '\\')))) return name;
+                }
+            }
+            catch { }
+            return null;
+        }
+
+        // That change put right before Play: the add-on off (it takes moments to a minute, and always can be: turning it on
+        // again needs its files and the room for them), then the game starts. A half-installed mod comes out, and the game
+        // waits: a save made with the mod may not load without it. false: there is nothing to put right, or it couldn't be
+        // (then Play starts the game as it is, the second time).
+        bool modFixFailed;
+        bool FinishModChange()
+        {
+            string what = modFixFailed || !File.Exists(ModScript()) ? null : ModCutShort();
+            if (what == null) return false;
+            bool mod = what == "mod";
+            var j = new HelperJob { TitleKey = mod ? "fix.mod.title" : "fix.addon.title", StartKey = "st.remove", Script = ModScript(), Log = "install_mod-finish",
+                                    DoneKey = mod ? "fix.mod.done" : "fix.addon.done", AutoHide = false, NoCancel = true, Explain = AddonWhy };
+            if (mod) j.Args.Add("-Remove");
+            else { j.Args.Add("-Addon"); j.Args.Add(what); j.Args.Add("-Off"); }
+            j.Ended = delegate (bool ok)
+            {
+                modFixFailed = !ok || ModCutShort() != null;
+                status.Text = ok ? T.Get(j.DoneKey) : "";
+                RebuildModsPage();
+                if (ok && !mod) BeginInvoke((MethodInvoker)delegate { Play(); });
+            };
+            ProblemReport.Log(P, "mods: a change that was cut short is put right before the game starts (" + what + ")");
+            StartJob(j);
+            return true;
         }
 
         // The Mods page made again in its place (after a mod came or went), the others left as they are.
@@ -18317,6 +18403,7 @@ namespace Gt5Launcher
             if (running || GameRunning()) { status.Text = T.Get("already"); return; }
             if (SaveProfiles.Unfinished(P)) { FinishProfileSwitch(Play); return; }   // the save first, whole
             if (VersionUnfinished("cut")) return;
+            if (FinishModChange()) return;
             // Play is greyed while the game can't start, and the Play page says why (--play gets here anyway).
             if (!CanStart()) { status.Text = Warning(); ShowPage("nav.play"); return; }
             if (!File.Exists(P.Vol) && P.VolInPieces() && File.Exists(P.FixFiles))

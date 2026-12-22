@@ -97,6 +97,12 @@ if bad:
 PYEOF
 [ $? -eq 0 ] || fail "undefined names in the link (listed above)"
 
+SPU_TESTS="test_spu_direct test_spu_drain_launch test_spu_float_rz_mode test_spu_sdcrz test_spu_dispatch_miss
+           test_spu_decrementer test_spu_machine_status test_spu_interpreter_handoff test_spu_interpreter_interrupt_branches
+           test_spu_event_ack_sn test_spu_event_atomic test_spu_event_producers test_spu_irqwait_diag test_spu_raw_start
+           test_spu_raw_runcntl_stop test_spu_workload_masked test_spu_dma_repeat test_spu_context_registries
+           test_spurs_task_signal"
+BADT=""
 # ---- 5. what only a Linux system can answer: the runtime's own tests of its Linux parts -------------------------------
 T="$OUT/tests"; mkdir -p "$T"
 unit() {   # unit <name> <flags and sources...>: built and run, two minutes at most
@@ -111,7 +117,75 @@ unit() {   # unit <name> <flags and sources...>: built and run, two minutes at m
 if [ -f "$RC/libs/video/tests/test_rsx_write_watch.c" ]; then
     unit win32_compat -std=gnu17 -I runtime/platform runtime/platform/tests/test_win32_compat.c runtime/platform/win32_compat.c
     unit write_watch -I libs/video libs/video/tests/test_rsx_write_watch.c
+    printf '%s\n' '#define main ww_main' '#include "tests/test_rsx_write_watch.c"' '#undef main' \
+        'int main(void) { char* a[] = { "t", "big", 0 }; return ww_main(2, a); }' > "$T/ww_big.c"
+    unit write_watch_big -I libs/video "$T/ww_big.c"
     unit vk_suballoc -I libs/video libs/video/tests/test_vk_suballoc.c
     unit vp_const_rows -I include -I libs/video libs/video/tests/test_vp_const_rows.c libs/video/rsx_vp_decompiler.c
+    # GT5/linux/huge_code.c: 160 MB of code moved onto 2 MB pages while the program runs
+    unit huge_code "$GT5/linux/test_huge_code.c"
+    # An event queue destroyed while threads wait on it: they are released (or the destroy is refused)
+    unit event_queue_destroy -std=gnu17 -I . -I include -I runtime -I runtime/syscalls tests/sync_stress/test_event_queue_destroy.c \
+        tests/sync_stress/test_shims.c runtime/syscalls/sys_event.c runtime/platform/win32_compat.c
+    # When a finished frame is shown (used by the Direct3D 12 renderer, but the rules are plain C)
+    unit present_pace -I libs/video libs/video/tests/test_present_pace.c
+    # The log's [threads] line: which kind of thread used how much of the processor
+    unit threadstats -std=c++20 -I include "$GT5/linux/test_threadstats.cpp" "$GT5/src/gt5_threadstats.cpp" -lstdc++
+    # The log's [busy] lines: what a game thread at its limit was doing
+    unit busy -std=c++20 -I include -I runtime/ppu -I runtime/syscalls "$GT5/linux/test_busy.cpp" "$GT5/src/gt5_busy.cpp" -lstdc++
+    # The runtime side of the rewritten game code (scripts/ppu_opt.py): stores, reservations, calls through pointers.
+    # It needs the loader but not the rest of the runtime, so names only the rest has stay open (never called).
+    H="$(dirname "$(find "$OUT/cmake" -name ppu_recomp.h -path '*check_recomp*' | head -n 1)")"
+    F=(-O2 -w -D_GNU_SOURCE -mavx2 -mfma -fno-strict-aliasing -I "$H" -I include -I runtime/ppu -I runtime/spu
+       -I runtime/memory -I runtime/syscalls -I runtime/platform)
+    ( cd "$RC" && "$CXX" -std=c++20 "${F[@]}" -c runtime/ppu/tests/test_ppu_fast.cpp -o "$T/pf_t.o" &&
+      "$CXX" -std=c++20 "${F[@]}" -c runtime/ppu/ppu_loader.cpp -o "$T/pf_l.o" &&
+      "$CC" "${F[@]}" -c runtime/spu/spu_coherency.c -o "$T/pf_c.o" ) >> "$LOG" 2>&1 ||
+        fail "test ppu_fast doesn't compile (see $LOG)"
+    # The rest of the runtime that these two files name is never called here: 64 zero bytes stand in for each name the
+    # linker misses (it names some, then more; --unresolved-symbols=ignore-all makes a program that doesn't start).
+    : > "$T/pf_s.s"; ok=0
+    for i in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20; do
+        if "$CXX" "$T/pf_t.o" "$T/pf_l.o" "$T/pf_c.o" "$T/pf_s.s" -Wl,--no-demangle -o "$T/ppu_fast" -lpthread -ldl -lm \
+            > "$T/pf_link.txt" 2>&1; then ok=1; break; fi
+        grep -oE "undefined (reference to|symbol:) [\`']?[A-Za-z_][A-Za-z0-9_]*" "$T/pf_link.txt" | sed -E "s/.*[ \`']//" |
+            sort -u > "$T/pf_names.txt"
+        [ -s "$T/pf_names.txt" ] || break
+        sed 's/.*/.data\n.balign 16\n.globl &\n&: .zero 64/' "$T/pf_names.txt" >> "$T/pf_s.s"
+    done
+    [ $ok = 1 ] || { tail -n 20 "$T/pf_link.txt"; fail "test ppu_fast doesn't link"; }
+    timeout 240 "$T/ppu_fast" > "$T/ppu_fast.txt" 2>&1
+    rc=$?
+    tail -n 2 "$T/ppu_fast.txt" | sed 's/^/  ppu_fast: /'
+    [ $rc -eq 0 ] || { tail -n 30 "$T/ppu_fast.txt"; fail "test ppu_fast (exit $rc)"; }
+fi
+if [ -f "$RC/runtime/spu/tests/test_spu_flush.c" ]; then
+    # SPU float results, for the three kinds of processor the SPU code is built for
+    S=(-Wno-everything -ffp-contract=off -DSPU_X86_RZ_ALWAYS=1 runtime/spu/tests/test_spu_flush.c)
+    unit spu_flush_avx2 -mavx2 -mfma "${S[@]}"
+    unit spu_flush_avx -mavx "${S[@]}"
+    unit spu_flush_sse42 -msse4.2 "${S[@]}"
+    # How converted SPU code calls, jumps, takes interrupts and stops: the runtime's own tests (tools/test_*.py).
+    # They list the files they link; what later parts of those files ask for (job capture, A/B switch, clock) is off
+    # here: weak stand-ins, linked in by a compiler of their own.
+    printf '%s\n' '#define W __attribute__((weak))' 'W int g_spu_jcap_on = 0;' \
+        'W int ps3_ab_on(const char* w) { (void)w; return -1; }' 'W void spu_static_note_unknown(void) {}' \
+        'W unsigned long long ps3_qpc_us(void) { return 0; }' \
+        '#include <sched.h>' 'W void ps3_host_nap_or_yield(void) { sched_yield(); }' \
+        'W int ps3_host_sleep_on(void* ev, unsigned us) { (void)ev; (void)us; sched_yield(); return 0; }' > "$T/extras.c"
+    for n in init active in_op dispatch run_begin run_end drain_leave reached restart op_wrch op_rdch op_rchcnt op_post \
+             xfer_pre xfer_post atomic_pre atomic_post op_irq; do
+        echo "W int spu_jcap_$n(void) { return 0; }" >> "$T/extras.c"
+    done
+    "$CC" -O1 -w -c "$T/extras.c" -o "$T/extras.o" || fail "the stand-ins don't compile"
+    printf '%s\n' '#!/bin/sh' 'for a in "$@"; do [ "$a" = -c ] && exec "'"$CC"'" "$@"; done' \
+        'exec "'"$CC"'" "$@" "'"$T/extras.o"'"' > "$T/cc.sh"; chmod +x "$T/cc.sh"
+    for t in $SPU_TESTS; do
+        ( cd "$RC" && CC="$T/cc.sh" timeout 300 python3 "tools/$t.py" ) > "$T/$t.txt" 2>&1
+        rc=$?
+        tail -n 1 "$T/$t.txt" | cut -c1-150 | sed "s/^/  $t: /"
+        [ $rc -eq 0 ] || { tail -n 30 "$T/$t.txt"; BADT="$BADT $t"; }
+    done
+    [ -z "$BADT" ] || fail "runtime test(s) failed:$BADT"
 fi
 echo "check_build: OK (GT5's hand-written code and the runtime compile, link and pass their tests on Linux)"

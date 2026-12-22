@@ -70,6 +70,18 @@ w018CAD00 00008E80 - native_w018CAD00.c hooked
 # before and copies the block kept then; 4 converts and compares; 1-4 count it). Unset or 0: a load and a branch
 # a call, then the lifted function.
 w018CAD00 000057D8 - native_w018CAD00.c hooked
+# What the job does with each vertex attribute: unpacking (0x9200 half floats, 0x9400 bytes, 0x9410 16-bit, 0x95C0
+# 10:11:11) and packing by the vertex map (0xB9C0 floats, 0xBC40 16-bit, 0xBEC0 half floats, 0xC1C0 bytes, 0xC440
+# 10:11:11), one loop over the vertices each. GT5_VTX=0 the lifted loops, 1 native (default), 2 both run and compared.
+w018CAD00 00009200 - native_w018CAD00.c hooked
+w018CAD00 00009400 - native_w018CAD00.c hooked
+w018CAD00 00009410 - native_w018CAD00.c hooked
+w018CAD00 000095C0 - native_w018CAD00.c hooked
+w018CAD00 0000B9C0 - native_w018CAD00.c hooked
+w018CAD00 0000BC40 - native_w018CAD00.c hooked
+w018CAD00 0000BEC0 - native_w018CAD00.c hooked
+w018CAD00 0000C1C0 - native_w018CAD00.c hooked
+w018CAD00 0000C440 - native_w018CAD00.c hooked
 # Each image's native functions were written against exactly this lifted file (lift-sha1): with any
 # other, the image is left as lifted code.
 jD58063CD lift-sha1 f0ac19ba3adbcde465340abe99842c50a2d626d5
