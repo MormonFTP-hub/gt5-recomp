@@ -9,6 +9,35 @@ release on the tested rig in [STATUS.md](STATUS.md) unless a day says otherwise.
 
 ## 21 Dec 2026
 
+⚡ **Steam Deck and Linux: the SPU lifter's last two changes from #44** (by AlexWooz, community pull request; one
+re-lift of the SPU jobs, done by `update.ps1` / `setup.sh`)
+- The rest of #44 is in v0.1.272 and earlier (async readbacks in the Deck preset, the vertex cache, the image pool,
+  the draw savings, the PGO script, the natives' line endings). These are what is left. Both change Windows too.
+
+🧩 **SPU interrupt windows no longer go through the indirect-branch resolver** (AlexWooz; re-lift)
+- Sony's WWS jobs open their DMA critical sections with `brsl $rX,.+4; ai $rX,$rX,K; bid $rX`: a branch to the
+  constant link+K with interrupts disabled. `spu_lifter.py` now branches there directly (the D/E bit is still
+  applied; `--no-pcget-direct` restores the old lift), and `find_spu_functions.py` seeds the 64 bytes after each
+  such branch as function starts only for a real Duff's device (another instruction writes the register).
+- The scene traversal job (US 2.17 `w0159C180`, now `w01599C80`) lifted with v0.1.272's options, without and with
+  this and the change below: 3,514 to 2,279 functions, 345 to 170 branches through the dispatcher, 7.9 to 6.9 MB of
+  C. On v0.1.109 the two gave a paused grid +1.4 to +2.3% on a Steam Deck; not measured in a game on v0.1.272.
+
+📮 **SPU channel writes that only set a DMA parameter no longer store the registers first** (AlexWooz; re-lift)
+- With `SPU_CH_INLINE` the lifted jobs make a write to the MFC parameter channels (LSA, EAH, EAL, Size, TagID,
+  WrTagMask) themselves, but the lifter still wrote the function's changed registers back to the context before each
+  one. Those six channels never read or change a register, so `spu_lifter.py` leaves that out for them;
+  `--no-inline-wrch` at lift time restores it.
+
+🧷 **Images with native functions are lifted as before** (AlexWooz)
+- Natives in `src/native/natives.txt` with a `lift-sha1` are used only when the lifted file matches it, so
+  `lift_spu_jobs.py` lifts those images without the two changes above (`--duff-span-always`, `--no-pcget-direct
+  --no-inline-wrch`). Checked: 2.17's reverb `jFE031AF6` still lifts to its pin (`c014e114…`).
+
+🔍 **Small things** (AlexWooz)
+- `SPU_IB_HIST=1`: every 5 s, which indirect-branch targets reach the full SPU resolver most often.
+- `ppu_lifter.py` rewrites an existing output file that isn't valid text instead of stopping.
+
 🏷️ Released as **v0.1.272**
 
 🐧 **Linux and Steam Deck** (#44, #99). Checked on a Linux build machine and with the renderer's own tests, not yet in a race. To be confirmed by players.
