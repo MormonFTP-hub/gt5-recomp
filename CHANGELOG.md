@@ -7,7 +7,76 @@ release on the tested rig in [STATUS.md](STATUS.md) unless a day says otherwise.
 > or repeated frames (fixed on 4 Nov and 9 Nov), so treat them as rough before-and-after comparisons.
 > From 9 Nov on, numbers are the game's own frames.
 
+## 22 Dec 2026
+
+🔎 **The log says what every busy part was doing** (Windows and Linux)
+- `[busy]` now also looks at the threads that run the SPU jobs and at the one that draws, one kind at a time, and names the port's own functions. It does so when the picture is slow and the processor is busy, for 1.6 seconds, at most 18 times a run. One `play.err` with a slow race in it now shows where the time goes on that PC or Steam Deck.
+- The build writes `gt5.map` beside `gt5.exe` for the names. `PS3_BUSY=0` turns the looks off.
+
+🐧 **Steam Deck: the graphics clock no longer sits at 200 MHz** (with the Steam Deck settings)
+- On Auto the Deck can leave its graphics chip at 200 MHz during a race. AlexWooz read 14.0 frames a second that way and 17.6 at a fixed 1100 MHz (#44). Until now you had to set that by hand in Quick Access.
+- The Steam Deck settings now ask SteamOS for 1100 MHz when the game starts and for Auto when it has ended, also after a crash. If you have set a clock of your own, it stays. `GT5_DECK_GPU_CLOCK=0` turns this off, another number is another clock.
+- Checked with a stand-in for SteamOS' command, not on a Deck. `[deck-gpu]` in `play.err` says what it did.
+
+🎞️ **Races no longer stay at 30 frames a second** (Windows, Direct3D 12)
+- With vertical sync off, or on a screen of 90 Hz or more, a frame that is ready early waits a moment so that frames are evenly spaced. When a slow place had brought a race down to 30 frames a second, that wait grew to about 12 ms a frame. The next frame then started that much later, so the race stayed at 30 after the slow place was over. This has been so since v0.1.166.
+- Now a long wait ends after three frames. Found in a log of JohnnyGusta's (Rome, 30.3 frames a second with 12 ms of waiting in each). A model of the two threads gives the same 30.4 and 11.9 ms with the old rule, and 47.6 frames a second with the new one when a frame takes 21 ms to draw. No race has been measured yet. To be confirmed by players.
+- The spacing at a steady 30 or 60 is as before. It is not used with frame generation or Vulkan, so those were not affected.
+
+⚙️ **The two busiest SPU programs take less time** (Windows and Linux)
+- The program that sorts out which car triangles are visible takes 36 to 40 % less time in recorded race jobs. Its vertex loops were still converted code that put every register away and fetched it again on each pass. They are native code now, for processors with AVX2.
+- Copies between the main memory and the SPUs take a shorter way when nothing special is asked of them. The car model program makes about 1,600 a job and takes 8 to 11 % less time, another one 16 to 22 % less. This works on every processor and every version of the game.
+- Together that is an estimated 17 to 19 % off the time inside SPU jobs in a race on 1.00. Waiting between jobs is not in that number, and on 2.11 and 2.17 it has not been measured. No race has been measured yet. To be confirmed by players.
+- Checked with 192 recorded jobs, 5,052 altered ones, 3.4 million made-up calls and 84 million copies made next to each other from eight threads: the same results as before.
+- If car models look wrong since this version, try `GT5_VTX=0`, `GT5_XFORM=0` and `SPU_DMA_SHORT=0` one at a time and tell us which one helped.
+
+⚙️ **Game memory on large pages** (Linux and the Steam Deck)
+- The game's own memory and the SPUs' work memory now ask for 2 MB pages, as the game's code already did. A race goes through some hundred MB, and the processor's list of 4 KB pages covers 6 to 12 MB of that. Not measured in a race. `[huge-mem]` in `play.err` says after one and after five minutes how much of the memory is on such pages. `PS3_HUGE_MEM=0` turns it off.
+
+🔎 **The log says what holds the frame rate back** (Windows and Linux)
+- `[threads]` names the busiest game thread. When one is at its limit, `[busy]` lists the functions it was in and where they were called from. That is what is needed to make a slow stretch faster, so a `play.err` with a slow race in it now helps more than before. `PS3_BUSY=0` turns it off.
+
+🧹 **Clearer order in the menus** (JohnnyGusta)
+- The launcher, the F1 menu and the Linux settings have the same pages in the same order: Display, Performance, Camera, Controls, Game. **Performance** is the launcher's old Detail page.
+- **Camera** is new: cockpit and chase view, free look, free camera, colours, sun glare and photos. They were on Display and Game.
+- Performance and Display have small headings: shadows, reflections, cars, scenery, processor; picture, smoothing, textures. The texture rows moved from Performance to Display.
+- Shorter names, such as **Detail preset**, **Reflection quality** (was Car reflections), **Window mode**, **Aspect ratio** (was Screen shape), **Free look** (was Right stick looks around) and **Shadow draw rate**.
+- Your settings stay as they are. All six languages have the new texts.
+
 ## 21 Dec 2026
+
+⚙️ **Versions 2.11 and 2.17 catch up** (Windows and Linux)
+- **Fewer cars in a race** and **No car interiors** work on 2.17. On the US copies of 2.11 and 2.17 the interiors option, your own music per situation and, on 2.17, the script array and one-make race fixes were missing too: the log said "not on this version of the game". Found in AlexWooz's Steam Deck log. The first two help slow PCs and the Deck most. To be confirmed by players.
+- Three more of the game's SPU programs run as native code on 2.11 and 2.17: one takes 70 % less time in recorded race jobs, one 21 to 25 % less, and the sound mixer's loops are 2 to 3 times faster. The equalizer takes about 25 % less, also on 2.01. Together a few percent of a Steam Deck's load. Version 1.00 had these already.
+- 95,040 recorded and altered jobs were run in the old and the new form. Every recorded job gave the same result.
+
+🧩 **A mod switch that stops half-way no longer breaks the game** (LeshaSche #193)
+- Stopping the change of an add-on left the game's list of files naming files that were already deleted. The game then closed itself after about 13 seconds and hung while doing it. The list now goes in last and comes out first, so a stop at any moment leaves a game that starts.
+- **Play** finds a change that was cut short, also one from an older version, and puts it right first: a half-done add-on is turned off, a half-installed mod is taken out.
+- Turning the Sound mod or another big add-on off, or removing a mod, is about five times faster (4,900 files: 12 seconds before, 2 now).
+- The game can close itself again: a thread waiting for an event is released when the game deletes what it waits on, as on the PS3.
+- The log and the freeze report say when a mod's file table is missing, and when the game was closing itself.
+
+⚙️ **The main code, second round, and the SPU programs** (Windows and Linux, every version of the game). Your PC builds the whole game again once.
+- The rewritten code of test build 39 did work nobody needed: it handed leftover register values on at almost every return, tested every load for a rare case and kept a processor flag the game never uses. All that is gone. In the two files with the most race code, the routines a race keeps busy are 36 % smaller.
+- Those routines (about 2,000 to 2,400 of them) now sit next to each other in `gt5.exe`, so the processor's caches hold more of them. The list covers 1.00, 2.11, 2.17 and the Asian 2.01. `gt5.exe` shrinks from 213 to 183 MB.
+- In a test outside the game: a matrix routine 18.1 to 8.8 ns, comparing text 31 to 20 ns, others 0 to 35 % less.
+- Seven of the game's SPU programs take 9 to 15 % less time in recorded race jobs, with the same results in all 24 recordings.
+- All 77,940 functions were run again in the old and the new form from six random starts each. No function of the game gave another result.
+- The first build removes over 1 GB of build files that versions before this one left behind.
+- Linux: `play.err` has the `[threads]` line that Windows has, which says every 5 seconds what used the processor. Threads have their names in `top -H` and `perf`.
+- Test build 39 on a Steam Deck OLED, measured by AlexWooz: 19.1 game frames a second instead of 17.6 with a full grid, paused (+8.6 %). This round has not been measured in a race yet. To be confirmed by players.
+
+⚙️ **The game's main code runs faster** (Windows and Linux, every version of the game). This is a big update: your PC builds the whole game again once.
+- The converted code of the PS3's main processor is rewritten before it is compiled. The game's registers stay in the PC's own registers, calls go straight to their function, and memory accesses need no range check. In a test outside the game, one of its text routines ran 2.5 times as fast and copying memory 1.4 times. Short routines that already had a hand-written version stay about the same.
+- In 16 race logs players sent us, the thread that runs this code was the busiest one 91 % of the time, and nearly a full core on 6-core PCs. So races should gain, but none has been measured yet. To be confirmed by players.
+- Every one of the game's 77,940 functions was run in the old and the new form from the same six random starts, and the results compared. No function of the game gave another result.
+- `gt5.exe` is a quarter smaller. Building takes about as long as before.
+- On Linux and the Steam Deck the game's code moves to 2 MB memory pages at start, so the processor looks up fewer addresses. In a test on a Linux build machine, a call into code spread over 16 MB took 11 to 20 ns instead of 26 to 31. It needs about 200 MB more memory. `GT5_HUGE_CODE=0` turns it off. Not measured in a race.
+- If the game behaves oddly since this version, tell us and go back with **Back to v0.1.272** on the Updates page.
+
+🎞️ **Frame generation stays even in menus with a car** (dwhittz)
+- The graphics card is kept free when a picture is due, as with `LD_FG_ROOM=1` before, but by itself: while the game holds its full rate, not when the card needs all its time. `LD_FG_ROOM=0` turns it off. DLSS still comes out uneven on that player's G-Sync screen.
 
 🏷️ Released as **v0.1.272**
 

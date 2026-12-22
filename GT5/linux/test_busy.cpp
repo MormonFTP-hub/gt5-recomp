@@ -1,0 +1,115 @@
+// The [busy] lines (src/gt5_busy.cpp), on their own: a thread that never leaves one "converted" function, called through
+// two frames on a made-up game stack, has to be found there; of two threads for SPU jobs, one in a function of the port's
+// own and one asleep, the line has to have the function's name and "waiting". Linux: check_build.sh. Windows:
+//   clang-cl /std:c++20 /O2 -I <runtime>/include -I <runtime>/runtime/ppu -I <runtime>/runtime/syscalls test_busy.cpp
+//            ../src/gt5_busy.cpp ../src/gt5_names.cpp /link /MAP
+#include <atomic>
+#include <chrono>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <string>
+#include <thread>
+#ifdef _WIN32
+#include <io.h>
+#define dup _dup
+#define dup2 _dup2
+#define fileno _fileno
+#else
+#include <unistd.h>
+#endif
+
+#include "../src/gt5_busy.h"
+#include "sys_ppu_thread.h"
+#include "ps3emu/thread_name.h"
+
+extern "C" { uint8_t* vm_base; }
+ppu_thread_info g_ppu_threads[PPU_THREAD_MAX];
+static std::atomic<bool> s_stop{false};
+static volatile unsigned s_x;
+
+__attribute__((noinline)) static void before(void) { s_x = s_x * 3 + 1; }
+__attribute__((noinline)) static void spin(void) { while (!s_stop) for (int i = 0; i < 1000; i++) s_x = s_x + 1; }
+extern "C" __attribute__((noinline)) void port_function_with_a_name(void) { while (!s_stop) for (int i = 0; i < 1000; i++) s_x = s_x + 7; }
+namespace port { __attribute__((noinline)) static void inner(void) { while (!s_stop) for (int i = 0; i < 1000; i++) s_x = s_x + 9; } }
+__attribute__((noinline)) static void after(void) { s_x = s_x * 5 + 2; }
+
+extern "C" uint32_t ppu_prof_resolve_host(void* p)   // as ppu_loader.cpp's: the last function at or before it
+{
+    struct { void* host; uint32_t guest; } const f[] = {{(void*)before, 0x00100000u}, {(void*)spin, 0x00123450u}, {(void*)after, 0x00200000u}};
+    void* best = NULL;
+    uint32_t g = 0;
+    // as in the game, where the converted functions lie together: nothing for the port's own
+    if (p >= (void*)port_function_with_a_name && (char*)p < (char*)port_function_with_a_name + 256) return 0;
+    if (p >= (void*)port::inner && (char*)p < (char*)port::inner + 256) return 0;
+    for (auto& x : f) if (x.host <= p && x.host >= best) { best = x.host; g = x.guest; }
+    return g;
+}
+static uint32_t s_flips;
+extern "C" uint32_t cellGcm_flip_present_count(void) { return s_flips += 48; }
+
+static void put64(uint32_t a, uint64_t v) { v = __builtin_bswap64(v); memcpy(vm_base + a, &v, 8); }
+
+int main()
+{
+    before(); after();
+    vm_base = (uint8_t*)calloc(1, 4u << 20);
+    g_ppu_threads[3].state = PPU_THREAD_STATE_FREE + 1;
+    strcpy(g_ppu_threads[3].name, "gTest");
+    g_ppu_threads[3].ctx.gpr[1] = 0x20000;
+    put64(0x20000, 0x20070); put64(0x20080, 0x00400010);
+    put64(0x20070, 0x20100); put64(0x20110, 0x00400020);
+    put64(0x20100, 0);
+    static std::atomic<unsigned long> tid[4];
+    auto me = [] {
+#ifdef _WIN32
+        return (unsigned long)GetCurrentThreadId();
+#else
+        return (unsigned long)syscall(SYS_gettid);
+#endif
+    };
+    std::thread t0([&] { ps3_thread_name("ppu %s", "gTest"); tid[0] = me(); spin(); });
+    std::thread t1([&] { tid[1] = me(); port_function_with_a_name(); });
+    std::thread t2([&] { tid[2] = me(); while (!s_stop) std::this_thread::sleep_for(std::chrono::milliseconds(50)); });
+    std::thread t3([&] { tid[3] = me(); port::inner(); });
+    while (!tid[0] || !tid[1] || !tid[2] || !tid[3]) std::this_thread::yield();
+    const char* path = "test_busy.log";
+    fflush(stderr);
+    const int old = dup(fileno(stderr));
+    FILE* out = fopen(path, "w");
+    dup2(fileno(out), fileno(stderr));
+    gt5_busy_thread th[4] = {{"ppu gTest", "ppu other", tid[0], 40.0}, {"spurs jc 0", "spu jobs", tid[1], 99.0},
+                             {"spurs jc 1", "spu jobs", tid[2], 3.0}, {"", "rsx walker", tid[3], 70.0}};
+    s_flips = 0;
+    gt5_busy_period(th, 4, 100.0, 4, 60.0);    // 60 pictures a second and nothing at its limit: nothing
+    th[0].used = 99.0;
+    gt5_busy_period(th, 4, 100.0, 4, 61.0);
+    gt5_busy_period(th, 4, 100.0, 4, 70.0);    // the game's thread
+    gt5_busy_period(th, 4, 100.0, 4, 80.0);    // too soon after
+    gt5_busy_period(th, 4, 100.0, 4, 96.0);    // the SPU jobs
+    gt5_busy_period(th, 4, 100.0, 4, 122.0);   // the walker
+    fflush(stderr);
+    dup2(old, fileno(stderr));
+    fclose(out);
+    s_stop = true;
+    t0.join(); t1.join(); t2.join(); t3.join();
+    std::string log;
+    if (FILE* f = fopen(path, "r")) { char b[4096]; size_t n; while ((n = fread(b, 1, sizeof b, f)) > 0) log.append(b, n); fclose(f); }
+    remove(path);
+    auto share = [&](const char* line, const char* name) {   // what the line gives for that name
+        const char* l = strstr(log.c_str(), line);
+        const char* end = l ? strchr(l, '\n') : NULL;
+        const char* a = l ? strstr(l, name) : NULL;
+        return a && a < end ? atof(a + strlen(name)) : -1.0;
+    };
+    int lines = 0;
+    for (const char* p = log.c_str(); (p = strstr(p, "[busy]")) != NULL; p++) lines++;
+    const char* const spu = "[busy] spu jobs (2 threads): 102 % of a core";
+    const bool game = share("[busy] ppu gTest: 99 % of a core", "In: 00123450 ") > 80.0 && strstr(log.c_str(), "00400010 100.0") && strstr(log.c_str(), "00400020 100.0");
+    const bool jobs = share(spu, "port_function_with_a_name ") > 35.0 && share(spu, "waiting ") > 35.0;
+    const bool walker = share("[busy] rsx walker: 70 % of a core", "In: inner ") > 80.0;
+    const bool ok = lines == 4 && game && jobs && walker;
+    if (!ok) printf("lines %d, game thread %d, SPU jobs %d, walker %d\n", lines, game, jobs, walker);
+    printf("test_busy: %s\n%s", ok ? "ok" : "FAILED", log.c_str());
+    return ok ? 0 : 1;
+}
