@@ -61,12 +61,10 @@ NATIVES = ROOT / "src" / "native" / "natives.txt"
 # Two more: `brsl $rX, .+4`, which only loads its own address, and the interrupt window built from it no longer cut
 # the code around them into pieces (--getpc-exact, for the finder and the lifter; AlexWooz's, pull request 44: the
 # 16 instructions after each window were a function each), and a branch through a copy of the link register is a
-# return (--link-copies). A third: a write to a channel that only sets a DMA parameter no longer stores the
-# function's registers first (--inline-wrch). For the Wws jobs without native functions: those with some
-# (natives.txt) are lifted as before, as is what native_ports.py lifts. FIND_NEW = LIFT_NEW = []: the old output
-# for all.
+# return (--link-copies). For the Wws jobs without native functions: those with some (natives.txt) are lifted as
+# before, as is what native_ports.py lifts. FIND_NEW = LIFT_NEW = []: the old output for all.
 FIND_NEW = ["--getpc-exact"]
-LIFT_NEW = ["--getpc-exact", "--link-copies", "--inline-wrch"]
+LIFT_NEW = ["--getpc-exact", "--link-copies"]
 
 
 def new_opts(image):

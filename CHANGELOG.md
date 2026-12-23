@@ -9,14 +9,10 @@ release on the tested rig in [STATUS.md](STATUS.md) unless a day says otherwise.
 
 ## 22 Dec 2026
 
-🧩 **What is left of the Steam Deck and Linux changes in #44** (by AlexWooz, community pull request; one re-lift of the
-SPU jobs, done by `update.ps1` / `setup.sh`)
-- SPU jobs: a write to a channel that only sets a DMA parameter (LSA, EAH, EAL, Size, TagID, WrTagMask) no longer stores
-  the function's changed registers first (`--inline-wrch`). Those channels never read or change a register. Most of the
-  stores only move to the next channel operation: 686 of 525,137 go away in 2.17's 38 jobs. Not measured in a game.
-- Jobs with native functions are lifted as before, and the native code made for 2.11 and 2.17 is byte for byte the same.
-- `SPU_IB_HIST=1`: every 5 s, which indirect-branch targets reach the full SPU resolver most often.
+🔍 **Two small things from #44** (by AlexWooz, community pull request)
+- `SPU_IB_HIST=1`: every 5 s, which indirect-branch targets reach the full SPU resolver most often. Off by default.
 - `ppu_lifter.py` rewrites an existing output file that isn't valid text (an interrupted lift) instead of stopping.
+  The next update translates the game's code again once; its output is the same.
 
 🏷️ Released as **v1.0.0**
 

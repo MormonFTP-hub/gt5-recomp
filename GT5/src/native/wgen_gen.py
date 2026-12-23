@@ -73,10 +73,8 @@ IMAGES = {
 # n_static's re-lift (22 Nov 2026); 24 real job captures per image reproduced with each. 68f0016f = n_static round 3
 # (the any-address form): every image's generated file is byte for byte the one 170a1230 gives (n_mdl round 4)
 # 7cc17677 = 22 Dec 2026 (--getpc-exact, --link-copies): again byte for byte the same files
-# 8057da03 = the same with --inline-wrch: the same files again, for the images 2.11 and 2.17 have
 LIFTER_SHA1 = {"854543cc5b1dc614cfc8b917b27b291d657bc9d3", "170a12303b793f81db68ba8288e391d7a21f3a37",
-               "68f0016f610a664678055fc026d3de1b572eba06", "7cc17677e83b63ccfe57b81d0db96fa5e876992d",
-               "8057da0302c629d2ce733c414de5faaf90a16a05"}
+               "68f0016f610a664678055fc026d3de1b572eba06", "7cc17677e83b63ccfe57b81d0db96fa5e876992d"}
 DISASM_SHA1 = {"27cd4992c16f86e56ebf9f5004af6feaeb6ed04c"}
 BASE = 0x4000
 ENTRY = 0x4030            # the lowest code address of a WWS job image (its crt); the job's entry is per image

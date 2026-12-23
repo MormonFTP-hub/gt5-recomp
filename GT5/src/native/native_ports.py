@@ -47,8 +47,7 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 
 # spu_lifter.py / spu_disasm.py (SHA-1, line ends ignored) whose lifts the table's functions and jobs were compared with
-LIFTER_SHA1 = {"7cc17677e83b63ccfe57b81d0db96fa5e876992d",
-               "8057da0302c629d2ce733c414de5faaf90a16a05"}
+LIFTER_SHA1 = {"7cc17677e83b63ccfe57b81d0db96fa5e876992d"}
 DISASM_SHA1 = {"27cd4992c16f86e56ebf9f5004af6feaeb6ed04c"}
 
 # SPU instructions with a place in them: opcode (9 bits) -> relative to the instruction?
