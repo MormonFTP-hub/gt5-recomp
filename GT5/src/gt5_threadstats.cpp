@@ -41,6 +41,8 @@ extern "C" void ps3_on_loaded(void (*fn)(void));
 extern "C" volatile unsigned long g_gcm_drain_tid;   // cellGcmSys.c: the thread that last walked the FIFO
 
 extern "C" uint8_t* vm_base;
+extern "C" void (*g_gt5_busiest)(double);
+void (*g_gt5_busiest)(double) = nullptr;   // told each period's busiest thread, 100 = one processor (gt5_extradetail.cpp)
 
 namespace {
 
@@ -298,6 +300,7 @@ DWORD WINAPI stats_thread(LPVOID arg)
         period_start = ft64(now_ft);
 
         if (!first) {
+            if (void (*const tell)(double) = g_gt5_busiest) tell(busiest);
             print_line(sums, nsums, whole, (unsigned long)(period_ms / 1000), (unsigned long)cores, busiest_label, busiest, top);
             gt5_owncore_period(s_all, s_nall, s_walker, wall_100ns * 1e-7);
             gt5_busy_period(s_busy, s_nbusy, whole, (unsigned long)cores,
@@ -526,6 +529,7 @@ void* stats_thread(void* arg)
         }
         const double up = now_s() - t_begin;
         if (!first) {
+            if (void (*const tell)(double) = g_gt5_busiest) tell(busiest);
             print_line(sums, nsums, whole, (unsigned long)seconds, (unsigned long)cores, busiest_label, busiest, top);
             chip_line();
             gt5_owncore_period(s_all, s_nall, s_walker, wall);

@@ -101,7 +101,7 @@ SPU_TESTS="test_spu_direct test_spu_drain_launch test_spu_float_rz_mode test_spu
            test_spu_decrementer test_spu_machine_status test_spu_interpreter_handoff test_spu_interpreter_interrupt_branches
            test_spu_event_ack_sn test_spu_event_atomic test_spu_event_producers test_spu_irqwait_diag test_spu_raw_start
            test_spu_raw_runcntl_stop test_spu_workload_masked test_spu_dma_repeat test_spu_context_registries
-           test_spurs_task_signal test_spurs_request"
+           test_spurs_task_signal test_spurs_request test_spurs_first"
 BADT=""
 # ---- 5. what only a Linux system can answer: the runtime's own tests of its Linux parts -------------------------------
 T="$OUT/tests"; mkdir -p "$T"

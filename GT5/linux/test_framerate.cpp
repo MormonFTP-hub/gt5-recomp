@@ -19,6 +19,7 @@ int gt5_setting_is(const char*, const char*) { return s_keep; }
 unsigned long long cellPad_now_ms(void) { return 0; }
 void rsx_frame_rate_set_switch(int*) {}
 void rsx_frame_rate_set_beat(void (*fn)(void)) { s_beat = fn; }
+void gt5_highfps_beat(void) {}
 uint32_t gt5_framerate_find_app(void);
 }
 
