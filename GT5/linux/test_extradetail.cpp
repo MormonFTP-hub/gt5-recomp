@@ -34,7 +34,12 @@ void ppu_register_function(uint64_t, void (*)(ppu_context*)) {}
 static std::map<std::string, double> s_set;
 volatile unsigned g_gt5_settings_gen = 1;
 double gt5_setting_float(const char* k, double d) { const auto i = s_set.find(k); return i == s_set.end() ? d : i->second; }
-int gt5_setting_is(const char* k, const char* v) { const auto i = s_set.find(k); return i == s_set.end() ? !*v : *v && i->second == atof(v); }
+int gt5_setting_is(const char* k, const char* v)      // 1 stands for "auto"
+{
+    const auto i = s_set.find(k);
+    if (!strcmp(v, "auto")) return i != s_set.end() && i->second == 1;
+    return i == s_set.end() ? !*v : *v && i->second == atof(v);
+}
 size_t gt5_setting_str(const char*, char* b, size_t n) { if (n) b[0] = 0; return 0; }
 void gt5_settings_on_change(const char*, void (*)(const char*, const char*, const char*, void*), void*) {}
 static std::vector<void (*)(void)> s_on;
@@ -61,6 +66,8 @@ void (*g_gt5_busiest)(double);
 static int s_raced, s_at_own;
 void gt5_autoquality_second(bool race, bool own, float, float) { s_raced += race; s_at_own += race && own; }
 int gt5_autoquality_beat(void) { return 0; }
+void gt5_cmdpool_beat() {}
+float gt5_cmdpool_share() { return -1.0f; }
 
 static int s_bad;
 static void check(const char* what, bool ok, double got)
@@ -122,6 +129,20 @@ static void rule()
     check("the next race may reach the top", r.step == 3, r.step);
     r.tick({true, false, 1.0f, 0.3f, 45});
     check("a setting of the player's: the game's detail", r.step == 0, r.step);
+    {   // The memory for drawing commands: a step is taken back before it is full, and none is taken when it is half full.
+        gt5_extradetail_rule p;
+        run(p, {0.25f, 40, 0.05f, 10}, 60, &lost, &t);
+        const int before = p.step;
+        p.tick({true, true, 1.0f, 0.3f, 45, 0.85f});
+        check("the commands' memory 85 % full: one step back at once", before == 3 && p.step == 2, p.step);
+        for (int i = 0; i < 100; i++) p.tick({true, true, 1.0f, 0.3f, 45, 0.7f});
+        check("70 %: stays", p.step == 2, p.step);
+        gt5_extradetail_rule q;
+        for (int i = 0; i < 100; i++) q.tick({true, true, 1.0f, 0.3f, 45, 0.6f});
+        check("60 %: no step up", q.step == 0, q.step);
+        for (int i = 0; i < 13; i++) q.tick({true, true, 1.0f, 0.3f, 45, 0.3f});
+        check("30 %: a step up", q.step == 1, q.step);
+    }
     gt5_extradetail_rule u;
     for (int i = 0; i < 100; i++) u.tick({true, true, 1.0f, -1.0f, 40});
     check("no time from the card: nothing raised", u.step == 0, u.step);
@@ -239,14 +260,32 @@ static int elf(const char* path)
             g_gt5_beat_also();
         }
     };
+    play(300, 1, 0.3f, 40);
+    check("nothing set, five minutes on a fast PC: the game's distance; the trees in the mirrors and the smoke as before",
+          s_extra == 1.0f && s_trees == 3 && s_smoke == 3, s_extra);
+    s_view = 5000;
+    play(3, 1, 0.3f, 40);
+    s_view = 0;
+    s_raced = s_at_own = 0;
+    s_set["PS3_DETAIL_DIST"] = 1;
+    g_gt5_settings_gen = g_gt5_settings_gen + 1;
     play(10, 1, 0.3f, 40);
     check("ten seconds in: the game's distance, more smoke already", s_extra == 1.0f && s_smoke >= 1, s_extra);
     play(60, 1, 0.3f, 40);
     check("only the seconds at the game's own distance count for the sizes", s_raced > 60 && s_at_own >= 10 && s_at_own < 20, s_at_own);
     check("a minute later: twice the distance, smoke at its last step", s_extra == 2.0f && s_smoke == 3, s_extra);
     check("the trees in the mirrors with the distance's last step", s_trees == 3, (float)s_trees);
-    play(3, 0.8f, 0.3f, 40);
-    check("frames lost: the game's distance and smoke", s_extra == 1.0f && s_smoke == 0, s_extra);
+    {
+        float least = 2.0f, before = s_extra, jump = 0;
+        for (int i = 0; i < 240; i++) {
+            play(1 / 59.9, 0.8f, 0.3f, 40);
+            jump = fmaxf(jump, fabsf(s_extra - before));
+            before = s_extra;
+            least = fminf(least, before);
+        }
+        check("frames lost: the game's distance and smoke", s_extra == 1.0f && s_smoke == 0, s_extra);
+        check("... and it slid there, a hundredth at a time at most", jump < 0.01f && least == 1.0f, jump);
+    }
     play(100, 1, 0.3f, 40);
     check("later one step less than before", s_extra > 1.59f && s_extra < 1.61f, s_extra);
     s_view = 5000;
@@ -263,6 +302,7 @@ static int elf(const char* path)
     play(100, 1, 0.3f, 40);
     check("Detail distance set to Original: never", s_extra == 1.0f, s_extra);
     s_set.clear();
+    s_set["PS3_DETAIL_DIST"] = 1;
     g_gt5_settings_gen = g_gt5_settings_gen + 1;
     play(3, 0.5f, 0.3f, 40);
     play(300, 2, 0.45f, 40);
@@ -274,8 +314,8 @@ static int elf(const char* path)
     check("120 chosen, 90 reached: nothing raised, though it is more than 60", s_extra == 1.0f, s_extra);
     play(900, 2, 0.2f, 40);
     check("all 120 reached with time to spare: raised", s_extra > 1.2f, s_extra);
-    play(3, 1.8f, 0.2f, 40);
-    check("108 of 120: the game's distance at once", s_extra == 1.0f, s_extra);
+    play(4, 1.8f, 0.2f, 40);
+    check("108 of 120: the game's distance, a slide later", s_extra == 1.0f, s_extra);
     s_high = -1;
     play(1200, 1, 0.2f, 40);
     check("no limit chosen: 60 a second and more is all", s_extra > 1.2f, s_extra);

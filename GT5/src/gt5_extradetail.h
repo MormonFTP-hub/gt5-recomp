@@ -40,6 +40,7 @@ struct gt5_extradetail_rule {
         float shown;                               // frames shown for each refresh of 60 Hz: 1 = all
         float card;                                // the share of the second the card worked, below 0: not known
         float busy;                                // the busiest thread, 100 = one processor, below 0: not known
+        float pool = -1.0f;                        // how full the memory for drawing commands got, 1 = full, below 0: not known
     };
 
     // Once a second. Returns true when the step changed.
@@ -68,6 +69,13 @@ struct gt5_extradetail_rule {
             return step != was;
         }
         const bool known = s.card >= 0.0f && s.busy >= 0.0f;
+        if (step > 0 && s.pool > 0.8f) {           // farther models need drawing commands: at once, full means a missing car
+            step--;
+            top = step > lim.floor ? step : lim.floor;
+            good = over = 0;
+            why = "the memory for drawing commands is nearly full";
+            return true;
+        }
         if (step > 0 && (!known || s.card > lim.card_most || s.busy > lim.busy_most)) {
             if (++over >= 3) {                     // three seconds in a row, not one moment
                 over = 0;
@@ -79,7 +87,7 @@ struct gt5_extradetail_rule {
             return step != was;
         }
         over = 0;
-        if (!known || s.card > lim.card_up || s.busy > lim.busy_up) { good = 0; return false; }
+        if (!known || s.card > lim.card_up || s.busy > lim.busy_up || s.pool > 0.55f) { good = 0; return false; }
         if (++good < lim.settle || wait > 0 || step >= top) return false;
         good = 0;
         step++;

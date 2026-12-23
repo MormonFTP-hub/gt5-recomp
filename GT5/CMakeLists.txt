@@ -140,6 +140,7 @@ add_executable(gt5
     src/gt5_freecam.cpp
     src/gt5_autopilot.cpp
     src/gt5_carworkers.cpp
+    src/gt5_cmdpool.cpp
     src/gt5_modelfirst.cpp
     src/gt5_padmap.cpp
     src/gt5_threadstats.cpp
@@ -370,6 +371,15 @@ endif()
 option(GT5_SPU_DEAD_STORES "leave out register stores nothing reads in the lifted SPU job images" ON)
 if(GT5_SPU_DEAD_STORES AND _dbi_args)
     list(APPEND _dbi_args --dead-stores)
+endif()
+# The same behind a jump, a call and a return, over the whole program (spu_native_patch.py --return-stores): the biggest
+# jobs only, those that src/native/spu_jumps.txt knows (what their computed jumps can reach, made by a developer from the
+# programs; another program under the same name is left alone). What a job leaves in the registers it no longer needs can
+# differ afterwards, in a developer's register dump and in SPU_LOCKSTEP too. Off here: only the stores of the line above.
+option(GT5_SPU_RETURN_STORES "leave out register stores nothing reads after a jump or a return in the biggest SPU jobs" ON)
+if(GT5_SPU_RETURN_STORES AND GT5_SPU_DEAD_STORES AND _dbi_args AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/src/native/spu_jumps.txt")
+    list(APPEND _dbi_args --return-stores "${CMAKE_CURRENT_SOURCE_DIR}/src/native/spu_jumps.txt" "${CMAKE_CURRENT_SOURCE_DIR}/analysis/spu_wws")
+    list(APPEND _dbi_deps "${CMAKE_CURRENT_SOURCE_DIR}/src/native/spu_jumps.txt")
 endif()
 if(EXISTS "${GT5_NATIVE_DIR}/natives.txt" AND SPU_JOB_SOURCES)
     find_program(GT5_PYTHON NAMES python python3

@@ -11,7 +11,7 @@ see in the sources. This one reads the dev tree and the runtime (ps3recomp with 
              cellPad_kb_wheel_buttons in v0.1.248). Fix: give it a name without those prefixes, make it static, or add
              a stand-in in the #else.
   2. winonly A function only Windows code defines (a Windows-only file such as wheel_host_win.c's Windows half,
-             gt5_ticks.cpp, the F1 menu's files, or a `#ifdef _WIN32` block) that code the Linux build compiles calls.
+             gt5_governor.cpp, the F1 menu's files, or a `#ifdef _WIN32` block) that code the Linux build compiles calls.
   3. lists   A GT5/src/gt5_*.cpp the Windows list builds that the Linux list neither builds nor names as Windows-only
              (ship.ps1's $notOnLinux = GT5_WINDOWS_ONLY in GT5/linux/CMakeLists.txt; the two must be the same list),
              a source either list names that doesn't exist, and a file the Linux build needs that export_share.py's
