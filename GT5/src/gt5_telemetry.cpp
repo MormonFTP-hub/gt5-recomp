@@ -108,6 +108,10 @@ extern "C" const uint64_t function_table_count;
 extern "C" size_t gt5_setting_str(const char* key, char* buf, size_t cap);
 extern "C" int gt5_setting_bool(const char* key, int if_unset);
 extern "C" void cellPad_drive_feel(int brake_slip, int wheelspin);   // [dstrig] the DualSense's triggers
+// [dshaptics] the DualSense's haptics: one update of the car (cellPad.c)
+extern "C" void pad_drive_haptics(int theirs, float speed, float throttle, float brake, int gear, const float* road,
+                                  const float* rim, const float* vel);
+extern "C" int rsx_replay_on(void);   // rsx_frame_rate.c: 1 replay, 0 no, -1 not known
 // [lapfile] what marks a lap in the lap file: gt5_carstats.cpp (a car mod that changes more than prices or sounds),
 // gt5_grip.cpp (the race being driven takes GT5_GRIP_*), gt5_autopilot.cpp (2 = the AI drives the player's car).
 extern "C" int gt5_cars_mod_changes(void);
@@ -380,6 +384,7 @@ std::atomic<uint32_t> s_org{0};     // the Organizer seen last
 
 bool s_wrapped;
 std::atomic<bool> s_trig_want{false};   // [dstrig] PAD_DS_TRIGGERS is on: the wheels' slip is read and handed to cellPad.c
+std::atomic<bool> s_hap_want{false};    // [dshaptics] PAD_DS_HAPTICS is on: every update of the car goes to cellPad.c
 std::atomic<bool> s_wheels_want{false}; // [wheels] the DiRT output is on: the wheels' speeds go in its packet
 const float kSlipPulse = 0.11f;         // [dstrig] from here on a trigger pulses (read_wheels)
 std::atomic<bool> s_want{false};    // something asks for the data (an output or one of the menu's displays)
@@ -545,7 +550,8 @@ bool read_car(uint32_t driver, Gt5CarState* st, uint32_t* vehicle_out, int* why)
 
 // [dstrig] The wheels' slip. The blocks count once the road's speed under the four wheels has agreed with the car's
 // speed for a while (the middle of the four: in a spin each has its own), and never again after it plainly didn't.
-void read_wheels(uint32_t car, Gt5CarState* st)
+// road_out: the road's speed under each tyre (front left, front right, rear left, rear right), with st->wheel_ms ([dshaptics]).
+void read_wheels(uint32_t car, Gt5CarState* st, float* road_out)
 {
     static int good, bad;          // updates; bad counts ten to one
     if (bad > 300) return;
@@ -577,6 +583,7 @@ void read_wheels(uint32_t car, Gt5CarState* st)
         if (w < v && rim[i] * road[i] >= 0.0f) st->slip_brake = fmaxf(st->slip_brake, d);
         else st->slip_drive = fmaxf(st->slip_drive, d);
         st->wheel_ms[i] = rim[i];   // [wheels]
+        road_out[i] = road[i];
     }
     st->valid |= GT5T_WHEELS;
 }
@@ -1141,11 +1148,18 @@ void snapshot(uint32_t driver)
     }
     read_race(vehicle, &st);
     const bool trig = s_trig_want.load(std::memory_order_relaxed);
-    if (trig || s_wheels_want.load(std::memory_order_relaxed)) {   // [dstrig] [wheels]
-        read_wheels(vehicle, &st);
+    const bool hap = s_hap_want.load(std::memory_order_relaxed);
+    if (trig || hap || s_wheels_want.load(std::memory_order_relaxed)) {   // [dstrig] [wheels] [dshaptics]
+        float road[4] = {0.0f, 0.0f, 0.0f, 0.0f};
+        read_wheels(vehicle, &st, road);
         const bool w = (st.valid & GT5T_WHEELS) != 0;
         if (trig)
             cellPad_drive_feel(w && st.brake > 0.1f && st.slip_brake > kSlipPulse, w && st.throttle > 0.1f && st.slip_drive > kSlipPulse);
+#ifdef _WIN32
+        if (hap)
+            pad_drive_haptics(rsx_replay_on() != 1 && gt5_autopilot_state() != 2, st.speed_ms, st.throttle, st.brake, st.gear,
+                              w ? road : nullptr, w ? st.wheel_ms : nullptr, (st.valid & GT5T_VELOCITY) ? st.vel : nullptr);
+#endif
     }
     s_driver_locked = driver;
     s_driver_seen = now;
@@ -1727,17 +1741,19 @@ void refresh()
         }
     }
     s_lapf_want.store(lapf && s_race_ok);
-    bool trig = false;
+    bool trig = false, hap = false;
 #ifdef _WIN32
     {   // [dstrig] only Windows reads a DualSense itself
         char v[16];
         gt5_setting_str("PAD_DS_TRIGGERS", v, sizeof v);
         trig = v[0] && strcmp(v, "0") != 0 && _stricmp(v, "off") != 0;
+        hap = gt5_setting_bool("PAD_DS_HAPTICS", 0) != 0;   // [dshaptics]
     }
 #endif
     s_trig_want.store(trig);
+    s_hap_want.store(hap);
     s_wheels_want.store(fmt == FMT_DIRT);   // [wheels]
-    const bool want = trig || fmt != FMT_OFF || hud || ((radar || spot || drift) && s_radar_ok) || gt5_discord_wanted() != 0 ||   // [radar] [spotter] [drift]
+    const bool want = trig || hap || fmt != FMT_OFF || hud || ((radar || spot || drift) && s_radar_ok) || gt5_discord_wanted() != 0 ||   // [radar] [spotter] [drift]
                       gt5_music_wanted() != 0
                       || (lapf && s_race_ok)          // [lapfile]
 #ifdef _WIN32
@@ -1796,6 +1812,7 @@ extern "C" void gt5_telemetry_start(void)
     find_all();
     refresh();
     gt5_settings_on_change("GT5_TELEMETRY", setting_changed, nullptr);
+    gt5_settings_on_change("PAD_DS_HAPTICS", setting_changed, nullptr);   // [dshaptics] (refresh asks only on Windows)
     gt5_settings_on_change("GT5_TELEMETRY_ADDR", setting_changed, nullptr);
     gt5_settings_on_change("GT5_TELEMETRY_ANY", setting_changed, nullptr);   // [gt7]
     gt5_settings_on_change("GT5_HUD_INPUTS", setting_changed, nullptr);

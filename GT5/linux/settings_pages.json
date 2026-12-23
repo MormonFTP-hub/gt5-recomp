@@ -3703,6 +3703,17 @@
      "on": "1"
     },
     {
+     "key": "PAD_DS_HAPTICS",
+     "kind": "tick",
+     "label": {
+      "en": "DualSense haptics (Bluetooth)",
+      "zh": "DualSense 触觉反馈（蓝牙）"
+     },
+     "linux": "yes",
+     "more": true,
+     "on": "1"
+    },
+    {
      "choices": [
       {
        "label": {

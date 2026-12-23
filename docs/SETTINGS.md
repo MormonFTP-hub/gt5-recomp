@@ -32,6 +32,7 @@ the launcher.
 | `PS3_WHEEL=off` | Don't look for a wheel. Other wheel settings: [wheels](CONTROLS.md#wheels). |
 | `PS3_WHEEL_MODEL=dfgt` | The game sees a Driving Force GT instead of a G27: +, -, the dial, Enter and PS work, no clutch or H-shifter (launcher > Controls > Wheel model, F1 > Controls). Keys for them: `PS3_KEYS=wheel_plus:...`, see [Your own keys](CONTROLS.md#keyboard-keys). |
 | `PS3_MOUSE_STEER=1` | [Mouse steering](CONTROLS.md#mouse-steering). |
+| `PAD_DS_HAPTICS=1` | [DualSense haptics](CONTROLS.md#dualsense-haptics) from the car while driving, over Bluetooth. |
 | `PAD_DS_TRIGGERS=light` | [DualSense trigger resistance](CONTROLS.md#dualsense-triggers) while driving; `strong` for more of it. |
 | `PS3_TILT_STEER=1` | [Steering by tilting a DualSense or DualShock 4](CONTROLS.md#tilt-steering). `PS3_TILT_STEER_ANGLE=40`: degrees of tilt for full lock. |
 | `PS3_PAD_STEER=1` | [Stick steering without delay](CONTROLS.md#stick-steering). `PS3_PAD_STEER_LOCK=70`: the wheel turns 70 % as far with the stick all the way over. |
