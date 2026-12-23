@@ -14,7 +14,7 @@
 //
 // What changes is only the number the game's own level picker reads (gt5_carlod.cpp, as Detail distance does): the
 // cars and the track in the view and the mirror. The picture reflected in the paint and the shadows keep the game's.
-// How much tyre smoke and dust is drawn at the picture's own resolution (gt5_smoke.cpp) goes by the same rule with limits
+// How much tyre smoke and dust is drawn straight into the picture (gt5_smoke.cpp) goes by the same rule with limits
 // of its own (gt5_extradetail.h, kSmoke): sooner, and with a busier card. It doesn't look at the detail settings.
 // The trees in the mirrors (gt5_trees.cpp) take the distance's steps.
 //
@@ -111,7 +111,7 @@ void look()
                 seconds, what, now_at(rule.step), now_at(was), rule.why, 100.0 * s.shown, 100.0 * s.card, s.busy);
     };
     turn(s_rule, (may & kDistance) != 0, "detail distance x", [](int k) { return (double)s_rule.factor(k); });
-    turn(s_smoke, (may & kSmoke) != 0, "smoke at full resolution, screens of it:", [](int k) { return 0.8 + gt5_smoke_extra(k); });
+    turn(s_smoke, (may & kSmoke) != 0, "smoke straight into the picture, screens of it:", [](int k) { return 0.8 + gt5_smoke_extra(k); });
 }
 
 // At every vblank beat. The distance slides to its step over some seconds, so that not all far

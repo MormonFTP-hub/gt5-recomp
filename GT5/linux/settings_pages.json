@@ -3773,39 +3773,6 @@
      "choices": [
       {
        "label": {
-        "en": "Off",
-        "zh": "关"
-       },
-       "value": ""
-      },
-      {
-       "label": {
-        "en": "Light",
-        "zh": "轻"
-       },
-       "value": "light"
-      },
-      {
-       "label": {
-        "en": "Strong",
-        "zh": "强"
-       },
-       "value": "strong"
-      }
-     ],
-     "key": "PAD_DS_TRIGGERS",
-     "kind": "list",
-     "label": {
-      "en": "DualSense trigger resistance",
-      "zh": "DualSense 扳机阻力"
-     },
-     "linux": "yes",
-     "more": true
-    },
-    {
-     "choices": [
-      {
-       "label": {
         "en": "Logitech G27 (clutch, H-shifter)",
         "zh": "Logitech G27（离合、H 挡）"
        },
@@ -3974,6 +3941,52 @@
      "label": {
       "en": "Force feedback",
       "zh": "力反馈"
+     },
+     "linux": "no",
+     "more": true,
+     "why": "windows"
+    },
+    {
+     "key": "PAD_DS_HAPTICS",
+     "kind": "tick",
+     "label": {
+      "en": "DualSense haptics (Bluetooth)",
+      "zh": "DualSense 触觉反馈（蓝牙）"
+     },
+     "linux": "no",
+     "more": true,
+     "on": "1",
+     "why": "windows"
+    },
+    {
+     "choices": [
+      {
+       "label": {
+        "en": "Off",
+        "zh": "关"
+       },
+       "value": ""
+      },
+      {
+       "label": {
+        "en": "Light",
+        "zh": "轻"
+       },
+       "value": "light"
+      },
+      {
+       "label": {
+        "en": "Strong",
+        "zh": "强"
+       },
+       "value": "strong"
+      }
+     ],
+     "key": "PAD_DS_TRIGGERS",
+     "kind": "list",
+     "label": {
+      "en": "DualSense trigger resistance",
+      "zh": "DualSense 扳机阻力"
      },
      "linux": "no",
      "more": true,
