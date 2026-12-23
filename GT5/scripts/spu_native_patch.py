@@ -59,7 +59,7 @@ counts printed show it): the statements above, the table entry form, `spu_link(0
 `spu_drain_call(ctx, 0x...)`, `#include "spu_recomp.h"`, and `SPU_SV void gt5_<image>_spu_func_<ADDR>_sv(`
 (each table entry's code, called by that name).
 
-A loop that clears memory a word at a time (transform_fill_loops) is done at once but for its last pass.
+A loop that fills memory a word at a time (transform_fill_loops) is done at once but for its last pass.
 
 --dead-stores (GT5_SPU_DEAD_STORES, on in the build) leaves out register stores nothing reads. Lifted code keeps
 registers in C locals and stores every changed one to ctx->gpr[] wherever it leaves a function: a jump to the next
@@ -126,6 +126,29 @@ FILL_LOOP = re.compile(
     r"        (?P=i) = spu_ai\((?P=i), 4\);\r?\n"
     r"        (?P<c>r\d+) = spu_ceq\((?P=i), (?P<e>r\d+)\);\r?\n"
     r"        if \(spu_w0\((?P=c)\) == 0\) \{ goto loc_(?P=at); \}\r?\n)")
+# A loop that writes one word over and over at a place whose address lies in the local store itself: load the address, write,
+# store the address 4 on, until a count is reached.
+_LQ = r"spu_ls_lq(?:_fwd)?\(ctx, _ls, _rd, "
+_N = r"\r?\n"
+PAD_LOOP = re.compile(
+    r"(?P<head>\nloc_(?P<at>[0-9A-F]{8}):" + _N + r"(?:        _fa = 1u;" + _N + r")?(?:        if \(SPU_IRQ_PENDING\(ctx\)\) \{[^\n]*\}" + _N + r")?)"
+    r"(?P<body>        (?P<q0>r\d+) = spu_ls_lq\(ctx, _ls, _rd, (?P<cell>0x[0-9A-F]+)\);" + _N +
+    r"(?:        /\* branch hint \(ignored\) \*/;" + _N + r")?"
+    r"        (?P<a>r\d+) = spu_rotqbyi\((?P=q0), 8\);" + _N +
+    r"        (?P<a4>r\d+) = spu_ai\((?P=a), 4\);" + _N +
+    r"        (?P<q1>r\d+) = " + _LQ + r"spu_w0\((?P=a)\) \+ 0x0(?:, _fa, _fv)?\);" + _N +
+    r"        (?P<ia>_ia\d+) = spu_w0\((?P=a)\) \+ \(uint32_t\)\(0\); (?P<m>r\d+) = spu_cwd\((?P=a), 0\);" + _N +
+    r"        (?P<t>r\d+) = spu_insw\((?P=q1), (?P<v>r\d+), (?P=ia)\);" + _N +
+    r"        spu_ls_sq\(ctx, _ls, _wd, spu_w0\((?P=a)\) \+ 0x0, (?P=t)\);[^\n]*\n"
+    r"        (?P<q2>r\d+) = " + _LQ + r"spu_w0\((?P<p>r\d+)\) \+ 0x0(?:, _fa, _fv)?\);" + _N +
+    r"        (?P<u>r\d+) = spu_shufb\((?P=a4), (?P=q2), (?P<k>r\d+)\);" + _N +
+    r"        spu_ls_sq\(ctx, _ls, _wd, spu_w0\((?P=p)\) \+ 0x0, (?P=u)\);[^\n]*\n"
+    r"(?:        (?:ctx->gpr\[\d+\] = r\d+; ?)+" + _N + r")?"
+    r"loc_[0-9A-F]{8}:" + _N + r"(?:        _fa = 1u;" + _N + r")?(?:        if \(SPU_IRQ_PENDING\(ctx\)\) \{[^\n]*\}" + _N + r")?"
+    r"        (?P<c>r\d+) = spu_clgt\((?P<e>r\d+), (?P<i>r\d+)\);" + _N +
+    r"        (?:r1 = ctx->gpr\[1\]; )?(?:_ia\d+ = spu_w0\(r1\) \+ \(uint32_t\)\(8\); )?(?P=k) = spu_cwd\(r1, 8\);" + _N +
+    r"        (?P=i) = spu_ai\((?P=i), 4\);" + _N +
+    r"        if \(spu_w0\((?P=c)\) != 0\) \{ (?:r\d+ = ctx->gpr\[\d+\]; )*goto loc_(?P=at); \}" + _N + r")")
 FILL_HELPER = """/* spu_native_patch.py: every pass but the last of a loop that writes the word v from i + b on, 4 bytes a pass, until i is
  * e. The index comes back as it is before the last pass, which the loop does itself: it sets every register the loop leaves. */
 static inline u128 gt5_fill_words(uint8_t* ls, u128 i, u128 b, u128 v, u128 e)
@@ -139,21 +162,54 @@ static inline u128 gt5_fill_words(uint8_t* ls, u128 i, u128 b, u128 v, u128 e)
     for (uint32_t k = 0; k < d - 4u; k += 4u) memcpy(ls + a + k, &w, 4);
     return spu_ai(i, (int)(d - 4u));
 }
+/* ... and of a loop that writes the word v where the third word of the quadword at `cell` points, moves that pointer 4 on,
+ * and goes round again while e is above i (which is one pass ahead). p, k: the loop's own way to that word. */
+static inline u128 gt5_fill_pad(uint8_t* ls, uint32_t cell, u128 i, u128 e, u128 v, u128 p, u128 k)
+{
+    const uint32_t n = spu_w0(e) > spu_w0(i) ? (spu_w0(e) - spu_w0(i) + 3u) & ~3u : 0;
+    if (n < 12u || n >= SPU_LS_SIZE || ((spu_w0(p) ^ cell) & (SPU_LS_MASK & ~15u)) || (g_spu_ls_rdiag | g_spu_ls_wdiag)) return i;
+    if (k._u32[0] != 0x10111213u || k._u32[1] != 0x14151617u || k._u32[2] != 0x00010203u || k._u32[3] != 0x1C1D1E1Fu) return i;
+    uint8_t* const at = ls + (cell & (SPU_LS_MASK & ~15u)) + 8;
+    uint32_t a, w = spu_w0(v);
+    memcpy(&a, at, 4);
+#if __BYTE_ORDER__ == __ORDER_LITTLE_ENDIAN__
+    a = __builtin_bswap32(a); w = __builtin_bswap32(w);
+#endif
+    cell &= SPU_LS_MASK & ~15u;
+    if ((a & 3u) || a >= SPU_LS_SIZE || n > SPU_LS_SIZE - a || (a < cell + 16u && cell < a + n)) return i;
+    for (uint32_t j = 0; j < n; j += 4u) memcpy(ls + a + j, &w, 4);
+    a += n;
+#if __BYTE_ORDER__ == __ORDER_LITTLE_ENDIAN__
+    a = __builtin_bswap32(a);
+#endif
+    memcpy(at, &a, 4);
+    return spu_ai(i, (int)n);
+}
 """
 
 
 def transform_fill_loops(text):
     """The car job w018CAD00 clears its block of 1280 bytes a word at a time, each pass waiting for the quadword the pass
     before stored: 4 % of a job. All passes but the last are done at once (gt5_fill_words); the interrupt check stays in
-    front of them. Every register but the index is set anew by each pass, so the last one leaves them all as they were."""
+    front of them. Every register but the index is set anew by each pass, so the last one leaves them all as they were.
+    The model job w01695680 (and its other versions) fills its command list up to the next 128 bytes in front of each part
+    the same way, reading and writing back the list's end for every word: 4.5 % of a job (gt5_fill_pad)."""
     def go(m):
         g = m.groupdict()
         if len({g["q"], g["m"], g["t"], g["c"], g["i"]}) != 5 or {g["b"], g["v"], g["e"]} & {g["q"], g["m"], g["t"], g["c"], g["i"]}:
             return m.group(0)                                    # what the loop needs again must not be what it writes
         nl = "\r\n" if "\r\n" in g["head"] else "\n"
         return f"{g['head']}        {g['i']} = gt5_fill_words(_ls, {g['i']}, {g['b']}, {g['v']}, {g['e']});{nl}{g['body']}"
-    new = FILL_LOOP.sub(go, text)
-    n = new.count(" = gt5_fill_words(_ls, ")
+    def pad(m):
+        g = m.groupdict()
+        made = [g[x] for x in ("q0", "a", "a4", "q1", "m", "t", "q2", "u", "c", "k", "i")]
+        if len(set(made)) != len(made) or {g["v"], g["p"], g["e"], "r1"} & set(made):
+            return m.group(0)
+        nl = "\r\n" if "\r\n" in g["head"] else "\n"
+        return (f"{g['head']}        {g['i']} = gt5_fill_pad(_ls, {g['cell']}u, {g['i']}, {g['e']}, {g['v']}, {g['p']}, {g['k']});{nl}"
+                f"{g['body']}")
+    new = PAD_LOOP.sub(pad, FILL_LOOP.sub(go, text))
+    n = new.count(" = gt5_fill_words(_ls, ") + new.count(" = gt5_fill_pad(_ls, ")
     first = re.search(r"^SPU_SV void gt5_", new, re.M)          # behind the includes
     if not n or not first:
         return text, 0
@@ -601,7 +657,7 @@ def main():
             done.append(f"{nirq} interrupt fallbacks narrowed")
         text, nfill = transform_fill_loops(text)
         if nfill:
-            done.append(f"{nfill} clearing loops done at once")
+            done.append(f"{nfill} filling loops done at once")
         info = image_info(jobs_c, image)
         if info:
             text, n, ne = transform_direct_bi(text, image, info)
