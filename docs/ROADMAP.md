@@ -31,8 +31,8 @@ each release says what it changed in the [changelog](../CHANGELOG.md). What work
    Madrid and Fuji; ultrawide right on every screen.
 6. **Steering wheels set up in one place, the first time**, with a reset, and the reported wheels working
    ([wheels](COMPATIBILITY.md#wheels-and-pads)).
-7. **Linux and the Steam Deck closer to Windows**: a settings window, wheels and ultrawide on Linux, and a
-   steady 30 on the Deck.
+7. **Linux and the Steam Deck closer to Windows**: a settings window, wheels and ultrawide on Linux, and 60
+   in every race on the Deck.
 8. **More people racing together**: online parties and time trials that are easy to join, and Course Maker tracks
    in online rooms.
 9. **Help in your language**: translations checked by people who speak them, and Traditional Chinese and Japanese.
