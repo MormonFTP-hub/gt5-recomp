@@ -9,6 +9,11 @@ release on the tested rig in [STATUS.md](STATUS.md) unless a day says otherwise.
 
 ## 23 Dec 2026
 
+🔍 **Two small things from #44** (by AlexWooz, community pull request)
+- `SPU_IB_HIST=1`: every 5 s, which indirect-branch targets reach the full SPU resolver most often. Off by default.
+- `ppu_lifter.py` rewrites an existing output file that isn't valid text (an interrupted lift) instead of stopping.
+  The next update translates the game's code again once; its output is the same.
+
 🏷️ Released as **v1.0.2**
 
 🏁 **The screen before a race no longer falls back to 30 fps** (every version of the game)
