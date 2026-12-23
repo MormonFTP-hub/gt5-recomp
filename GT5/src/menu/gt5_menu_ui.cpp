@@ -481,7 +481,7 @@ const struct { const char* key; const char* v[kDetailSteps]; } k_detail_keys[] =
     { "LD_REFLECTIONS",       { "^", "",         "",         "",         "" } },
     { "PS3_CAR_NO_REFLECT",   { "",  "",         "1",        "1",        "1" } },
     { "PS3_CAR_NO_SHADOW",    { "",  "",         "",         "1",        "1" } },
-    { "GT5_SPEED",            { "",  "",         "",         "30",       "30" } },
+    { "GT5_SPEED",            { "^", "^",        "^",        "30",       "30" } },
     { "LD_RES_TARGET",        { "^", "^",        "^",        "720",      "240" } },
     { "LD_TEX_DETAIL",        { "",  "",         "",         "half",     "quarter" } },
     { "LD_TEX_FILTER",        { "^", "^",        "^",        "^",        "sharp" } },
@@ -585,10 +585,11 @@ const gt5_setting_def k_world_detail_row = {
     NULL,
     NULL, NULL, 0, 0, 0, 0, NULL, k_ch_world_detail, (int)(sizeof k_ch_world_detail / sizeof k_ch_world_detail[0]) };
 
-// [dist] Detail distance: Car detail and Track detail times this, for fast PCs (PS3_DETAIL_DIST,
-// gt5_carlod.cpp, at once). Shown when the executable has the cars' level-of-detail numbers.
+// [dist] Detail distance: Car detail and Track detail times this (PS3_DETAIL_DIST, gt5_carlod.cpp, at once);
+// Automatic: gt5_extradetail.cpp raises it while the PC has time to spare. Shown when the executable has the cars' level-of-detail numbers.
 const gt5_choice k_ch_detail_dist[] = {
-    { "",    "Original", "原版", 0 },
+    { "",    "Automatic", "自动", 0 },
+    { "100", "Original", "原版", 0 },
     { "150", "150 %", NULL, 0 },
     { "200", "200 %", NULL, 0 },
     { "300", "300 %", NULL, 0 },
@@ -596,8 +597,8 @@ const gt5_choice k_ch_detail_dist[] = {
 const gt5_setting_def k_detail_dist_row = {
     "PS3_DETAIL_DIST", GT5_SET_CHOICE, GT5_APPLY_LIVE, GT5_PAGE_PERFORMANCE, 0, "",
     "Detail distance", "细节距离",
-    NULL,
-    NULL,
+    "Automatic goes farther while the PC has room.",
+    "电脑有余力时，自动会更远。",
     NULL, NULL, 0, 0, 0, 0, NULL, k_ch_detail_dist, (int)(sizeof k_ch_detail_dist / sizeof k_ch_detail_dist[0]) };
 
 // [world] The track's shadows and the simplest-models switch (PS3_SHADOW_DIST,
@@ -2675,6 +2676,7 @@ void ui_build_osd()
 
 // Asked over the game (Esc, the window's X, Alt+F4) or over the menu (its About page). Two buttons, No
 // with the focus; Enter or Cross takes the one with the focus, Esc or Circle is No, the mouse clicks.
+extern "C" long long ps3_savedata_since_ms(void);   // ps3recomp libs/system/cellSaveData.c
 void ui_build_quit()
 {
     ImGuiIO& io = ImGui::GetIO();
@@ -2699,6 +2701,16 @@ void ui_build_quit()
     if (row > qw) ImGui::SetCursorPosX(ImGui::GetCursorPosX() + floorf((row - qw) * 0.5f));
     ImGui::TextUnformatted(q);
     ImGui::PopFont();
+    // [last-save] The game writes its save at its own moments (after a race's results, in the menus), so say how old
+    // the last one is: money won since then is gone with a Yes.
+    const long long since = ps3_savedata_since_ms();
+    char last[96];
+    if (since < 0) snprintf(last, sizeof last, "%s", T("Not saved since the start", "本次启动后还没有存档"));
+    else if (since < 60000) snprintf(last, sizeof last, "%s", T("Saved less than a minute ago", "不到一分钟前已存档"));
+    else snprintf(last, sizeof last, T("Last saved %d min ago", "上次存档：%d 分钟前"), (int)(since / 60000));
+    const float lw = ImGui::CalcTextSize(last).x;
+    if (row > lw) ImGui::SetCursorPosX(ImGui::GetCursorPosX() + floorf((row - lw) * 0.5f));
+    ImGui::TextUnformatted(last);
     ImGui::Dummy(ImVec2(0, S(14)));
     if (qw > row) ImGui::SetCursorPosX(ImGui::GetCursorPosX() + floorf((qw - row) * 0.5f));
     bool said_yes = ImGui::Button(yes, ImVec2(bw, b * 2.0f));
