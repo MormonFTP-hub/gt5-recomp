@@ -407,9 +407,9 @@ class Model:
                 continue
             yield row
 
-    def _stored(self, key):
-        v = self.value(key)[0].strip()
-        return "" if key == "LD_RES_TARGET" and v == "1080" else v
+    def _stored(self, key, v=None):
+        v = (self.value(key)[0] if v is None else v).strip()
+        return "" if (key, v) in (("LD_RES_TARGET", "1080"), ("PS3_DETAIL_DIST", "100")) else v
 
     def detail_holds(self, step):
         for row in self._ladder_rows():
@@ -475,6 +475,8 @@ class Model:
             return texts.u("on") if v == item.get("on", "1") else texts.u("off")
         if kind == "list":
             ch = self.choices(item, texts)
+            if v not in [cv for cv, _ in ch]:
+                v = self._stored(item["key"], v)     # another way to write one of them
             for cv, lab in ch:
                 if cv == v:
                     return lab
@@ -678,6 +680,8 @@ def step_choice(model, texts, item, d):
         if not ch:
             return False
         cur = model.value(key)[0]
+        if cur not in ch:
+            cur = model._stored(key)
         i = ch.index(cur) if cur in ch else (-1 if d > 0 else 0)
         model.choose(key, ch[(i + d) % len(ch)])
     elif kind == "number":

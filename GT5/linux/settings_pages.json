@@ -551,8 +551,8 @@
       }
      ],
      "help": {
-      "en": "Above 60: races and replays, not with frame generation.",
-      "zh": "高于 60：仅用于比赛和回放，不能与帧生成同时使用。"
+      "en": "Above 60: not with frame generation. Pit work and slow motion stay at 60.",
+      "zh": "高于 60：不能与帧生成同时使用。进站和慢动作保持 60。"
      },
      "key": "GT5_SPEED",
      "kind": "list",
@@ -2032,17 +2032,17 @@
      "choices": [
       {
        "label": {
-        "en": "Automatic",
-        "zh": "自动"
+        "en": "Original",
+        "zh": "原版"
        },
        "value": ""
       },
       {
        "label": {
-        "en": "Original",
-        "zh": "原版"
+        "en": "Automatic",
+        "zh": "自动"
        },
-       "value": "100"
+       "value": "auto"
       },
       {
        "label": {
@@ -3773,39 +3773,6 @@
      "choices": [
       {
        "label": {
-        "en": "Off",
-        "zh": "关"
-       },
-       "value": ""
-      },
-      {
-       "label": {
-        "en": "Light",
-        "zh": "轻"
-       },
-       "value": "light"
-      },
-      {
-       "label": {
-        "en": "Strong",
-        "zh": "强"
-       },
-       "value": "strong"
-      }
-     ],
-     "key": "PAD_DS_TRIGGERS",
-     "kind": "list",
-     "label": {
-      "en": "DualSense trigger resistance",
-      "zh": "DualSense 扳机阻力"
-     },
-     "linux": "yes",
-     "more": true
-    },
-    {
-     "choices": [
-      {
-       "label": {
         "en": "Logitech G27 (clutch, H-shifter)",
         "zh": "Logitech G27（离合、H 挡）"
        },
@@ -3974,6 +3941,52 @@
      "label": {
       "en": "Force feedback",
       "zh": "力反馈"
+     },
+     "linux": "no",
+     "more": true,
+     "why": "windows"
+    },
+    {
+     "key": "PAD_DS_HAPTICS",
+     "kind": "tick",
+     "label": {
+      "en": "DualSense haptics (Bluetooth)",
+      "zh": "DualSense 触觉反馈（蓝牙）"
+     },
+     "linux": "no",
+     "more": true,
+     "on": "1",
+     "why": "windows"
+    },
+    {
+     "choices": [
+      {
+       "label": {
+        "en": "Off",
+        "zh": "关"
+       },
+       "value": ""
+      },
+      {
+       "label": {
+        "en": "Light",
+        "zh": "轻"
+       },
+       "value": "light"
+      },
+      {
+       "label": {
+        "en": "Strong",
+        "zh": "强"
+       },
+       "value": "strong"
+      }
+     ],
+     "key": "PAD_DS_TRIGGERS",
+     "kind": "list",
+     "label": {
+      "en": "DualSense trigger resistance",
+      "zh": "DualSense 扳机阻力"
      },
      "linux": "no",
      "more": true,

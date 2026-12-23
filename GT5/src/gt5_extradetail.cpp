@@ -9,23 +9,26 @@
 //     holds something down, nothing is raised);
 //   - 12 seconds in a row every frame was shown, the card worked under 65 % of the time and the busiest thread
 //     under 60 % of a processor (gt5_threadstats.cpp). Not known: nothing is raised.
-// More than two frames lost in a second: the game's own detail at once, no new try for 45 seconds (then 90, 180 ...),
+// More than two frames lost in a second: back to the game's own detail, no new try for 45 seconds (then 90, 180 ...),
 // and never as high again in that race. Card or processor nearly full: one step back before frames are lost.
+// The distance always slides, up over ten seconds and down over two: when it jumped, every model between the old
+// distance and the new one changed in the same moment, which a player saw as scenery popping up (23 Dec 2026).
 //
 // What changes is only the number the game's own level picker reads (gt5_carlod.cpp, as Detail distance does): the
 // cars and the track in the view and the mirror. The picture reflected in the paint and the shadows keep the game's.
-// How much tyre smoke and dust is drawn at the picture's own resolution (gt5_smoke.cpp) goes by the same rule with limits
+// How much tyre smoke and dust is drawn straight into the picture (gt5_smoke.cpp) goes by the same rule with limits
 // of its own (gt5_extradetail.h, kSmoke): sooner, and with a busier card. It doesn't look at the detail settings.
-// The trees in the mirrors (gt5_trees.cpp) take the distance's steps.
+// The trees in the mirrors (gt5_trees.cpp) go by the distance's rule, whatever Detail distance says.
 //
-// This is what Detail distance (PS3_DETAIL_DIST) does when it isn't set: "Automatic" in the launcher and the menu. 100
-// keeps the game's own distance, 150 and more are fixed. One [extra-detail] line for each change, at most 40.
+// The distance does this with Detail distance on "Automatic" (PS3_DETAIL_DIST=auto). Not set (or 100) is the game's own
+// distance, 150 and more are fixed. One [extra-detail] line for each change, at most 40.
 #include <atomic>
 #include <math.h>
 #include <stdint.h>
 #include <stdio.h>
 
 #include "gt5_autoquality.h"
+#include "gt5_cmdpool.h"
 #include "gt5_extradetail.h"
 #include "gt5_smoke.h"
 #include "gt5_trees.h"
@@ -48,11 +51,11 @@ extern "C" void (*g_gt5_busiest)(double);                                       
 
 namespace {
 
-gt5_extradetail_rule s_rule, s_smoke;    // the refresh thread's alone, as everything below but the two loads
+gt5_extradetail_rule s_rule, s_smoke, s_trees;    // the refresh thread's alone, as everything below but the two loads
 std::atomic<float> s_busy{-1.0f};        // the busiest thread of the last period of gt5_threadstats.cpp
 std::atomic<uint64_t> s_busy_at{0};
 
-enum { kDistance = 1, kSmoke = 2 };
+enum { kDistance = 1, kSmoke = 2, kTrees = 4 };
 
 // What the settings leave to the rule.
 int settings_allow()
@@ -65,8 +68,8 @@ int settings_allow()
         const double v = gt5_setting_float(key, 100.0);
         return v == v && v != 0.0 && v != 100.0;
     };
-    ok = gt5_setting_is("PS3_DETAIL_DIST", "") && !own("PS3_CAR_DETAIL") && !own("PS3_WORLD_DETAIL") &&
-         !(gt5_setting_float("PS3_WORLD_ROUGHEST", 0.0) > 0.5) ? kDistance : 0;
+    ok = !own("PS3_CAR_DETAIL") && !own("PS3_WORLD_DETAIL") && !(gt5_setting_float("PS3_WORLD_ROUGHEST", 0.0) > 0.5) ? kTrees : 0;
+    if (ok && gt5_setting_is("PS3_DETAIL_DIST", "auto")) ok |= kDistance;
     if (gt5_setting_is("GT5_SMOKE_FULL", "")) ok |= kSmoke;
     return ok;
 }
@@ -96,11 +99,12 @@ void look()
     s.shown = (float)((double)(shown - shown0) * full / span);
     s.card = pics != pics0 ? (float)((double)(card - card0) / span) : -1.0f;   // of the second, whatever the frame rate
     s.busy = now - s_busy_at.load(std::memory_order_relaxed) < 12000000 ? s_busy.load(std::memory_order_relaxed) : -1.0f;
+    const float pool = gt5_cmdpool_share();
     const bool first = !t0;
     t0 = now; card0 = card; pics0 = pics; shown0 = shown; raced = true;
     if (first) return;
     seconds++;
-    gt5_autoquality_second(s.race, s_rule.step == 0, rsx_frame_rate_half() ? 2.0f * s.shown : s.shown, s.card);
+    gt5_autoquality_second(s.race, s_rule.step == 0 && s_trees.step == 0, rsx_frame_rate_half() ? 2.0f * s.shown : s.shown, s.card);
     const auto turn = [&](gt5_extradetail_rule& rule, bool allowed, const char* what, double (*now_at)(int)) {
         s.allowed = allowed;
         const int was = rule.step;
@@ -110,23 +114,26 @@ void look()
         fprintf(stderr, "[extra-detail] %u s: %s %.1f (was %.1f): %s; frames shown %.1f %%, card busy %.0f %%, busiest thread %.0f %%\n",
                 seconds, what, now_at(rule.step), now_at(was), rule.why, 100.0 * s.shown, 100.0 * s.card, s.busy);
     };
+    s.pool = pool;                                 // farther models and trees are more drawing commands, smoke isn't
     turn(s_rule, (may & kDistance) != 0, "detail distance x", [](int k) { return (double)s_rule.factor(k); });
-    turn(s_smoke, (may & kSmoke) != 0, "smoke at full resolution, screens of it:", [](int k) { return 0.8 + gt5_smoke_extra(k); });
+    turn(s_trees, (may & kTrees) != 0, "trees in the mirrors, times as far:", [](int k) { return k + 1.0; });
+    s.pool = -1.0f;
+    turn(s_smoke, (may & kSmoke) != 0, "smoke straight into the picture, screens of it:", [](int k) { return 0.8 + gt5_smoke_extra(k); });
 }
 
-// At every vblank beat. The distance slides to its step over some seconds, so that not all far
-// models change in one frame; down it goes in a third of a second.
+// At every vblank beat. The distance slides to its step, so that not all far models change in one frame.
 void beat()
 {
     static float at = 1.0f;
     static int smoke_at;
     static int trees_at;
     static bool no_distance, no_smoke, no_trees;   // not found in this executable
+    gt5_cmdpool_beat();
     const bool sizes = gt5_autoquality_beat() != 0;   // measured here too
     if (no_distance && no_smoke && no_trees && !sizes) return;
     look();
-    if (s_rule.step != trees_at && !no_trees) {
-        trees_at = s_rule.step;
+    if (s_trees.step != trees_at && !no_trees) {
+        trees_at = s_trees.step;
         if (!gt5_trees_step(trees_at)) no_trees = true;
     }
     const int smoke = s_smoke.step;
@@ -136,7 +143,7 @@ void beat()
     }
     const float want = s_rule.factor(s_rule.step);
     if (at == want || no_distance) return;
-    at = at < want ? fminf(want, at + 0.1f / 60.0f) : fmaxf(want, at - 3.0f / 60.0f);
+    at = at < want ? fminf(want, at + 0.1f / 60.0f) : fmaxf(want, at - 0.5f / 60.0f);
     if (!gt5_carlod_extra(at)) no_distance = true;
 }
 

@@ -566,7 +566,7 @@ namespace Gt5Launcher
             { "size", new[] { "Window size", "窗口大小" } },
             { "size.default", new[] { "Default", "默认" } },
             { "speed", new[] { "Frame rate", "帧率" } },
-            { "speed.help", new[] { "Above 60: races and replays, not with frame generation.", "高于 60：仅用于比赛和回放，不能与帧生成同时使用。" } },
+            { "speed.help", new[] { "Above 60: not with frame generation. Pit work and slow motion stay at 60.", "高于 60：不能与帧生成同时使用。进站和慢动作保持 60。" } },
             { "intro", new[] { "Skip opening movie", "跳过开场影片" } },
             // LAN play (BuildLanPage): two or more PCs on one network race each other (the Master Mod's LAN Battle).
             { "nav.lan", new[] { "LAN play", "局域网对战" } },
@@ -978,6 +978,7 @@ namespace Gt5Launcher
             { "tiltangle", new[] { "Tilt for full lock", "满舵所需倾斜角度" } },
             { "rumpct", new[] { "Vibration strength", "振动强度" } },
             { "rumboth", new[] { "Vibration on both sides", "两侧振动" } },
+            { "dshap", new[] { "DualSense haptics (Bluetooth)", "DualSense 触觉反馈（蓝牙）" } },
             { "dstrig", new[] { "DualSense trigger resistance", "DualSense 扳机阻力" } },
             { "dstrig.light", new[] { "Light", "轻" } },
             { "dstrig.strong", new[] { "Strong", "强" } },
@@ -2677,7 +2678,7 @@ namespace Gt5Launcher
             new[] { "GT5_SPEED", "" }, new[] { "PS3_SKIP_INTRO", "1" }, new[] { "LD_WATCH_DRAW", "" },
             new[] { "LD_FG_METHOD", "" }, new[] { "LD_FRAMEGEN", "" }, new[] { "LD_FRAMEGEN_MULT", "" }, new[] { "LD_RES_TARGET", "" }, new[] { "LD_AA", "" }, new[] { "LD_FILL", "" }, new[] { "LD_CONV_FILTER", "" }, new[] { "GT5_FSR_UP_VERSION", "" }, new[] { "GT5_RENDERER", "" }, new[] { "PS3_TEX_DUMP", "" },
             new[] { "PS3_MOUSE_STEER", "" }, new[] { "PS3_MOUSE_STEER_SENS", "" }, new[] { "PS3_MOUSE_STEER_CENTER", "" },
-            new[] { "PS3_PAD_STEER", "" }, new[] { "PS3_PAD_STEER_LOCK", "" }, new[] { "PS3_TILT_STEER", "" }, new[] { "PS3_TILT_STEER_ANGLE", "" }, new[] { "PAD_DS_TRIGGERS", "" }, new[] { "PAD_RUMBLE_BOTH", "" }, new[] { "PAD_RUMBLE_STRENGTH", "" },
+            new[] { "PS3_PAD_STEER", "" }, new[] { "PS3_PAD_STEER_LOCK", "" }, new[] { "PS3_TILT_STEER", "" }, new[] { "PS3_TILT_STEER_ANGLE", "" }, new[] { "PAD_DS_HAPTICS", "" }, new[] { "PAD_DS_TRIGGERS", "" }, new[] { "PAD_RUMBLE_BOTH", "" }, new[] { "PAD_RUMBLE_STRENGTH", "" },
             new[] { "PS3_KEYS", "" },
             new[] { "GT5_MENU_KEY", "" }, new[] { "GT5_FREECAM_KEY", "" }, new[] { "GT5_AUTOPILOT_KEY", "" }, new[] { "GT5_HUD_KEY", "" }, new[] { "GT5_SHOT_KEY", "" }, new[] { "GT5_MUSIC_NEXT_KEY", "" }, new[] { "GT5_MUSIC_PREV_KEY", "" },
             new[] { "PS3_COCKPIT_FOV", "" }, new[] { "PS3_COCKPIT_SEAT", "" }, new[] { "PS3_COCKPIT_HEIGHT", "" },
@@ -12428,11 +12429,12 @@ namespace Gt5Launcher
             return m.Success ? m.Groups[1].Value + " x " + m.Groups[2].Value : v;
         }
         // Two spellings of one value: a target of 1080 lines is the game's own 1080p mode (scale 1), an empty screen
-        // shape is Auto.
+        // shape is Auto, a detail distance of 100 % is the game's.
         static string Same(string key, string v)
         {
             if (key == "LD_RES_TARGET" && v == "1080") return "";
             if (key == "PS3_ASPECT" && v == "") return "auto";
+            if (key == "PS3_DETAIL_DIST" && v == "100") return "";
             return v;
         }
         static int SelectValue(ComboBox cb, string key, string cur)
@@ -12917,7 +12919,7 @@ namespace Gt5Launcher
         string DetailStored(string key)
         {
             string v = (S.Get(key) ?? "").Trim();
-            return key == "LD_RES_TARGET" && v == "1080" ? "" : v;
+            return key == "LD_RES_TARGET" && v == "1080" || key == "PS3_DETAIL_DIST" && v == "100" ? "" : v;
         }
         static bool DetailLadderValue(string[] row, string cur)
         {
@@ -13023,8 +13025,8 @@ namespace Gt5Launcher
             y = AddCombo(p, "worlddetail", null, "PS3_WORLD_DETAIL", new[] { new Choice("", T.Get("cockpit.game")), new Choice("200", "200 %"),
                 new Choice("140", "140 %"), new Choice("70", "70 %"), new Choice("50", "50 %"), new Choice("35", "35 %"), new Choice("20", "20 %"),
                 new Choice("10", "10 %") }, y);
-            y = AddCombo(p, "detaildist", "detaildist.help", "PS3_DETAIL_DIST", new[] { new Choice("", T.Get("detaildist.auto")),
-                new Choice("100", T.Get("cockpit.game")), new Choice("150", "150 %"), new Choice("200", "200 %"), new Choice("300", "300 %") }, y);
+            y = AddCombo(p, "detaildist", "detaildist.help", "PS3_DETAIL_DIST", new[] { new Choice("", T.Get("cockpit.game")),
+                new Choice("auto", T.Get("detaildist.auto")), new Choice("150", "150 %"), new Choice("200", "200 %"), new Choice("300", "300 %") }, y);
             y = AddCombo(p, "drawdist", "drawdist.help", "PS3_DRAW_DIST", new[] { new Choice("", T.Get("cockpit.game")), new Choice("75", "75 %"),
                 new Choice("50", "50 %"), new Choice("25", "25 %") }, y);
             y = AddCheck(p, "roughest", null, "PS3_WORLD_ROUGHEST", "1", y);
@@ -13311,6 +13313,8 @@ namespace Gt5Launcher
             y = BeginMore(p, "controls", y);
             // [both] GT5 only drives the left motor (cellPad.c, PAD_RUMBLE_BOTH). #154
             y = AddCheck(p, "rumboth", null, "PAD_RUMBLE_BOTH", "1", y);
+            // [dshaptics] A DualSense's haptics from the car, over Bluetooth (cellPad.c, PAD_DS_HAPTICS). #159
+            y = AddCheck(p, "dshap", null, "PAD_DS_HAPTICS", "1", y);
             // [dstrig] A DualSense's adaptive triggers while driving (cellPad.c, PAD_DS_TRIGGERS).
             y = AddCombo(p, "dstrig", null, "PAD_DS_TRIGGERS", new[] { new Choice("", T.Get("off")), new Choice("light", T.Get("dstrig.light")), new Choice("strong", T.Get("dstrig.strong")) }, y);
             y = AddCheck(p, "padbg", null, "PAD_BACKGROUND", "1", y);

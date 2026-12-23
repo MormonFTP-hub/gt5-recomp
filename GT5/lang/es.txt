@@ -357,7 +357,7 @@ The game ran on {0}. Windows Settings > Display > Graphics can give gt5.exe the 
 30 fps	30 fps
 Match the screen	Como la pantalla
 No limit	Sin límite
-Above 60: races and replays, not with frame generation.	Más de 60: carreras y repeticiones, no con la generación de fotogramas.
+Above 60: not with frame generation. Pit work and slow motion stay at 60.	Más de 60: no con la generación de fotogramas. Los boxes y la cámara lenta siguen a 60.
 Frame generation	Generación de fotogramas
 Multiplier	Multiplicador
 Only in replays	Solo en repeticiones
@@ -559,6 +559,7 @@ DualSense and DualShock 4.	DualSense y DualShock 4.
 Tilt for full lock	Inclinación para giro máximo
 Vibration strength	Intensidad de la vibración
 Vibration on both sides	Vibración en los dos lados
+DualSense haptics (Bluetooth)	Vibración háptica del DualSense (Bluetooth)
 DualSense trigger resistance	Resistencia de los gatillos del DualSense
 Strong	Fuerte
 Settings in the game	Ajustes en el juego

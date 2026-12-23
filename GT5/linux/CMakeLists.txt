@@ -69,7 +69,7 @@ if(GT5_CHECK_ONLY)
     endif()
     # The sources the Windows build compiles that this list leaves out on purpose (ship.ps1's $notOnLinux, less the
     # three GT5_LINUX_DETAIL brings): any other src/gt5_*.cpp of GT5/CMakeLists.txt missing here stops the check.
-    set(GT5_WINDOWS_ONLY gt5_governor.cpp gt5_bspeclight.cpp gt5_idlerate.cpp gt5_cpuline.cpp gt5_ticks.cpp gt5_volread.cpp gt5_rigstate.cpp gt5_texcars.cpp)
+    set(GT5_WINDOWS_ONLY gt5_governor.cpp gt5_bspeclight.cpp gt5_idlerate.cpp gt5_cpuline.cpp gt5_volread.cpp gt5_rigstate.cpp gt5_texcars.cpp)
     if(EXISTS "${GT5_DIR}/CMakeLists.txt")
         file(READ "${GT5_DIR}/CMakeLists.txt" _chk_win)
         file(READ "${CMAKE_CURRENT_SOURCE_DIR}/CMakeLists.txt" _chk_lin)
@@ -189,6 +189,7 @@ add_executable(gt5
     "${GT5_DIR}/src/gt5_freecam.cpp"
     "${GT5_DIR}/src/gt5_autopilot.cpp"
     "${GT5_DIR}/src/gt5_carworkers.cpp"
+    "${GT5_DIR}/src/gt5_cmdpool.cpp"
     "${GT5_DIR}/src/gt5_modelfirst.cpp"
     "${GT5_DIR}/src/gt5_padmap.cpp"
     "${GT5_DIR}/src/gt5_glyphs.cpp"
@@ -215,7 +216,9 @@ add_executable(gt5
     "${GT5_DIR}/src/gt5_framerate.cpp"
     "${GT5_DIR}/src/gt5_padtime.cpp"
     "${GT5_DIR}/src/gt5_loadwait.cpp"
+    "${GT5_DIR}/src/gt5_ticks.cpp"
     "${GT5_DIR}/src/gt5_highfps.cpp"
+    "${GT5_DIR}/src/gt5_menuclock.cpp"
     "${GT5_DIR}/src/gt5_cpus.cpp"
     "${GT5_DIR}/src/gt5_sunglare.cpp"
     "${GT5_DIR}/src/gt5_glyph_art.c"
@@ -391,6 +394,15 @@ endif()
 option(GT5_SPU_DEAD_STORES "leave out register stores nothing reads in the lifted SPU job images" ON)
 if(GT5_SPU_DEAD_STORES AND _dbi_args)
     list(APPEND _dbi_args --dead-stores)
+endif()
+# The same behind a jump, a call and a return, over the whole program (spu_native_patch.py --return-stores): the biggest
+# jobs only, those that src/native/spu_jumps.txt knows (what their computed jumps can reach, made by a developer from the
+# programs; another program under the same name is left alone). What a job leaves in the registers it no longer needs can
+# differ afterwards, in a developer's register dump and in SPU_LOCKSTEP too. Off here: only the stores of the line above.
+option(GT5_SPU_RETURN_STORES "leave out register stores nothing reads after a jump or a return in the biggest SPU jobs" ON)
+if(GT5_SPU_RETURN_STORES AND GT5_SPU_DEAD_STORES AND _dbi_args AND EXISTS "${GT5_DIR}/src/native/spu_jumps.txt")
+    list(APPEND _dbi_args --return-stores "${GT5_DIR}/src/native/spu_jumps.txt" "${GT5_DIR}/analysis/spu_wws")
+    list(APPEND _dbi_deps "${GT5_DIR}/src/native/spu_jumps.txt")
 endif()
 if(EXISTS "${GT5_NATIVE_DIR}/natives.txt" AND SPU_JOB_SOURCES)
     find_program(GT5_PYTHON NAMES python python3 HINTS "${GT5_DIR}/../venv/bin")

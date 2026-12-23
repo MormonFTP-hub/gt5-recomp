@@ -84,7 +84,7 @@ Yes, in two ways, both on the Display page:
 
 - **Frame rate** 120, 144, 165, 240, **Match the screen** or **No limit**: the game draws more pictures itself in races
   and replays, with cars, wheels and cameras in between the race's 60 steps a second. The race runs at its normal
-  speed. Menus stay at 60. It takes a PC that does much more than 60; it is new and not on by default.
+  speed. Menus follow the same setting. It takes a PC that does much more than 60; it is new and not on by default.
 - **Frame generation** makes a picture between each two, so a PC that runs the game at 60 shows 120 on a 120 Hz
   screen. It costs less. While it is on, the game itself stays at 60.
 

@@ -120,6 +120,10 @@ if [ -f "$RC/libs/video/tests/test_rsx_write_watch.c" ]; then
     LK=(-std=gnu17 -I include -I runtime/platform runtime/platform/tests/test_locks.c runtime/platform/win32_compat.c)
     unit locks_pthread -DPS3_PTHREAD_LOCKS "${LK[@]}"; grep " each," "$T/locks_pthread.txt" | sed 's/^/  pthread: /'
     unit locks "${LK[@]}"; grep " each," "$T/locks.txt" | sed 's/^/  futex:   /'
+    # The lock of the lines the game shares with its SPU jobs: a lock per group of lines
+    unit lockline -std=gnu17 -I include -I runtime/spu -I runtime/platform -I runtime runtime/spu/tests/test_lockline.c runtime/spu/spu_coherency.c
+    grep "a second" "$T/lockline.txt" | sed 's/^/  /'
+    if "$T/lockline" broken > /dev/null 2>&1; then fail "test lockline: the broken run passed"; fi
     # Short slices for the threads others wait for (Linux 6.12 and later)
     unit slices -I include -I runtime/platform runtime/platform/tests/test_thread_slice.c runtime/platform/win32_compat.c
     grep -v "ok;" "$T/slices.txt" | sed 's/^/  /'
@@ -152,6 +156,13 @@ if [ -f "$RC/libs/video/tests/test_rsx_write_watch.c" ]; then
         runtime/settings/gt5_settings.c libs/video/tests/engine_test_host.c)
     unit draw_engine "${DE[@]}" libs/video/tests/test_rsx_draw_engine.c
     unit standin_budget libs/video/tests/test_standin_budget.c
+    unit menu_wait libs/video/tests/test_menu_wait.c      # a new car waited for in a menu, never in a race or replay
+    # [smoke] tyre smoke and dust at the picture's resolution: which passes, and what scale (rsx_smoke_scale.h)
+    unit smoke_scale -I include -I libs/video libs/video/tests/test_smoke_scale.c
+    # [mips] a DXT texture's smaller levels, checked and made again: against the plain versions, with SSE4.1 and without
+    unit dxt_mips -std=gnu17 -msse4.1 -I include -I libs/video libs/video/tests/test_dxt_mips.c -lm
+    unit dxt_mips_plain -std=gnu17 -I include -I libs/video libs/video/tests/test_dxt_mips.c -lm
+    unit engine_mips $(printf '%s\n' "${DE[@]}" | grep -v '^libs/video/rsx_draw_engine.c$') libs/video/tests/test_engine_mips.c   # it takes the engine in
     # The same engine on a Vulkan driver, Mesa's software one if there is no other: random scenes, the targets' pixels
     # summed. The sums must not change with the record thread (VK_REC). With the packed vertices (LD_VX_PACK) the driver
     # turns bytes into floats itself, rounded either way in the last bit: a step of 255 here and there (px_diff.py). And
@@ -195,6 +206,16 @@ if [ -f "$RC/libs/video/tests/test_rsx_write_watch.c" ]; then
         done
         echo "  vk_pixels: $(grep -o 'using device.*' "$T/vkpx_1-both.txt.err" | head -n 1): the same pixels with the record thread and the vertex thread"
         for k in plain both; do echo "  vk_pixels: $k: $(grep -o 'processor.*' "$T/vkpx_1-$k.txt.err")"; done
+        # [smoke] the smoke's pass on the same driver: the size of its blocks before and after, and nothing else changed
+        SE=(); for a in "${DE[@]}"; do [ "$a" = libs/video/rsx_draw_engine.c ] || SE+=("$a"); done    # the test includes it
+        # shellcheck disable=SC2086
+        ( cd "$RC" && "$CC" -O2 -w -D_GNU_SOURCE -DPS3RECOMP_HAVE_SPIRV_TRANSLATION=1 -DPS3RECOMP_HAS_VULKAN=1 "${SE[@]}" \
+              libs/video/rsx_vulkan_backend.c libs/video/tests/vk_test_host.c libs/video/tests/test_vk_smoke_scale.c "$SP" \
+              -Wl,--start-group $GL -Wl,--end-group $(pkg-config --cflags --libs sdl2) -o "$T/vk_smoke" -lstdc++ -lpthread -ldl -lm \
+        ) >> "$LOG" 2>&1 || { grep -E "error|undefined" "$LOG" | tail -n 20; fail "test vk_smoke doesn't compile (see $LOG)"; }
+        env VK_DRAW_BATCH=1 PS3RECOMP_VK_ASYNC_SHADERS=0 timeout 300 "$T/vk_smoke" 1 > "$T/vk_smoke.txt" 2> "$T/vk_smoke.err" ||
+            { grep -v PASS "$T/vk_smoke.txt"; tail -n 20 "$T/vk_smoke.err"; fail "test vk_smoke"; }
+        grep "blocks of" "$T/vk_smoke.txt" | sed 's/^.PASS./  vk_smoke:/'
         if ls /usr/share/vulkan/explicit_layer.d/*validation*.json > /dev/null 2>&1; then
             VL=(VK_LOADER_DEBUG=layer VK_LAYER_ENABLES=VK_VALIDATION_FEATURE_ENABLE_SYNCHRONIZATION_VALIDATION_EXT)
             px v-plain 0 0 3 8 80 VK_INSTANCE_LAYERS=VK_LAYER_KHRONOS_validation "${VL[@]}"

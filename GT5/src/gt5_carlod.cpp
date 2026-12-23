@@ -17,8 +17,8 @@
 // PS3_DETAIL_DIST     [dist] (overhaul job `picture`) percent of the game's switching distance for cars and track
 //                     alike, on top of the two above, for strong PCs: 150 / 200 / 300 = detailed models out to that
 //                     much further. Accepted 100..400; car and track percentages are multiplied by it and the result
-//                     kept to 10..400 (the range the two have always had). 100: the two as they are. Unset: the same,
-//                     but gt5_extradetail.cpp may raise the distance while the PC has time to spare ([extra] below).
+//                     kept to 10..400 (the range the two have always had). 100: the two as they are. Unset: the same.
+//                     "auto": gt5_extradetail.cpp raises the distance while the PC has time to spare ([extra] below).
 // PS3_WORLD_ROUGHEST=1  every model at its roughest level (the track's own forceRoughestLOD switch). The flag is
 //                     one for the whole picture, so the cars are roughest too. For the weakest machines.
 // PS3_SHADOW_DIST     percent of the sun shadow's far distance (shadowMap / OnBoard / Interior .far), 10..100.
