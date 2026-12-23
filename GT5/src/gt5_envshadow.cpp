@@ -151,6 +151,7 @@ extern "C" const uint64_t function_table_count;
 extern "C" int gt5_ppu_hook_in_build(const char* name, unsigned* addr, int* how);   // gt5_carstats.cpp
 extern "C" int ps3_ab_on(const char* what);   // PS3_AB_PERIOD / PS3_AB_WHAT (sys_ppu_thread.c): -1 = not listed
 extern "C" uint32_t cellGcm_flip_present_count(void);   // cellGcmSys.c: frames put on the display (any renderer)
+extern "C" unsigned gt5_highfps_serial(void);           // gt5_highfps.cpp: this picture's number above 60 a second, else 0
 
 namespace {
 
@@ -666,6 +667,7 @@ uint32_t s_run_this, s_run_impl;       // PassShadow's this (= PassShadowBase's 
 int s_run_far = 1;                     // this run's far-layer rate
 unsigned s_run_n;                      // runs with layers so far (whose turn it is)
 uint32_t s_run_flip, s_multi_until;    // [far] two runs in one displayed frame (several views): no layer is left out
+unsigned s_run_serial;                 // [highfps] the picture of the last run (above 60 the display is a picture or two behind)
 int s_run_layer = -1;                  // the layer being drawn (-1 = before the loop, or after it)
 bool s_held;                           // a left-out layer's clear flag and caster list are changed
 uint8_t s_held_clear;
@@ -810,7 +812,10 @@ void layers_run_start(ppu_context* ctx)
     }
     if (!s_layer_hook) far_n = 1;
     const uint32_t flip = cellGcm_flip_present_count();
-    if (s_run_n && flip == s_run_flip) {   // a second run in the same displayed frame
+    const unsigned serial = gt5_highfps_serial();
+    const bool same_picture = serial || s_run_serial ? serial == s_run_serial : flip == s_run_flip;
+    s_run_serial = serial;
+    if (s_run_n && same_picture) {   // a second run in the same displayed frame
         if ((int32_t)(s_run_flip - s_multi_until) >= 0 && far_n > 1) {
             static bool said;
             if (!said) {

@@ -35,6 +35,9 @@ extern "C" volatile unsigned g_gt5_settings_gen;             // goes up with eve
 extern "C" unsigned long long cellPad_now_ms(void);
 extern "C" void rsx_frame_rate_set_switch(int* half_rate);   // ps3recomp libs\video\rsx_frame_rate.h
 extern "C" void rsx_frame_rate_set_beat(void (*fn)(void));
+extern "C" void (*g_gt5_beat_also)(void);
+void (*g_gt5_beat_also)(void) = nullptr;   // called at every beat as well (gt5_extradetail.cpp)
+extern "C" void gt5_highfps_beat(void);          // gt5_highfps.cpp: puts the frame pacer back when a race went away
 
 namespace {
 
@@ -79,6 +82,9 @@ uint32_t find_app()
 // that asks for 30 shows at most one frame at that pace.
 void beat()
 {
+    gt5_highfps_beat();
+    if (void (*const also)(void) = g_gt5_beat_also) also();
+    if (!s_app) return;
     static unsigned gen = ~0u;
     static bool keep;
     static int said;
@@ -103,13 +109,21 @@ void beat()
 void loaded()
 {
     s_app = find_app();
-    if (s_app) rsx_frame_rate_set_beat(beat);
-    else fprintf(stderr, "[frame-rate] this game version's own 30 fps screens weren't found: they stay at 30\n");
+    rsx_frame_rate_set_beat(beat);
+    if (!s_app) fprintf(stderr, "[frame-rate] this game version's own 30 fps screens weren't found: they stay at 30\n");
 }
 
 const int s_loaded = (ps3_on_loaded(loaded), 0);
 
 }  // namespace
+
+// [highfps] The application object, 0 = not made yet or not found.
+extern "C" uint32_t gt5_framerate_app(void)
+{
+    if (!s_app) return 0;
+    const uint32_t app = rd32(s_app);
+    return app < 0x10000 || app >= 0xD0000000u || (app & 3) ? 0 : app;
+}
 
 // The application object's global, for the check in GT5\linux\test_framerate.cpp.
 extern "C" uint32_t gt5_framerate_find_app(void) { return find_app(); }

@@ -188,6 +188,7 @@ add_executable(gt5
     "${GT5_DIR}/src/gt5_freecam.cpp"
     "${GT5_DIR}/src/gt5_autopilot.cpp"
     "${GT5_DIR}/src/gt5_carworkers.cpp"
+    "${GT5_DIR}/src/gt5_modelfirst.cpp"
     "${GT5_DIR}/src/gt5_padmap.cpp"
     "${GT5_DIR}/src/gt5_glyphs.cpp"
     "${GT5_DIR}/src/gt5_moddata.cpp"
@@ -211,6 +212,9 @@ add_executable(gt5
     "${GT5_DIR}/src/gt5_features.cpp"
     "${GT5_DIR}/src/gt5_savever.cpp"
     "${GT5_DIR}/src/gt5_framerate.cpp"
+    "${GT5_DIR}/src/gt5_padtime.cpp"
+    "${GT5_DIR}/src/gt5_loadwait.cpp"
+    "${GT5_DIR}/src/gt5_highfps.cpp"
     "${GT5_DIR}/src/gt5_cpus.cpp"
     "${GT5_DIR}/src/gt5_sunglare.cpp"
     "${GT5_DIR}/src/gt5_glyph_art.c"
@@ -261,6 +265,8 @@ if(GT5_LINUX_DETAIL)
     target_sources(gt5 PRIVATE
         "${GT5_DIR}/src/gt5_carlod.cpp"
         "${GT5_DIR}/src/gt5_shadowreach.cpp"   # [reach] read by gt5_carlod.cpp
+        "${GT5_DIR}/src/gt5_extradetail.cpp"   # [extra] Detail distance: Automatic
+        "${GT5_DIR}/src/gt5_smoke.cpp"         # [extra] smoke at the picture's own resolution
         "${GT5_DIR}/src/gt5_carshadow.cpp"
         "${GT5_DIR}/src/gt5_envshadow.cpp")
     message(STATUS "Detail settings: built in (GT5_LINUX_DETAIL)")

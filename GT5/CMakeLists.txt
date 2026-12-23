@@ -140,6 +140,7 @@ add_executable(gt5
     src/gt5_freecam.cpp
     src/gt5_autopilot.cpp
     src/gt5_carworkers.cpp
+    src/gt5_modelfirst.cpp
     src/gt5_padmap.cpp
     src/gt5_threadstats.cpp
     src/gt5_busy.cpp
@@ -147,6 +148,11 @@ add_executable(gt5
     src/gt5_timeline.cpp
     src/gt5_names.cpp
     src/gt5_framerate.cpp
+    src/gt5_padtime.cpp
+    src/gt5_extradetail.cpp
+    src/gt5_smoke.cpp
+    src/gt5_loadwait.cpp
+    src/gt5_highfps.cpp
     src/gt5_volread.cpp
     src/gt5_glyphs.cpp
     src/gt5_moddata.cpp
