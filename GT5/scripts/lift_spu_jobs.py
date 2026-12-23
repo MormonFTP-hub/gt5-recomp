@@ -58,6 +58,22 @@ PM_OPTS = ["--const-branches", "--jump-switch", "--irq-macro", "--irq-oneword"]
 # after the image's own functions, so no address of a known image is ever interpreted.
 ANY_OPTS = ["--any-address", "spu_anyaddr.c"]   # no merged groups there: the rest do nothing
 NATIVES = ROOT / "src" / "native" / "natives.txt"
+# Two more: `brsl $rX, .+4`, which only loads its own address, and the interrupt window built from it no longer cut
+# the code around them into pieces (--getpc-exact, for the finder and the lifter; AlexWooz's, pull request 44: the
+# 16 instructions after each window were a function each), and a branch through a copy of the link register is a
+# return (--link-copies). A third: a write to a channel that only sets a DMA parameter no longer stores the
+# function's registers first (--inline-wrch). For the Wws jobs without native functions: those with some
+# (natives.txt) are lifted as before, as is what native_ports.py lifts. FIND_NEW = LIFT_NEW = []: the old output
+# for all.
+FIND_NEW = ["--getpc-exact"]
+LIFT_NEW = ["--getpc-exact", "--link-copies", "--inline-wrch"]
+
+
+def new_opts(image):
+    """(options for find_spu_functions.py, for spu_lifter.py): FIND_NEW and LIFT_NEW, none for an image natives.txt names."""
+    if NATIVES.exists() and any(ln.split()[:1] == [image] for ln in NATIVES.read_text(encoding="utf-8").splitlines()):
+        return [], []
+    return FIND_NEW, LIFT_NEW
 
 
 def native_opts(image):
@@ -131,24 +147,6 @@ def name_jobs(jobs):
     return out
 
 
-# Images with hand-written native functions (src/native/natives.txt) are used only when their lifted
-# file is byte-for-byte the one those were written against (its lift-sha1). Such an image is lifted
-# as it was then: without the lifter's newer output changes, which would otherwise turn its natives off.
-OLD_LIFT_FINDER = ["--duff-span-always"]
-OLD_LIFT_LIFTER = ["--no-pcget-direct", "--no-inline-wrch"]
-
-
-def native_images():
-    f = ROOT / "src" / "native" / "natives.txt"
-    if not f.exists():
-        return set()
-    return {p[0] for p in (l.split() for l in f.read_text(encoding="utf-8").splitlines())
-            if len(p) >= 3 and p[1] == "lift-sha1"}
-
-
-NATIVE_IMAGES = native_images()
-
-
 def run(*args):
     r = subprocess.run([sys.executable, *map(str, args)], capture_output=True, text=True, cwd=ROOT)
     if r.returncode:
@@ -162,16 +160,14 @@ def lift(blob, fp):
     outdir = OUT / f"j{fp[:8]}"
     outdir.mkdir(parents=True, exist_ok=True)
     funcs = OUT / f"j{fp[:8]}_funcs.json"
-    old = f"j{fp[:8]}" in NATIVE_IMAGES
-    out = run(TOOLS / "find_spu_functions.py", "--raw", "--base", hex(base), "--out", funcs, blob,
-              *(OLD_LIFT_FINDER if old else []))
+    out = run(TOOLS / "find_spu_functions.py", "--raw", "--base", hex(base), "--out", funcs, blob)
     m = re.search(r"Detected ([\d,]+) function", out)
     # The Wws job manager (the policy module) opens its interrupt window the same way (`ila $rX, next ;
     # bie $rX`, then `bid` to the next), between functions: those become direct tail calls (PM_OPTS). The
     # SPURS jobs are left as they were.
     run(TOOLS / "spu_lifter.py", blob, "--base", hex(base), "--functions", funcs,
         "--symbol-prefix", f"gt5_j{fp[:8]}", "--output", outdir, "--source-name", "spu_recomp.c", *ANY_OPTS,
-        *(PM_OPTS if fp in PM_BASE else []), *static_entries(f"j{fp[:8]}"), *(OLD_LIFT_LIFTER if old else []))
+        *(PM_OPTS if fp in PM_BASE else []), *static_entries(f"j{fp[:8]}"))
     return int(m.group(1).replace(",", "")) if m else 0
 
 
@@ -201,13 +197,13 @@ def lift_wws(job):
     outdir = OUT / name
     outdir.mkdir(parents=True, exist_ok=True)
     funcs = OUT / f"{name}_funcs.json"
-    old = name in NATIVE_IMAGES
+    find_new, lift_new = new_opts(name)
     out = run(TOOLS / "find_spu_functions.py", "--raw", "--base", hex(WWS_BASE), "--entry", hex(WWS_BASE + entry),
-              "--out", funcs, path, *(OLD_LIFT_FINDER if old else []))
+              "--out", funcs, path, *find_new)
     m = re.search(r"Detected ([\d,]+) function", out)
     run(TOOLS / "spu_lifter.py", path, "--base", hex(WWS_BASE), "--functions", funcs, "--code-end", hex(WWS_BASE + code),
         "--return-entries", "--merge-chunks", "--symbol-prefix", f"gt5_{name}", "--output", outdir, "--source-name", "spu_recomp.c", *ANY_OPTS,
-        *LIFT_OPTS, *native_opts(name), *static_entries(name, blob), *(OLD_LIFT_LIFTER if old else []))
+        *LIFT_OPTS, *lift_new, *native_opts(name), *static_entries(name, blob))
     return int(m.group(1).replace(",", "")) if m else 0
 
 
