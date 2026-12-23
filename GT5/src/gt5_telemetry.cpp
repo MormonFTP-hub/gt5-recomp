@@ -110,7 +110,7 @@ extern "C" int gt5_setting_bool(const char* key, int if_unset);
 extern "C" void cellPad_drive_feel(int brake_slip, int wheelspin);   // [dstrig] the DualSense's triggers
 // [dshaptics] the DualSense's haptics: one update of the car (cellPad.c)
 extern "C" void pad_drive_haptics(int theirs, float speed, float throttle, float brake, int gear, const float* road,
-                                  const float* rim, const float* vel);
+                                  const float* rim, const float* corners, const float* vel);
 extern "C" int rsx_replay_on(void);   // rsx_frame_rate.c: 1 replay, 0 no, -1 not known
 // [lapfile] what marks a lap in the lap file: gt5_carstats.cpp (a car mod that changes more than prices or sounds),
 // gt5_grip.cpp (the race being driven takes GT5_GRIP_*), gt5_autopilot.cpp (2 = the AI drives the player's car).
@@ -586,6 +586,46 @@ void read_wheels(uint32_t car, Gt5CarState* st, float* road_out)
         road_out[i] = road[i];
     }
     st->valid |= GT5T_WHEELS;
+}
+
+// [dshaptics] More of the same four blocks, for the DualSense's haptics (ds_haptics.h): out is 5 x 4 floats, front left,
+// front right, rear left, rear right. Told from a recorded drive (the 1.00 layout, by
+// lytvynenko98a), not from the game's code:
+//   +0xb8 the load on the tyre, N: the four add up to the car's weight, and it follows the spring's length (-0.8 to -0.9)
+//   +0xb0 how fast the spring moves, m/s: the change of its length (+0xa4), and the damper's force (+0xbc) follows it (-0.94)
+//   +0x10 the angle the tyre slides at, degrees, the slide along included: the side force stops growing at 4 to 5
+//   +0x08 the surface's grip: 1 on the road, 0.16 to 0.8 beside it
+//   +0xc5 (a byte) 2 and 10 only in short runs at the road's edge, one side at a time, with springs three to five times
+//         as quick: taken as kerbs
+// 1: they make sense. After too many that don't they are never used again, and the haptics go by the wheels' speeds alone.
+bool read_corners(uint32_t car, float* out)
+{
+    static int bad;
+    static bool said;
+    if (bad > 300) return false;
+    const uint32_t p = rd32(rd32(car + kCarObjStatus + kStatusAuto) + kAutoPhys);
+    float all = 0.0f;
+    bool ok = true;
+    for (int i = 0; i < 4; i++) {
+        const uint32_t w = p + kPWheel + kPWheelStride * (uint32_t)i;
+        out[i] = rdf(w + 0xb8); out[4 + i] = rdf(w + 0xb0); out[8 + i] = rdf(w + 0x10); out[12 + i] = rdf(w + 0x08);
+        const int ground = rd8(w + 0xc5);
+        out[16 + i] = ground == 2 || ground == 10 ? 1.0f : 0.0f;
+        ok = ok && finite_in(out[i], 0.0f, 80000.0f) && finite_in(out[4 + i], -40.0f, 40.0f) &&
+             finite_in(out[8 + i], 0.0f, 181.0f) && finite_in(out[12 + i], 0.0f, 2.0f);
+        all += out[i];
+    }
+    if (!ok || all > 120000.0f) {
+        if ((bad += 10) > 300)
+            fprintf(stderr, "[telemetry] the wheels' loads and springs can't be read here: haptics from the wheels' speeds only\n");
+        return false;
+    }
+    if (bad > 0) bad--;
+    if (!said && all > 3000.0f) {
+        said = true;
+        fprintf(stderr, "[telemetry] the wheels' loads are read: %.0f %.0f %.0f %.0f N\n", out[0], out[1], out[2], out[3]);
+    }
+    return true;
 }
 
 void read_race(uint32_t vehicle, Gt5CarState* st)
@@ -1156,9 +1196,13 @@ void snapshot(uint32_t driver)
         if (trig)
             cellPad_drive_feel(w && st.brake > 0.1f && st.slip_brake > kSlipPulse, w && st.throttle > 0.1f && st.slip_drive > kSlipPulse);
 #ifdef _WIN32
-        if (hap)
+        if (hap) {
+            float corners[20];
+            const bool c = w && read_corners(vehicle, corners);
             pad_drive_haptics(rsx_replay_on() != 1 && gt5_autopilot_state() != 2, st.speed_ms, st.throttle, st.brake, st.gear,
-                              w ? road : nullptr, w ? st.wheel_ms : nullptr, (st.valid & GT5T_VELOCITY) ? st.vel : nullptr);
+                              w ? road : nullptr, w ? st.wheel_ms : nullptr, c ? corners : nullptr,
+                              (st.valid & GT5T_VELOCITY) ? st.vel : nullptr);
+        }
 #endif
     }
     s_driver_locked = driver;

@@ -163,9 +163,13 @@ Off by default, Windows only, a DualSense over Bluetooth only. GT5 asks a contro
 DualSense turns into a steady buzz. With *DualSense haptics (Bluetooth)* on the launcher's Controls page (or
 `PAD_DS_HAPTICS=1`) the controller plays what the car does instead:
 
-- a braked wheel that locks, and one that spins under power, on the left or the right side,
-- kerbs and bumps, on both sides (the game gives no number for each wheel),
-- gear changes, and hits on the side they come from.
+- **Each wheel has its own voice.** The left wheels are felt on the left, the right ones on the right. The front
+  wheels are a high buzz, the rear ones a low rumble.
+- **Kerbs and bumps** come from that wheel's spring, first at the front, then at the rear.
+- **Grip:** a tyre starts to shudder just before it lets go, and harder the further it slides. High: the front pushes
+  wide. Low: the rear comes round. A locked wheel beats, a spinning one rises in pitch.
+- **Grass, sand and kerbs** are rough under the wheels that are on them.
+- **Gear changes** are a knock, **hits** a thud on the side they come from.
 
 A car that rolls quietly is silent. *Vibration strength* makes it weaker or stronger. It is still in menus, while the
 race is paused, in replays and while the autopilot drives. Over USB the controller vibrates as before.
