@@ -67,9 +67,9 @@ if(GT5_CHECK_ONLY)
     if(NOT _chk_rc EQUAL 0 OR NOT EXISTS "${GT5_CHECK_NIDS}")
         message(FATAL_ERROR "GT5_CHECK_ONLY: ${PS3RECOMP_DIR}/tools/gen_hle_nids.py made no function table")
     endif()
-    # The sources the Windows build compiles that this list leaves out on purpose (ship.ps1's $notOnLinux, less the
-    # three GT5_LINUX_DETAIL brings): any other src/gt5_*.cpp of GT5/CMakeLists.txt missing here stops the check.
-    set(GT5_WINDOWS_ONLY gt5_governor.cpp gt5_bspeclight.cpp gt5_idlerate.cpp gt5_cpuline.cpp gt5_ticks.cpp gt5_volread.cpp gt5_rigstate.cpp gt5_texcars.cpp)
+    # The sources the Windows build compiles that this list leaves out on purpose (ship.ps1's $notOnLinux; those that
+    # GT5_LINUX_DETAIL brings are named below): any other src/gt5_*.cpp of GT5/CMakeLists.txt missing here stops the check.
+    set(GT5_WINDOWS_ONLY gt5_cpuline.cpp gt5_volread.cpp gt5_rigstate.cpp gt5_texcars.cpp)
     if(EXISTS "${GT5_DIR}/CMakeLists.txt")
         file(READ "${GT5_DIR}/CMakeLists.txt" _chk_win)
         file(READ "${CMAKE_CURRENT_SOURCE_DIR}/CMakeLists.txt" _chk_lin)
@@ -189,6 +189,7 @@ add_executable(gt5
     "${GT5_DIR}/src/gt5_freecam.cpp"
     "${GT5_DIR}/src/gt5_autopilot.cpp"
     "${GT5_DIR}/src/gt5_carworkers.cpp"
+    "${GT5_DIR}/src/gt5_cmdpool.cpp"
     "${GT5_DIR}/src/gt5_modelfirst.cpp"
     "${GT5_DIR}/src/gt5_padmap.cpp"
     "${GT5_DIR}/src/gt5_glyphs.cpp"
@@ -215,7 +216,10 @@ add_executable(gt5
     "${GT5_DIR}/src/gt5_framerate.cpp"
     "${GT5_DIR}/src/gt5_padtime.cpp"
     "${GT5_DIR}/src/gt5_loadwait.cpp"
+    "${GT5_DIR}/src/gt5_ticks.cpp"
+    "${GT5_DIR}/src/gt5_idlerate.cpp"   # [idle] menus at 30 fps, less work in the background (GT5_COOL)
     "${GT5_DIR}/src/gt5_highfps.cpp"
+    "${GT5_DIR}/src/gt5_menuclock.cpp"
     "${GT5_DIR}/src/gt5_cpus.cpp"
     "${GT5_DIR}/src/gt5_sunglare.cpp"
     "${GT5_DIR}/src/gt5_glyph_art.c"
@@ -251,7 +255,8 @@ endif()
 #   PS3_CAR_NO_REFLECT, PS3_SHADOW_DIST / CASCADES / RATE, PS3_LIGHT_SHADOWS, PS3_NO_CROWD, PS3_NO_WINDOW_FX ...):
 #   src/gt5_carlod.cpp (with gt5_shadowreach.cpp), gt5_carshadow.cpp and gt5_envshadow.cpp. With their settings unset
 #   they change nothing.
-#   Without them those settings do nothing on Linux. (Automatic detail, gt5_governor.cpp, stays Windows-only.)
+#   Without them those settings do nothing on Linux. With them come automatic detail and lighter heavy tracks
+#   (gt5_governor.cpp) and Watching B-Spec (gt5_bspeclight.cpp); GT5_HAVE_GOVERNOR tells the files that call them.
 # GT5_PPU_NATIVE: the build-time hooks and native PPU functions of src/native/ppu_natives.txt (the block near the end).
 #   Without it these do nothing on Linux: mod files that replace a game file, car-stats mods, Cars in a race and No car
 #   interiors (PS3_RACE_CARS, PS3_NO_INTERIOR), No rear-view mirror, the music rows (*_KEEP, POSTRACE), the chase
@@ -271,7 +276,12 @@ if(GT5_LINUX_DETAIL)
         "${GT5_DIR}/src/gt5_trees.cpp"         # [extra] trees farther away in the mirrors
         "${GT5_DIR}/src/gt5_autoquality.cpp"   # [auto-quality] shadow and reflection sizes chosen while a track loads
         "${GT5_DIR}/src/gt5_carshadow.cpp"
+        "${GT5_DIR}/src/gt5_governor.cpp"      # [gov] GT5_AUTO_DETAIL, [heavy] GT5_HEAVY_TRACKS
+        "${GT5_DIR}/src/gt5_bspeclight.cpp"    # [bspec-light] GT5_BSPEC_LIGHT
         "${GT5_DIR}/src/gt5_envshadow.cpp")
+    set_property(SOURCE "${GT5_DIR}/src/gt5_ticks.cpp" "${GT5_DIR}/src/gt5_telemetry.cpp" "${GT5_DIR}/src/gt5_modfiles.cpp"
+                        "${GT5_DIR}/src/gt5_features.cpp"
+                 APPEND PROPERTY COMPILE_DEFINITIONS GT5_HAVE_GOVERNOR=1)
     message(STATUS "Detail settings: built in (GT5_LINUX_DETAIL)")
 endif()
 
@@ -391,6 +401,15 @@ endif()
 option(GT5_SPU_DEAD_STORES "leave out register stores nothing reads in the lifted SPU job images" ON)
 if(GT5_SPU_DEAD_STORES AND _dbi_args)
     list(APPEND _dbi_args --dead-stores)
+endif()
+# The same behind a jump, a call and a return, over the whole program (spu_native_patch.py --return-stores): the biggest
+# jobs only, those that src/native/spu_jumps.txt knows (what their computed jumps can reach, made by a developer from the
+# programs; another program under the same name is left alone). What a job leaves in the registers it no longer needs can
+# differ afterwards, in a developer's register dump and in SPU_LOCKSTEP too. Off here: only the stores of the line above.
+option(GT5_SPU_RETURN_STORES "leave out register stores nothing reads after a jump or a return in the biggest SPU jobs" ON)
+if(GT5_SPU_RETURN_STORES AND GT5_SPU_DEAD_STORES AND _dbi_args AND EXISTS "${GT5_DIR}/src/native/spu_jumps.txt")
+    list(APPEND _dbi_args --return-stores "${GT5_DIR}/src/native/spu_jumps.txt" "${GT5_DIR}/analysis/spu_wws")
+    list(APPEND _dbi_deps "${GT5_DIR}/src/native/spu_jumps.txt")
 endif()
 if(EXISTS "${GT5_NATIVE_DIR}/natives.txt" AND SPU_JOB_SOURCES)
     find_program(GT5_PYTHON NAMES python python3 HINTS "${GT5_DIR}/../venv/bin")

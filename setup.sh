@@ -366,6 +366,7 @@ if [ ! -f "$BUILD/build.ninja" ] || [ "$cached_cpu" != "$CPU_LEVEL" ] || [ "${ca
           -DGT5_LINUX_DETAIL="$FULL" -DGT5_PPU_NATIVE="$FULL" ||
         stop "configuring the build failed (see above)."
 fi
+NEW=""; [ -x "$BUILD/gt5" ] || NEW=1      # nothing was ever built here: a new install
 echo "Building with $JOBS jobs (first time: 20 to 60 minutes)..."
 built=1
 for try in 1 2 3 4; do
@@ -381,6 +382,8 @@ echo
 echo "${G}Done. Play: bash GT5/play.sh${N}"
 echo "Settings: bash GT5/play.sh settings"
 deck_first
+# A new install takes the screen's own resolution when the graphics card is strong enough (settings_menu.py, first_start).
+[ -z "$NEW" ] || bash "$GT5/play.sh" settings --first || true
 if [ -n "${CONTAINER_ID:-}" ]; then
     # In a distrobox (the Steam Deck route): how to start it from Steam, where the Deck's controls work.
     echo "Steam: Add a Non-Steam Game > /usr/bin/distrobox-enter, launch options:"

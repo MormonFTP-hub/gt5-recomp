@@ -41,7 +41,10 @@ w0163C080 00006418 - native_w0163C080.c hooked
 w018CAD00 0000AB00 - native_w018CAD00.c hooked
 # 0xAB00's triangle loop (from 0xAF88: decisions in AVX2, the loop's stores as it makes them, then on to 0xB4E0 as
 # the lift goes). GT5_CULLX=0 the lifted loop, 1 native (default), 2 both run and compared.
+# 0xB210, the same loop for two other sample patterns, stays lifted; both keep the triangles that are too small only for
+# the PS3's samples (GT5_CULL_SMALL=1, the default; 0 = thrown away as on the PS3).
 w018CAD00 0000AF88 - native_w018CAD00.c hooked
+w018CAD00 0000B210 - native_w018CAD00.c hooked
 w018CAD00 0001036C - native_w018CAD00.c hooked
 w018CAD00 0001011C - native_w018CAD00.c hooked
 # The job's output allocator 0x4650, its ring / relocation step 0x4330, the shared-buffer atomic 0x41E8 and the DMA

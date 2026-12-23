@@ -74,7 +74,7 @@ Scenery	Scenario
 Track detail	Dettaglio del tracciato
 Detail distance	Distanza dei dettagli
 Automatic	Automatico
-Automatic goes farther while the PC has room.	Automatico arriva più lontano se il PC ha margine.
+Automatic chooses before each race, if there's room.	Automatico sceglie prima di ogni gara, se c'è margine.
 Draw distance	Distanza di disegno
 No effect on most tracks.	Nessun effetto sulla maggior parte dei circuiti.
 Simplest models	Modelli più semplici
@@ -197,7 +197,10 @@ Where the mouse is	Dove si trova il mouse
 Window size	Dimensioni finestra
 Default	Predefinite
 Frame rate	Frequenza fotogrammi
-Skip opening movie	Salta il filmato iniziale
+Opening movie	Filmato iniziale
+Once	Una volta
+Always	Sempre
+Never	Mai
 LAN play	Gioco in LAN
 In the game: Online Race > LAN Battle.	Nel gioco: Online Race > LAN Battle.
 Needs game update 2.11 and the Master Mod (Mods page).	Richiede l'aggiornamento 2.11 e la Master Mod (pagina Mod).
@@ -357,7 +360,7 @@ The game ran on {0}. Windows Settings > Display > Graphics can give gt5.exe the 
 30 fps	30 fps
 Match the screen	Come lo schermo
 No limit	Nessun limite
-Above 60: races and replays, not with frame generation.	Oltre 60: gare e replay, non con la generazione dei fotogrammi.
+Above 60: not with frame generation. Pit work and slow motion stay at 60.	Oltre 60: non con la generazione dei fotogrammi. Box e rallentatore restano a 60.
 Frame generation	Generazione dei fotogrammi
 Multiplier	Moltiplicatore
 Only in replays	Solo nei replay
@@ -559,6 +562,7 @@ DualSense and DualShock 4.	DualSense e DualShock 4.
 Tilt for full lock	Inclinazione per sterzata massima
 Vibration strength	Intensità della vibrazione
 Vibration on both sides	Vibrazione su entrambi i lati
+DualSense haptics (Bluetooth)	Feedback aptico DualSense (Bluetooth)
 DualSense trigger resistance	Resistenza dei grilletti DualSense
 Strong	Forte
 Settings in the game	Impostazioni nel gioco
@@ -2041,13 +2045,13 @@ Autopilot on. Same key ends it.	Pilota automatico attivo. Lo stesso tasto lo fer
 Autopilot on. Menu, Game: end it.	Pilota automatico attivo. Menu, Gioco: fermalo.
 Screenshot saved	Screenshot salvato
 Screenshot failed: can't write to its folder	Screenshot non riuscito: cartella non scrivibile
-Screenshots need DirectX 12, no frame generation	Screenshot: serve DirectX 12, senza generazione dei fotogrammi
+Screenshots need DirectX 12	Screenshot: serve DirectX 12
 Recording. Same key stops.	Registrazione. Lo stesso tasto la ferma.
 Recording	Registrazione
 Recorded. scripts\\encode_replays.ps1 makes the video.	Registrato. scripts\\encode_replays.ps1 crea il video.
 Video saved	Video salvato
 Recording failed: can't write to its folder	Registrazione non riuscita: cartella non scrivibile
-Video needs DirectX 12, no frame generation	Video: serve DirectX 12, senza generazione dei fotogrammi
+Video needs DirectX 12	Video: serve DirectX 12
 Wheel not found	Volante non trovato
 Wheel not responding	Il volante non risponde
 Turn the wheel a little	Gira un po' il volante
@@ -2198,3 +2202,5 @@ Menu buttons	Pulsanti menu
 Menu language	Lingua del menu
 Menu size	Dimensione menu
 Unlocked (mod)	Senza limite (mod)
+The last video is still being saved	L'ultimo video è ancora in fase di salvataggio
+Disk almost full: recording paused	Disco quasi pieno: registrazione in pausa

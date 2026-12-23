@@ -81,9 +81,15 @@ or comes off. Going back to an older version, the Debug Cam add-on and the Sound
 so far. New on 16 Dec and not yet tried on a Linux PC: please report how it goes.
 
 **Not on Linux yet:** the launcher window (its settings are in the settings program above) and installer, the F1 menu and what it draws over the game (radar, inputs,
-lap delta), screenshots and recording, steering wheels, monitor choice, ultrawide. Movies and the on-screen
+lap delta), screenshots and recording, steering wheels, monitor choice. Movies and the on-screen
 keyboard are untried. Please report picture bugs with a screenshot. `play.sh` names any setting in
 `settings.sh` that the Linux build doesn't use, at the start and at the top of `GT5/logs/play.err`.
+
+**A screen wider than 16:9:** Display > Aspect ratio > Auto (`export PS3_ASPECT=auto` in `GT5/settings.sh`) draws the
+race for your screen's shape, with the menus in the middle. Not yet tried on Linux, so it is off until you turn it on.
+
+**Automatic detail:** Performance > Automatic detail (`GT5_AUTO_DETAIL=1`) lowers the detail one step at a time while
+the game can't keep up in a race and brings it back when it can. Not yet tried in a race on Linux.
 
 **Detail settings and mods:** every build has the Detail settings (`PS3_CAR_DETAIL`, `PS3_WORLD_DETAIL`,
 shadows, crowd) and the parts that hook into the game code (mirrors, reflections, chase camera, mods that

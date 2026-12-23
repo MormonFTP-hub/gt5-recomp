@@ -74,7 +74,7 @@ Scenery	Cenário
 Track detail	Detalhe da pista
 Detail distance	Distância de detalhe
 Automatic	Automático
-Automatic goes farther while the PC has room.	Automático vai mais longe quando o PC tem folga.
+Automatic chooses before each race, if there's room.	Automático escolhe antes de cada corrida, se houver folga.
 Draw distance	Distância de desenho
 No effect on most tracks.	Sem efeito na maioria das pistas.
 Simplest models	Modelos mais simples
@@ -197,7 +197,10 @@ Where the mouse is	Onde o mouse estiver
 Window size	Tamanho da janela
 Default	Padrão
 Frame rate	Taxa de quadros
-Skip opening movie	Pular vídeo de abertura
+Opening movie	Filme de abertura
+Once	Uma vez
+Always	Sempre
+Never	Nunca
 LAN play	Jogo em LAN
 In the game: Online Race > LAN Battle.	No jogo: Online Race > LAN Battle.
 Needs game update 2.11 and the Master Mod (Mods page).	Requer a atualização 2.11 do jogo e o Master Mod (página Mods).
@@ -357,7 +360,7 @@ The game ran on {0}. Windows Settings > Display > Graphics can give gt5.exe the 
 30 fps	30 fps
 Match the screen	Igual à tela
 No limit	Sem limite
-Above 60: races and replays, not with frame generation.	Acima de 60: corridas e replays, não com a geração de quadros.
+Above 60: not with frame generation. Pit work and slow motion stay at 60.	Acima de 60: não com a geração de quadros. Os boxes e a câmera lenta ficam em 60.
 Frame generation	Geração de quadros
 Multiplier	Multiplicador
 Only in replays	Só nos replays
@@ -559,6 +562,7 @@ DualSense and DualShock 4.	DualSense e DualShock 4.
 Tilt for full lock	Inclinação para giro máximo
 Vibration strength	Intensidade da vibração
 Vibration on both sides	Vibração nos dois lados
+DualSense haptics (Bluetooth)	Vibração háptica do DualSense (Bluetooth)
 DualSense trigger resistance	Resistência dos gatilhos do DualSense
 Strong	Forte
 Settings in the game	Configurações no jogo
@@ -2041,13 +2045,13 @@ Autopilot on. Same key ends it.	Piloto automático ligado. A mesma tecla o desli
 Autopilot on. Menu, Game: end it.	Piloto automático ligado. Menu, Jogo: desligar.
 Screenshot saved	Captura salva
 Screenshot failed: can't write to its folder	Captura falhou: não dá para gravar na pasta
-Screenshots need DirectX 12, no frame generation	Capturas requerem DirectX 12, sem geração de quadros
+Screenshots need DirectX 12	Capturas requerem DirectX 12
 Recording. Same key stops.	Gravando. A mesma tecla para.
 Recording	Gravando
 Recorded. scripts\\encode_replays.ps1 makes the video.	Gravado. scripts\\encode_replays.ps1 cria o vídeo.
 Video saved	Vídeo salvo
 Recording failed: can't write to its folder	Gravação falhou: não dá para gravar na pasta
-Video needs DirectX 12, no frame generation	Vídeo requer DirectX 12, sem geração de quadros
+Video needs DirectX 12	Vídeo requer DirectX 12
 Wheel not found	Volante não encontrado
 Wheel not responding	O volante não responde
 Turn the wheel a little	Gire um pouco o volante
@@ -2198,3 +2202,5 @@ Menu buttons	Botões do menu
 Menu language	Idioma do menu
 Menu size	Tamanho do menu
 Unlocked (mod)	Sem limite (mod)
+The last video is still being saved	O último vídeo ainda está sendo salvo
+Disk almost full: recording paused	Disco quase cheio: gravação pausada
