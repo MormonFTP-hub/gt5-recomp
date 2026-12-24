@@ -12,7 +12,7 @@
 #                                                                           tried out, when there is one (plain
 #                                                                           update.ps1 goes back to the release)
 # -NoBuild switches without building (build later with GT5\scripts\build.cmd gt5); -Force re-lifts and
-# rebuilds even when nothing changed. Easiest: the launcher's Updates page, or double-click Update.bat.
+# rebuilds even when nothing changed. Easiest: the launcher's Update button, or double-click Update.bat.
 # (-Relaunch <exe>: the launcher's Update button; this opens it again when done.)
 # -Mods builds this version again for the game-code mods in GT5\mods (the launcher's Mods page does it after
 # adding or removing one): re-lifted when they changed, then built, with no switch and nothing fetched.
@@ -136,7 +136,7 @@ function Test-OtherCpuBuild {
 # error) has already switched this folder to the new version, so the next one said "Already on ..." and the old game
 # stayed. From the moment the converting and building start until the build is done there is a note in
 # .gt5\build-pending.txt; while it is there, an update finishes the job even on the same version (and the launcher
-# keeps Update now on).
+# shows Finish).
 $pendingFile = Join-Path $state "build-pending.txt"
 # As it was before this run (this run writes it before its build; the version handed over to reads it the same way).
 $switchFile = Join-Path $state "switch-pending.txt"
@@ -144,8 +144,8 @@ $pendingAtStart = (Test-Path -LiteralPath $pendingFile) -or (-not $AfterSwitch -
 
 # ---- Update channels ------------------------------------------------------------------------------------------
 # channels.json at the top of the published repository names the release each channel gives (ship.ps1 moves test
-# with each release; promote.ps1 moves weekly and stable). This install's choice: .gt5\channel.txt (the launcher's
-# Updates page, or -Channel); none = test, the newest release. A channel with no release named gives the next faster
+# with each release; promote.ps1 moves weekly and stable). This install's choice: .gt5\channel.txt (-Channel, or
+# the launcher up to 1.0.3); none = test, the newest release. A channel with no release named gives the next faster
 # one's (stable -> weekly -> test); a file that can't be read gives the newest release, as before channels.
 $channelFile = Join-Path $state "channel.txt"
 $channelNames = @("stable", "weekly", "test")
@@ -709,8 +709,10 @@ if (-not $Here -and -not $AfterSwitch) {
             $mine = Join-Path $backups "my-edits-$stamp.patch"
             git -C $base reset --quiet --hard HEAD
             cmd /c "git -C `"$base`" stash show -p stash@{0} > `"$mine`""
-            git -C $base stash drop --quiet
-            Warn "Your edits to $files don't fit this version. Saved in backups\$(Split-Path $mine -Leaf)."
+            if ((Test-Path -LiteralPath $mine) -and (Get-Item -LiteralPath $mine).Length -gt 0) {
+                git -C $base stash drop --quiet
+                Warn "Your edits to $files don't fit this version. Saved in backups\$(Split-Path $mine -Leaf)."
+            } else { Warn "Your edits to $files don't fit this version. They are in git's stash of this folder." }
         }
     }
     $switched = $fromCommit -and ($targetCommit -ne $fromCommit)
@@ -809,9 +811,19 @@ if ($same) {
         Warn "Your edits to ps3recomp are saved in backups\$(Split-Path $own -Leaf)."
     }
     # 2. The ps3recomp commit this version's patch was made against.
+    # All of it, not only the commit itself: a download that broke off can leave the commit without its files, and an
+    # update that found the commit then never fetched the rest. (allow-promisor: a clone made without its files on
+    # purpose, --filter, gets them all at once from the checkout below instead of one by one here.)
     git -C $rc cat-file -e "$newBase^{commit}" 2>$null
-    if ($LASTEXITCODE -ne 0) {
-        if ((Invoke-Fetch @("-C", $rc, "fetch", "--quiet", "origin", $newBase)) -ne 0 -and $fetchDamaged) { Fail "ps3recomp: $damagedText" }
+    $allThere = $LASTEXITCODE -eq 0
+    if ($allThere) {
+        git -C $rc rev-list --objects --quiet --missing=allow-promisor $newBase --not HEAD 2>$null
+        $allThere = $LASTEXITCODE -eq 0
+    }
+    if (-not $allThere) {
+        if ((Invoke-Fetch @("-C", $rc, "fetch", "--quiet", "origin", $newBase)) -ne 0) {
+            if ($fetchDamaged) { Fail "ps3recomp: $damagedText" } else { Fail "couldn't reach GitHub for ps3recomp $newBase" }
+        }
     }
     git -C $rc checkout --quiet --force $newBase
     if ($LASTEXITCODE -ne 0) { Fail "couldn't check out ps3recomp $newBase" }
@@ -906,6 +918,8 @@ if ($relift) {
     $keepTimes = Test-Path -LiteralPath "scripts\keep_times.py"
     if ($keepTimes) { & $py "scripts\keep_times.py" save }
     if ((Invoke-VersionChange "Keep") -ne 0) { Pop-Location; $null = Invoke-VersionChange "Back"; Fail "the game's files are in use (is the game running?)" }
+    # No record while it runs: one that is stopped half-way must not count as done, whichever version comes next.
+    Remove-Item -LiteralPath "analysis\lift_stamp.txt" -Force -ErrorAction SilentlyContinue
     & powershell -NoProfile -ExecutionPolicy Bypass -File "scripts\relift.ps1"
     if ($LASTEXITCODE -ne 0) {
         # A step that stops inside Python itself: the processors are checked again with one of the lift's

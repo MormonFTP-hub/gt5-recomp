@@ -426,6 +426,8 @@ if ($needLift) {
     if ($keepTimes) { & $py "scripts\keep_times.py" save }
     # The code and the game built for the version before, aside until this version's build is done.
     if ((Invoke-VersionChange "Keep") -ne 0) { Pop-Location; Stop-Setup "the game's files are in use (is the game running?)." }
+    # No record while it runs: one that is stopped half-way must not count as done, whichever version comes next.
+    Remove-Item -LiteralPath "analysis\lift_stamp.txt" -Force -ErrorAction SilentlyContinue
     & powershell -NoProfile -ExecutionPolicy Bypass -File "scripts\relift.ps1"
     if ($LASTEXITCODE -ne 0) {
         # Seen on a player's PC: a step stopped with an error from inside Python itself that no line of the
