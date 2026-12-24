@@ -1,8 +1,7 @@
 # 🗂️ Version history
 
 Every release of the port, newest first. The details of each are on the
-[Releases page](https://github.com/MormonFTP-hub/gt5-recomp/releases) and in [CHANGELOG.md](CHANGELOG.md);
-the launcher's Updates page shows the newest one's notes.
+[Releases page](https://github.com/MormonFTP-hub/gt5-recomp/releases) and in [CHANGELOG.md](CHANGELOG.md).
 
 | Version | Date | What changed |
 |---|---|---|
@@ -285,4 +284,4 @@ the launcher's Updates page shows the newest one's notes.
 | [v0.1.0](https://github.com/MormonFTP-hub/gt5-recomp/releases/tag/v0.1.0) | 10 Nov 2026 | Numbered versions and one-command updates (`update.ps1`) |
 | (before) | 1-9 Nov 2026 | From first boot to playable: see [CHANGELOG.md](CHANGELOG.md) |
 
-To update: the launcher's **Updates** page, or double-click `Update.bat` in your install folder (see [Updating](README.md#updating)). To go back to one of these: `update.ps1 -Version <version>`.
+To update: the launcher's **Update** button, or double-click `Update.bat` in your install folder (see [Updating](README.md#updating)). To go back to one of these: `update.ps1 -Version <version>`.
