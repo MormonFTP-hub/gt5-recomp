@@ -16,8 +16,10 @@
 //
 //   TEXTURES    the large sizes of a track's textures have a store of their own in graphics memory, 130 to 260 MB for the largest tracks:
 //               more room for them too (gt5_scenery_tex_need), and where one has to go, it is the one unused for longest.
+//               The store has places for 1024 of them, and never looks whether one is free: on the console the memory was full long
+//               before. Madrid has 1227. So it gets more places when it runs out of them (tex_note, tex_table).
 //
-// The hooks are src/native/ppu_natives.txt, scenery (the loader's round; r3 its object) and tex_clean (the textures' clean-up). All releases have the same code there.
+// The hooks are src/native/ppu_natives.txt, scenery (the loader's round; r3 its object), tex_clean, tex_note and tex_table (the textures). All releases have the same code there.
 // Log: [scenery], one line when a track is left and one a minute.
 #include <algorithm>
 #include <chrono>
@@ -30,6 +32,7 @@
 #include <vector>
 
 #include "gt5_find.h"
+#include "gt5_memwatch.h"
 #include "gt5_scenery.h"
 uint32_t gt5_raceroom_textures();             // gt5_raceroom.cpp: how much the course was told of for them
 #include "ppu_context.h"
@@ -159,6 +162,7 @@ void say(const char* when)
             s.late[0], s.longest[0], s.late[1], s.longest[1], s.rounds ? (double)s.steps / s.rounds : 0.0, act() ? "" : " (the game's own way)");
     fprintf(stderr, "[scenery] textures: %u, %.0f MB in all; room for %.0f MB; thrown out %u (%.0f MB) in %u goes, loaded again %u (%.0f MB)", s_tex_n.all, s_tex_n.bytes / M,
             gt5_raceroom_textures() / M, s_tex_n.gone, s_tex_n.gone_bytes / M, s_tex_n.times, s_tex_n.again, s_tex_n.again_bytes / M);
+    if (gt5_scenery_tex_places()) fprintf(stderr, "; %u more places than the store's own 1024", gt5_scenery_tex_places());
     if (act()) fprintf(stderr, "; %u more would have gone in the game's own way\n", s_tex_n.kept); else fprintf(stderr, " (the game's own way)\n");
 }
 
@@ -390,6 +394,61 @@ extern "C" int gt5_pre_tex_clean(ppu_context* ctx)
     return 0;
 }
 extern "C" void gt5_hook_tex_clean(ppu_context*, uint64_t, uint64_t, uint64_t, uint64_t) {}
+
+// A texture that has been read is written into the store: r3 the store, r4 its number, r5 its handle, r6 its entry, r7 the read, r8 .. It gets
+// one of the places of 40 bytes, from the list of free ones at store + 0xA00 {+4 begin, +8 end, +12 room for 1024}. When the list is empty the
+// game takes the word before it all the same, 0 mostly: the texture is written to address 0 on, the next one too, and the game hangs in a list that
+// leads into itself. Seen in v1.1.0 on Madrid (issues 208 and 209), the one track of the disc with more than 1024 textures, since there is
+// memory for all of them. Here an empty list gets one of 3072 places more, of the port's own memory; it goes back into the list like the others.
+// Which of them are in use is read from the store itself: it is emptied and made anew without a word. All on the thread of the game's round.
+//   GT5_TEX_PLACES=0   the game's own 1024 (tests: Madrid hangs)
+namespace {
+constexpr uint32_t kPlace = 0x28, kMorePlaces = 3072, kTable = 0x2000;
+struct More { uint32_t store = 0, mem = 0, most = 0; } s_more[2];
+bool places() { static const bool v = number("GT5_TEX_PLACES", 1) != 0; return v; }
+}  // namespace
+extern "C" int gt5_pre_tex_note(ppu_context* ctx)
+{
+    const uint32_t store = (uint32_t)ctx->gpr[3];
+    if (!ok(store) || !places()) return 0;
+    const uint32_t list = store + 0xA00, begin = rd32(list + 4), end = rd32(list + 8);
+    if (end > begin && ok(begin)) return 0;
+    static unsigned turn;
+    More& m = s_more[0].store == store ? s_more[0] : s_more[1].store == store ? s_more[1] : s_more[turn++ & 1u];
+    if (m.store != store) { m.store = store; m.most = 0; }
+    if (!m.mem) m.mem = gt5_memwatch_own(kMorePlaces * kPlace, 16);
+    uint32_t place_ = 0, used = 0;
+    if (ok(begin) && end == begin && rd32(list + 12) >= begin + 4u && m.mem) {
+        static std::vector<bool> taken;
+        taken.assign(kMorePlaces, false);
+        if (each_texture(store, [&](uint32_t t, uint32_t) { const uint32_t k = (t - m.mem) / kPlace; if (t >= m.mem && k < kMorePlaces && !taken[k]) { taken[k] = true; used++; } }))
+            for (uint32_t k = 0; k < kMorePlaces && !place_; k++) if (!taken[k]) place_ = m.mem + kPlace * k;
+    }
+    static int said;
+    if (!place_) {
+        // Not in the store: its memory stays taken until the track goes. Better than address 0.
+        if (said++ < 8) fprintf(stderr, "[scenery] textures: no place left for one more (list %08X to %08X, %u places of the port's in use): left out\n", begin, end, used);
+        return 1;
+    }
+    wr32(begin, place_);
+    wr32(list + 8, begin + 4u);
+    if (used >= m.most) {
+        if (!m.most && said++ < 8) fprintf(stderr, "[scenery] textures: more than the store's own 1024 places: it gets %u more\n", kMorePlaces);
+        m.most = used + 1u;
+    }
+    return 0;
+}
+extern "C" void gt5_hook_tex_note(ppu_context*, uint64_t, uint64_t, uint64_t, uint64_t) {}
+uint32_t gt5_scenery_tex_places() { return s_more[0].most > s_more[1].most ? s_more[0].most : s_more[1].most; }
+
+// The store's account of its graphics memory is made: r6 the entries, 0x800, one for each texture and one for each gap; the game doesn't look
+// whether one is left either. A power of two: the entry is found by the low bits of its handle, its neighbour by a number of 16 bits.
+extern "C" int gt5_pre_tex_table(ppu_context* ctx)
+{
+    if (places() && ctx->gpr[6] == 0x800u) ctx->gpr[6] = kTable;
+    return 0;
+}
+extern "C" void gt5_hook_tex_table(ppu_context*, uint64_t, uint64_t, uint64_t, uint64_t) {}
 
 extern "C" int gt5_pre_scenery(ppu_context* ctx)
 {
