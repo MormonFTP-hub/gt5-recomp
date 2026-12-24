@@ -143,6 +143,13 @@ int main(int argc, char** argv)
     check("Units: English is miles", says("units") == "mph, hp" && row("units").picks.size() == 3, list("units"));
     s_f.language = "de";
     check("German: kW", says("units") == "km/h, kW" && !row("units").changed, list("units"));
+    put("PS3_LANG", "ru");                                    // the game has kW there too: PS has to be written
+    check("Russian: kW", says("units") == "km/h, kW" && !row("units").changed, list("units"));
+    press("units", 1);
+    check("... and PS is written", says("units") == "km/h, PS" && stored("GT5_UNIT_POWER") == "ps" && stored("GT5_UNIT_SPEED") == "kmh", stored("GT5_UNIT_POWER"));
+    row_reset(row("units"));
+    put("PS3_LANG", "sv");                                    // not one of the game's languages: it runs in English
+    check("Swedish: miles", says("units") == "mph, hp" && !row("units").changed, list("units"));
     put("PS3_LANG", "it");
     check("the language chosen goes before the system's", says("units") == "km/h, PS", list("units"));
     press("units", 1);
