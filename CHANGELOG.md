@@ -9,6 +9,11 @@ release on the tested rig in [STATUS.md](STATUS.md) unless a day says otherwise.
 
 ## 24 Dec 2026
 
+🔧 **Fixes**
+- Races at **Circuito de Madrid** no longer freeze (gaznik80-coder, [#208](https://github.com/MormonFTP-hub/gt5-recomp/issues/208); marcosmtr456, [#209](https://github.com/MormonFTP-hub/gt5-recomp/issues/209)). Since v1.0.3 all textures of a track stay loaded. The game has room for 1,024 of them and Madrid has over 1,200; now there is room for 4,096.
+- With FSR the picture could turn into blue noise on a Radeon RX 6500 XT (mas yuusa). The cause isn't found yet. The game now notices it and starts FSR over, which should clear it within two seconds.
+- The pedals, radar, lap time difference and names of overtaken cars no longer show in the menus before and after a race (Keroppi).
+
 🏷️ Released as **v1.1.0**
 
 🖥️ **A new launcher**
