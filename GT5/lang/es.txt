@@ -16,6 +16,7 @@ Automatic detail	Detalle automático
 Lowers detail while the PC can't keep up.	Baja el detalle cuando el PC no da abasto.
 Shadow quality	Calidad de sombras
 Standard	Estándar
+High or less	Alta o menos
 High	Alta
 Ultra	Ultra
 Cars in a race	Coches en carrera
@@ -145,6 +146,9 @@ The last update didn't finish: press Update now.	La última actualización no te
 Version	Versión
 development build	versión de desarrollo
 Resolution	Resolución
+{0}p or less	{0}p o menos
+Automatic: as sharp as the graphics card allows.	Automático: tan nítido como permita la tarjeta gráfica.
+Set for this PC: {0}. Click to change.	Ajustado para este PC: {0}. Haz clic para cambiarlo.
 Anti-aliasing	Antialiasing
 Off	Desactivado
 SMAA	SMAA
@@ -202,6 +206,21 @@ Window size	Tamaño de ventana
 Default	Predeterminado
 Frame rate	Tasa de fotogramas
 Opening movie	Película de apertura
+Start logos	Logotipos de inicio
+Until the game is ready	Hasta que el juego esté listo
+In full	Completos
+Laps in A-Spec and B-Spec	Vueltas en A-Spec y B-Spec
+1 lap	1 vuelta
+3 laps	3 vueltas
+5 laps	5 vueltas
+Double	Doble
+From the next event. Endurance races too.	Desde el próximo evento. También las de resistencia.
+Endurance races	Carreras de resistencia
+From the next event. Same prizes, shorter days.	Desde el próximo evento. Mismos premios, días más cortos.
+Up to 4 hours	Hasta 4 horas
+Up to 2 hours	Hasta 2 horas
+Up to 1 hour	Hasta 1 hora
+Up to 30 minutes	Hasta 30 minutos
 Once	Una vez
 Always	Siempre
 Never	Nunca
@@ -802,6 +821,7 @@ Power unit	Unidad de potencia
 Torque unit	Unidad de par motor
 Units for power and torque	Unidades de potencia y par motor
 Same as Windows	Igual que Windows
+Same as the system	Igual que el sistema
 Mods	Mods
 No mods.	No hay mods.
 RPCS3 patch by {0}.	Parche de RPCS3 de {0}.
@@ -1142,6 +1162,57 @@ Save restored. The old one is kept as {0}.	Partida restaurada. La anterior se co
 Save not restored: {0}	Partida no restaurada: {0}
 That file isn't a save backup.	Ese archivo no es una copia de una partida.
 That backup is from another game version.	Esa copia es de otra versión del juego.
+From RPCS3...	Desde RPCS3...
+A save from RPCS3	Una partida de RPCS3
+RPCS3's folder is only read. Your save here is kept as a save profile.	La carpeta de RPCS3 solo se lee. Tu partida de aquí se guarda como perfil.
+Last saved	Último guardado
+Progress	Progreso
+Bring it over	Traer
+Looking for saves...	Buscando partidas...
+RPCS3 wasn't found. Choose its folder.	No se encontró RPCS3. Elige su carpeta.
+No GT5 save in this folder.	No hay ninguna partida de GT5 en esta carpeta.
+RPCS3's folder (the one with rpcs3.exe)	La carpeta de RPCS3 (la que tiene rpcs3.exe)
+From RPCS3	De RPCS3
+The save from RPCS3 is in the game. Your old one is the profile {0}.	La partida de RPCS3 está en el juego. La anterior es el perfil {0}.
+Bring it over anyway?	¿Traerla de todos modos?
+This save is from another copy of the game ({0}). Yours is {1}: it can't be used here.	Esta partida es de otra copia del juego ({0}). La tuya es {1}: aquí no sirve.
+This save is from {0}, your game is {1}. Update the game first: Help > Game version and DLC.	Esta partida es de la {0} y tu juego es la {1}. Actualiza primero el juego: Ayuda > Versión del juego y DLC.
+This save needs the GT5 Master Mod. Install it first: Mods > GT5 Master Mod.	Esta partida necesita el GT5 Master Mod. Instálalo primero: Mods > GT5 Master Mod.
+This save can't be read. One copied from a PS3 is encrypted.	No se puede leer esta partida. Las copiadas de una PS3 están cifradas.
+This save is from {0}, your game is {1}. It may not work.	Esta partida es de la {0} y tu juego es la {1}. Puede que no funcione.
+The save changed meanwhile. Close RPCS3 and try again.	La partida cambió mientras tanto. Cierra RPCS3 y vuelve a probar.
+The copy wasn't the same as the original. Nothing was changed.	La copia no era igual al original. No se cambió nada.
+Move the install...	Mover la instalación...
+Delete the old folder...	Borrar la carpeta antigua...
+Moving the install	Moviendo la instalación
+Where to? An empty folder, or a drive: the folder GT5-PC is made there.	¿Adónde? Una carpeta vacía, o una unidad: allí se crea la carpeta GT5-PC.
+Move to {0}?	¿Mover a {0}?
+{0} GB are copied and checked. The old folder stays until you delete it.	Se copian y comprueban {0} GB. La carpeta antigua se queda hasta que la borres.
+Move	Mover
+Every file was copied and checked.	Todos los archivos se copiaron y comprobaron.
+The game is in {0} now	El juego está ahora en {0}
+Play from there from now on. The old folder is still here.	Juega desde allí a partir de ahora. La carpeta antigua sigue aquí.
+Open it there	Abrirlo allí
+Delete the old folder?	¿Borrar la carpeta antigua?
+{0}. Try the game here first: this can't be undone. Later: Help page.	{0}. Prueba antes el juego aquí: no se puede deshacer. Más tarde: página Ayuda.
+Delete it	Borrarla
+Deleting the old folder	Borrando la carpeta antigua
+The old folder is deleted.	La carpeta antigua está borrada.
+Choose a folder outside this install.	Elige una carpeta fuera de esta instalación.
+That folder isn't empty. Choose another.	Esa carpeta no está vacía. Elige otra.
+Choose a path with only English letters and numbers.	Elige una ruta solo con letras inglesas y números.
+That folder's path is too long. Choose a shorter one.	La ruta de esa carpeta es demasiado larga. Elige una más corta.
+Network drives don't work. Choose a drive in this PC.	Las unidades de red no sirven. Elige una unidad de este PC.
+This drive can't hold files over 4 GB (FAT32). Choose another.	Esta unidad no admite archivos de más de 4 GB (FAT32). Elige otra.
+That drive isn't there.	Esa unidad no está.
+A change of the game or save isn't finished. Restart the launcher first.	Un cambio del juego o de la partida no ha terminado. Reinicia antes el launcher.
+A copied file wasn't the same as the original. Nothing was moved.	Un archivo copiado no era igual al original. No se movió nada.
+A file changed while it was copied. Nothing was moved. Try again.	Un archivo cambió mientras se copiaba. No se movió nada. Vuelve a probar.
+The old folder has files newer than the move, a save maybe. It stays.	La carpeta antigua tiene archivos posteriores al traslado, quizá una partida. Se queda.
+The old folder isn't there any more.	La carpeta antigua ya no está.
+The launcher or the game still runs from the old folder. Close it first.	El launcher o el juego sigue abierto desde la carpeta antigua. Ciérralo antes.
+Some files of the old folder couldn't be deleted. The log names them.	Algunos archivos de la carpeta antigua no se pudieron borrar. El registro los nombra.
+Checking	Comprobando
 Save profiles...	Perfiles de partida...
 Save profiles	Perfiles de partida
 Several saves side by side. One is in the game.	Varias partidas en paralelo. Una está en el juego.
@@ -2015,6 +2086,7 @@ Pedals:	Pedales:
 Buttons:	Botones:
 Shifter:	Palanca:
 Profile:	Perfil:
+Force feedback is limited to 30 %: the game doesn't know yet which way this wheel pushes. PS3_WHEEL_GUARD=0 lifts the limit.	Force feedback limitado al 30 %: el juego aún no sabe hacia qué lado empuja este volante. PS3_WHEEL_GUARD=0 quita el límite.
 Needs a restart.	Requiere reiniciar.
 Shift into the gear...	Pon la palanca en la marcha...
 Axis	Eje
@@ -2030,7 +2102,13 @@ Enter or Cross  choose	Enter o Cruz  elegir
 Esc or Circle  back	Esc o Círculo  volver
 L1 / R1 or Page Up / Down  page	L1 / R1 o Page Up / Down  página
 No	No
+Quit the game	Salir del juego
 Quit the game?	¿Salir del juego?
+An error has occurred.	Se ha producido un error.
+Not enough free space on the drive. %u MB more are needed.	No hay suficiente espacio libre en el disco. Hacen falta %u MB más.
+Not enough free space on the drive.	No hay suficiente espacio libre en el disco.
+The game's data on the drive is damaged.	Los datos del juego en el disco están dañados.
+The game could not be saved.	No se ha podido guardar la partida.
 Not saved since the start	No se ha guardado desde el inicio
 Saved less than a minute ago	Guardado hace menos de un minuto
 Last saved %d min ago	Último guardado: hace %d min
@@ -2046,15 +2124,17 @@ Autopilot on. Same key ends it.	Piloto automático activado. La misma tecla lo q
 Autopilot on. Menu, Game: end it.	Piloto automático activado. Menú, Juego: quitarlo.
 Screenshot saved	Captura guardada
 Screenshot failed: can't write to its folder	Captura fallida: no se puede escribir en su carpeta
-Screenshots need DirectX 12	Las capturas necesitan DirectX 12
+Screenshots: not with this graphics driver	Capturas: no con este controlador gráfico
 Recording. Same key stops.	Grabando. Se detiene con la misma tecla.
 Recording	Grabando
 Recorded. scripts\\encode_replays.ps1 makes the video.	Grabado. scripts\\encode_replays.ps1 crea el vídeo.
 Video saved	Vídeo guardado
 Recording failed: can't write to its folder	Grabación fallida: no se puede escribir en su carpeta
-Video needs DirectX 12	El vídeo necesita DirectX 12
+Video: not with this graphics driver	Vídeo: no con este controlador gráfico
+Video: Windows only	Vídeo: solo en Windows
 Wheel not found	Volante no encontrado
 Wheel not responding	El volante no responde
+Force feedback is off: it pushed the wrong way	Force feedback apagado: empujaba al revés
 Turn the wheel a little	Gira un poco el volante
 Pedals not found	Pedales no encontrados
 Wheel buttons not found	Botones del volante no encontrados
@@ -2187,6 +2267,12 @@ Needs Windows HDR.	Necesita el HDR de Windows.
 HDR white level	Nivel de blanco HDR
 HDR peak brightness	Brillo máximo HDR
 Show frame rate	Mostrar tasa de fotogramas
+Your save couldn't be backed up, so nothing was changed. See the log.	No se pudo hacer una copia de tu partida, así que no se cambió nada. Mira el registro.
+Name the cars you overtake	Nombrar los coches que adelantas
+Maker and model for 4 seconds, from the next race.	Marca y modelo durante 4 segundos, desde la próxima carrera.
+Overtaken, now P%d	Adelantado, ahora P%d
+Frame rate and frame times	Fotogramas por segundo y tiempos
+Frame time %.1f ms    Longest %.1f	Tiempo por imagen %.1f ms    Máximo %.1f
 Watch mode	Modo observación
 Watch mode frames	Fotogramas en observación
 Extra SPU threads	Hilos SPU extra
@@ -2205,3 +2291,19 @@ Menu size	Tamaño del menú
 Unlocked (mod)	Sin límite (mod)
 The last video is still being saved	El último vídeo aún se está guardando
 Disk almost full: recording paused	Disco casi lleno: grabación en pausa
+Tab	Pestaña
+Reverse direction	Invertir sentido
+Quit game?	¿Salir del juego?
+Quit	Salir
+Saved %d min ago	Guardado hace %d min
+HUD hidden	HUD oculto
+Autopilot on	Piloto automático activado
+Autopilot off	Piloto automático desactivado
+Screenshot failed	Error al guardar la captura
+Recording saved	Grabación guardada
+Recording failed	Error al grabar
+github.com can't be reached. Nothing was changed.	No se puede conectar con github.com. No se ha cambiado nada.
+No secure connection to github.com. Nothing was changed.	No hay conexión segura con github.com. No se ha cambiado nada.
+The connection broke off. Nothing was changed.	Se cortó la conexión. No se ha cambiado nada.
+This save needs a game update.	Esta partida necesita una actualización del juego.
+Photo not saved	Foto no guardada
