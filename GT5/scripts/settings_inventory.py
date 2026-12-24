@@ -11,7 +11,7 @@ Reads only. Standard library only. For every switch it records:
     adds itself (GT5/src/menu/gt5_menu_ui.cpp): page, live or next start, shown as a row or not, the renderer
     calls that enable or hide it;
   - README (share_docs/README.md and its pages, share_docs/docs/*.md): table rows and other mentions;
-  - play.bat (C:/Games/GT5/play.bat is the one players get; GT5/play.bat in this tree is an old copy) and play.sh;
+  - play.bat (share_docs/GT5/play.bat is the one players get; GT5/play.bat is an old copy) and play.sh;
   - which renderer reads it (by the file it is read in: DirectX 12 files, Vulkan files, or code both use);
   - for every launcher and menu text of it: the five translations (GT5/lang/<code>.txt) and Chinese.
 
@@ -241,14 +241,12 @@ CODE_EXT = (".c", ".cc", ".cpp", ".h", ".hpp", ".inc")
 # rsx_texpack.c (texture dumps and packs) is both renderers' since the mods overhaul: "common".
 DX12_FILES = {"rsx_live_draw.c", "rsx_live_draw_config.c", "rsx_d3d12_backend.c", "rsx_upscale.c",
               "rsx_framegen.c", "rsx_smaa_none.c", "rsx_vertex_compact.c", "rsx_standin.c", "rsx_shader_prep.inc",
-              "rsx_shader_found.inc", "rsx_standin_d3d12.inc", "gt5_smaa.cpp"}
+              "rsx_shader_found.inc", "rsx_standin_d3d12.inc", "rsx_draw_keep.inc", "rsx_draw_scene.inc", "gt5_smaa.cpp"}
 VK_FILES = {"rsx_vulkan_backend.c", "rsx_vulkan_win32.c", "rsx_draw_engine.c", "rsx_shader_spirv.cpp", "gt5_menu_vk.cpp",
             "gt5_menu_vk_stub.c"}
 OTHER_BACKEND = {"rsx_metal_backend.m", "rsx_shader_msl.cpp"}
 # Switches a file both renderers use reads, but whose effect only one renderer draws (said in the code next to them).
 RENDERER_FACTS = {
-    "GT5_LOOK": "dx12 only", "GT5_LOOK_COLOUR": "dx12 only", "GT5_LOOK_CONTRAST": "dx12 only",
-    "GT5_LOOK_BRIGHT": "dx12 only", "GT5_LOOK_WARM": "dx12 only", "GT5_LOOK_PIXELS": "dx12 only",
     # Vulkan reads it only as "frame generation on" (2 or more); the 3x and 4x are DirectX 12's
     "LD_FRAMEGEN_MULT": "dx12 only",
 }
@@ -588,8 +586,8 @@ def scan_launcher(path, keys, tag_root):
 
 # ---- the in-game menu -----------------------------------------------------------------------------------------
 
-FIELDS = ["key", "type", "apply", "page", "flags", "def", "label_en", "label_zh", "help_en", "help_zh", "on_value",
-          "off_value", "num_min", "num_max", "num_step", "num_def", "unit", "choices", "n_choices"]
+FIELDS = ["key", "type", "apply", "flags", "def", "on_value", "off_value", "num_min", "num_max", "num_step", "num_def",
+          "choices", "n_choices"]
 MACROS = {"LIVE": "GT5_APPLY_LIVE", "NEXT": "GT5_APPLY_RESTART", "L": "GT5_SF_LAUNCHER"}
 
 
@@ -605,8 +603,7 @@ def menu_choice_arrays(toks):
             for e in elems:
                 if e and e[0] == ("P", "{"):
                     sub, _ = group(e, 0)
-                    cs.append({"value": strval(sub[0]) or "", "label": strval(sub[1]), "label_zh": strval(sub[2]),
-                               "unavailable": "GT5_CF_UNAVAILABLE" in " ".join(x.v for x in sub[3]) if len(sub) > 3 else False})
+                    cs.append({"value": strval(sub[0]) or "", "unavailable": "GT5_CF_UNAVAILABLE" in " ".join(x.v for x in sub[1])})
             out[toks[i + 1].v] = cs
     return out
 
@@ -620,22 +617,16 @@ def menu_defs(path, root, tag):
         if toks[i].k == "S" and toks[i + 1] == ("P", ",") and toks[i + 2].k == "W" and toks[i + 2].v.startswith("GT5_SET_") \
                 and toks[i - 1] == ("P", "{"):
             elems, _ = group(toks, i - 1)
-            if len(elems) < 19:
+            if len(elems) < len(FIELDS):
                 continue
             d = {}
             for f, e in zip(FIELDS, elems):
                 if f in ("num_min", "num_max", "num_step", "num_def"):
                     d[f] = num(e)
-                elif f in ("type", "apply", "page", "flags", "choices", "n_choices"):
+                elif f in ("type", "apply", "flags", "choices", "n_choices"):
                     d[f] = " ".join(MACROS.get(x.v, x.v) for x in e)
                 else:
                     d[f] = strval(e)
-            # the variable the row is in (k_world_rows ...): to find where the menu shows it
-            j = i - 1
-            while j > 0 and not (toks[j] == ("P", "=") and toks[j - 1].k in ("W", "P")):
-                j -= 1
-            var = toks[j - 1].v if toks[j - 1].k == "W" else toks[j - 3].v
-            d["var"] = var if var != "k_defs" else "k_defs"
             d["at"] = "%s:%d" % (rel(path, root, tag), toks[i].line)
             d["choice_list"] = arrays.get(d["choices"], []) if d["choices"] not in ("NULL", "") else []
             out.append(d)
@@ -643,48 +634,30 @@ def menu_defs(path, root, tag):
 
 
 def scan_menu(rt_root, dev_root, keys):
+    """The registry's table (made from GT5/config/settings.toml, whose names and places the rows get)."""
+    import settings_gen as gen
     table = os.path.join(rt_root, "runtime", "settings", "gt5_settings_table.h")
-    ui = os.path.join(dev_root, "GT5", "src", "menu", "gt5_menu_ui.cpp")
-    defs = []
-    if os.path.exists(table):
-        defs += [dict(d, source="registry") for d in menu_defs(table, rt_root, "runtime")]
-    if os.path.exists(ui):
-        defs += [dict(d, source="menu") for d in menu_defs(ui, dev_root, "dev")]
-    ui_src = read(ui) if os.path.exists(ui) else ""
-    page_src = strip_comments(ui_src[ui_src.find("void settings_page"):])
-    page_lines = page_src.split("\n")
-
-    def shown_when(var):
-        """The condition on the settings_page line that draws a hand-written array (the line itself, or an if on
-        the line before it)."""
-        for i, line in enumerate(page_lines):
-            if re.search(r"\b%s\b" % re.escape(var), line):
-                cond = line.strip()
-                if not cond.startswith("if") and i and page_lines[i - 1].strip().startswith("if"):
-                    cond = page_lines[i - 1].strip() + " " + cond
-                return re.sub(r"\s+", " ", cond)[:200]
-        return ""
+    defs = menu_defs(table, rt_root, "runtime") if os.path.exists(table) else []
+    listed = {}
+    for r in gen.load()["setting"]:
+        for key in [r.get("key", "")] + [x.split("=")[0] for v in r.get("values", []) for x in v["sets"]]:
+            if key and (key not in listed or listed[key].get("place") == "none"):
+                listed[key] = r
     for d in defs:
         k = keys.setdefault(d["key"], new_key())
-        page = d["page"].replace("GT5_PAGE_", "").capitalize()
-        flags = d["flags"]
-        shown = page != "None" and "GT5_SF_NO_ROW" not in flags
-        if d["source"] == "menu" and d["var"] and not re.search(r"\b%s\b" % re.escape(d["var"]), ui_src[ui_src.find("void settings_page"):]):
-            shown = "elsewhere (" + d["var"] + ")"
-        row = {"at": d["at"], "source": d["source"], "page": page, "type": d["type"].replace("GT5_SET_", "").lower(),
-               "apply": "live" if "LIVE" in d["apply"] else "next start", "flags": flags, "default": d["def"],
-               "label": d["label_en"], "label_zh": d["label_zh"], "help": d["help_en"], "help_zh": d["help_zh"],
-               "row": shown, "var": d["var"]}
+        r = listed.get(d["key"], {})
+        place = r.get("place", "none")
+        row = {"at": d["at"], "source": "registry", "page": place.capitalize(), "type": d["type"].replace("GT5_SET_", "").lower(),
+               "apply": "live" if "LIVE" in d["apply"] else "next start", "flags": d["flags"], "default": d["def"],
+               "label": r.get("name", ""), "row": place != "none", "var": "k_defs"}
         if d["type"] == "GT5_SET_BOOL":
             row["on_value"] = d["on_value"]
         if d["type"] in ("GT5_SET_INT", "GT5_SET_FLOAT"):
-            row.update({"min": d["num_min"], "max": d["num_max"], "step": d["num_step"], "num_default": d["num_def"], "unit": d["unit"]})
+            row.update({"min": d["num_min"], "max": d["num_max"], "step": d["num_step"], "num_default": d["num_def"], "unit": r.get("unit", "")})
         if d["choice_list"]:
             row["choices"] = d["choice_list"]
-        if d["source"] == "menu" and d["var"]:
-            row["shown_when"] = shown_when(d["var"])
-            if "core_look_ok" in row["shown_when"]:
-                k["menu"]["hidden_on_vulkan"] = True      # the look pass exists on DirectX 12 only
+        if "dx12" in r.get("when", "").split():
+            k["menu"]["hidden_on_vulkan"] = True
         k["menu"].setdefault("rows", []).append(row)
     # renderers' calls about rows: hidden on Vulkan, enabled by DirectX 12 / Vulkan
     vk = os.path.join(rt_root, "libs", "video", "rsx_vulkan_backend.c")
@@ -1008,7 +981,8 @@ def main():
 def collect(runtime=None, playbat=None):
     """Every switch: {key: facts}, the README's wildcard rows, and where the facts came from."""
     rt = find_runtime(runtime)
-    playbat = playbat or (r"C:\Games\GT5\play.bat" if os.path.exists(r"C:\Games\GT5\play.bat") else os.path.join(DEV, "GT5", "play.bat"))
+    shipped = os.path.join(DEV, "share_docs", "GT5", "play.bat")
+    playbat = playbat or (shipped if os.path.exists(shipped) else os.path.join(DEV, "GT5", "play.bat"))
     keys = {}
     scan_code(code_files(rt, ["libs", "runtime", "include"]), rt, "runtime", keys)
     # the files GT5's build takes from the runtime's test folders (the game's main: runtime/ppu/tests/boot_main.cpp)

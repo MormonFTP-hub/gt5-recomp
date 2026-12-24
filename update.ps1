@@ -809,9 +809,19 @@ if ($same) {
         Warn "Your edits to ps3recomp are saved in backups\$(Split-Path $own -Leaf)."
     }
     # 2. The ps3recomp commit this version's patch was made against.
+    # All of it, not only the commit itself: a download that broke off can leave the commit without its files, and an
+    # update that found the commit then never fetched the rest. (allow-promisor: a clone made without its files on
+    # purpose, --filter, gets them all at once from the checkout below instead of one by one here.)
     git -C $rc cat-file -e "$newBase^{commit}" 2>$null
-    if ($LASTEXITCODE -ne 0) {
-        if ((Invoke-Fetch @("-C", $rc, "fetch", "--quiet", "origin", $newBase)) -ne 0 -and $fetchDamaged) { Fail "ps3recomp: $damagedText" }
+    $allThere = $LASTEXITCODE -eq 0
+    if ($allThere) {
+        git -C $rc rev-list --objects --quiet --missing=allow-promisor $newBase --not HEAD 2>$null
+        $allThere = $LASTEXITCODE -eq 0
+    }
+    if (-not $allThere) {
+        if ((Invoke-Fetch @("-C", $rc, "fetch", "--quiet", "origin", $newBase)) -ne 0) {
+            if ($fetchDamaged) { Fail "ps3recomp: $damagedText" } else { Fail "couldn't reach GitHub for ps3recomp $newBase" }
+        }
     }
     git -C $rc checkout --quiet --force $newBase
     if ($LASTEXITCODE -ne 0) { Fail "couldn't check out ps3recomp $newBase" }
@@ -906,6 +916,8 @@ if ($relift) {
     $keepTimes = Test-Path -LiteralPath "scripts\keep_times.py"
     if ($keepTimes) { & $py "scripts\keep_times.py" save }
     if ((Invoke-VersionChange "Keep") -ne 0) { Pop-Location; $null = Invoke-VersionChange "Back"; Fail "the game's files are in use (is the game running?)" }
+    # No record while it runs: one that is stopped half-way must not count as done, whichever version comes next.
+    Remove-Item -LiteralPath "analysis\lift_stamp.txt" -Force -ErrorAction SilentlyContinue
     & powershell -NoProfile -ExecutionPolicy Bypass -File "scripts\relift.ps1"
     if ($LASTEXITCODE -ne 0) {
         # A step that stops inside Python itself: the processors are checked again with one of the lift's

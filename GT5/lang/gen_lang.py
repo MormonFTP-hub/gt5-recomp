@@ -4,11 +4,14 @@ GT5/lang/<code>.txt holds one language: lines "English<TAB>translation" (UTF-8, 
 \\n is a new line inside a text). The English side is the text exactly as the launcher and the menu have it,
 so a text that changes in English simply shows in English until its translation is updated.
 The launcher embeds the .txt files (build-launcher.ps1); the game reads src/menu/gt5_lang_data.h, which this
-script writes from them. Chinese stays where it is (the zh columns in the sources).
+script writes from them, with the menu's own texts only. Chinese stays where it is (the zh columns in the sources).
+Not here: the names and values of the settings (GT5/config/settings_text.txt, scripts/settings_gen.py) and the
+launcher's newer texts (share_docs/launcher/app/Texts.cs, every language beside the other).
 
   python gen_lang.py extract   writes strings_en.txt: every English text of the launcher and the menu
   python gen_lang.py header    writes ../src/menu/gt5_lang_data.h from the <code>.txt files
   python gen_lang.py check     per language: missing and stale lines, placeholders that differ
+  python gen_lang.py prune     takes the stale lines out of the <code>.txt files
 """
 import os, re, sys
 
@@ -20,8 +23,9 @@ def first(*paths):
 
 
 # the development tree (share_docs/launcher) or a clone of the public repository (launcher/); ps3recomp next to GT5
-# or in GT5/deps
-LAUNCHER = first(os.path.join(BASE, "share_docs", "launcher", "GT5Launcher.cs"), os.path.join(BASE, "launcher", "GT5Launcher.cs"))
+# or in GT5/deps. Old.Text.cs has the texts of the launcher's windows that are still the older ones (class T's table).
+LAUNCHER = first(*[os.path.join(BASE, *(d + n)) for n in (["app", "Old.Text.cs"], ["GT5Launcher.cs"])
+                   for d in (["share_docs", "launcher"], ["launcher"])])
 # The settings table comes from the CURRENT runtime: the fork repository (dev tree: BASE/runtime; a worktree pair:
 # the runtime worktree beside this one), then a player's GT5/deps copy. BASE/ps3recomp is the old upstream checkout
 # of the dev tree (stale since November: reading it dropped newer F1 rows from the translations) and comes last.
@@ -30,7 +34,7 @@ SETTINGS = first(os.path.join(os.environ.get("GT5_LINUX_RUNTIME") or BASE, "runt
                  os.path.join(BASE, "runtime", "runtime", "settings"),
                  os.path.join(GT5, "deps", "ps3recomp", "runtime", "settings"),
                  os.path.join(BASE, "ps3recomp", "runtime", "settings"))
-MENU = [os.path.join(GT5, "src", "menu", n) for n in ("gt5_menu_ui.cpp", "gt5_menu.cpp", "gt5_binds.c", "gt5_hud_edit_ui.h", "gt5_photo.cpp", "gt5_camera_path.cpp", "gt5_menu_wlook.cpp", "gt5_drift_ui.cpp")] + \
+MENU = [os.path.join(GT5, "src", "menu", n) for n in ("gt5_menu_ui.cpp", "gt5_menu.cpp", "gt5_binds.c", "gt5_hud_edit_ui.h", "gt5_photo.cpp", "gt5_camera_path.cpp", "gt5_drift_ui.cpp")] + \
        [os.path.join(SETTINGS, n) for n in ("gt5_settings_table.h", "gt5_settings.c")]
 HEADER = os.path.join(GT5, "src", "menu", "gt5_lang_data.h")
 # code, name in its own language: the order the launcher and the menu list them in
@@ -96,6 +100,8 @@ def tokens(src, csharp):
 
 def launcher_strings():
     """(key, English, Chinese) of class T's table: { "key", new[] { EN, ZH } }, a text possibly "a" + "b"."""
+    if not os.path.exists(LAUNCHER):
+        return []
     src = open(LAUNCHER, encoding="utf-8-sig").read()
     a = src.index("static readonly Dictionary<string, string[]> S")
     b = src.index("public static string Get(", a)
@@ -230,8 +236,18 @@ def c_lit(s):
     return '"' + "".join(out) + '"'
 
 
-def cmd_header():
+def cmd_prune():
     eng = set(e for e, _ in all_english())
+    for code, _ in LANGS:
+        path = os.path.join(HERE, code + ".txt")
+        old = open(path, encoding="utf-8-sig").read().split("\n")
+        new = [x for x in old if not x.strip() or x.startswith("#") or unesc(x.split("\t", 1)[0]) in eng]
+        open(path, "w", encoding="utf-8", newline="\n").write("\n".join(new))
+        print("%s: %d lines out" % (code, len(old) - len(new)))
+
+
+def cmd_header():
+    eng = set(e.replace("\r\n", "\n") for _, e, _ in menu_strings())
     lines = ["/* gt5_lang_data.h: the in-game menu's translations, written by GT5/lang/gen_lang.py from GT5/lang/<code>.txt.",
              " * Don't edit: change the .txt and run \"python gen_lang.py header\". UTF-8. */",
              "#pragma once", "typedef struct gt5_lang_pair { const char* en; const char* tr; } gt5_lang_pair;", ""]
@@ -290,4 +306,4 @@ if __name__ == "__main__":
     if cmd == "merge":
         cmd_merge(sys.argv[2])
     else:
-        {"extract": cmd_extract, "check": cmd_check, "header": cmd_header}[cmd]()
+        {"extract": cmd_extract, "check": cmd_check, "header": cmd_header, "prune": cmd_prune}[cmd]()

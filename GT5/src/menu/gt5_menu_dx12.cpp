@@ -6,6 +6,7 @@
 #include "gt5_look_dx12.h"
 #include "gt5_shot_dx12.h"
 #include "gt5_rec_dx12.h"
+#include "gt5_rec_key.h"
 #include "gt5_photo.h"   // [photo]
 
 #include <d3dcompiler.h>
@@ -370,39 +371,8 @@ extern "C" void gt5_menu_overlay_composite(ID3D12GraphicsCommandList* list, D3D1
     ReleaseSRWLockShared(&s.overlay_lock);
 }
 
-// [rec] The recording's start and stop are taken up where its pictures are taken, before anything is recorded: the start makes
-// the folder, the stop leaves the last pictures to the recorder's thread. Returns whether one runs now.
-static bool rec_now()
-{
-    if (!s.inited || s.no_overlay || !(core_rec_wanted() || gt5rec::running())) return false;
-    if (core_rec_wanted()) {
-        core_rec_taken();
-        if (!gt5rec::running()) {
-            wchar_t root[520];
-            core_rec_folder(root, 520);
-            const unsigned fps = (unsigned)core_rec_fps();
-            if (gt5rec::start(root, fps)) {
-                core_rec_set_on(true);
-                core_rec_started(gt5rec::folder(), fps, gt5rec::stats().video);
-            } else if (gt5rec::saving()) {
-                gt5_menu_notice(GT5_NOTICE_HUD, "The last video is still being saved", "上一段视频仍在保存", 4000);
-            } else {
-                core_rec_failed_folder();
-            }
-        } else {
-            gt5rec::stop();
-            const gt5rec::Stats st = gt5rec::stats();
-            core_rec_set_on(false);
-            core_rec_stopped(gt5rec::folder(), st.frames, st.dropped, st.failed, st.seconds, st.video);
-        }
-    }
-    static bool full;                      // said once each time it fills up
-    if (gt5rec::disk_full() != full) {
-        full = !full;
-        if (full) gt5_menu_notice(GT5_NOTICE_HUD, "Disk almost full: recording paused", "磁盘将满：录像已暂停", 8000);
-    }
-    return gt5rec::running();
-}
+// [rec] gt5_rec_key.h: whether a recording runs, after its key's wish was taken up.
+static bool rec_now() { return s.inited && !s.no_overlay && rec_key(); }
 
 static bool s_cap_shot, s_cap_rec;     // what gt5_menu_capture recorded, for gt5_menu_capture_sent
 
@@ -457,8 +427,10 @@ extern "C" void gt5_menu_overlay_blit(ID3D12Resource* back_buffer, D3D12_CPU_DES
     D3D12_RESOURCE_STATES state = D3D12_RESOURCE_STATE_PRESENT;
     if (look && gt5look::record(l, back_buffer, rtv, s.fmt, s.look_p)) state = D3D12_RESOURCE_STATE_RENDER_TARGET;
     // [shot] The picture as it is now: with the look, without the menu and the notices.
+    // GT5_SHOT_MENU=1, for tests: with the menu.
+    static const bool shot_menu = [] { const char* e = getenv("GT5_SHOT_MENU"); return e && atoi(e) > 0; }();
     bool copied = false;
-    if (shot) {
+    if (shot && !(shot_menu && menu)) {
         core_shot_taken();
         copied = gt5shot::record(s.dev, l, back_buffer, state);
         if (!copied) core_shot_done(nullptr);
@@ -479,6 +451,11 @@ extern "C" void gt5_menu_overlay_blit(ID3D12Resource* back_buffer, D3D12_CPU_DES
         if (state != D3D12_RESOURCE_STATE_RENDER_TARGET) barrier(l, back_buffer, state, D3D12_RESOURCE_STATE_RENDER_TARGET);
         state = D3D12_RESOURCE_STATE_RENDER_TARGET;
         composite_record(l, rtv);
+        if (shot && shot_menu) {
+            core_shot_taken();
+            copied = gt5shot::record(s.dev, l, back_buffer, state);
+            if (!copied) core_shot_done(nullptr);
+        }
     }
     if (state != D3D12_RESOURCE_STATE_PRESENT) barrier(l, back_buffer, state, D3D12_RESOURCE_STATE_PRESENT);
     const bool sent = list_end();

@@ -119,7 +119,8 @@ namespace Gt5Launcher
 
         // The install folder was moved (to an SSD, another drive): the desktop shortcut the installer made still points
         // at the old place. Started from the new place, the launcher points it here, and only when the shortcut's own
-        // target is gone, so another install's shortcut is never taken over. GT5_INSTALL_LNKDIR (as for the installer)
+        // target is gone or is the folder this install was moved from (Help > Move the install), so another install's
+        // shortcut is never taken over. GT5_INSTALL_LNKDIR (as for the installer)
         // names another folder for the shortcut; "--fix-shortcut" does only this and exits (for testing).
         static void FixMovedShortcut()
         {
@@ -137,9 +138,14 @@ namespace Gt5Launcher
                 object sc = shellType.InvokeMember("CreateShortcut", BindingFlags.InvokeMethod, null, shell, new object[] { lnk });
                 Type st = sc.GetType();
                 string target = st.InvokeMember("TargetPath", BindingFlags.GetProperty, null, sc, null) as string;
-                if (string.IsNullOrEmpty(target) || File.Exists(target)) return;
+                if (string.IsNullOrEmpty(target)) return;
                 if (!string.Equals(Path.GetFileName(target), "GT5Launcher.exe", StringComparison.OrdinalIgnoreCase)) return;
                 string dir = Path.GetDirectoryName(me);
+                if (File.Exists(target))
+                {
+                    string old = MovedInstall.Old(dir);
+                    if (old == null || !MovedInstall.Same(old, Path.GetDirectoryName(target))) return;
+                }
                 st.InvokeMember("TargetPath", BindingFlags.SetProperty, null, sc, new object[] { me });
                 st.InvokeMember("WorkingDirectory", BindingFlags.SetProperty, null, sc, new object[] { dir });
                 string ico = Path.Combine(Path.Combine(dir, "tools"), "gt5.ico");
@@ -442,6 +448,9 @@ namespace Gt5Launcher
             { "prepare", new[] { "Prepare shaders", "预先准备着色器" } },
             // </settings-gen launcher-texts performance>
             // <settings-gen launcher-texts display> made by GT5/scripts/settings_gen.py from GT5/config/settings.toml: change that file, not these lines
+            { "osd", new[] { "Show frame rate", "显示帧率" } },
+            { "osd.fps", new[] { "Frame rate", "帧率" } },
+            { "osd.times", new[] { "Frame rate and frame times", "帧率与帧时间" } },
             { "grp.tex", new[] { "Textures", "贴图" } },
             { "texdetail", new[] { "Texture detail", "贴图细节" } },
             { "texdetail.full", new[] { "Full", "完整" } },
@@ -453,6 +462,23 @@ namespace Gt5Launcher
             { "texfilter.sharp", new[] { "Sharp pixels", "锐利像素" } },
             { "aniso", new[] { "Anisotropic filtering", "各向异性过滤" } },
             // </settings-gen launcher-texts display>
+            // <settings-gen launcher-texts game> made by GT5/scripts/settings_gen.py from GT5/config/settings.toml: change that file, not these lines
+            { "logos", new[] { "Start logos", "启动标志画面" } },
+            { "logos.short", new[] { "Until the game is ready", "直到游戏就绪" } },
+            { "logos.full", new[] { "In full", "完整播放" } },
+            { "rlaps", new[] { "Laps in A-Spec and B-Spec", "A-Spec 与 B-Spec 圈数" } },
+            { "rlaps.help", new[] { "From the next event. Endurance races too.", "从下一场赛事起生效，耐力赛也适用。" } },
+            { "rlaps.1", new[] { "1 lap", "1 圈" } },
+            { "rlaps.3", new[] { "3 laps", "3 圈" } },
+            { "rlaps.5", new[] { "5 laps", "5 圈" } },
+            { "rlaps.x2", new[] { "Double", "两倍" } },
+            { "endur", new[] { "Endurance races", "耐力赛" } },
+            { "endur.help", new[] { "From the next event. Same prizes, shorter days.", "从下一场赛事起生效。奖励不变，昼夜更短。" } },
+            { "endur.240", new[] { "Up to 4 hours", "最长 4 小时" } },
+            { "endur.120", new[] { "Up to 2 hours", "最长 2 小时" } },
+            { "endur.60", new[] { "Up to 1 hour", "最长 1 小时" } },
+            { "endur.30", new[] { "Up to 30 minutes", "最长 30 分钟" } },
+            // </settings-gen launcher-texts game>
             { "nav.game", new[] { "Game", "游戏" } },
             { "nav.updates", new[] { "Updates", "更新" } },
             { "nav.help", new[] { "Help", "帮助" } },
@@ -511,6 +537,9 @@ namespace Gt5Launcher
             { "devbuild", new[] { "development build", "开发版本" } },
             // Display. The rows say what the game's own menu says (ps3recomp runtime\settings\gt5_settings_table.h).
             { "res", new[] { "Resolution", "分辨率" } },
+            { "res.own", new[] { "{0}p or less", "{0}p 或更低" } },
+            { "res.help", new[] { "Automatic: as sharp as the graphics card allows.", "自动：以显卡能承受的最高清晰度绘制。" } },
+            { "first.line", new[] { "Set for this PC: {0}. Click to change.", "已按此电脑设置：{0}。点击可更改。" } },
             { "aa", new[] { "Anti-aliasing", "抗锯齿" } },
             { "aa.off", new[] { "Off", "关" } },
             { "aa.smaa", new[] { "SMAA", "SMAA" } },
@@ -886,6 +915,8 @@ namespace Gt5Launcher
             { "hudt.reset", new[] { "Reset positions", "重置位置" } },
             { "hsect", new[] { "Sector times", "分段时间" } },
             { "hfuel", new[] { "Fuel per lap", "每圈油耗" } },
+            { "hovertake", new[] { "Name the cars you overtake", "显示被超越车辆的名称" } },
+            { "hovertake.help", new[] { "Maker and model for 4 seconds, from the next race.", "显示厂商与车型 4 秒，从下一场比赛起生效。" } },
             { "spot", new[] { "Spotter", "语音提示" } },
             { "spot.voice", new[] { "Voice", "语音" } },
             { "spot.beep", new[] { "Beeps", "提示音" } },
@@ -1656,6 +1687,29 @@ namespace Gt5Launcher
             { "sp.half", new[] { "The switch stopped half-way. The next launcher start finishes it. Nothing is lost.", "切换中断。下次启动启动器时会完成。没有丢失数据。" } },
             { "sp.fail", new[] { "That didn't work: {0}", "操作失败：{0}" } },
             { "sp.defname", new[] { "Profile {0}", "档案 {0}" } },
+            // A save from RPCS3 (scripts\save_import.py): GT5Launcher.Import.cs
+            { "imp.open", new[] { "From RPCS3...", "从 RPCS3 导入..." } },
+            { "imp.title", new[] { "A save from RPCS3", "RPCS3 的存档" } },
+            { "imp.intro", new[] { "RPCS3's folder is only read. Your save here is kept as a save profile.", "只读取 RPCS3 的文件夹。你在这里的存档会保留为存档档案。" } },
+            { "imp.col.game", new[] { "Game", "游戏" } },
+            { "imp.col.version", new[] { "Version", "版本" } },
+            { "imp.col.played", new[] { "Last saved", "上次保存" } },
+            { "imp.col.level", new[] { "Progress", "进度" } },
+            { "imp.go", new[] { "Bring it over", "导入" } },
+            { "imp.looking", new[] { "Looking for saves...", "正在查找存档..." } },
+            { "imp.none", new[] { "RPCS3 wasn't found. Choose its folder.", "未找到 RPCS3。请选择它的文件夹。" } },
+            { "imp.nosave", new[] { "No GT5 save in this folder.", "此文件夹中没有 GT5 存档。" } },
+            { "imp.pick", new[] { "RPCS3's folder (the one with rpcs3.exe)", "RPCS3 的文件夹（含 rpcs3.exe）" } },
+            { "imp.name", new[] { "From RPCS3", "来自 RPCS3" } },
+            { "imp.done", new[] { "The save from RPCS3 is in the game. Your old one is the profile {0}.", "RPCS3 的存档已在游戏中。你的旧存档是档案 {0}。" } },
+            { "imp.anyway", new[] { "Bring it over anyway?", "仍要导入吗？" } },
+            { "imp.f.title", new[] { "This save is from another copy of the game ({0}). Yours is {1}: it can't be used here.", "此存档来自另一版本的游戏（{0}）。你的是 {1}：无法在这里使用。" } },
+            { "imp.f.newer", new[] { "This save is from {0}, your game is {1}. Update the game first: Help > Game version and DLC.", "此存档来自 {0}，你的游戏是 {1}。请先更新游戏：帮助 > 游戏版本和 DLC。" } },
+            { "imp.f.mod", new[] { "This save needs the GT5 Master Mod. Install it first: Mods > GT5 Master Mod.", "此存档需要 GT5 Master Mod。请先安装：模组 > GT5 Master Mod。" } },
+            { "imp.f.unread", new[] { "This save can't be read. One copied from a PS3 is encrypted.", "无法读取此存档。从 PS3 复制的存档是加密的。" } },
+            { "imp.f.maybe", new[] { "This save is from {0}, your game is {1}. It may not work.", "此存档来自 {0}，你的游戏是 {1}。可能无法使用。" } },
+            { "imp.changed", new[] { "The save changed meanwhile. Close RPCS3 and try again.", "存档在此期间发生了变化。请关闭 RPCS3 后重试。" } },
+            { "imp.differs", new[] { "The copy wasn't the same as the original. Nothing was changed.", "副本与原件不一致。未做任何更改。" } },
             // Start the game over (Game page; save_profiles.py fresh): a new empty profile, switched to at once.
             { "ng.button", new[] { "New game...", "新游戏..." } },
             { "ng.ask.title", new[] { "Start a new game?", "开始新游戏？" } },
@@ -2322,9 +2376,9 @@ namespace Gt5Launcher
             { "uw.opening", new[] { "Opening the launcher...", "正在打开启动器..." } },
             { "uw.failed", new[] { "The update stopped", "更新已中止" } },
             { "uw.f.game", new[] { "Close the game, then update again.", "请关闭游戏后重新更新。" } },
-            { "uw.f.net", new[] { "No connection. Check the internet and try again.", "无法连接。请检查网络后重试。" } },
-            { "uw.f.cert", new[] { "An antivirus or the network blocks github.com. Allow it, then try again.", "杀毒软件或网络拦截了 github.com。请允许后重试。" } },
-            { "uw.f.blocked", new[] { "GitHub doesn't answer: this network may block it. A VPN may help.", "GitHub 无响应：此网络可能屏蔽了它。可尝试 VPN。" } },
+            { "uw.f.net", new[] { "github.com can't be reached. Nothing was changed.", "无法连接 github.com。未作任何更改。" } },
+            { "uw.f.cert", new[] { "No secure connection to github.com. Nothing was changed.", "无法安全连接 github.com。未作任何更改。" } },
+            { "uw.f.cut", new[] { "The connection broke off. Nothing was changed.", "连接中断了。未作任何更改。" } },
             { "uw.f.other", new[] { "Press Update now to continue.", "按“立即更新”继续。" } },
             { "uw.log", new[] { "The log is under Details.", "日志在“详情”中。" } },
             { "uw.details", new[] { "Details", "详细信息" } },
@@ -2427,6 +2481,7 @@ namespace Gt5Launcher
             { "mod.notdone", new[] { "Not installed. Nothing changed.", "未安装。未作更改。" } },
             { "mod.removed", new[] { "Mod removed.", "模组已移除。" } },
             { "mod.notremoved", new[] { "Mod not removed.", "模组未移除。" } },
+            { "save.nobackup", new[] { "Your save couldn't be backed up, so nothing was changed. See the log.", "无法备份你的存档，因此未作任何更改。请查看日志。" } },
             { "mod.nofit", new[] { "This mod doesn't fit your game. The Master Mod needs update 2.11 and your region's zip.", "此模组与你的游戏不符。Master Mod 需要 2.11 更新和你所在地区的 zip。" } },
             { "mod.noupdate", new[] { "Install the game update the mod needs first.", "请先安装模组需要的游戏更新。" } },
             { "mod.notmod", new[] { "That zip isn't a game file mod.", "该 zip 不是游戏文件模组。" } },
@@ -2528,6 +2583,38 @@ namespace Gt5Launcher
             { "shaders.done", new[] { "Shader cache cleared.", "着色器缓存已清除。" } },
             { "shaders.partly", new[] { "Some files couldn't be deleted. Close the game and try again.", "部分文件无法删除。请关闭游戏后重试。" } },
             { "shaders.running", new[] { "Close the game first.", "请先关闭游戏。" } },
+            // The install moved to another folder (scripts\move_install.py): GT5Launcher.Move.cs
+            { "move.button", new[] { "Move the install...", "移动安装位置..." } },
+            { "move.old.button", new[] { "Delete the old folder...", "删除旧文件夹..." } },
+            { "move.title", new[] { "Moving the install", "移动安装位置" } },
+            { "move.pick", new[] { "Where to? An empty folder, or a drive: the folder GT5-PC is made there.", "移到哪里？选择空文件夹，或选择驱动器：将在其中创建 GT5-PC 文件夹。" } },
+            { "move.ask", new[] { "Move to {0}?", "移动到 {0}？" } },
+            { "move.ask.text", new[] { "{0} GB are copied and checked. The old folder stays until you delete it.", "将复制并检查 {0} GB。旧文件夹会保留，直到你删除它。" } },
+            { "move.yes", new[] { "Move", "移动" } },
+            { "move.copied", new[] { "Every file was copied and checked.", "所有文件均已复制并检查。" } },
+            { "move.there", new[] { "The game is in {0} now", "游戏现在位于 {0}" } },
+            { "move.there.text", new[] { "Play from there from now on. The old folder is still here.", "今后请从那里开始游戏。旧文件夹仍在。" } },
+            { "move.open", new[] { "Open it there", "在新位置打开" } },
+            { "move.old.ask", new[] { "Delete the old folder?", "删除旧文件夹？" } },
+            { "move.old.text", new[] { "{0}. Try the game here first: this can't be undone. Later: Help page.", "{0}。请先在此处试玩：此操作无法撤销。以后可在“帮助”页删除。" } },
+            { "move.old.yes", new[] { "Delete it", "删除" } },
+            { "move.old.title", new[] { "Deleting the old folder", "正在删除旧文件夹" } },
+            { "move.old.done", new[] { "The old folder is deleted.", "旧文件夹已删除。" } },
+            { "move.f.inside", new[] { "Choose a folder outside this install.", "请选择此安装文件夹以外的文件夹。" } },
+            { "move.f.notempty", new[] { "That folder isn't empty. Choose another.", "该文件夹不为空。请选择其他文件夹。" } },
+            { "move.f.letters", new[] { "Choose a path with only English letters and numbers.", "请选择仅含英文字母和数字的路径。" } },
+            { "move.f.long", new[] { "That folder's path is too long. Choose a shorter one.", "该文件夹路径太长。请选择更短的路径。" } },
+            { "move.f.network", new[] { "Network drives don't work. Choose a drive in this PC.", "不支持网络驱动器。请选择本机驱动器。" } },
+            { "move.f.fat", new[] { "This drive can't hold files over 4 GB (FAT32). Choose another.", "此驱动器无法存放大于 4 GB 的文件（FAT32）。请选择其他驱动器。" } },
+            { "move.f.nodrive", new[] { "That drive isn't there.", "该驱动器不存在。" } },
+            { "move.f.unfinished", new[] { "A change of the game or save isn't finished. Restart the launcher first.", "游戏或存档的更改尚未完成。请先重启启动器。" } },
+            { "move.f.differs", new[] { "A copied file wasn't the same as the original. Nothing was moved.", "有文件的副本与原件不一致。未移动任何内容。" } },
+            { "move.f.changed", new[] { "A file changed while it was copied. Nothing was moved. Try again.", "复制期间有文件发生变化。未移动任何内容。请重试。" } },
+            { "move.f.newer", new[] { "The old folder has files newer than the move, a save maybe. It stays.", "旧文件夹中有移动之后更新的文件，可能是存档。将保留它。" } },
+            { "move.f.gone", new[] { "The old folder isn't there any more.", "旧文件夹已不存在。" } },
+            { "move.f.open", new[] { "The launcher or the game still runs from the old folder. Close it first.", "旧文件夹中的启动器或游戏仍在运行。请先关闭。" } },
+            { "move.f.left", new[] { "Some files of the old folder couldn't be deleted. The log names them.", "旧文件夹中的部分文件无法删除。日志中有列出。" } },
+            { "st.verify", new[] { "Checking", "正在检查" } },
             { "help.readme", new[] { "FAQ", "常见问题" } },
             { "help.changes", new[] { "Changelog", "更新日志" } },
             { "help.discord", new[] { "Discord", "Discord" } },
@@ -2684,7 +2771,7 @@ namespace Gt5Launcher
             new[] { "GT5_LAUNCH_WINDOW", "borderless" }, new[] { "GT5_LAUNCHER_LANG", "" }, new[] { "GT5_LAUNCHER_MORE", "" }, new[] { "GT5_MENU_MORE", "" },
             new[] { "GT5_LAUNCHER_HIDE", "1" }, new[] { "GT5_LAUNCHER_AUTOCHECK", "1" },
             new[] { "GT5_SPEED", "" }, new[] { "PS3_SKIP_INTRO", "once" }, new[] { "LD_WATCH_DRAW", "" },
-            new[] { "LD_FG_METHOD", "" }, new[] { "LD_FRAMEGEN", "" }, new[] { "LD_FRAMEGEN_MULT", "" }, new[] { "LD_RES_TARGET", "" }, new[] { "LD_AA", "" }, new[] { "LD_FILL", "" }, new[] { "LD_RES_FILL", "" }, new[] { "LD_CONV_FILTER", "" }, new[] { "GT5_FSR_UP_VERSION", "" }, new[] { "GT5_RENDERER", "" }, new[] { "PS3_TEX_DUMP", "" },
+            new[] { "LD_FG_METHOD", "" }, new[] { "LD_FRAMEGEN", "" }, new[] { "LD_FRAMEGEN_MULT", "" }, new[] { "LD_RES_TARGET", "" }, new[] { "LD_RES_FIRST", "" }, new[] { "GT5_LAUNCHER_FIRST", "" }, new[] { "LD_AA", "" }, new[] { "LD_FILL", "" }, new[] { "LD_RES_FILL", "" }, new[] { "LD_CONV_FILTER", "" }, new[] { "GT5_FSR_UP_VERSION", "" }, new[] { "GT5_RENDERER", "" }, new[] { "PS3_TEX_DUMP", "" },
             new[] { "PS3_MOUSE_STEER", "" }, new[] { "PS3_MOUSE_STEER_SENS", "" }, new[] { "PS3_MOUSE_STEER_CENTER", "" },
             new[] { "PS3_PAD_STEER", "" }, new[] { "PS3_PAD_STEER_LOCK", "" }, new[] { "PS3_TILT_STEER", "" }, new[] { "PS3_TILT_STEER_ANGLE", "" }, new[] { "PAD_DS_HAPTICS", "" }, new[] { "PAD_DS_TRIGGERS", "" }, new[] { "PAD_RUMBLE_BOTH", "" }, new[] { "PAD_RUMBLE_STRENGTH", "" },
             new[] { "PS3_KEYS", "" },
@@ -2694,7 +2781,7 @@ namespace Gt5Launcher
             new[] { "PS3_HEADTRACK", "" }, new[] { "PS3_HEADTRACK_PORT", "" },
             new[] { "GT5_LOOK", "" }, new[] { "GT5_LOOK_COLOUR", "" }, new[] { "GT5_LOOK_CONTRAST", "" }, new[] { "GT5_LOOK_BRIGHT", "" }, new[] { "GT5_LOOK_WARM", "" }, new[] { "GT5_LOOK_PIXELS", "" },
             new[] { "GT5_MUSIC", "" }, new[] { "GT5_MUSIC_DIR", "" }, new[] { "GT5_MUSIC_SHUFFLE", "" }, new[] { "GT5_MUSIC_MENU_DIR", "" }, new[] { "GT5_MUSIC_RACE_DIR", "" }, new[] { "GT5_MUSIC_SLIDESHOW_DIR", "" }, new[] { "GT5_MUSIC_PRERACE_DIR", "" }, new[] { "GT5_MUSIC_POSTRACE_DIR", "" }, new[] { "GT5_MUSIC_FINISH_DIR", "" }, new[] { "GT5_MUSIC_DEALER_DIR", "" }, new[] { "GT5_MUSIC_DEALER_KEEP", "" }, new[] { "GT5_MUSIC_USEDCAR_DIR", "" }, new[] { "GT5_MUSIC_USEDCAR_KEEP", "" }, new[] { "GT5_MUSIC_GTAUTO_DIR", "" }, new[] { "GT5_MUSIC_GTAUTO_KEEP", "" }, new[] { "GT5_MUSIC_TUNING_DIR", "" }, new[] { "GT5_MUSIC_TUNING_KEEP", "" }, new[] { "GT5_MUSIC_REWARD_DIR", "" }, new[] { "GT5_MUSIC_REWARD_KEEP", "" }, new[] { "GT5_PHOTO_DIR", "" }, new[] { "GT5_PHOTO_CROP", "" }, new[] { "GT5_PHOTO_BORDER", "" }, new[] { "GT5_PHOTO_CAPTION", "" }, new[] { "GT5_CAMERA_PATH", "" }, new[] { "GT5_UPDATE_NEWS", "" },
-            new[] { "GT5_UNIT_POWER", "" }, new[] { "GT5_UNIT_TORQUE", "" }, new[] { "GT5_HUD_METER", "" }, new[] { "GT5_HUD_WIDE", "" }, new[] { "GT5_HUD_INPUTS", "" }, new[] { "GT5_HUD_DELTA", "" }, new[] { "GT5_HUD_RADAR", "" }, new[] { "GT5_HUD_RADAR_RANGE", "" }, new[] { "GT5_HUD_RADAR_POS", "" }, new[] { "GT5_HUD_RADAR_SIZE", "" }, new[] { "GT5_HUD_RADAR_STYLE", "" }, new[] { "GT5_HUD_RADAR_X", "" }, new[] { "GT5_HUD_RADAR_Y", "" }, new[] { "GT5_TELEMETRY", "" }, new[] { "GT5_TELEMETRY_ADDR", "" }, new[] { "GT5_LAP_POST", "" },
+            new[] { "GT5_UNIT_POWER", "" }, new[] { "GT5_UNIT_TORQUE", "" }, new[] { "GT5_HUD_METER", "" }, new[] { "GT5_HUD_WIDE", "" }, new[] { "GT5_HUD_INPUTS", "" }, new[] { "GT5_HUD_DELTA", "" }, new[] { "GT5_HUD_OVERTAKE", "" }, new[] { "GT5_HUD_RADAR", "" }, new[] { "GT5_HUD_RADAR_RANGE", "" }, new[] { "GT5_HUD_RADAR_POS", "" }, new[] { "GT5_HUD_RADAR_SIZE", "" }, new[] { "GT5_HUD_RADAR_STYLE", "" }, new[] { "GT5_HUD_RADAR_X", "" }, new[] { "GT5_HUD_RADAR_Y", "" }, new[] { "GT5_TELEMETRY", "" }, new[] { "GT5_TELEMETRY_ADDR", "" }, new[] { "GT5_LAP_POST", "" },
             // [wlook] the look's new parts, sun glare, the drift display
             new[] { "GT5_LOOK_GRAIN", "" }, new[] { "GT5_LOOK_VIGNETTE", "" }, new[] { "GT5_LOOK_SHARPEN", "" }, new[] { "GT5_LOOK_LUT", "" }, new[] { "GT5_LOOK_LUT_MIX", "" }, new[] { "GT5_LOOK_FILE", "" },
             new[] { "PS3_SUN_GLARE", "" }, new[] { "GT5_HUD_DRIFT", "" },
@@ -2709,8 +2796,11 @@ namespace Gt5Launcher
             new[] { "GT5_BSPEC_LIGHT", "" },
             // </settings-gen launcher-keys performance>
             // <settings-gen launcher-keys display> made by GT5/scripts/settings_gen.py from GT5/config/settings.toml: change that file, not these lines
-            new[] { "LD_TEX_DETAIL", "" }, new[] { "LD_TEX_FILTER", "" }, new[] { "LD_ANISO", "" },
+            new[] { "GT5_OSD", "" }, new[] { "LD_TEX_DETAIL", "" }, new[] { "LD_TEX_FILTER", "" }, new[] { "LD_ANISO", "" },
             // </settings-gen launcher-keys display>
+            // <settings-gen launcher-keys game> made by GT5/scripts/settings_gen.py from GT5/config/settings.toml: change that file, not these lines
+            new[] { "GT5_LOGOS", "" }, new[] { "GT5_RACE_LAPS", "" }, new[] { "GT5_ENDURANCE", "" },
+            // </settings-gen launcher-keys game>
             // LAN play (BuildLanPage; play.bat turns them into the game's network settings).
             new[] { "GT5_LAN", "" }, new[] { "GT5_LAN_IP", "" }, new[] { "GT5_LAN_PEERS", "" }, new[] { "GT5_LAN_ID", "" }, new[] { "GT5_LAN_PASSWORD", "" },
         };
@@ -4157,6 +4247,8 @@ namespace Gt5Launcher
     // Three numbers for every event of the game at once (src\gt5_modevents.cpp: the "*" entry of a mod's "events"
     // part): prize money, experience, laps. Whatever else the mod's "events" part holds (other fields of "*" and
     // entries for single event files, written by hand) is kept as it is when the window saves.
+    // [laps] The laps are the setting GT5_RACE_LAPS (Game > Laps in A-Spec and B-Spec, the F1 menu): one value, three
+    // places to change it. Until 23 Dec 2026 they were in the mod; MoveLaps brings an old value over.
     class EventChangesForm : Form
     {
         [DllImport("dwmapi.dll")] static extern int DwmSetWindowAttribute(IntPtr h, int attr, ref int v, int size);
@@ -4166,6 +4258,9 @@ namespace Gt5Launcher
         const int N = 3;
         static readonly Regex Value = new Regex(@"^\s*((x|X|\*)?\d+(\.\d+)?|[+-]\d+(\.\d+)?)\s*$");
         readonly Paths P;
+        readonly Settings S;
+        const int Laps = 2;                                  // the box that is LapsKey
+        const string LapsKey = "GT5_RACE_LAPS";
         readonly TextBox[] boxes = new TextBox[N];
         readonly Label state;
         readonly List<string> rest = new List<string>();    // "*": the fields this window does not show, as "\"field\": value"
@@ -4175,9 +4270,9 @@ namespace Gt5Launcher
 
         public static string Dir(Paths p) { return Path.Combine(p.Mods, ModName); }
 
-        public EventChangesForm(Paths p)
+        public EventChangesForm(Paths p, Settings s)
         {
-            P = p;
+            P = p; S = s;
             Text = T.Get("ev.title");
             ClientSize = new Size(660, 360 + EventExtras.Height);
             StartPosition = FormStartPosition.CenterParent;
@@ -4216,9 +4311,62 @@ namespace Gt5Launcher
         static string Quote(string v) { return "\"" + v.Replace("\\", "\\\\").Replace("\"", "\\\"") + "\""; }
         static string Lit(object v) { return v is string ? Quote((string)v) : Convert.ToString(v, CultureInfo.InvariantCulture); }
 
+        // The mod's laps for every event, as the setting: true when the setting changed. Only when the mod is on (off, its
+        // laps don't count either) and nothing is chosen yet. The mod's file goes when nothing else is in it.
+        public static bool MoveLaps(Paths p, Settings s)
+        {
+            try
+            {
+                string f = Path.Combine(Dir(p), "mod.json"), on = s.Get("GT5_MOD_EVENT_CHANGES");
+                if (!File.Exists(f) || on == "0") return false;
+                string text = File.ReadAllText(f);
+                if (text.IndexOf("\"laps\"", StringComparison.Ordinal) < 0) return false;
+                object o;
+                var ev = EventsOf(text, out o); bool byDefault = o is bool && (bool)o;
+                var star = ev != null && ev.TryGetValue("*", out o) ? o as Dictionary<string, object> : null;
+                if (star == null || !star.TryGetValue("laps", out o) || o == null || on != "1" && !byDefault) return false;
+                string v = Convert.ToString(o, CultureInfo.InvariantCulture).Trim();
+                // out of the "*" entry (no braces inside: numbers and words only), and the comma it leaves at the end
+                string left = Regex.Replace(text, "(\"\\*\"\\s*:\\s*\\{[^{}]*?)\"laps\"\\s*:\\s*(?:\"[^\"]*\"|[-+.\\d]+)\\s*,?\\s*([^{}]*\\})", "$1$2");
+                left = Regex.Replace(left, "(\"\\*\"\\s*:\\s*\\{[^{}]*?),\\s*\\}", "$1}");
+                var now = EventsOf(left, out o);
+                if (now == null || !now.TryGetValue("*", out o)) return false;
+                star = o as Dictionary<string, object>;
+                if (star == null || star.ContainsKey("laps")) return false;
+                bool take = s.Get(LapsKey) == "" && Value.IsMatch(v);
+                if (take)
+                {
+                    s.Set(LapsKey, v.StartsWith("X") || v.StartsWith("*") ? "x" + v.Substring(1) : v);
+                    s.Save();   // first: a value is never in neither place
+                }
+                if (star.Count == 0 && now.Count == 1) Remove(p);
+                else File.WriteAllText(f, left, new UTF8Encoding(false));
+                return take;
+            }
+            catch { return false; }
+        }
+        // The mod without anything in it: its file goes, and its folder when that was all.
+        static void Remove(Paths p)
+        {
+            File.Delete(Path.Combine(Dir(p), "mod.json"));
+            if (Directory.GetFileSystemEntries(Dir(p)).Length == 0) Directory.Delete(Dir(p));
+        }
+        // A mod.json's "events" part and its "default"; null when it can't be read.
+        static Dictionary<string, object> EventsOf(string text, out object byDefault)
+        {
+            byDefault = null;
+            object o;
+            Dictionary<string, object> d;
+            try { d = new JavaScriptSerializer().Deserialize<Dictionary<string, object>>(text); } catch { return null; }
+            if (d == null) return null;
+            d.TryGetValue("default", out byDefault);
+            return d.TryGetValue("events", out o) ? o as Dictionary<string, object> : null;
+        }
+
         // The mod as saved: the "*" entry of its "events" part fills the boxes; the rest is kept for Save.
         void LoadMod()
         {
+            boxes[Laps].Text = S.Get(LapsKey);
             try
             {
                 string f = Path.Combine(Dir(P), "mod.json");
@@ -4241,6 +4389,7 @@ namespace Gt5Launcher
                     {
                         if (fv.Value == null) continue;
                         int i = Array.IndexOf(Fields, fv.Key);
+                        if (i == Laps && boxes[i].Text != "") continue;   // the setting is what counts
                         if (i >= 0) boxes[i].Text = Convert.ToString(fv.Value, CultureInfo.InvariantCulture);
                         else if (!more.TakeStar(fv.Key, fv.Value)) rest.Add(Quote(fv.Key) + ": " + Lit(fv.Value));
                     }
@@ -4263,19 +4412,21 @@ namespace Gt5Launcher
             try
             {
                 var parts = new List<string>();
+                string laps = "";
                 for (int i = 0; i < N; i++)
                 {
                     string v = boxes[i].Text.Trim().Replace(',', '.');
                     if (v == "") continue;
                     if (!Value.IsMatch(v)) { state.Text = string.Format(T.Get("cs.bad"), boxes[i].Text); return; }
                     if (v.StartsWith("X") || v.StartsWith("*")) v = "x" + v.Substring(1);
+                    if (i == Laps) { laps = v; continue; }
                     parts.Add("\"" + Fields[i] + "\": " + Num(v));
                 }
                 TextBox bad;
                 var mine = more.Star(Value, Num, out bad);
                 if (bad != null) { state.Text = string.Format(T.Get("cs.bad"), bad.Text); return; }
                 parts.AddRange(mine);
-                bool shown = parts.Count > 0 || more.Shown;
+                bool shown = parts.Count > 0 || more.Shown || laps != "";
                 parts.AddRange(rest);
                 var entries = new List<string>();
                 if (parts.Count > 0) entries.Add("    \"*\": {" + string.Join(", ", parts) + "}");
@@ -4287,8 +4438,13 @@ namespace Gt5Launcher
                 sb.Append("  \"description\": \"Event changes set in the launcher (Mods > Events).\",\n");
                 sb.Append("  \"default\": true,\n");
                 sb.Append("  \"events\": {" + (entries.Count > 0 ? "\n" + string.Join(",\n", entries) + "\n  " : "") + "}\n}\n");
-                Directory.CreateDirectory(Dir(P));
-                File.WriteAllText(Path.Combine(Dir(P), "mod.json"), sb.ToString(), new UTF8Encoding(false));
+                if (entries.Count > 0)
+                {
+                    Directory.CreateDirectory(Dir(P));
+                    File.WriteAllText(Path.Combine(Dir(P), "mod.json"), sb.ToString(), new UTF8Encoding(false));
+                }
+                else if (File.Exists(Path.Combine(Dir(P), "mod.json"))) Remove(P);
+                if (S.Get(LapsKey) != laps) { S.Set(LapsKey, laps); S.Save(); }
                 Saved = true;
                 state.Text = T.Get(shown ? "cs.saved" : "ev.saved.none");
             }
@@ -5748,7 +5904,7 @@ namespace Gt5Launcher
         int AddSaveTools(Panel p, int y)
         {
             y = AddSubHeading(p, T.Get("mods.saves"), y);
-            return PageButtons(p, y, "mods.saves.restore", (Action)RestoreSave, "mods.saves.folder", (Action)delegate { OpenFolder(SaveBackupDir()); },
+            return PageButtons(p, y, "mods.saves.restore", (Action)RestoreSave, "imp.open", (Action)OpenSaveImport, "mods.saves.folder", (Action)delegate { OpenFolder(SaveBackupDir()); },
                                "mods.saves.edit", (Action)OpenSaveEdit, "mods.saves.garage", (Action)OpenGarage, "mods.saves.lic", (Action)OpenLicences,
                                "mods.saves.drv", (Action)OpenDrivers, "mods.saves.pics", (Action)OpenProfilePics, "car.open", (Action)OpenCareer,
                                "col.open", (Action)OpenCollection, "pg.open", (Action)OpenProgress);
@@ -10109,6 +10265,8 @@ namespace Gt5Launcher
     {
         [DllImport("dwmapi.dll")] static extern int DwmSetWindowAttribute(IntPtr h, int attr, ref int v, int size);
         static readonly Regex NinjaLine = new Regex(@"^\[(\d+)/(\d+)\]");
+        // While the build is configured (GT5\src\native\native_ports.py --progress), before ninja counts anything.
+        static readonly Regex PortsLine = new Regex(@"^Native SPU: \w+, (\d+) of (\d+) done$");
         static readonly Regex SwitchLine = new Regex(@"^Switching from (.+) to (.+)$");
         static readonly Regex AddProgress = new Regex(@"^GT5_ADD (\w+) (\d+|-) ?(.*)$");
         // gt5.exe --prepare-shaders: "GT5_SHADERS done total" (rsx_shader_prep.inc)
@@ -10320,11 +10478,23 @@ namespace Gt5Launcher
                 {
                     if (n >= of) { Step(0.97, 0.995, T.Get("uw.finish"), 15); return; }
                     if (!counted) { counted = true; stepT0 = DateTime.Now; }
+                    if (t.Contains("Re-running CMake")) { within = 0; sub = ""; return; }   // "[0/1]": no count of the build's
                     within = n / of;
                     // What it is working on, in plain words, then the count: "The game's main code · 120 of 456 steps".
                     string part = BuildPart(t.Substring(m.Length));
                     sub = (part != "" ? part + "  ·  " : "") + string.Format(T.Get("uw.files"), n, of);
                 }
+                return;
+            }
+            m = PortsLine.Match(t);
+            if (m.Success)
+            {
+                double n = double.Parse(m.Groups[1].Value, CultureInfo.InvariantCulture);
+                double of = double.Parse(m.Groups[2].Value, CultureInfo.InvariantCulture);
+                // Minutes on a slow PC: the count shows, and the bar takes a tenth of the build's part.
+                counted = true;
+                within = 0.1 * n / Math.Max(1, of);
+                sub = T.Get("uw.b.spu") + "  ·  " + string.Format(T.Get("uw.files"), n, of);
                 return;
             }
             if (t.StartsWith("GT5_BIG ")) { int.TryParse(t.Substring(8), out bigAsk); return; }
@@ -10439,7 +10609,7 @@ namespace Gt5Launcher
                 // update.ps1's own words ("update: close the game first") are for the log; the window says it plainly.
                 string f = failMsg.ToLowerInvariant();
                 Fail(T.Get(f.Contains("close the game") ? "uw.f.game" : f.Contains("couldn't reach") || f.Contains("couldn't clone") ?
-                           (netKind == "cert" ? "uw.f.cert" : netKind == "blocked" ? "uw.f.blocked" : "uw.f.net") : "uw.f.other"));
+                           (netKind == "cert" ? "uw.f.cert" : netKind == "cut" ? "uw.f.cut" : "uw.f.net") : "uw.f.other"));
                 return;
             }
             within = 1; shown = Math.Max(shown, 0.999);
@@ -10448,16 +10618,16 @@ namespace Gt5Launcher
         }
 
         // [net-why] What git said when it couldn't fetch: "cert" when something on the way replaced GitHub's certificate
-        // (an antivirus that scans encrypted connections, a company network), "blocked" when the connection was refused,
-        // cut or never answered, null for anything else (no address looked up: the plain "check the internet" line).
+        // (an antivirus that scans encrypted connections, a company network), "cut" when the connection ended in the middle,
+        // null for anything else. The window says only what is certain, never who may be to blame.
         string netKind;
         internal static string GitNetKind(string l)
         {
             string s = l.ToLowerInvariant();
             if (s.Contains("ssl certificate problem") || s.Contains("sec_e_untrusted_root") || s.Contains("certificate verify failed") ||
                 s.Contains("server certificate verification failed") || s.Contains("cert_e_untrustedroot")) return "cert";
-            if (s.Contains("failed to connect to") || s.Contains("connection was reset") || s.Contains("connection reset by peer") ||
-                s.Contains("connection timed out") || s.Contains("recv failure") || s.Contains("could not connect to server")) return "blocked";
+            if (s.Contains("connection was reset") || s.Contains("connection reset by peer") || s.Contains("recv failure") ||
+                s.Contains("early eof") || s.Contains("unexpected disconnect")) return "cut";
             return null;
         }
 
@@ -11242,9 +11412,10 @@ namespace Gt5Launcher
                 addFmt = true;
                 string ph = m.Groups[1].Value;
                 string key = ph == "fetch" ? "st.download" : ph == "check" ? "st.prepare" : ph == "build" ? "st.build" :
-                             ph == "game" ? "st.buildgame" : ph == "remove" ? "st.remove" : null;
+                             ph == "game" ? "st.buildgame" : ph == "remove" ? "st.remove" : ph == "copy" ? "st.copy" : ph == "verify" ? "st.verify" : null;
                 if (key != null && key != phase) { phase = key; figure = ""; }
                 if (m.Groups[2].Value != "-") pct = Math.Min(100, double.Parse(m.Groups[2].Value, CultureInfo.InvariantCulture));
+                if (ph == "copy" || ph == "verify") figure = m.Groups[3].Value.Trim();   // "3.1 / 26.0 GB"
                 if (ph == "fail" || ph == "skip") addEnd = m.Groups[3].Value.Trim();
                 return;
             }
@@ -11700,11 +11871,7 @@ namespace Gt5Launcher
         // Settings the Vulkan renderer does nothing with yet: their rows are greyed while Vulkan is chosen, with one
         // line under Renderer. The rows the game's own menu hides on Vulkan (rsx_vulkan_backend.c, vk_menu_start, after
         // the Vulkan menu's first stage); take a key out when Vulkan gains that feature.
-        static readonly string[] VulkanLacks = { "LD_FG_METHOD", "GT5_FSR_UP_VERSION", "LD_FRAMEGEN_MULT", "LD_SHADERS", "GT5_PREPARE_SHADERS",
-                                                 "GT5_LOOK", "GT5_LOOK_COLOUR", "GT5_LOOK_CONTRAST", "GT5_LOOK_BRIGHT", "GT5_LOOK_WARM", "GT5_LOOK_PIXELS",
-                                                 "GT5_LOOK_GRAIN", "GT5_LOOK_VIGNETTE", "GT5_LOOK_SHARPEN", "GT5_LOOK_LUT", "GT5_LOOK_LUT_MIX", "GT5_LOOK_FILE",
-                                                 // [hunt] framed copies: of Photo Mode's photos and F8 screenshots, both DirectX 12 only
-                                                 "GT5_PHOTO_CROP", "GT5_PHOTO_BORDER", "GT5_PHOTO_CAPTION" };
+        static readonly string[] VulkanLacks = { "LD_FG_METHOD", "GT5_FSR_UP_VERSION", "LD_FRAMEGEN_MULT", "LD_SHADERS", "GT5_PREPARE_SHADERS" };
         // The smallest window (its inside): the widest page row (the add-on rows, 700) beside the page list, and
         // room for a few rows above Play.
         const int MinClientW = 960, MinClientH = 540;
@@ -11890,23 +12057,82 @@ namespace Gt5Launcher
             SaveProfilesShot(dir);
         }
 
-        // The launcher's first start on a new install: Resolution at the screen's own height when the card is strong enough
-        // (TuneRules.FirstLines), and SMAA with DirectX 12 (TuneRules.FirstAa).
-        // Written with the other settings; an install that has a settings.bat keeps what it has.
+        // The launcher's first start on a new install: what suits this PC's screen, card and processor (TuneRules.First).
+        // Most of it are Automatic choices with a good start: the game measures its races and goes on from there. An install
+        // that has a settings.bat keeps what it has. The Play page says in one line what was chosen (AddFirstLine).
         // (Long ago a first start picked 720p from the processor count while the Play page said 1080p.)
-        void FirstResolution()
+        void FirstSettings()
         {
+            if (S.Get("LD_RES_TARGET") == "auto" && S.Get("LD_RES_FIRST") == "")   // Automatic picked by hand: its start
+            {
+                try { S.Set("LD_RES_FIRST", TuneRules.FirstLines(TuneProbe.Read(S.Get("PS3_MONITOR"))).ToString(CultureInfo.InvariantCulture)); }
+                catch { }
+                return;
+            }
             if (!S.Fresh || S.Get("LD_RES_TARGET") != "") return;
             try
             {
                 TunePc pc = TuneProbe.Read(S.Get("PS3_MONITOR"));
-                int lines = TuneRules.FirstLines(pc);
-                if (lines != 1080) S.Set("LD_RES_TARGET", lines.ToString(CultureInfo.InvariantCulture));
-                string aa = S.Get("GT5_RENDERER") == "" && S.Get("LD_AA") == "" ? TuneRules.FirstAa(pc) : S.Get("LD_AA");
-                if (aa != S.Get("LD_AA")) S.Set("LD_AA", aa);
-                ProblemReport.Log(P, "first start: screen " + pc.ScreenW + " x " + pc.ScreenH + ", " + pc.Gpu + ": Resolution " + lines + ", anti-aliasing " + (aa == "" ? "off" : aa));
+                var want = TuneRules.First(pc);
+                string step;
+                if (want.TryGetValue("GT5_DETAIL", out step))          // it writes rows of its own: before the others
+                {
+                    S.Set("GT5_DETAIL", step);
+                    DetailApply(Array.IndexOf(DetailSteps, step));
+                }
+                var said = new List<string>();
+                foreach (var kv in want)
+                {
+                    if (kv.Key != "GT5_DETAIL" && S.Get(kv.Key) == "") S.Set(kv.Key, kv.Value);
+                    said.Add(kv.Key + "=" + S.Get(kv.Key));
+                }
+                S.Set("GT5_LAUNCHER_FIRST", "1");
+                ProblemReport.Log(P, "first start: screen " + pc.ScreenW + " x " + pc.ScreenH + ", " + pc.Gpu + " (" + pc.VramMb + " MB, index " + TuneRules.CardIndex(pc) +
+                                     "), " + pc.Cpu + " (tier " + TuneRules.CpuTier(pc) + "): " + string.Join(" ", said.ToArray()));
             }
             catch { }
+        }
+
+        // How many lines Resolution on Automatic draws now: what the game found (scratch\measured_pc.txt), else the start.
+        int AutoLines()
+        {
+            int lines = 0;
+            try
+            {
+                string f = Path.Combine(P.Gt5, "scratch", "measured_pc.txt");
+                var m = File.Exists(f) ? Regex.Match(File.ReadAllText(f), @"\nplan (\d{3,4}) ") : Match.Empty;
+                if (m.Success) lines = int.Parse(m.Groups[1].Value, CultureInfo.InvariantCulture);
+            }
+            catch { }
+            if (lines == 0 && !int.TryParse(S.Get("LD_RES_FIRST"), NumberStyles.Integer, CultureInfo.InvariantCulture, out lines)) lines = 1080;
+            int screen = Math.Min(Screen.PrimaryScreen.Bounds.Width, Screen.PrimaryScreen.Bounds.Height);
+            return screen >= 480 && screen < lines ? screen : lines;
+        }
+
+        // One line on the Play page after a new install's first start: what was chosen for this PC. A click opens Display, where
+        // it can be changed, and the line is gone; it is gone too once the resolution isn't on Automatic any more.
+        Action AddFirstLine(Panel p, ref int y)
+        {
+            int c0 = p.Controls.Count, y0 = y;
+            var line = new Label { ForeColor = Look.Dim, AutoSize = true, Location = new Point(0, y + 4), MaximumSize = new Size(700, 0), Cursor = Cursors.Hand };
+            line.Click += delegate
+            {
+                S.Set("GT5_LAUNCHER_FIRST", ""); SaveQuiet();
+                ShowPage("nav.display");
+            };
+            p.Controls.Add(line);
+            y += 34;
+            Own("play.first", p, c0, y0, y);
+            return delegate
+            {
+                playFirst = S.Get("GT5_LAUNCHER_FIRST") == "1" && S.Get("LD_RES_TARGET") == "auto";
+                if (!playFirst) return;
+                var parts = new List<string> { TuneRules.LinesName(AutoLines()) };
+                if (S.Get("LD_AA").Equals("smaa", StringComparison.OrdinalIgnoreCase)) parts.Add(T.Get("aa.smaa"));
+                if (S.Get("GT5_DETAIL") == "light") parts.Add(T.Get("detail") + ": " + T.Get("detail.light"));
+                if (S.Get("GT5_AUTO_DETAIL") == "1") parts.Add(T.Get("autodetail"));
+                line.Text = string.Format(T.Get("first.line"), string.Join(", ", parts.ToArray()));
+            };
         }
 
         public LauncherForm(bool screenshots)
@@ -11924,6 +12150,15 @@ namespace Gt5Launcher
                 S.Set("GT5_LAUNCHER_REV", "23");
                 if (!S.Fresh) { try { S.Save(); } catch { } }
             }
+            // Up to v1.0.2 "High" shadows were kept as an empty value, which means "High or less" now. A settings.bat has that line only
+            // where somebody has picked shadows, so there High stays High. (An empty Resolution is in every file: 1080p can't be told
+            // from never chosen.)
+            if (S.Get("GT5_LAUNCHER_REV") == "23")
+            {
+                if (!S.Fresh && S.V.ContainsKey("LD_SHADOWS") && S.Get("LD_SHADOWS") == "") S.Set("LD_SHADOWS", "high");
+                S.Set("GT5_LAUNCHER_REV", "24");
+                if (!S.Fresh) { try { S.Save(); } catch { } }
+            }
             T.SetLang(S.Get("GT5_LAUNCHER_LANG"));
             Text = "Gran Turismo 5 — PC";
             BackColor = Look.Bg; ForeColor = Look.Text;
@@ -11936,7 +12171,7 @@ namespace Gt5Launcher
             StartPosition = FormStartPosition.CenterScreen;
             if (!shots) LoadPlacement();
             Gpu = GpuInfo.Read();
-            if (!shots) FirstResolution();
+            if (!shots) FirstSettings();
             Normalize();
             Font = Look.F(9.5f, FontStyle.Regular);
             try { Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath); } catch { }
@@ -11956,7 +12191,7 @@ namespace Gt5Launcher
             // game left a note about with note-freeze / note-crash / note-graphics, and that line once used with made;
             // cpu / cpuold: the words after a start the processor check stopped (the install's own play.err counts too).
             // A change of the game's version that was cut short: put back by itself, or asked when only the build is left.
-            if (!shots) Shown += delegate { VersionLeftOver(); VersionUnfinished("cut"); };
+            if (!shots) Shown += delegate { VersionLeftOver(); if (!VersionUnfinished("cut")) AskOldFolder(true); };
             if (!shots) Shown += delegate { CheckLastRun(); };
             else
             {
@@ -12004,6 +12239,8 @@ namespace Gt5Launcher
                 S.V.Remove("GT5_MOD_HALF_RATE");
                 changed = true;
             }
+            // The laps of the Events window were in its mod; they are a setting of the Game page now.
+            if (!shots && EventChangesForm.MoveLaps(P, S)) changed = true;
             // Frame rate is Automatic (""), 30, 60 or more. Other values: "30fg" is 30, "auto" is Automatic, 0 is the screen's.
             string sp = S.Get("GT5_SPEED").Trim().ToLowerInvariant();
             if (sp == "30fg") { S.Set("GT5_SPEED", "30"); changed = true; }
@@ -12241,6 +12478,8 @@ namespace Gt5Launcher
             return halfRateBuilt = HalfRateBuiltNow();
         }
         // Frame rate's list. 30 is the half-rate mod's switch: not offered without it (the game's menu greys it then).
+        // Resolution not chosen: the game's own lines, fewer from the next track on when the graphics card is too slow for them.
+        string OwnLines() { return string.Format(T.Get("res.own"), S.Get("PS3_VIDEO_MODE") == "720" ? 720 : 1080); }
         Choice[] SpeedChoices()
         {
             var c = new List<Choice> { new Choice("", T.Get("detaildist.auto")) };
@@ -12277,6 +12516,7 @@ namespace Gt5Launcher
                 case "renderer.note": return !VulkanChosen();
                 case "play.warn": return playWarn == "";
                 case "play.cpu": return !playCpu;
+                case "play.first": return !playFirst;
                 case "play.profiles": return !playProfiles;
                 case "play.wheel": return !playWheel;
                 case "play.trophies": return !playTrophies;
@@ -12319,7 +12559,6 @@ namespace Gt5Launcher
         void ApplyRows()
         {
             ReadFeatureList();
-            if (keyMap != null) ShowKeys();   // the screenshot key is DirectX 12 only
             var addonCtl = new HashSet<Control>();
             foreach (var a in addonRows.Values) { addonCtl.Add(a.Add); addonCtl.Add(a.Tick); addonCtl.Add(a.Added); addonCtl.Add(a.Remove); }
             foreach (var r in rows.Values)
@@ -12455,11 +12694,10 @@ namespace Gt5Launcher
             Match m = Regex.Match(v, @"^(\d+)\s*[xX]\s*(\d+)$");
             return m.Success ? m.Groups[1].Value + " x " + m.Groups[2].Value : v;
         }
-        // Two spellings of one value: a target of 1080 lines is the game's own 1080p mode (scale 1), an empty screen
-        // shape is Auto, a detail distance of 100 % is the game's.
+        // Two spellings of one value: an empty screen shape is Auto, a detail distance of 100 % is the game's. (A resolution that
+        // isn't set is not 1080: a card that is too slow for those draws less then, GT5\src\gt5_auto.cpp.)
         static string Same(string key, string v)
         {
-            if (key == "LD_RES_TARGET" && v == "1080") return "";
             if (key == "PS3_ASPECT" && v == "") return "auto";
             if (key == "PS3_DETAIL_DIST" && v == "100") return "";
             if (key == "LD_REFLECTIONS" && v == "auto") return "";   // Automatic is what unset means
@@ -12682,7 +12920,7 @@ namespace Gt5Launcher
         // Play: the settings most people change (copies of the lists on their own pages, SofaMirror), what would stop the
         // game (not installed, its data missing or in pieces: Play is greyed while it can't start), and the few lines that
         // only show when there is something to say. Built after the other pages, whose lists it copies.
-        bool playCpu, playProfiles, playWheel, playTrophies;
+        bool playFirst, playCpu, playProfiles, playWheel, playTrophies;
         string playWarn = "";
         Panel BuildPlayPage()
         {
@@ -12694,6 +12932,7 @@ namespace Gt5Launcher
             p.Controls.Add(warn);
             y += 44;
             Own("play.warn", p, c0, y0, y);
+            Action first = AddFirstLine(p, ref y);             // a new install: what was chosen for this PC
             y = SofaMirror(p, "res", "LD_RES_TARGET", y);
             y = SofaMirror(p, "detail", "GT5_DETAIL", y);
             y = SofaMirror(p, "renderer", "GT5_RENDERER", y);
@@ -12730,7 +12969,7 @@ namespace Gt5Launcher
             {
                 if (warn.IsDisposed) return;
                 menu.Text = MenuKeys(); warn.Text = playWarn = Warning(); RefreshPlayButton();
-                trophies(); saveProfile(); cpu();
+                trophies(); saveProfile(); cpu(); first();
                 if (builtTop.ContainsKey(warn)) ApplyRows();
             };
             p.VisibleChanged += delegate { if (p.Visible) { refresh(); SofaSyncBasics(); } };
@@ -12825,8 +13064,8 @@ namespace Gt5Launcher
                 y += 40;
             }
             // The rows in the order of the game's Display page. One Resolution: the renderer scales the game's video mode (1080p unless Game's video mode, below, says 720p) to it.
-            y = AddCombo(p, "res", null, "LD_RES_TARGET", new[] { new Choice("240", "240p"), new Choice("360", "360p"), new Choice("480", "480p"), new Choice("540", "540p"),
-                new Choice("720", "720p"), new Choice("", "1080p"), new Choice("1440", "1440p"), new Choice("2160", "4K"), new Choice("2880", "5K") }, y);
+            y = AddCombo(p, "res", "res.help", "LD_RES_TARGET", new[] { new Choice("auto", T.Get("detaildist.auto")), new Choice("240", "240p"), new Choice("360", "360p"), new Choice("480", "480p"), new Choice("540", "540p"),
+                new Choice("720", "720p"), new Choice("", OwnLines()), new Choice("1080", "1080p"), new Choice("1440", "1440p"), new Choice("2160", "4K"), new Choice("2880", "5K") }, y);
             // Frame rate: 30 fps is the game's own 30 frames a second, at real speed (its half rate: the game's menu,
             // Display page; libs\video\rsx_frame_rate.c). Frame generation fills it back up to 60 on both renderers
             // (LD_FRAMEGEN_FILL). Above 60 the game draws a race more often than it works it out, with everything in between
@@ -12841,8 +13080,8 @@ namespace Gt5Launcher
             // [mon] (#89) The monitor the game opens on (libs\video\display_aspect.c, PS3_MONITOR: the n of \\.\DISPLAYn).
             y = AddCombo(p, "monitor", null, "PS3_MONITOR", MonitorChoices(), y);
             y = AddSubHeading(p, T.Get("grp.smooth"), y + 8);
-            // Anti-aliasing: the game's own SMAA on any PC, NVIDIA DLSS on a PC with an NVIDIA RTX card, AMD FSR on any
-            // (all DirectX 12). It never asks: without its add-on a mode is greyed; the row under it adds DLSS, the
+            // Anti-aliasing: the game's own SMAA on any PC (both renderers), NVIDIA DLSS on a PC with an NVIDIA RTX card,
+            // AMD FSR on any (DirectX 12). It never asks: without its add-on a mode is greyed; the row under it adds DLSS, the
             // Generator row's adds FSR. (The game's FXAA and MSAA entries can't be picked anywhere yet.)
             var dlss = addons.Find(delegate (Addon a) { return a.Id == "dlss"; });
             var fsr = addons.Find(delegate (Addon a) { return a.Id == "fsr"; });
@@ -12891,14 +13130,16 @@ namespace Gt5Launcher
             // posts in dots). Before v0.1.232 it was the other way round ("linear" stored then means the same as "").
             y = AddCheck(p, "conv", "conv.help", "LD_CONV_FILTER", "point", y);
             // <settings-gen launcher-rows display> made by GT5/scripts/settings_gen.py from GT5/config/settings.toml: change that file, not these lines
+            y = AddCombo(p, "osd", null, "GT5_OSD", new[] { new Choice("", T.Get("off")), new Choice("1", T.Get("osd.fps")),
+                new Choice("2", T.Get("osd.times")) }, y);
             y = AddSubHeading(p, T.Get("grp.tex"), y + 8);
             y = AddCombo(p, "texdetail", null, "LD_TEX_DETAIL", new[] { new Choice("", T.Get("texdetail.full")),
                 new Choice("half", T.Get("texdetail.half")), new Choice("quarter", T.Get("texdetail.quarter")),
                 new Choice("eighth", T.Get("texdetail.eighth")) }, y);
             y = AddCombo(p, "texfilter", null, "LD_TEX_FILTER", new[] { new Choice("", T.Get("texfilter.smooth")),
                 new Choice("sharp", T.Get("texfilter.sharp")) }, y);
-            y = AddCombo(p, "aniso", null, "LD_ANISO", new[] { new Choice("", "16x"), new Choice("8", "8x"), new Choice("4", "4x"),
-                new Choice("2", "2x"), new Choice("1", T.Get("off")) }, y);
+            y = AddCombo(p, "aniso", null, "LD_ANISO", new[] { new Choice("", T.Get("detaildist.auto")), new Choice("16", "16x"),
+                new Choice("8", "8x"), new Choice("4", "4x"), new Choice("2", "2x"), new Choice("1", T.Get("off")) }, y);
             // </settings-gen launcher-rows display>
             y = EndMore(p, y);
             return p;
@@ -13555,7 +13796,6 @@ namespace Gt5Launcher
                     string k = PortKey(port), next = PortKey(PortRow("GT5_MUSIC_NEXT_KEY"));
                     if (k == "" && port[0] == "GT5_MUSIC_PREV_KEY" && next != "") k = "Shift + " + KeyBinds.Pretty(next);
                     if (k != "") names.Add(KeyBinds.Pretty(k));
-                    kv.Value.Enabled = port[0] != "GT5_SHOT_KEY" || !VulkanChosen();   // pictures are saved with DirectX 12 only
                 }
                 else
                 foreach (var k in keyMap[kv.Key]) names.Add(KeyBinds.Pretty(k));
@@ -14611,6 +14851,15 @@ namespace Gt5Launcher
                 new Choice("kgfm", "kgf-m"), new Choice("nm", "Nm") }, y);
             y = AddCombo(p, "intro", null, "PS3_SKIP_INTRO", new[] { new Choice("once", T.Get("intro.once")), new Choice("", T.Get("intro.always")),
                 new Choice("1", T.Get("intro.never")) }, y + 4);
+            // <settings-gen launcher-rows game> made by GT5/scripts/settings_gen.py from GT5/config/settings.toml: change that file, not these lines
+            y = AddCombo(p, "logos", null, "GT5_LOGOS", new[] { new Choice("", T.Get("logos.short")), new Choice("1", T.Get("logos.full")) }, y);
+            y = AddCombo(p, "rlaps", "rlaps.help", "GT5_RACE_LAPS", new[] { new Choice("", T.Get("cockpit.game")), new Choice("1", T.Get("rlaps.1")),
+                new Choice("3", T.Get("rlaps.3")), new Choice("5", T.Get("rlaps.5")), new Choice("x0.5", T.Get("texdetail.half")),
+                new Choice("x2", T.Get("rlaps.x2")) }, y);
+            y = AddCombo(p, "endur", "endur.help", "GT5_ENDURANCE", new[] { new Choice("", T.Get("cockpit.game")),
+                new Choice("240", T.Get("endur.240")), new Choice("120", T.Get("endur.120")), new Choice("60", T.Get("endur.60")),
+                new Choice("30", T.Get("endur.30")) }, y);
+            // </settings-gen launcher-rows game>
             // The player's name (PS3_USER_NAME, ps3recomp libs\system\cellUserInfo.c): "" = the game's "User".
             y = AddText(p, "uname", null, "PS3_USER_NAME", 16, y + 4);
             // Sound, as on the game's Sound page (cellAudio.c): the volume of what reaches the speakers, 0-100 % in steps
@@ -14633,6 +14882,7 @@ namespace Gt5Launcher
                 new Choice("half", T.Get("hwide.half")) }, y);
             y = AddCheck(p, "hinputs", null, "GT5_HUD_INPUTS", "1", y + 4);
             y = AddCheck(p, "hdelta", null, "GT5_HUD_DELTA", "1", y);
+            y = AddCheck(p, "hovertake", "hovertake.help", "GT5_HUD_OVERTAKE", "1", y);   // [passcard] GT5\src\gt5_passcard.cpp
             y = AddRaceDisplayRows(p, y);   // [hudlay] themes, sector times, fuel per lap
             // [radar] The cars around yours from above (gt5_telemetry.cpp reads where they are; gt5_menu_ui.cpp draws it).
             y = AddCombo(p, "hradar", null, "GT5_HUD_RADAR", new[] { new Choice("", T.Get("hradar.off")), new Choice("1", T.Get("hradar.on")),
@@ -16126,8 +16376,9 @@ namespace Gt5Launcher
         {
             if (strip.Busy) { status.Text = T.Get("busy"); return; }
             bool saved;
-            using (var f = new EventChangesForm(P)) { f.ShowDialog(this); saved = f.Saved; }
+            using (var f = new EventChangesForm(P, S)) { f.ShowDialog(this); saved = f.Saved; }
             if (!saved) return;
+            RefreshControls();   // [laps] the Game page's row
             RebuildModsPage();
             status.Text = T.Get("mods.val.done");
         }
@@ -17321,6 +17572,7 @@ namespace Gt5Launcher
                 new[] { "help.changes", "https://github.com/MormonFTP-hub/gt5-recomp/blob/main/CHANGELOG.md" },
                 new[] { "help.discord", "https://discord.gg/xvhGcuD7Kk" },
                 new[] { "help.shaders", "shaders" }, new[] { "help.version", "version" }, new[] { "help.pkg", "pkg" },
+                MovedInstall.Old(P.Root) != null ? new[] { "move.old.button", "moveold" } : new[] { "move.button", "move" },
             };
             // Two columns (the list no longer fits in one without scrolling): the first half down the left.
             int rows = (links.Length + 1) / 2, y0 = y;
@@ -17343,6 +17595,8 @@ namespace Gt5Launcher
             {
                 if (what == "logs") { Directory.CreateDirectory(P.Logs); Process.Start("explorer.exe", "\"" + P.Logs + "\""); return; }
                 if (what == "shaders") { ClearShaderCache(); return; }
+                if (what == "move") { OpenMove(); return; }
+                if (what == "moveold") { AskOldFolder(false); return; }
                 if (what == "version")
                 {
                     if (strip.Busy) { status.Text = T.Get("busy"); return; }
@@ -17990,6 +18244,7 @@ namespace Gt5Launcher
                 if (told != null) return told;
                 // A newer update under the Master Mod (#170): refused, as Help > Game version and DLC does.
                 if (l.StartsWith("A game mod is installed")) return "ver.modon";
+                if (l.StartsWith("The save couldn't be backed up first")) return "save.nobackup";
                 if (l.Contains("This install is missing a part")) return "pkg.nounpack";
                 if (l.StartsWith("Updates install only in order")) return "pkg.order";
                 if (l.Contains("None of those is a PS3 package") || l.Contains("No .pkg files")) return "pkg.notpkg";
@@ -18032,6 +18287,7 @@ namespace Gt5Launcher
                 }
                 VersionChange.Told(l, "notin", ref from, ref rebuild);
                 if (l.StartsWith("A game mod is installed")) return "ver.modon";
+                if (l.StartsWith("The save couldn't be backed up first")) return "save.nobackup";
                 if (l.StartsWith("Not enough free space")) return "ver.space";
                 if (l.StartsWith("Downloading update") || l.Contains("didn't come down as Sony lists it")) return "ver.net";
                 if (l.Contains("This install is missing a part")) return "pkg.nounpack";
@@ -18167,6 +18423,7 @@ namespace Gt5Launcher
                 if (l.StartsWith("The game isn't at update 2.11")) return "mm.not211";
                 if (l.Contains("couldn't be reached") || l.StartsWith("Downloading the Master Mod didn't work") || l.StartsWith("The download isn't a zip")) return "mm.net";
                 if (l.StartsWith("Not enough free space")) return "ver.space";
+                if (l.StartsWith("The save couldn't be backed up first")) return "save.nobackup";
                 if (l.StartsWith("This mod doesn't fit")) return "mod.nofit";
                 return null;
             };
@@ -18325,6 +18582,7 @@ namespace Gt5Launcher
             {
                 if (worked) return null;
                 if (l.StartsWith("This mod doesn't fit")) return "mod.nofit";
+                if (l.StartsWith("The save couldn't be backed up first")) return "save.nobackup";
                 if (l.StartsWith("This install has no game update data")) return "mod.noupdate";
                 if (l.StartsWith("The GT5 Sound mod needs")) return "mod.needmm";
                 if (l.StartsWith("The GT5 Sound mod was made for another")) return "mod.sndver";
@@ -19288,7 +19546,6 @@ namespace Gt5Launcher
         static string Cur(Func<string, string> cur, string key)
         {
             string v = (cur(key) ?? "").Trim();
-            if (key == "LD_RES_TARGET" && v == "1080") v = "";
             if (key == "LD_AA" || key == "LD_FRAMEGEN") v = v.ToLowerInvariant();
             return v;
         }
@@ -19306,17 +19563,77 @@ namespace Gt5Launcher
         // A new install's resolution: the screen's own height when the card is surely strong enough at the settings every
         // install starts with (no upscaler counted on, 60 frames a second also in rain), else 1080. An ultrawide has a
         // third more points at the same height: one class more. Players' logs: 5.6 ms a picture at 1080p on a GTX 1650, 5.8
-        // at 1440p on an RTX 2070 Super, up to 13 in rain at 3440 x 1440 on an RTX 2080 Super.
+        // at 1440p on an RTX 2070 Super, up to 13 in rain at 3440 x 1440 on an RTX 2080 Super. The two lowest classes go by
+        // the card's own speed (WeakLines), down to 540.
         public static int FirstLines(TunePc pc)
         {
             int h = Math.Min(pc.ScreenW, pc.ScreenH), w = Math.Max(pc.ScreenW, pc.ScreenH), gt = GpuTier(pc);
+            if (gt < 2) return WeakLines(pc);
             if (w > h * 2) gt--;
             if (h >= 2000) return gt >= 4 ? 2160 : gt >= 2 ? 1440 : 1080;
             return h >= 1400 && gt >= 2 ? 1440 : 1080;
         }
 
-        // A new install's anti-aliasing (DirectX 12): SMAA, except on the weakest class (most graphics built into processors).
-        public static string FirstAa(TunePc pc) { return GpuTier(pc) >= 1 ? "smaa" : ""; }
+        // A new install's anti-aliasing: SMAA, except on the weakest cards (most graphics built into processors).
+        public static string FirstAa(TunePc pc) { return GpuTier(pc) >= 1 || CardIndex(pc) >= 45 ? "smaa" : ""; }
+
+        // How fast the weaker cards draw, a GTX 1650 = 100, by name: the first line that fits. Rough on purpose: it is where
+        // Resolution on Automatic starts, and the game measures from there. GT5\linux\settings_menu.py has the same list
+        // (test_linux_settings.py compares them).
+        public static readonly string[] WeakCards =
+        {
+            @"Custom GPU (0405|0932)|Van ?Gogh|Sephiroth=55",
+            @"\bArc.*\bA3\d\d=85", @"\bArc\b=55", @"Iris.*Xe=38", @"Iris.*(Plus|Pro)=18", @"UHD Graphics 7[357]0=18", @"Intel=10",
+            @"Radeon\s+8[89]0M=62", @"Radeon\s+8\d0M=42", @"Radeon\s+780M=58", @"Radeon\s+760M=45", @"Radeon\s+7\d0M=28",
+            @"Radeon\s+680M=50", @"Radeon\s+660M=30", @"Radeon\s+6\d0M=8", @"Vega\s+1[01]=34", @"Vega\s+[89]=28", @"Vega\s+\d\b=20",
+            @"RX\s*6[45]\d0=95", @"RX\s*5[35]\d0=95", @"RX\s*[45][78]0=105", @"RX\s*[45]60=55", @"RX\s*(540|550|640)=30",
+            @"R9\s+([23]9\d|Fury)=115", @"R9\s+[23]8\d=75", @"R9\s+[23]7\d=52", @"R7\s+[23]6\d=40", @"R7\s+[23][45]\d=16", @"R9\s+[23]\d\d=60", @"R7\s+[23]\d\d=22",
+            @"HD\s+79\d\d=72", @"HD\s+78\d\d=48", @"HD\s+77\d\d=26", @"\b(R[579]|HD)\s+\d=8", @"Radeon=26",
+            @"GTX\s*1650=100", @"GTX\s*1630=50", @"GTX\s*1060=130", @"GTX\s*1050\s*Ti=72", @"GTX\s*1050=60",
+            @"GTX\s*980M=95", @"GTX\s*970M=75", @"GTX\s*965M=55", @"GTX\s*8[78]0M=52", @"GTX\s*[89]\d0M=38",
+            @"GTX\s*9[78]0=130", @"GTX\s*960=75", @"GTX\s*950=60", @"GTX\s*780=100", @"GTX\s*770=78", @"GTX\s*760=64",
+            @"GTX\s*750\s*Ti=45", @"GTX\s*750=38", @"GTX\s*6[78]0=72", @"GTX\s*660=55", @"GTX\s*650\s*Ti=40", @"GTX\s*\d+=30",
+            @"MX\s*(350|4[35]0|5\d0)=48", @"MX\s*(150|250|330)=28", @"MX\s*\d+=18", @"GT\s*1030=28", @"\bGT\s*\d=8", @"\b\d{3}MX?\b=18",
+        };
+        // The card's place in that list, or by its class where it isn't in it; 0 = nothing known.
+        public static int CardIndex(TunePc pc)
+        {
+            int gt = GpuTier(pc);
+            if (gt >= 2) return new[] { 160, 260, 450 }[gt - 2];
+            foreach (string s in WeakCards)
+            {
+                int at = s.LastIndexOf('=');
+                if (Regex.IsMatch(pc.Gpu ?? "", s.Substring(0, at), I)) return int.Parse(s.Substring(at + 1), CultureInfo.InvariantCulture);
+            }
+            return (pc.Gpu ?? "") == "" && pc.VramMb <= 0 ? 0 : gt == 1 ? 90 : 25;
+        }
+        // The lines a weaker card surely has time for 60 times a second. A GTX 1650 takes 5.7 ms a picture at 1080p in players'
+        // logs, a quarter of it whatever the lines.
+        static int WeakLines(TunePc pc)
+        {
+            int i = CardIndex(pc);
+            if (Math.Max(pc.ScreenW, pc.ScreenH) > Math.Min(pc.ScreenW, pc.ScreenH) * 2) i = i * 3 / 4;   // an ultrawide: a third more points
+            return i == 0 || i >= 60 ? 1080 : i >= 45 ? 900 : i >= 30 ? 720 : 540;
+        }
+
+        // A new install's settings, those that aren't the game's own: the key and its value.
+        public static Dictionary<string, string> First(TunePc pc)
+        {
+            var d = new Dictionary<string, string>();
+            int gt = GpuTier(pc), ct = CpuTier(pc), index = CardIndex(pc);
+            // The slowest graphics, or a really old processor: fewer things to draw, whatever the lines. (A processor that is only
+            // too slow for a full grid has Automatic detail, which gives the detail back where there is time.)
+            bool light = (index > 0 && index < 25) || (ct == 0 && (CpuIndex(pc.Cpu, pc.Mhz) < 70 || pc.Threads < 4));
+            if (light) d["GT5_DETAIL"] = "light";
+            d["LD_RES_TARGET"] = "auto";                          // changes with what the races show
+            d["LD_RES_FIRST"] = FirstLines(pc).ToString(CultureInfo.InvariantCulture);
+            if (!light) { d["LD_SHADOWS"] = "auto"; d["PS3_DETAIL_DIST"] = "auto"; }
+            string aa = FirstAa(pc);
+            if (aa != "") d["LD_AA"] = aa;
+            if (ct <= 2 && pc.AutoDetailOk) d["GT5_AUTO_DETAIL"] = "1";
+            return d;
+        }
+        public static string LinesName(int n) { return n == 2160 ? "4K" : n == 2880 ? "5K" : n.ToString(CultureInfo.InvariantCulture) + "p"; }
 
         // What a Detail step brings with it (the rows of DetailTable the list shows), and the anti-aliasing and frame
         // generation that go with it on this PC.
@@ -19333,19 +19650,27 @@ namespace Gt5Launcher
                 int want = ScreenLines(pc, gt), now = Lines(Cur(cur, "LD_RES_TARGET"));
                 // A strong card drawing above the screen's size on purpose keeps that.
                 if (now > want && gt >= 3 && step == 0) want = now;
-                Put(a, "LD_RES_TARGET", LinesValue(want), "tune.why.res");
+                // On Automatic the game itself goes by what it measures.
+                string res = Cur(cur, "LD_RES_TARGET");
+                if (res != "auto") Put(a, "LD_RES_TARGET", res == "1080" && want == 1080 ? res : LinesValue(want), "tune.why.res");
                 // Automatic: 60, and more where the PC holds it. A chosen 60 stays, and so does more than that, unless
                 // detail has to go down first.
                 string sp = Cur(cur, "GT5_SPEED");
                 if ((step > 0 && sp != "60") || sp == "" || sp == "30") Put(a, "GT5_SPEED", "", "tune.why.speed60");
             }
-            // Anti-aliasing: DirectX 12's (the Vulkan renderer's is left as it is).
-            if (!pc.Vulkan)
+            // Anti-aliasing. Vulkan: SMAA, on a card with time for it.
+            if (pc.Vulkan)
+            {
+                string aa = Cur(cur, "LD_AA");
+                if (aa == "" && gt >= 2) Put(a, "LD_AA", "smaa", "tune.why.aa");
+                else if (aa == "smaa" && gt == 0) Put(a, "LD_AA", "", "tune.why.aaoff");
+            }
+            else
             {
                 string aa = Cur(cur, "LD_AA"), to = aa, aw = "tune.why.aa";
                 bool dl = aa.StartsWith("dlss") || aa == "dlaa", fs = aa.StartsWith("fsr");
                 if ((dl && !pc.DlssReady) || (fs && !pc.FsrReady)) to = gt >= 1 ? "smaa" : "";
-                int lines = Lines(a.Want["LD_RES_TARGET"]);
+                int lines = Lines(a.Want.ContainsKey("LD_RES_TARGET") ? a.Want["LD_RES_TARGET"] : "");
                 if (lines >= 2160 && gt == 3 && step < 3 && (pc.DlssReady || pc.FsrReady))
                 { to = pc.DlssReady ? "dlss_q" : "fsr_q"; aw = "tune.why.upscale"; }
                 else if (gt == 0) { if (to == "smaa" || to == "dlaa" || to == "fsr_aa") { to = ""; aw = "tune.why.aaoff"; } }
@@ -19440,7 +19765,7 @@ namespace Gt5Launcher
                 else if ((aa == "" || aa == "smaa") && (dlssOk || fsrOk)) Put(a, "LD_AA", dlssOk ? "dlss_q" : "fsr_q", w);
                 else if (!pc.Vulkan && (aa.EndsWith("_q") || aa.EndsWith("_b")) && (aa.StartsWith("dlss") ? dlssOk : fsrOk))
                     Put(a, "LD_AA", aa.Substring(0, aa.Length - 1) + (aa.EndsWith("_q") ? "b" : "p"), w);
-                else if (!pc.Vulkan && aa == "smaa") Put(a, "LD_AA", "", w);
+                else if (aa == "smaa") Put(a, "LD_AA", "", w);
                 else if (Cur(cur, "LD_FRAMEGEN") == "1" && !(step >= 3 && pc.HalfRate)) Put(a, "LD_FRAMEGEN", "", "tune.why.fgoff");
                 else if (step < 3) WithStep(a, pc, cur, 3, gt, w);
                 else a.Tips.Add("tune.tip.res");
@@ -19453,8 +19778,8 @@ namespace Gt5Launcher
                 {
                     int want = ScreenLines(pc, gt);
                     bool cardFree = r.GpuWait >= 0 && r.GpuWait < 0.05;
-                    if (lines < want && cardFree) Put(a, "LD_RES_TARGET", LinesValue(want), "tune.why.res");
-                    else if (!pc.Vulkan && aa == "" && cardFree) Put(a, "LD_AA", "smaa", "tune.why.aa");
+                    if (lines < want && cardFree && Cur(cur, "LD_RES_TARGET") != "auto") Put(a, "LD_RES_TARGET", LinesValue(want), "tune.why.res");
+                    else if (aa == "" && cardFree) Put(a, "LD_AA", "smaa", "tune.why.aa");
                 }
             }
             return a;
@@ -19515,7 +19840,6 @@ namespace Gt5Launcher
                 string to;
                 if (!a.Want.TryGetValue(k, out to)) continue;
                 string from = Cur(cur, k);
-                if (k == "LD_RES_TARGET" && to == "1080") to = "";
                 if (from == to) continue;
                 l.Add(new TuneChange { Key = k, From = from, To = to, Why = a.Why[k] });
             }
@@ -19922,7 +20246,7 @@ namespace Gt5Launcher
                     return v == "" ? T.Get("detail.orig") : v == "lighter" ? T.Get("detail.lighter") : v == "light" ? T.Get("detail.light")
                          : v == "vlight" ? T.Get("detail.vlight") : v == "1999" ? "1999" : T.Get("detail.custom");
                 case "GT5_AUTO_DETAIL": return T.Get(v == "1" ? "fg.on" : "fg.off");
-                case "LD_RES_TARGET": return v == "" ? "1080p" : v == "2160" ? "4K" : v == "2880" ? "5K" : v + "p";
+                case "LD_RES_TARGET": return v == "auto" ? T.Get("detaildist.auto") : v == "" ? string.Format(T.Get("res.own"), 1080) : v == "2160" ? "4K" : v == "2880" ? "5K" : v + "p";
                 case "GT5_SPEED":
                     return v == "" ? T.Get("detaildist.auto") : v == "30" ? T.Get("speed.30") : v == "display" ? T.Get("speed.screen")
                          : v == "max" ? T.Get("speed.max") : v + " fps";

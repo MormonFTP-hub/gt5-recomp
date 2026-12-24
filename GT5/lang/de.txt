@@ -16,6 +16,7 @@ Automatic detail	Automatisches Detail
 Lowers detail while the PC can't keep up.	Senkt die Details, solange der PC nicht mitkommt.
 Shadow quality	Schattenqualität
 Standard	Standard
+High or less	Hoch oder weniger
 High	Hoch
 Ultra	Ultra
 Cars in a race	Autos im Rennen
@@ -145,6 +146,9 @@ The last update didn't finish: press Update now.	Das letzte Update wurde nicht f
 Version	Version
 development build	Entwicklerversion
 Resolution	Auflösung
+{0}p or less	{0}p oder weniger
+Automatic: as sharp as the graphics card allows.	Automatisch: so scharf, wie die Grafikkarte es schafft.
+Set for this PC: {0}. Click to change.	Für diesen PC eingestellt: {0}. Zum Ändern anklicken.
 Anti-aliasing	Kantenglättung
 Off	Aus
 SMAA	SMAA
@@ -202,6 +206,21 @@ Window size	Fenstergröße
 Default	Standard
 Frame rate	Bildrate
 Opening movie	Eröffnungsfilm
+Start logos	Startlogos
+Until the game is ready	Bis das Spiel bereit ist
+In full	Ganz
+Laps in A-Spec and B-Spec	Runden in A-Spec und B-Spec
+1 lap	1 Runde
+3 laps	3 Runden
+5 laps	5 Runden
+Double	Doppelt
+From the next event. Endurance races too.	Ab dem nächsten Rennen. Auch Langstreckenrennen.
+Endurance races	Langstreckenrennen
+From the next event. Same prizes, shorter days.	Ab dem nächsten Rennen. Gleiche Preise, kürzere Tage.
+Up to 4 hours	Bis zu 4 Stunden
+Up to 2 hours	Bis zu 2 Stunden
+Up to 1 hour	Bis zu 1 Stunde
+Up to 30 minutes	Bis zu 30 Minuten
 Once	Einmal
 Always	Immer
 Never	Nie
@@ -802,6 +821,7 @@ Power unit	Leistungseinheit
 Torque unit	Drehmomenteinheit
 Units for power and torque	Einheiten für Leistung und Drehmoment
 Same as Windows	Wie Windows
+Same as the system	Wie das System
 Mods	Mods
 No mods.	Keine Mods.
 RPCS3 patch by {0}.	RPCS3-Patch von {0}.
@@ -1142,6 +1162,57 @@ Save restored. The old one is kept as {0}.	Spielstand wiederhergestellt. Der alt
 Save not restored: {0}	Spielstand nicht wiederhergestellt: {0}
 That file isn't a save backup.	Diese Datei ist keine Spielstand-Sicherung.
 That backup is from another game version.	Diese Sicherung stammt von einer anderen Spielversion.
+From RPCS3...	Von RPCS3...
+A save from RPCS3	Ein Spielstand von RPCS3
+RPCS3's folder is only read. Your save here is kept as a save profile.	Der Ordner von RPCS3 wird nur gelesen. Dein Spielstand hier bleibt als Profil erhalten.
+Last saved	Zuletzt gespeichert
+Progress	Fortschritt
+Bring it over	Übernehmen
+Looking for saves...	Spielstände werden gesucht...
+RPCS3 wasn't found. Choose its folder.	RPCS3 wurde nicht gefunden. Wähle seinen Ordner.
+No GT5 save in this folder.	Kein GT5-Spielstand in diesem Ordner.
+RPCS3's folder (the one with rpcs3.exe)	Der Ordner von RPCS3 (der mit rpcs3.exe)
+From RPCS3	Von RPCS3
+The save from RPCS3 is in the game. Your old one is the profile {0}.	Der Spielstand von RPCS3 ist im Spiel. Dein alter ist das Profil {0}.
+Bring it over anyway?	Trotzdem übernehmen?
+This save is from another copy of the game ({0}). Yours is {1}: it can't be used here.	Dieser Spielstand ist von einer anderen Ausgabe des Spiels ({0}). Deine ist {1}: Er geht hier nicht.
+This save is from {0}, your game is {1}. Update the game first: Help > Game version and DLC.	Dieser Spielstand ist von {0}, dein Spiel ist {1}. Aktualisiere zuerst das Spiel: Hilfe > Spielversion und DLC.
+This save needs the GT5 Master Mod. Install it first: Mods > GT5 Master Mod.	Dieser Spielstand braucht den GT5 Master Mod. Installiere ihn zuerst: Mods > GT5 Master Mod.
+This save can't be read. One copied from a PS3 is encrypted.	Dieser Spielstand ist nicht lesbar. Einer von einer PS3 ist verschlüsselt.
+This save is from {0}, your game is {1}. It may not work.	Dieser Spielstand ist von {0}, dein Spiel ist {1}. Vielleicht geht er nicht.
+The save changed meanwhile. Close RPCS3 and try again.	Der Spielstand hat sich inzwischen geändert. Schließe RPCS3 und versuche es noch einmal.
+The copy wasn't the same as the original. Nothing was changed.	Die Kopie war nicht gleich dem Original. Nichts wurde geändert.
+Move the install...	Installation verschieben...
+Delete the old folder...	Alten Ordner löschen...
+Moving the install	Installation wird verschoben
+Where to? An empty folder, or a drive: the folder GT5-PC is made there.	Wohin? Ein leerer Ordner, oder ein Laufwerk: Dort wird der Ordner GT5-PC angelegt.
+Move to {0}?	Nach {0} verschieben?
+{0} GB are copied and checked. The old folder stays until you delete it.	{0} GB werden kopiert und geprüft. Der alte Ordner bleibt, bis du ihn löschst.
+Move	Verschieben
+Every file was copied and checked.	Alle Dateien wurden kopiert und geprüft.
+The game is in {0} now	Das Spiel ist jetzt in {0}
+Play from there from now on. The old folder is still here.	Spiele ab jetzt von dort. Der alte Ordner ist noch da.
+Open it there	Dort öffnen
+Delete the old folder?	Den alten Ordner löschen?
+{0}. Try the game here first: this can't be undone. Later: Help page.	{0}. Probiere das Spiel hier zuerst aus: Es lässt sich nicht rückgängig machen. Später: Seite Hilfe.
+Delete it	Löschen
+Deleting the old folder	Der alte Ordner wird gelöscht
+The old folder is deleted.	Der alte Ordner ist gelöscht.
+Choose a folder outside this install.	Wähle einen Ordner außerhalb dieser Installation.
+That folder isn't empty. Choose another.	Dieser Ordner ist nicht leer. Wähle einen anderen.
+Choose a path with only English letters and numbers.	Wähle einen Pfad nur mit englischen Buchstaben und Zahlen.
+That folder's path is too long. Choose a shorter one.	Der Pfad dieses Ordners ist zu lang. Wähle einen kürzeren.
+Network drives don't work. Choose a drive in this PC.	Netzlaufwerke gehen nicht. Wähle ein Laufwerk in diesem PC.
+This drive can't hold files over 4 GB (FAT32). Choose another.	Dieses Laufwerk fasst keine Dateien über 4 GB (FAT32). Wähle ein anderes.
+That drive isn't there.	Dieses Laufwerk ist nicht da.
+A change of the game or save isn't finished. Restart the launcher first.	Eine Änderung am Spiel oder Spielstand ist nicht fertig. Starte zuerst den Launcher neu.
+A copied file wasn't the same as the original. Nothing was moved.	Eine kopierte Datei war nicht gleich dem Original. Nichts wurde verschoben.
+A file changed while it was copied. Nothing was moved. Try again.	Eine Datei hat sich beim Kopieren geändert. Nichts wurde verschoben. Versuche es noch einmal.
+The old folder has files newer than the move, a save maybe. It stays.	Im alten Ordner sind Dateien neuer als der Umzug, vielleicht ein Spielstand. Er bleibt.
+The old folder isn't there any more.	Der alte Ordner ist nicht mehr da.
+The launcher or the game still runs from the old folder. Close it first.	Launcher oder Spiel läuft noch aus dem alten Ordner. Schließe es zuerst.
+Some files of the old folder couldn't be deleted. The log names them.	Einige Dateien im alten Ordner ließen sich nicht löschen. Das Protokoll nennt sie.
+Checking	Wird geprüft
 Save profiles...	Spielstand-Profile...
 Save profiles	Spielstand-Profile
 Several saves side by side. One is in the game.	Mehrere Spielstände nebeneinander. Einer ist im Spiel.
@@ -2015,6 +2086,7 @@ Pedals:	Pedale:
 Buttons:	Tasten:
 Shifter:	Schaltung:
 Profile:	Profil:
+Force feedback is limited to 30 %: the game doesn't know yet which way this wheel pushes. PS3_WHEEL_GUARD=0 lifts the limit.	Force Feedback ist auf 30 % begrenzt: Das Spiel weiß noch nicht, in welche Richtung dieses Lenkrad drückt. PS3_WHEEL_GUARD=0 hebt die Grenze auf.
 Needs a restart.	Braucht einen Neustart.
 Shift into the gear...	Leg den Gang ein...
 Axis	Achse
@@ -2030,7 +2102,13 @@ Enter or Cross  choose	Enter oder Kreuz  wählen
 Esc or Circle  back	Esc oder Kreis  zurück
 L1 / R1 or Page Up / Down  page	L1 / R1 oder Page Up / Down  Seite
 No	Nein
+Quit the game	Spiel beenden
 Quit the game?	Spiel beenden?
+An error has occurred.	Ein Fehler ist aufgetreten.
+Not enough free space on the drive. %u MB more are needed.	Nicht genug freier Platz auf dem Laufwerk. Es fehlen %u MB.
+Not enough free space on the drive.	Nicht genug freier Platz auf dem Laufwerk.
+The game's data on the drive is damaged.	Die Spieldaten auf dem Laufwerk sind beschädigt.
+The game could not be saved.	Das Spiel konnte nicht gespeichert werden.
 Not saved since the start	Seit dem Start nicht gespeichert
 Saved less than a minute ago	Vor weniger als einer Minute gespeichert
 Last saved %d min ago	Zuletzt gespeichert vor %d Min.
@@ -2046,15 +2124,17 @@ Autopilot on. Same key ends it.	Autopilot an. Dieselbe Taste beendet ihn.
 Autopilot on. Menu, Game: end it.	Autopilot an. Menü, Spiel: beenden.
 Screenshot saved	Screenshot gespeichert
 Screenshot failed: can't write to its folder	Screenshot fehlgeschlagen: Ordner nicht beschreibbar
-Screenshots need DirectX 12	Screenshots brauchen DirectX 12
+Screenshots: not with this graphics driver	Screenshots: nicht mit diesem Grafiktreiber
 Recording. Same key stops.	Aufnahme läuft. Dieselbe Taste stoppt.
 Recording	Aufnahme läuft
 Recorded. scripts\\encode_replays.ps1 makes the video.	Aufgenommen. scripts\\encode_replays.ps1 erstellt das Video.
 Video saved	Video gespeichert
 Recording failed: can't write to its folder	Aufnahme fehlgeschlagen: Ordner nicht beschreibbar
-Video needs DirectX 12	Videos brauchen DirectX 12
+Video: not with this graphics driver	Video: nicht mit diesem Grafiktreiber
+Video: Windows only	Video: nur unter Windows
 Wheel not found	Lenkrad nicht gefunden
 Wheel not responding	Lenkrad reagiert nicht
+Force feedback is off: it pushed the wrong way	Force Feedback ist aus: Es drückte in die falsche Richtung
 Turn the wheel a little	Lenkrad ein wenig drehen
 Pedals not found	Pedale nicht gefunden
 Wheel buttons not found	Lenkradtasten nicht gefunden
@@ -2187,6 +2267,12 @@ Needs Windows HDR.	Braucht Windows-HDR.
 HDR white level	HDR-Weißwert
 HDR peak brightness	HDR-Spitzenhelligkeit
 Show frame rate	Bildrate anzeigen
+Your save couldn't be backed up, so nothing was changed. See the log.	Dein Spielstand ließ sich nicht sichern, darum wurde nichts geändert. Siehe Protokoll.
+Name the cars you overtake	Überholte Autos nennen
+Maker and model for 4 seconds, from the next race.	Hersteller und Modell für 4 Sekunden, ab dem nächsten Rennen.
+Overtaken, now P%d	Überholt, jetzt P%d
+Frame rate and frame times	Bildrate und Bildzeiten
+Frame time %.1f ms    Longest %.1f	Bildzeit %.1f ms    Längste %.1f
 Watch mode	Zuschaumodus
 Watch mode frames	Bilder im Zuschaumodus
 Extra SPU threads	Zusätzliche SPU-Threads
@@ -2205,3 +2291,19 @@ Menu size	Menügröße
 Unlocked (mod)	Ohne Grenze (Mod)
 The last video is still being saved	Das letzte Video wird noch gespeichert
 Disk almost full: recording paused	Datenträger fast voll: Aufnahme pausiert
+Tab	Tab
+Reverse direction	Richtung umkehren
+Quit game?	Spiel beenden?
+Quit	Beenden
+Saved %d min ago	Vor %d min gespeichert
+HUD hidden	HUD ausgeblendet
+Autopilot on	Autopilot an
+Autopilot off	Autopilot aus
+Screenshot failed	Screenshot fehlgeschlagen
+Recording saved	Aufnahme gespeichert
+Recording failed	Aufnahme fehlgeschlagen
+github.com can't be reached. Nothing was changed.	github.com ist nicht erreichbar. Nichts wurde geändert.
+No secure connection to github.com. Nothing was changed.	Keine sichere Verbindung zu github.com. Nichts wurde geändert.
+The connection broke off. Nothing was changed.	Die Verbindung ist abgebrochen. Nichts wurde geändert.
+This save needs a game update.	Dieser Spielstand braucht ein Update des Spiels.
+Photo not saved	Foto nicht gespeichert

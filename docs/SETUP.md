@@ -36,7 +36,7 @@ The game is built on your PC for its processor; setup and updates pick the level
 | Intel Core 1st generation; most Pentium, Celeron and Atom without AVX | SSE4.2 |
 
 Below AVX2 the game is the same but runs more slowly. A copy moved to a PC with an older processor says so
-when it starts; **Update now** (or `Update.bat`) then builds it for that PC. To pick a level by hand,
+when it starts; the launcher's **Build** button (or `Update.bat`) then builds it for that PC. To pick a level by hand,
 `set GT5_CPU=avx` (or `avx2`, `avx-fma`, `sse42`) before `GT5\scripts\build.cmd gt5`; on Linux
 `GT5_CPU=avx bash setup.sh`.
 
