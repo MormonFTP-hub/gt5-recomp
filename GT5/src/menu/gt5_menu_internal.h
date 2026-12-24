@@ -2,14 +2,8 @@
 // on screen) and the renderers' files (gt5_menu_dx12.cpp, gt5_menu_vk.cpp). Not part of the menu's API.
 #pragma once
 
-#ifndef WIN32_LEAN_AND_MEAN
-#define WIN32_LEAN_AND_MEAN
-#endif
-#ifndef NOMINMAX
-#define NOMINMAX
-#endif
-#include <windows.h>
-#include <d3d12.h>
+#include "ps3_ask.h"      // ps3recomp runtime/settings [ask]
+#include "gt5_menu_win.h"   // <windows.h> and <d3d12.h>, or their few names over SDL2 (Linux)
 
 #include "imgui.h"
 #include "gt5_binds.h"
@@ -41,6 +35,9 @@ struct Ui {
     bool open = false;
     bool quit = false;              // [win] "Quit the game?" is asking (over the game, or over the menu)
     bool quit_focus = false;        // ... put the focus on No
+    unsigned ask = 0;               // [ask] `quit` is a message of the PS3's system instead (ps3_ask.h): its number
+    ps3_ask ask_q = {};             // ... what it says
+    unsigned long long ask_at = 0;  // ... and since when (GetTickCount64)
     double hint_until = 0;          // [win] the first-start hint shows until then (now_s())
     int  page = 0;
     int  sub = SUB_NONE;
@@ -98,6 +95,8 @@ void         open_logs_folder();
 void         request_close();
 void         quit_ask();                     // [win] the About page's "Quit the game"
 void         quit_answer(bool yes);          // [win] the quit question's Yes or No
+void         quit_close();                   // ... the question goes away, the keys back to the game or the menu
+void         ask_answer(int button);         // [ask] PS3_ASK_YES (also OK), _NO, _ESCAPE
 bool         pad_connected();                // [win] a controller is there (for the hint's words)
 void         need_fallback_fonts();          // text beyond Latin is about to be drawn
 unsigned     frame_w();
@@ -128,12 +127,14 @@ void         core_shutdown_end();
 void         core_look_available(bool yes);
 bool         core_look_ok();
 bool         core_look(gt5look::Params* out);
-// [shot] The screenshot key (gt5_shot_dx12.cpp, Direct3D 12): the renderer asks each frame whether a picture is
+// [shot] The screenshot key (gt5_shot_dx12.cpp, gt5_shot_vk.cpp): the renderer asks each frame whether a picture is
 // wanted, says that it has taken the wish up, and afterwards how it went (the file's name, or NULL; any thread).
 bool         core_shot_wanted();
 void         core_shot_taken();
 void         core_shot_folder(wchar_t* out, size_t n);   // GT5_SHOT_DIR, or "screenshots"
+void         core_shot_folder_utf8(char* out, size_t n);
 void         core_shot_done(const char* name);
+void         core_shot_no_driver();                  // Vulkan: the driver doesn't let the window's pictures be copied
 // [rec] The video recorder (gt5_rec_dx12.cpp, Direct3D 12): the renderer asks each frame whether a recording
 // is wanted or under way, takes the wish up (its next picture starts or stops the recording), and tells the
 // menu's core what happened, which is where the log lines and the notice are (core_rec_started, ...).
@@ -152,6 +153,7 @@ void         ui_opened();
 int          page_of(const gt5_setting_def* d);   // the page the menu shows a setting on
 void         ui_build(const PadEdges& pad);  // the menu, between NewFrame and Render
 void         ui_build_osd();                 // the corner readout alone
+void         ui_build_ask();                 // [ask] a message of the PS3's system, in the same place
 void         ui_build_quit();                // [win] "Quit the game?" alone (over the game or the menu)
 void         ui_build_hint(float alpha);     // [win] the first-start hint in the corner
 void         ui_build_notices();             // the notices (gt5_menu_notice), top right

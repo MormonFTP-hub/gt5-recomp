@@ -112,7 +112,7 @@ extern "C" int gt5_grip_now(void);
 // not matter.
 namespace {
 struct HookNote { const char* name; unsigned addr; int how; };
-HookNote g_hook_notes[64];
+HookNote g_hook_notes[256];
 int g_hook_n;
 }  // namespace
 

@@ -70,8 +70,9 @@ These come up often. They are not being worked on, and here is why:
   parties take their place.
 - **Ray tracing or new lighting.** The port draws what the game draws; it adds upscaling, anti-aliasing and
   picture options, not a new renderer.
-- **Save states** (stop in the middle of an endurance race and carry on later). The autopilot can drive for you
-  instead.
+- **Save states** (stop in the middle of a race and carry on later). Endurance races can be made shorter (Game >
+  **Endurance races**), the autopilot can drive for you, and the game's updates from 2.00 on can
+  [save an endurance race in the pits](FAQ.md#endurance-save).
 - **A ready-made download.** A built game contains Sony's code, so it is never shared ([why](FAQ.md#download)).
 - **The Spec 2.0 opening movie on every version**: it is not on the disc.
 - **Builds for other systems** (macOS, Android, consoles): none exists for players.

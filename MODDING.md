@@ -477,7 +477,9 @@ GT5\mods\my-cars\files\specdb\GT5_JP3009\GENERIC_CAR.dbt
 **Events.** The launcher's **Mods** page has an **Events...** window: prize money, experience and laps
 for every event of the career at once (`x2` doubles, a number sets, `+1` adds), the opponents' skill and the
 game's catch-up, and the start of the A-Spec races (on the grid or rolling). It writes a mod like any
-other, `GT5\mods\event-changes\mod.json`, and you can write the same part by hand for more:
+other, `GT5\mods\event-changes\mod.json`, and you can write the same part by hand for more. Its laps are not
+in the mod: they are the setting `GT5_RACE_LAPS`, which the Game page and the F1 menu show too. It reaches A-Spec
+and B-Spec only, and comes after a mod's own `laps` for an event or a folder but before any mod's `"*"`:
 
 ```json
 {

@@ -12,7 +12,7 @@
 // number of cars (PS3_RACE_CARS) or anything the race simulation reads: replays, lap times, ghosts and LAN races see
 // the same race.
 //
-// GT5_AUTO_DETAIL=1        on (default off). Windows only, like gt5_ticks.cpp, gt5_carlod.cpp and gt5_envshadow.cpp.
+// GT5_AUTO_DETAIL=1        on (default off). On Linux too, in a build with the Detail settings (GT5_LINUX_DETAIL).
 // GT5_AUTO_DETAIL_FLOOR=N  the deepest step it may take, 1..12 (default 12: all of kSteps).
 // GT5_AUTO_DETAIL_CEIL=N   the most detail it gives back, 0..11 (default 0: all the way back to the player's own).
 // GT5_AUTO_DETAIL_START=N  the step the first race of a session starts at (default on 4 logical processors or fewer:
@@ -54,6 +54,10 @@
 #define NOMINMAX
 #endif
 #include <windows.h>   // GetProcessTimes, GetProcessAffinityMask: the processor figure in the log; GetCurrentThreadId
+#else
+#include <pthread.h>
+#include <sched.h>
+#include <time.h>
 #endif
 
 #include "gt5_telemetry.h"   // gt5_telemetry_found, gt5_car_state_fresh, gt5_car_state_read
@@ -306,7 +310,8 @@ double process_cpu_s()
     uu.LowPart = u.dwLowDateTime; uu.HighPart = u.dwHighDateTime;
     return (double)(kk.QuadPart + uu.QuadPart) * 1e-7;
 #else
-    return -1.0;
+    struct timespec t;
+    return clock_gettime(CLOCK_PROCESS_CPUTIME_ID, &t) ? -1.0 : (double)t.tv_sec + (double)t.tv_nsec * 1e-9;
 #endif
 }
 
@@ -321,7 +326,9 @@ int processors()
     }
     return (int)GetActiveProcessorCount(ALL_PROCESSOR_GROUPS);
 #else
-    return 0;
+    cpu_set_t s;
+    CPU_ZERO(&s);
+    return sched_getaffinity(0, sizeof s, &s) ? 0 : CPU_COUNT(&s);
 #endif
 }
 
@@ -1072,6 +1079,8 @@ const int s_registered = (ps3_on_loaded(gt5_governor_loaded), 0);
 
 }  // namespace
 
+static std::atomic<int> s_step_seen{0};   // for gt5_governor_step
+
 // gt5_ticks.cpp's org_update, once per vblank pass on the thread that runs the race, after the game's update (and after
 // tick_auto), only once GT5_AUTO_DETAIL has been on: now_us = the pass's end by the host clock, beat_us =
 // cellGcm_refresh_us(), held = a tick entry holds the Organizer (menus, transitions: the pass doesn't tick the race).
@@ -1084,6 +1093,9 @@ extern "C" void gt5_governor_pass(double now_us, double beat_us, int held)
     const DWORD me = GetCurrentThreadId();
     if (!s_tid) s_tid = me;
     if (me != s_tid) return;
+#else
+    static pthread_t s_tid = pthread_self();
+    if (!pthread_equal(s_tid, pthread_self())) return;
 #endif
     // [cool] Run cooler 3's 30 fps game goes to 60 while a LAN room or an online party talks and back after it
     // (rsx_frame_rate_chosen30), with no setting changing: the frame rate this aims at is read again then too, or a
@@ -1105,6 +1117,7 @@ extern "C" void gt5_governor_pass(double now_us, double beat_us, int held)
     }
     if (!(s_on || s_heavy_lvl) || (s_attached && !s_usable)) {   // [heavy] either of the two keeps it going
         if (s_live) switch_off();
+        s_step_seen.store(0, std::memory_order_relaxed);
         return;
     }
     if (!s_attached) {
@@ -1145,7 +1158,11 @@ extern "C" void gt5_governor_pass(double now_us, double beat_us, int held)
     if (span > 2e6) { s_hn = 0; return; }  // the thread stood still (a load, a stall): no verdict, nothing before counts
     if (req_now || req_then) { s_hn = 0; return; }
     window_done(w, held_most, now_us);
+    s_step_seen.store(s_on && s_n ? s_list[s_pos] : 0, std::memory_order_relaxed);
 }
+
+// gt5_auto.cpp, any thread: the step automatic detail was at a moment ago, 0 = nothing is held down.
+extern "C" int gt5_governor_step(void) { return s_step_seen.load(std::memory_order_relaxed); }
 
 // gt5_telemetry.cpp (its refresh): 1 = read the car's data, automatic detail needs to know when the player drives.
 extern "C" int gt5_governor_wanted(void)

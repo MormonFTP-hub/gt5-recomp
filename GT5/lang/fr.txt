@@ -16,6 +16,7 @@ Automatic detail	Détail automatique
 Lowers detail while the PC can't keep up.	Réduit le détail quand le PC ne suit pas.
 Shadow quality	Qualité des ombres
 Standard	Standard
+High or less	Élevée ou moins
 High	Élevée
 Ultra	Ultra
 Cars in a race	Voitures en course
@@ -74,7 +75,7 @@ Scenery	Décor
 Track detail	Détail du circuit
 Detail distance	Distance des détails
 Automatic	Automatique
-Automatic goes farther while the PC has room.	Automatique va plus loin quand le PC a de la marge.
+Automatic chooses before each race, if there's room.	Automatique choisit avant chaque course, s'il y a de la marge.
 Draw distance	Distance d'affichage
 No effect on most tracks.	Sans effet sur la plupart des circuits.
 Simplest models	Modèles les plus simples
@@ -145,6 +146,9 @@ The last update didn't finish: press Update now.	La dernière mise à jour n'est
 Version	Version
 development build	version de développement
 Resolution	Résolution
+{0}p or less	{0}p ou moins
+Automatic: as sharp as the graphics card allows.	Automatique : aussi net que la carte graphique le permet.
+Set for this PC: {0}. Click to change.	Réglé pour ce PC : {0}. Cliquez pour changer.
 Anti-aliasing	Anticrénelage
 Off	Désactivé
 SMAA	SMAA
@@ -182,6 +186,10 @@ Game video mode	Mode vidéo du jeu
 720p: sharper on ultrawide screens.	720p : plus net sur écran ultra-large.
 Fill the screen	Remplir l'écran
 On	Activé
+Exact screen pixels	Pixels exacts de l'écran
+Always	Toujours
+Never	Jamais
+Sharper, a quarter more work for the graphics card. Automatic: when it has room.	Plus net, un quart de travail en plus pour la carte graphique. Automatique : quand elle a de la marge.
 Sharp final picture	Image finale nette
 No effect with DLSS, FSR or SMAA.	Sans effet avec DLSS, FSR ou SMAA.
 FSR version	Version de FSR
@@ -197,7 +205,25 @@ Where the mouse is	Là où est la souris
 Window size	Taille de la fenêtre
 Default	Par défaut
 Frame rate	Fréquence d'images
-Skip opening movie	Passer la vidéo d'introduction
+Opening movie	Film d'ouverture
+Start logos	Logos de démarrage
+Until the game is ready	Jusqu'à ce que le jeu soit prêt
+In full	En entier
+Laps in A-Spec and B-Spec	Tours en A-Spec et B-Spec
+1 lap	1 tour
+3 laps	3 tours
+5 laps	5 tours
+Double	Double
+From the next event. Endurance races too.	Dès la prochaine épreuve. Courses d'endurance aussi.
+Endurance races	Courses d'endurance
+From the next event. Same prizes, shorter days.	Dès la prochaine épreuve. Mêmes gains, journées plus courtes.
+Up to 4 hours	Jusqu'à 4 heures
+Up to 2 hours	Jusqu'à 2 heures
+Up to 1 hour	Jusqu'à 1 heure
+Up to 30 minutes	Jusqu'à 30 minutes
+Once	Une fois
+Always	Toujours
+Never	Jamais
 LAN play	Jeu en LAN
 In the game: Online Race > LAN Battle.	Dans le jeu : Online Race > LAN Battle.
 Needs game update 2.11 and the Master Mod (Mods page).	Nécessite la mise à jour 2.11 du jeu et le Master Mod (page Mods).
@@ -345,7 +371,7 @@ Shows 60 fps from 30	Affiche 60 fps à partir de 30
 For your high-refresh screen	Pour votre écran à haute fréquence
 Costs graphics card time	Coûte du temps à la carte graphique
 A third less processor work	Un tiers de travail en moins pour le processeur
-This step runs at 60 fps	Ce niveau tourne à 60 fps
+Automatic is 60 fps or more	Automatique donne 60 fps ou plus
 Lowers detail only when needed	Réduit le détail seulement si nécessaire
 Your PC had time to spare	Votre PC avait de la marge
 The processor was the limit	Le processeur était la limite
@@ -357,7 +383,7 @@ The game ran on {0}. Windows Settings > Display > Graphics can give gt5.exe the 
 30 fps	30 fps
 Match the screen	Comme l'écran
 No limit	Sans limite
-Above 60: races and replays, not with frame generation.	Au-delà de 60 : courses et replays, pas avec la génération d'images.
+Automatic: as fast as screen and PC allow.	Automatique : autant que l'écran et le PC le permettent.
 Frame generation	Génération d'images
 Multiplier	Multiplicateur
 Only in replays	Seulement dans les replays
@@ -559,6 +585,7 @@ DualSense and DualShock 4.	DualSense et DualShock 4.
 Tilt for full lock	Inclinaison pour braquage complet
 Vibration strength	Intensité des vibrations
 Vibration on both sides	Vibration des deux côtés
+DualSense haptics (Bluetooth)	Retour haptique DualSense (Bluetooth)
 DualSense trigger resistance	Résistance des gâchettes DualSense
 Strong	Forte
 Settings in the game	Réglages en jeu
@@ -794,6 +821,7 @@ Power unit	Unité de puissance
 Torque unit	Unité de couple
 Units for power and torque	Unités de puissance et de couple
 Same as Windows	Comme Windows
+Same as the system	Comme le système
 Mods	Mods
 No mods.	Aucun mod.
 RPCS3 patch by {0}.	Patch RPCS3 de {0}.
@@ -1134,6 +1162,26 @@ Save restored. The old one is kept as {0}.	Sauvegarde restaurée. L'ancienne est
 Save not restored: {0}	Sauvegarde non restaurée : {0}
 That file isn't a save backup.	Ce fichier n'est pas une copie de sauvegarde.
 That backup is from another game version.	Cette copie vient d'une autre version du jeu.
+From RPCS3...	Depuis RPCS3...
+A save from RPCS3	Une sauvegarde de RPCS3
+RPCS3's folder is only read. Your save here is kept as a save profile.	Le dossier de RPCS3 est seulement lu. Votre sauvegarde ici est gardée comme profil.
+Last saved	Dernière sauvegarde
+Progress	Progression
+Bring it over	Importer
+Looking for saves...	Recherche des sauvegardes...
+RPCS3 wasn't found. Choose its folder.	RPCS3 est introuvable. Choisissez son dossier.
+No GT5 save in this folder.	Aucune sauvegarde de GT5 dans ce dossier.
+RPCS3's folder (the one with rpcs3.exe)	Le dossier de RPCS3 (celui de rpcs3.exe)
+From RPCS3	De RPCS3
+The save from RPCS3 is in the game. Your old one is the profile {0}.	La sauvegarde de RPCS3 est dans le jeu. L'ancienne est le profil {0}.
+Bring it over anyway?	L'importer quand même ?
+This save is from another copy of the game ({0}). Yours is {1}: it can't be used here.	Cette sauvegarde vient d'une autre édition du jeu ({0}). La vôtre est {1} : elle ne marche pas ici.
+This save is from {0}, your game is {1}. Update the game first: Help > Game version and DLC.	Cette sauvegarde vient de la {0}, votre jeu est en {1}. Mettez d'abord le jeu à jour : Aide > Version du jeu et DLC.
+This save needs the GT5 Master Mod. Install it first: Mods > GT5 Master Mod.	Cette sauvegarde a besoin du GT5 Master Mod. Installez-le d'abord : Mods > GT5 Master Mod.
+This save can't be read. One copied from a PS3 is encrypted.	Cette sauvegarde est illisible. Celles copiées d'une PS3 sont chiffrées.
+This save is from {0}, your game is {1}. It may not work.	Cette sauvegarde vient de la {0}, votre jeu est en {1}. Elle peut ne pas marcher.
+The save changed meanwhile. Close RPCS3 and try again.	La sauvegarde a changé entre-temps. Fermez RPCS3 et réessayez.
+The copy wasn't the same as the original. Nothing was changed.	La copie n'était pas identique à l'original. Rien n'a changé.
 Save profiles...	Profils de sauvegarde...
 Save profiles	Profils de sauvegarde
 Several saves side by side. One is in the game.	Plusieurs sauvegardes côte à côte. Une seule est dans le jeu.
@@ -2025,7 +2073,13 @@ Enter or Cross  choose	Entrée ou Croix  choisir
 Esc or Circle  back	Échap ou Rond  retour
 L1 / R1 or Page Up / Down  page	L1 / R1 ou Page Up / Down  page
 No	Non
+Quit the game	Quitter le jeu
 Quit the game?	Quitter le jeu ?
+An error has occurred.	Une erreur s'est produite.
+Not enough free space on the drive. %u MB more are needed.	Pas assez d'espace libre sur le disque. Il manque %u Mo.
+Not enough free space on the drive.	Pas assez d'espace libre sur le disque.
+The game's data on the drive is damaged.	Les données du jeu sur le disque sont endommagées.
+The game could not be saved.	La partie n'a pas pu être sauvegardée.
 Not saved since the start	Aucune sauvegarde depuis le démarrage
 Saved less than a minute ago	Sauvegardé il y a moins d'une minute
 Last saved %d min ago	Dernière sauvegarde : il y a %d min
@@ -2041,15 +2095,17 @@ Autopilot on. Same key ends it.	Pilote automatique activé. La même touche l'ar
 Autopilot on. Menu, Game: end it.	Pilote automatique activé. Menu, Jeu : l'arrêter.
 Screenshot saved	Capture enregistrée
 Screenshot failed: can't write to its folder	Échec de la capture : écriture impossible dans son dossier
-Screenshots need DirectX 12, no frame generation	Les captures nécessitent DirectX 12, sans génération d'images
+Screenshots: not with this graphics driver	Captures : pas avec ce pilote graphique
 Recording. Same key stops.	Enregistrement. La même touche arrête.
 Recording	Enregistrement
 Recorded. scripts\\encode_replays.ps1 makes the video.	Enregistré. scripts\\encode_replays.ps1 crée la vidéo.
 Video saved	Vidéo enregistrée
 Recording failed: can't write to its folder	Échec de l'enregistrement : écriture impossible dans son dossier
-Video needs DirectX 12, no frame generation	La vidéo nécessite DirectX 12, sans génération d'images
+Video: not with this graphics driver	Vidéo : pas avec ce pilote graphique
+Video: Windows only	Vidéo : Windows seulement
 Wheel not found	Volant introuvable
 Wheel not responding	Le volant ne répond pas
+Force feedback is off: it pushed the wrong way	Retour de force coupé : il poussait à l’envers
 Turn the wheel a little	Tournez un peu le volant
 Pedals not found	Pédales introuvables
 Wheel buttons not found	Boutons du volant introuvables
@@ -2198,3 +2254,5 @@ Menu buttons	Boutons du menu
 Menu language	Langue du menu
 Menu size	Taille du menu
 Unlocked (mod)	Sans limite (mod)
+The last video is still being saved	La dernière vidéo est encore en cours d'enregistrement
+Disk almost full: recording paused	Disque presque plein : enregistrement en pause

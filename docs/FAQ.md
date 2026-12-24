@@ -7,7 +7,7 @@ Part of the [GT5 Recomp README](../README.md#contents).
 - **Cameras, screenshots and video:** [The cockpit view](#cockpit-view) · [Head tracking](#head-tracking) · [Free camera](#free-camera) · [Photos with a blurred background](#photo-mode) · [Borders and captions](#photo-looks) · [Camera paths](#camera-path) · [Autopilot](#autopilot) · [Hiding the HUD](#hide-hud) · [Screenshots](#screenshots) · [A replay as a video file](#replay-video) · [Photo Mode pictures](#photo-export)
 - **In a race:** [Pedals, lap time difference, radar, sector times, fuel, spotter](#race-displays) · [Speedometer and race display on a wide screen](#game-hud) · [Moving the race display, themes](#hud-layout) · [Car data for other programs](#car-data) · [Discord](#discord)
 - **Sound:** [Your own music](#own-music) · [5.1 and 7.1 sound](#surround) · [Sound gaps on a busy processor](#sound-gaps)
-- **The game and its files:** [Game updates, DLC and the Master Mod](#update-dlc) · [A ready-made download](#download) · [Moving the game to another drive](#move) · [Clearing the shader cache](#shader-cache) · [Preparing shaders and asynchronous shader loading](#shaders) · [HP, CV, kW and kgf-m](#units) · [Player name](#player-name) · [Trophies](#trophies) · [Saves, and saves from RPCS3](#saves)
+- **The game and its files:** [Game updates, DLC and the Master Mod](#update-dlc) · [A ready-made download](#download) · [Moving the game to another drive](#move) · [Clearing the shader cache](#shader-cache) · [Preparing shaders and asynchronous shader loading](#shaders) · [Stopping in an endurance race](#endurance-save) · [HP, CV, kW and kgf-m](#units) · [Player name](#player-name) · [Trophies](#trophies) · [Saves, and saves from RPCS3](#saves)
 - **Problems:** [Setup errors](#setup-errors) · [A black window](#black-window) · [The picture froze](#picture-froze) · [Attaching a log](#attach-log)
 
 <a id="first-questions"></a>
@@ -82,9 +82,11 @@ can warn about a script that downloads and compiles, and about a `gt5.exe` no ot
 
 Yes, in two ways, both on the Display page:
 
-- **Frame rate** 120, 144, 165, 240, **Match the screen** or **No limit**: the game draws more pictures itself in races
-  and replays, with cars, wheels and cameras in between the race's 60 steps a second. The race runs at its normal
-  speed. Menus stay at 60. It takes a PC that does much more than 60; it is new and not on by default.
+- **Frame rate**: on **Automatic**, which it is unless you chose something, the game draws more pictures itself where your
+  PC holds it, with cars, wheels and cameras in between the race's 60 steps a second. The race runs at its normal speed.
+  Your first race is still at 60 and gets measured. The next one takes your screen's rate, or the best one below it that
+  your screen shows evenly. A full grid needs far more than a time trial, so each has its own. You can also choose 60, 120,
+  144, 165, 240, **Match the screen** or **No limit** yourself.
 - **Frame generation** makes a picture between each two, so a PC that runs the game at 60 shows 120 on a 120 Hz
   screen. It costs less. While it is on, the game itself stays at 60.
 
@@ -137,16 +139,18 @@ GT5 is a 16:9 game, so 16:9 monitors are filled as on a PS3. On ultrawide monito
 | `set "PS3_ASPECT=16:9"` | The PS3's picture |
 | `set "PS3_WINDOW_SIZE=2560x1080"` | Opens the window at that size |
 
-In the game's 1080p mode (the default), the race is drawn 1280 pixels across and widened to the screen, so on an
-ultrawide it is softer across than up and down. Display > **More** > **Game video mode** > *720p*
-(`set "PS3_VIDEO_MODE=720"`) has the game draw races at the screen's own shape instead, which is much
-sharper across at 21:9. Not every screen is drawn wide in that mode, and the screens before a race take more
+In the game's 1080p mode (the default), menus, text and the race display are drawn with every pixel of the screen when
+**Resolution** is as high as your screen. The race itself has about as many columns as a 21:9 screen; on 32:9, and in
+menus with a 3D view, it is softer across than up and down. Display > **More** > **Game video mode** > *720p*
+(`set "PS3_VIDEO_MODE=720"`) has the game draw races at the screen's own shape instead, which is sharper
+across at 32:9. Not every screen is drawn wide in that mode, and the screens before a race take more
 graphics card time; **Resolution** still sets how sharp it is drawn.
 
 GT5 draws its picture inside a black border for TVs that cut off the edges (1728x972 of 1920x1080). The port
-scales it up to fill the window. Display > **More** > **Fill the screen** (or F1 > Display, which switches at once):
-*Off* keeps the game's picture pixel for pixel with the black border round it, a little sharper
-(`set "LD_FILL=0"`).
+fills the window with it. When **Resolution** is as high as your screen, the picture inside the border is drawn at the
+screen's own size, so nothing is enlarged; Display > **More** > **Exact screen pixels** set to *Never* enlarges it by
+a ninth instead, which is softer and a fifth less work for the graphics card. **Fill the screen** set to *Off* shows the
+border (`set "LD_FILL=0"`).
 
 If a release isn't supported, the picture stays 16:9 and `logs\play.err` says so in a `[widescreen]` line.
 
@@ -303,7 +307,7 @@ on the track, so a path fits the track it was made on. Keyboard only for now.
 
 The path is a small text file, `GT5\camera\path.txt`, saved at every change. To share a path, send that file.
 To use one someone sent, put it in `GT5\camera` and give its name in launcher > **Camera** > **More** > **Camera path file**
-(`GT5_CAMERA_PATH` in `settings.bat`). Recording works with DirectX 12 and frame generation off, as the video
+(`GT5_CAMERA_PATH` in `settings.bat`). Recording works on Windows, as the video
 key does. Not tried in the game yet.
 
 <a id="autopilot"></a>
@@ -317,8 +321,8 @@ the race. It stays on for the next races, and is off again the next time you sta
   away yourself, and the AI takes over a moment later.
 - A key for it: *Autopilot key* in the same place, or launcher > **Controls** > **Other keys**. There is none
   unless you choose one.
-- `set "GT5_AUTOPILOT=1"` in `settings.bat` has it on from the start. On Linux that is the way to use it
-  (`export GT5_AUTOPILOT=1` in `settings.sh`), as there is no F1 menu there.
+- `set "GT5_AUTOPILOT=1"` in `settings.bat` has it on from the start (Linux: `export GT5_AUTOPILOT=1` in
+  `settings.sh`).
 - How fast it drives and whether it goes to the pits by itself is up to the game's AI and has not been tried in
   a long race here. Watch the tyres and the fuel the first time.
 - Not in LAN play and online parties. With two players on one screen it drives both cars.
@@ -351,8 +355,9 @@ that it was saved. The file is the finished picture at the size of the window's 
 a 4K file), with the colour look if you use one and without the port's own menu and notices. For a clean
 shot hide the HUD first ([F7](#hide-hud)); in a race or a replay the [free camera](#free-camera) puts the
 camera where you want it. Launcher > Controls > *Other keys* picks another key or none, and
-`GT5_SHOT_DIR` names another folder. If F8 is one of your driving keys, it stays yours. DirectX 12 only for
-now, and not while frame generation is on: a notice says so. Photo Mode's own pictures are another thing
+`GT5_SHOT_DIR` names another folder. If F8 is one of your driving keys, it stays yours. It works with DirectX 12
+and Vulkan, on Linux too (the folder is `GT5/screenshots`; the key is `export GT5_SHOT_KEY=<key>` in
+`GT5/settings.sh`). On a Steam Deck without a keyboard use Steam's own: the Steam button with R1. Photo Mode's own pictures are another thing
 ([where those go](#photo-export)). A copy with a crop, a border or a caption can be saved beside it:
 [borders and captions](#photo-looks).
 
@@ -367,25 +372,28 @@ port can make the video for you instead:
 1. `set "GT5_REC_KEY=F10"` in `settings.bat` (or any key that is not one of your driving keys; `none` for
    no key).
 2. In the game, watch the replay (or race), and press the key: a corner notice says the recording started.
-   Press it again to stop. It also stops by itself after `GT5_REC_MAX_MIN` minutes (5 unless you set
-   another; `0` = no limit).
+   Press it again to stop. There is no time limit unless you set one (`GT5_REC_MAX_MIN`, in minutes).
 3. The video is `GT5\screenshots\replays\<date>_<time>\<date>_<time>.mp4`, with a `rec_info.txt` beside it.
    The game writes it while you record, with the FFmpeg the install already has, so there is nothing to do
    afterwards.
 
 The video is the window's picture at its own size (scaled down if it is bigger than 4K), with the colour look
-if you use one and without the port's menu and notices (as a screenshot's is), at 30 pictures a second
-(`GT5_REC_FPS`, 5 to 60). It runs in real time: when the game draws fewer pictures than that, a picture is
-shown twice. It is H.264 at about 12 Mbit/s for 1080p, roughly 90 MB a minute (more for a bigger window),
-made by the processor at below-normal priority. `GT5_REC_CODEC=nvenc` (NVIDIA), `amf` (AMD) or `qsv`
-(Intel) has the graphics card make it instead, which leaves the processor more for the game; if that does not
-start, the processor makes it. Below 1 GB free the recorder stops taking pictures and says so. DirectX 12
-only, and not while frame generation is on (a notice says so, as for screenshots). The video has no sound.
+if you use one and without the port's menu and notices, at 60 pictures a second (`GT5_REC_FPS`, 5 to 60), with
+the game's sound. It runs in real time: when the game draws fewer pictures than that, a picture is shown
+longer. The sound is at full volume whatever your volume setting is (`GT5_REC_SOUND=0`: no sound). While the
+window is minimized nothing is drawn, so a longer pause than 10 seconds is cut out.
+
+It is H.264 at about 17 Mbit/s for 1080p, roughly 130 MB a minute (more for a bigger window). The graphics card
+makes it with its own video encoder, which costs the game next to nothing; if that doesn't start, the processor
+does, at below-normal priority. `GT5_REC_CODEC=cpu` leaves the card out, `nvenc` (NVIDIA), `amf` (AMD) or `qsv`
+(Intel) asks for that one. Below 1 GB free the recorder takes no more pictures until there is room, and says so.
+It works with DirectX 12 and with Vulkan, on Windows. With frame generation the pictures the game drew are recorded, not
+the made ones between them.
 
 When no FFmpeg is found (`GT5_REC_FFMPEG` can name an `ffmpeg.exe`), or with `GT5_REC_CODEC=png`, a recording
 is PNG pictures (`frame_000001.png` and so on) instead, and from the GT5 folder
 `powershell -ExecutionPolicy Bypass -File scripts\encode_replays.ps1 -All` makes them into a video afterwards
-(`-List` shows the recordings, `-DeleteFrames` takes the pictures away after a good encode). Pictures are
+(`-List` shows the recordings, the sound goes in from `sound.wav`, `-DeleteFrames` takes the pictures away after a good encode). Pictures are
 slow to write, so at 1080p and above a picture recording repeats more pictures than a video one.
 
 `logs\play.err` has `[rec]` lines: recording started (the folder, the frame rate), the encoder, stopped (the
@@ -568,8 +576,7 @@ where the game has them. The launcher's **Open themes folder** opens `GT5\hud`; 
 positions** clears your own places (`GT5_HUD_LAYOUT`).
 
 GT5's own pieces can be moved, sized, faded and hidden on Europe 1.00, 2.11 and 2.17, US 2.11 with Master
-Mod, and Asia 1.00 and 2.01; the port's own pieces wherever the F1 menu is (Windows, DirectX 12 and Vulkan).
-Linux has no F1 menu: a theme or `GT5_HUD_LAYOUT` in `settings.bat` still moves GT5's own pieces. The
+Mod, and Asia 1.00 and 2.01; the port's own pieces wherever the F1 menu is (Windows, DirectX 12 and Vulkan, and Linux). The
 log's `[hud]` lines say what was found.
 
 <a id="colour-look"></a>
@@ -676,18 +683,26 @@ speakers stay quiet. Not tried with real surround speakers yet: if the side and 
 **Q: The sound has short gaps or crackles when the processor is busy.**
 
 The game makes its sound in small blocks, one every 5.3 ms. When the processor is too busy, a block comes
-late and the sound waits for it. The log (`GT5\logs\play.err`) has one line a minute about it:
-`[audio] late 31, longest gap 16 ms, ring 30 ms (...)`: how many blocks were late, the longest wait, and how far
-ahead of the speakers the sound was. Settings that can help, all off unless you set them in `GT5\settings.bat`:
+late. The port deals with that by itself:
 
-- `AUDIO_LEAD_ADAPT=1`: the speakers play on through a short wait instead of a gap. When a long wait still
-  gets through, the sound runs a little further ahead (up to 48 ms more, `AUDIO_LEAD_MAX_MS`), and comes back
-  when the gaps stop. If the game's sound work is slower than real time all along (the `ring` figure stays
-  well under 30 ms), running further ahead can't help: the processor needs to be less busy.
-- `AUDIO_CONCEAL=1`: a gap that does get through starts with the last bit of sound played backwards and is
-  faded at both edges, so it doesn't click.
-- `AUDIO_CHAIN_PRIO=2`: the game's sound work runs ahead of the other busy parts of the port (on 4-core
-  processors). `AUDIO_CHAIN_CORE=3` asks Windows to prefer that processor for it.
+- The speakers play on from what is already waiting for them (about 15 ms), and the port catches up when the
+  block is there. You don't hear those at all.
+- A longer wait is filled with the last bit of sound, played backwards and forwards and fading out, and joined
+  to the new sound without an edge. A wait of up to about 25 ms on top of the first 15 is hardly noticeable, a longer one is a
+  short dropout without a click.
+- When a gap was long enough to hear, the sound runs a little further ahead for a while, up to 48 ms more, so
+  that the next one is bridged. After 20 seconds without a gap it comes back step by step. With no late blocks
+  nothing changes, and nothing is delayed.
+
+If you still hear gaps, the game's sound work is slower than real time on your PC, and only a less busy
+processor helps. The log (`GT5\logs\play.err`) has one line a minute about it:
+`[audio] late 31, longest gap 16 ms, ring 30 ms (...)`: how many blocks were late, the longest wait, and how far
+ahead of the speakers the sound was. If `ring` stays well under 30 ms, that is the case.
+
+`AUDIO_CHAIN_PRIO=2` lets the game's sound work run ahead of the other busy parts of the port (on 4-core
+processors), and `AUDIO_CHAIN_CORE=3` asks Windows to prefer that processor for it. The old way, a hard gap for every
+late block: `AUDIO_LEAD_ADAPT=0` and `AUDIO_CONCEAL=0`. `AUDIO_LEAD_MAX_MS` is the most the sound may run further ahead (48).
+All of these go into `GT5\settings.bat`.
 
 <a id="photo-export"></a>
 **Q: Where do exported Photo Mode pictures go?**
@@ -702,15 +717,21 @@ Launcher > **Game** > **More** > **Sound** has **Photo folder** just under the m
 
 The game runs its own 1080p mode (`PS3_VIDEO_MODE=1080`, the default; Display > **More** > **Game video mode** can pick
 its 720p mode, see [Widescreen and ultrawide](#widescreen)) and the picture is drawn at the
-launcher's **Resolution**: 720p, 1080p, 1440p, 4K or 5K. Higher costs only graphics card time. On a
+launcher's **Resolution**: 720p, 1080p, 1440p, 4K or 5K, or **Automatic**, which a new install has. Automatic starts at what
+your graphics card should manage: 4K from about an RTX 4070 or an RX 6800, 1440p from about a GTX 1660, 1080p from about a
+GTX 1050, 900p, 720p or 540p on slower ones, and never more than your screen shows. From then on your races decide: a card that
+was too slow draws fewer lines from the next track on, one with time to spare draws more. It never changes while you drive.
+An install you already had keeps its resolution. If you never chose one there, the list says **1080p or less**: 1080p as before, and
+fewer lines only when races lost frames because the graphics card was too slow; pick **1080p** to always have as many. What else is
+on Automatic, and how it decides: [What Automatic decides](SETTINGS.md#automatic). Higher costs only graphics card time. On a
 screen smaller than the picture it is scaled down, which smooths edges further. For slow graphics chips
 the list also goes down to 540p, 480p, 360p and 240p: the picture is drawn that small and stretched.
 
-The reflections in the cars' paint are drawn at the PS3's size whatever the resolution, so on a 4K screen
-they can look blocky. Performance > **More** > **Reflection quality** draws them at 2x or 4x that size (DirectX 12;
-`LD_REFLECTIONS`). It costs a little graphics card time and memory; the default is the game's size.
-**Automatic** there and in **Shadow quality** picks the size while a track loads, from how busy the graphics card
-was in the last races.
+The reflections in the cars' paint have a size of their own, the PS3's is small and looks blocky on a big screen.
+Performance > **More** > **Reflection quality** is on **Automatic**: twice that size on a graphics card with 6 GB
+or more, and then larger or smaller by how busy the card was in your races. It changes only while a track
+loads. **Original**, **2x** and **4x** are fixed (`LD_REFLECTIONS`). **Shadow quality** and **Detail distance** have
+an Automatic of the same kind; it's off there unless you choose it.
 
 <a id="vulkan"></a>
 **Q: Vulkan instead of DirectX 12?**
@@ -719,6 +740,25 @@ Launcher > **Display** > **Renderer**. DirectX 12 is the default and is faster o
 the Linux build uses. A few settings are DirectX 12 only, and the launcher greys them with Vulkan. Both
 renderers are built by default; if Vulkan's parts couldn't be downloaded, the next update retries.
 `add_vulkan.ps1` adds Vulkan by hand, `add_vulkan.ps1 -Remove` leaves it out.
+
+<a id="endurance-save"></a>
+**Q: Can I stop in the middle of an endurance race and go on another day?**
+
+With an update of the game from 2.00 on, yes: GT5 does it itself
+([Polyphony's notes for 2.00](https://www.gran-turismo.com/us/news/02_0006025.html)). The disc's own 1.00 can't.
+
+1. Drive into the pits. Beside tyres and fuel the pit menu has a button **Suspend**.
+2. Choose it and confirm. When the game says that you can switch off, close it.
+3. At the next start it asks whether to go on with that race. Say yes: if you say no, the race is gone.
+
+The button is there in A-Spec and B-Spec races of 60 minutes and more, and of 50 laps and more. If you made the
+race shorter (Game > **Endurance races**), its new length counts: at one hour the races by time still have the
+button, at 30 minutes none has it. A saved race goes on with the length it was started with.
+[How to update the game](#update-dlc).
+
+The steps and lengths are from the game's scripts (update 2.11). Nobody has told us yet how it goes in the port:
+try it on a race you can afford to lose, and tell us. Shorter races and the [autopilot](#autopilot) work on every
+version.
 
 <a id="update-dlc"></a>
 **Q: My copy has a game update (2.xx). What about DLC and the Master Mod?**
@@ -880,7 +920,15 @@ GT5\gamedata\dev_hdd0\home\00000001\savedata\BCES00569-GAME     (Europe)
 GT5\gamedata\dev_hdd0\home\00000001\savedata\BCUS98114-GAME     (US)
 ```
 
-Same layout as a PS3 and RPCS3. To bring a save over, close the game, back up the port's folder, and copy
+**From RPCS3 by a button:** launcher > **Game** > **More** > **From RPCS3...** It looks for RPCS3 in the usual
+places (or you choose its folder), lists the GT5 saves in it with version, date and progress, and brings the one you
+pick over: the save, the garage pictures, replays, ghosts and Course Maker tracks. RPCS3's folder is only read. Your
+save here stays as a [save profile](MODS-AND-SAVES.md#save-profiles), with a backup besides, so you can switch back.
+Every copied file is compared with the original; when one differs, nothing changes. A save that doesn't fit is
+named: one from another release of the game, one from an update while yours is 1.00, one of the Master Mod without
+that mod. On Linux: `python3 GT5/scripts/save_import.py find`, then `bring`.
+
+**By hand:** same layout as a PS3 and RPCS3. Close the game, back up the port's folder, and copy
 the whole `<title ID>-GAME` folder (and `-BKUP` if there is one) from RPCS3's
 `dev_hdd0\home\00000001\savedata`. Copy the folder, not the files in it; the title ID must match your disc.
 Updates never touch `GT5\gamedata`.

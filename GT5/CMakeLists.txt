@@ -134,12 +134,24 @@ add_executable(gt5
     src/gt5_onemake.cpp
     src/gt5_lobbycar.cpp
     src/gt5_listwait.cpp
+    src/gt5_shaderahead.cpp
     src/gt5_ringwait.cpp
     src/gt5_guestcopy.cpp
+    src/gt5_poolmarks.cpp
+    src/gt5_courseroom.cpp
+    src/gt5_dryglass.cpp
+    src/gt5_crowdsheet.cpp
+    src/gt5_drivers.cpp
     src/gt5_purecall.cpp
     src/gt5_freecam.cpp
     src/gt5_autopilot.cpp
     src/gt5_carworkers.cpp
+    src/gt5_cmdpool.cpp
+    src/gt5_memroom.cpp
+    src/gt5_memwatch.cpp
+    src/gt5_raceroom.cpp
+    src/gt5_scenery.cpp
+    src/gt5_unpack.cpp
     src/gt5_modelfirst.cpp
     src/gt5_padmap.cpp
     src/gt5_threadstats.cpp
@@ -153,9 +165,12 @@ add_executable(gt5
     src/gt5_extradetail.cpp
     src/gt5_smoke.cpp
     src/gt5_trees.cpp
-    src/gt5_autoquality.cpp
+    src/gt5_auto.cpp
     src/gt5_loadwait.cpp
     src/gt5_highfps.cpp
+    src/gt5_moves.cpp
+    src/gt5_stepblend.cpp
+    src/gt5_menuclock.cpp
     src/gt5_volread.cpp
     src/gt5_glyphs.cpp
     src/gt5_moddata.cpp
@@ -164,6 +179,7 @@ add_executable(gt5
     src/gt5_modfiles.cpp
     src/gt5_texcars.cpp
     src/gt5_modevents.cpp
+    src/gt5_endurance.cpp
     src/gt5_find.cpp
     src/gt5_features.cpp
     src/gt5_savever.cpp
@@ -192,6 +208,7 @@ if(WIN32 AND EXISTS "${GT5_IMGUI_DIR}/imgui.cpp" AND EXISTS "${CMAKE_CURRENT_SOU
         src/menu/gt5_menu_wlook.cpp
         src/menu/gt5_drift_ui.cpp
         src/menu/gt5_shot_dx12.cpp
+        src/menu/gt5_shot_file.cpp
         src/menu/gt5_rec_dx12.cpp
         src/menu/gt5_photo.cpp
         src/menu/gt5_photo_dx12.cpp
@@ -210,7 +227,7 @@ if(WIN32 AND EXISTS "${GT5_IMGUI_DIR}/imgui.cpp" AND EXISTS "${CMAKE_CURRENT_SOU
     # The Vulkan renderer's drawing: its functions come from the runtime's loader (VK_NO_PROTOTYPES), so
     # nothing links to vulkan-1.dll; the headers are the ones the Vulkan build uses.
     if(PS3RECOMP_RSX_VULKAN AND EXISTS "${GT5_IMGUI_DIR}/backends/imgui_impl_vulkan.cpp" AND PS3RECOMP_VULKAN_INCLUDE_DIR)
-        set(GT5_MENU_VK_SOURCES src/menu/gt5_menu_vk.cpp "${GT5_IMGUI_DIR}/backends/imgui_impl_vulkan.cpp")
+        set(GT5_MENU_VK_SOURCES src/menu/gt5_menu_vk.cpp src/menu/gt5_shot_vk.cpp src/menu/gt5_rec_vk.cpp "${GT5_IMGUI_DIR}/backends/imgui_impl_vulkan.cpp")
         target_sources(gt5 PRIVATE ${GT5_MENU_VK_SOURCES})
         set_source_files_properties(${GT5_MENU_VK_SOURCES} PROPERTIES
             INCLUDE_DIRECTORIES "${_menu_inc};${PS3RECOMP_VULKAN_INCLUDE_DIR}" COMPILE_DEFINITIONS "${_menu_defs};VK_NO_PROTOTYPES")
@@ -237,7 +254,16 @@ if(WIN32 AND EXISTS "${GT5_SMAA_DIR}/SMAA.hlsl" AND EXISTS "${GT5_SMAA_DIR}/Area
     target_sources(gt5 PRIVATE src/aa/gt5_smaa.cpp)
     set_source_files_properties(src/aa/gt5_smaa.cpp PROPERTIES
         INCLUDE_DIRECTORIES "${GT5_SMAA_DIR};${CMAKE_CURRENT_BINARY_DIR}/gen_smaa;${PS3RECOMP_DIR}/libs/video")
-    message(STATUS "Anti-aliasing:   SMAA built in (DirectX 12)")
+    # The same for the Vulkan renderer (gt5_smaa_get_vk; stand-in rsx_smaa_vk_none.c). Its shaders are SPIR-V made ahead
+    # of time (src/aa/gt5_smaa_spirv.h, scripts/smaa_spirv.py), so it needs only the two lookup textures from there.
+    if(PS3RECOMP_RSX_VULKAN AND PS3RECOMP_VULKAN_INCLUDE_DIR)
+        target_sources(gt5 PRIVATE src/aa/gt5_smaa_vk.cpp)
+        set_source_files_properties(src/aa/gt5_smaa_vk.cpp PROPERTIES
+            INCLUDE_DIRECTORIES "${GT5_SMAA_DIR};${PS3RECOMP_DIR}/libs/video;${PS3RECOMP_VULKAN_INCLUDE_DIR}" COMPILE_DEFINITIONS "VK_NO_PROTOTYPES")
+        message(STATUS "Anti-aliasing:   SMAA built in (DirectX 12 and Vulkan)")
+    else()
+        message(STATUS "Anti-aliasing:   SMAA built in (DirectX 12)")
+    endif()
 endif()
 
 # Game-code mods (scripts/mods.py, MODDING.md): the start-up switch of each mod that applies to
@@ -293,7 +319,8 @@ elseif(GT5_CPU STREQUAL "sse42")
 else()
     message(FATAL_ERROR "GT5_CPU=${GT5_CPU}: it is avx2, avx-fma, avx or sse42.")
 endif()
-set(GT5_NATIVE_AVX2_ONLY native_w018CAD00.c native_cad00.c native_w01606C00.c native_w0163C080.c native_w01603480.c)
+set(GT5_NATIVE_AVX2_ONLY native_w018CAD00.c native_cad00.c native_w01606C00.c native_w0163C080.c native_w01603480.c
+    native_grass.c native_trees.c)
 message(STATUS "Processor level: ${GT5_CPU}")
 # -DGT5_DEBUG_LINES=ON (off by default; overhaul 11, faster builds): the generated code -- the lifted PPU files, the
 # SPU files and the natives, everything built with the level's flags above -- keeps only line tables in its debug
@@ -371,6 +398,15 @@ option(GT5_SPU_DEAD_STORES "leave out register stores nothing reads in the lifte
 if(GT5_SPU_DEAD_STORES AND _dbi_args)
     list(APPEND _dbi_args --dead-stores)
 endif()
+# The same behind a jump, a call and a return, over the whole program (spu_native_patch.py --return-stores): the biggest
+# jobs only, those that src/native/spu_jumps.txt knows (what their computed jumps can reach, made by a developer from the
+# programs; another program under the same name is left alone). What a job leaves in the registers it no longer needs can
+# differ afterwards, in a developer's register dump and in SPU_LOCKSTEP too. Off here: only the stores of the line above.
+option(GT5_SPU_RETURN_STORES "leave out register stores nothing reads after a jump or a return in the biggest SPU jobs" ON)
+if(GT5_SPU_RETURN_STORES AND GT5_SPU_DEAD_STORES AND _dbi_args AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/src/native/spu_jumps.txt")
+    list(APPEND _dbi_args --return-stores "${CMAKE_CURRENT_SOURCE_DIR}/src/native/spu_jumps.txt" "${CMAKE_CURRENT_SOURCE_DIR}/analysis/spu_wws")
+    list(APPEND _dbi_deps "${CMAKE_CURRENT_SOURCE_DIR}/src/native/spu_jumps.txt")
+endif()
 if(EXISTS "${GT5_NATIVE_DIR}/natives.txt" AND SPU_JOB_SOURCES)
     find_program(GT5_PYTHON NAMES python python3
                  HINTS "${CMAKE_CURRENT_SOURCE_DIR}/../venv/Scripts" "${CMAKE_CURRENT_SOURCE_DIR}/../venv/bin")
@@ -390,7 +426,7 @@ if(EXISTS "${GT5_NATIVE_DIR}/natives.txt" AND SPU_JOB_SOURCES)
             set(_nat_prev "${_nat_text}")
             foreach(_src ${GT5_NATIVE_AVX2_ONLY})
                 string(REPLACE "." "\\." _re "${_src}")
-                string(REGEX REPLACE "\n([A-Za-z0-9]+[ \t]+[0-9A-Fa-f]+[ \t]+[^ \t\r\n]+[ \t]+${_re}[ \t\r\n])" "\n#\\1" _nat_text "${_nat_text}")
+                string(REGEX REPLACE "\n(@?[A-Za-z0-9]+[ \t]+[0-9A-Fa-f]+[ \t]+[^ \t\r\n]+[ \t]+${_re}[ \t\r\n])" "\n#\\1" _nat_text "${_nat_text}")
             endforeach()
         endwhile()
         string(SUBSTRING "${_nat_text}" 1 -1 _nat_text)
@@ -421,8 +457,10 @@ if(EXISTS "${GT5_NATIVE_DIR}/natives.txt" AND SPU_JOB_SOURCES)
         endforeach()
         execute_process(COMMAND "${GT5_PYTHON}" "${GT5_NATIVE_DIR}/native_ports.py" --gt5 "${CMAKE_CURRENT_SOURCE_DIR}"
                 --natives "${_nat_list}" --out "${_nat_ports}" --fast-float "${_ff}" --fast-double "${_fd}"
-            RESULT_VARIABLE _rc OUTPUT_VARIABLE _out ERROR_VARIABLE _err TIMEOUT 300)
-        if(_rc STREQUAL "0" AND EXISTS "${_nat_ports}/native_ports.list")
+                --seconds 1200 --progress
+            RESULT_VARIABLE _rc ERROR_VARIABLE _err TIMEOUT 2400)   # its output, a line an image, is shown as it comes
+        # (a run that is cut short leaves the list and the log of the images it has done, and the next one goes on)
+        if((_rc STREQUAL "0" OR _rc MATCHES "timeout") AND EXISTS "${_nat_ports}/native_ports.list")
             set(_nat_ports_list "${_nat_ports}/native_ports.list")
             file(STRINGS "${_nat_ports_list}" _more REGEX "^[A-Za-z0-9]")
             list(APPEND _nat_lines ${_more})
@@ -434,7 +472,7 @@ if(EXISTS "${GT5_NATIVE_DIR}/natives.txt" AND SPU_JOB_SOURCES)
             message(STATUS "Native SPU:      other versions' job images stay lifted (native_ports.py: ${_rc})")
         endif()
         set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${GT5_NATIVE_DIR}/native_ports.py"
-            "${GT5_NATIVE_DIR}/native_ports.txt" "${GT5_NATIVE_DIR}/wgen_gen.py")
+            "${GT5_NATIVE_DIR}/native_ports.txt" "${GT5_NATIVE_DIR}/wgen_gen.py" "${GT5_NATIVE_DIR}/sgen_gen.py")
         if(EXISTS "${PS3RECOMP_DIR}/tools/spu_lifter.py")
             set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${PS3RECOMP_DIR}/tools/spu_lifter.py")
         endif()

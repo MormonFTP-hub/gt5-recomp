@@ -1,6 +1,7 @@
 // GT5 simulation-tick log, catch-up and tick-thread priority, applied at run time (built into gt5: CMakeLists.txt).
-// With nothing set only the automatic priority (GT5_TICK_PRIO=3) is active: the game's update is called as always,
-// passes are counted, and the tick thread is raised only while the race runs slower than real time.
+// With nothing set the game's update is called as always, passes are counted ([race-clock], the freeze watch), loads and
+// page changes get their faster beats (gt5_loadwait.cpp), and on Windows the tick thread is raised only while the race
+// runs slower than real time (GT5_TICK_PRIO=3). Linux: since test build 65 (race loads were faster there before too).
 // Kind: hand-written code in GT5\src, gt5_cockpit.cpp style. No mod, no re-lift: it repoints ONE function
 // descriptor (GTFramework::Organizer::Impl's vtable slot 0x28) at a host wrapper, like the cockpit hook.
 //
@@ -79,7 +80,18 @@ extern "C" void gt5_settings_on_change(const char* key,
 extern "C" unsigned cellGcm_refresh_us(void);   // 16683 unless PS3_REFRESH_HZ (cellGcmSys.c)
 extern "C" int ps3_ab_on(const char* what);      // PS3_AB_PERIOD / PS3_AB_WHAT (sys_ppu_thread.c): -1 = not listed
 extern "C" void gt5_telemetry_org_seen(uint32_t self);   // gt5_telemetry.cpp: the race data's Organizer [radar-org]
+#if defined(_WIN32) || defined(GT5_HAVE_GOVERNOR)   // GT5_HAVE_GOVERNOR: a Linux build with the Detail settings
 extern "C" void gt5_governor_pass(double now_us, double beat_us, int held);   // gt5_governor.cpp: automatic detail [gov]
+#else
+static void gt5_governor_pass(double, double, int) {}
+#endif
+#ifdef _WIN32
+extern "C" void gt5_rig_loaded(void);    // gt5_rigstate.cpp: the test rig's state feed (GT5_RIG=1) [rig]
+extern "C" void gt5_rig_pass(int held);  // gt5_rigstate.cpp: one vblank pass of the Organizer [rig]
+#else                                    // not built on Linux
+static void gt5_rig_loaded(void) {}
+static void gt5_rig_pass(int) {}
+#endif
 extern "C" void gt5_loadwait_pass(int held);          // gt5_loadwait.cpp: beats come faster while a load waits [fastload]
 extern "C" int cellGcm_fast_beat_on(void);            // cellGcmSys.c
 // [freeze] runtime boot_main.cpp (freeze_report.inc): a counter the freeze watch reads as "the game moved on"
@@ -88,8 +100,6 @@ static volatile unsigned s_fz_passes;
 extern "C" void gt5_highfps_step_begin(uint32_t org);   // gt5_highfps.cpp: around the hand-over of a state [highfps]
 extern "C" void gt5_highfps_step_end(uint32_t org);
 extern "C" long long gt5_race_view_age_ms(void);        // gt5_freecam.cpp: since a race view was drawn, -1 = never
-extern "C" void gt5_rig_loaded(void);    // gt5_rigstate.cpp: the test rig's state feed (GT5_RIG=1) [rig]
-extern "C" void gt5_rig_pass(int held);  // gt5_rigstate.cpp: one vblank pass of the Organizer [rig]
 
 struct gt5_func_entry {
     uint64_t addr;
@@ -118,7 +128,6 @@ void (*s_update)(ppu_context*);
 void (*s_step)(ppu_context*);
 void (*s_vblank)(ppu_context*);
 bool s_wrapped;
-bool s_wrap_asked;             // gt5_telemetry.cpp wants the Organizer (radar, lap data): wrapped whatever the settings
 std::atomic<bool> s_gov{false};   // [gov] GT5_AUTO_DETAIL has been on: each pass calls gt5_governor_pass (set elsewhere)
 std::atomic<bool> s_rig{false};   // [rig] GT5_RIG: each pass calls gt5_rig_pass (set by gt5_ticks_wrap_for_rig)
 
@@ -513,13 +522,18 @@ void ticks_refresh()
     s_cap = cap < 1 ? 1 : (cap > 4 ? 4 : cap);
     s_idle_only = gt5_setting_float("GT5_TICK_CATCHUP_IDLE", 1.0) != 0.0;
     s_log = gt5_setting_float("GT5_TICK_LOG", 0.0) != 0.0;
-    // Unset = 3, automatic: the one place to change if the default should be "off" (0.0).
+    // Unset = 3, automatic: the one place to change if the default should be "off" (0.0). Linux: off, a program may
+    // not raise its threads there.
+#ifdef _WIN32
     int prio = (int)gt5_setting_float("GT5_TICK_PRIO", 3.0);
+#else
+    int prio = (int)gt5_setting_float("GT5_TICK_PRIO", 0.0);
+#endif
     s_prio = prio < 0 ? 0 : (prio > 3 ? 3 : prio);
     if (s_prio != 3) s_auto_level = 0;
     s_prio_ab = ps3_ab_on("tickprio") >= 0;
     s_seg_ab = s_prio_ab || ps3_ab_on("ppuprio") >= 0 || ps3_ab_on("wprio") >= 0;
-    if (!s_wrapped && s_update && s_step && s_vblank && (s_cap > 1 || s_log || s_prio || s_seg_ab || s_wrap_asked)) {
+    if (!s_wrapped && s_update && s_step && s_vblank) {
         wr32(s_upd_opd, s_upd_opd);   // the vtable call now lands on org_update (one aligned word)
         s_wrapped = true;
         // [freeze] each pass is the game moving on (menus, races, replays): the freeze watch counts them too
@@ -568,7 +582,6 @@ const int s_registered = (ps3_on_loaded(gt5_ticks_apply), 0);
 // gt5_ticks_apply has run: it wraps then).
 extern "C" void gt5_ticks_wrap_for_telemetry(void)
 {
-    s_wrap_asked = true;
     ticks_refresh();
 }
 
@@ -577,7 +590,6 @@ extern "C" void gt5_ticks_wrap_for_telemetry(void)
 extern "C" void gt5_ticks_wrap_for_governor(void)
 {
     s_gov.store(true, std::memory_order_relaxed);
-    s_wrap_asked = true;
     ticks_refresh();
 }
 
@@ -586,6 +598,5 @@ extern "C" void gt5_ticks_wrap_for_governor(void)
 extern "C" void gt5_ticks_wrap_for_rig(void)
 {
     s_rig.store(true, std::memory_order_relaxed);
-    s_wrap_asked = true;
     ticks_refresh();
 }

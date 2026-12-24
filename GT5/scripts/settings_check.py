@@ -102,7 +102,7 @@ def menu_show_conditions(reg):
         if not cond:
             continue
         arr = next((a["name"] for a in reg.get("menu_array", []) if s["key"] in a.get("keys", [])), None)
-        draws = [(i + 1, l) for i, l in enumerate(lines) if arr and re.search(r"setting_row\(&%s\b" % re.escape(arr), l)]
+        draws = [(i + 1, l) for i, l in enumerate(lines) if arr and re.search(r"setting_row\(&%s\b|: %s\) setting_row\(" % (re.escape(arr), re.escape(arr)), l)]
         if not draws:
             bad.append("%s: settings_page() never draws %s" % (s["key"], arr))
         elif not any(cond in l for _, l in draws):

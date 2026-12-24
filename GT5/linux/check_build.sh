@@ -101,7 +101,7 @@ SPU_TESTS="test_spu_direct test_spu_drain_launch test_spu_float_rz_mode test_spu
            test_spu_decrementer test_spu_machine_status test_spu_interpreter_handoff test_spu_interpreter_interrupt_branches
            test_spu_event_ack_sn test_spu_event_atomic test_spu_event_producers test_spu_irqwait_diag test_spu_raw_start
            test_spu_raw_runcntl_stop test_spu_workload_masked test_spu_dma_repeat test_spu_context_registries
-           test_spurs_task_signal test_spurs_request test_spurs_first test_put_engine"
+           test_spurs_task_signal test_spurs_request test_spurs_first test_put_engine check_vm_pages"
 BADT=""
 # ---- 5. what only a Linux system can answer: the runtime's own tests of its Linux parts -------------------------------
 T="$OUT/tests"; mkdir -p "$T"
@@ -120,6 +120,10 @@ if [ -f "$RC/libs/video/tests/test_rsx_write_watch.c" ]; then
     LK=(-std=gnu17 -I include -I runtime/platform runtime/platform/tests/test_locks.c runtime/platform/win32_compat.c)
     unit locks_pthread -DPS3_PTHREAD_LOCKS "${LK[@]}"; grep " each," "$T/locks_pthread.txt" | sed 's/^/  pthread: /'
     unit locks "${LK[@]}"; grep " each," "$T/locks.txt" | sed 's/^/  futex:   /'
+    # The lock of the lines the game shares with its SPU jobs: a lock per group of lines
+    unit lockline -std=gnu17 -I include -I runtime/spu -I runtime/platform -I runtime runtime/spu/tests/test_lockline.c runtime/spu/spu_coherency.c
+    grep "a second" "$T/lockline.txt" | sed 's/^/  /'
+    if "$T/lockline" broken > /dev/null 2>&1; then fail "test lockline: the broken run passed"; fi
     # Short slices for the threads others wait for (Linux 6.12 and later)
     unit slices -I include -I runtime/platform runtime/platform/tests/test_thread_slice.c runtime/platform/win32_compat.c
     grep -v "ok;" "$T/slices.txt" | sed 's/^/  /'
@@ -147,11 +151,24 @@ if [ -f "$RC/libs/video/tests/test_rsx_write_watch.c" ]; then
     # The draw engine Linux uses: its own test, random draws with and without each saving among them
     DE=(-std=gnu17 -msse4.1 -I include -I libs/video -I runtime/platform -I runtime/settings -I runtime/menu
         libs/video/rsx_draw_engine.c libs/video/rsx_dispatch.c libs/video/rsx_vertex_compact.c libs/video/rsx_vertex_queue.c
-        libs/video/rsx_texture_layout.c libs/video/rsx_standin.c
+        libs/video/rsx_texture_layout.c libs/video/rsx_standin.c libs/video/rsx_scene.c
         libs/video/rsx_vp_decompiler.c libs/video/rsx_fp_decompiler.c libs/video/rsx_texpack.c libs/video/rsx_frame_rate.c
         runtime/settings/gt5_settings.c libs/video/tests/engine_test_host.c)
     unit draw_engine "${DE[@]}" libs/video/tests/test_rsx_draw_engine.c
     unit standin_budget libs/video/tests/test_standin_budget.c
+    # how much of the picture a draw covers, from its vertices: what is drawn first while its shader is being made
+    unit draw_size -std=gnu17 -msse4.1 -I include -I libs/video -ffunction-sections -fdata-sections -Wl,--gc-sections \
+        libs/video/tests/test_draw_size.c libs/video/rsx_dispatch.c -lm
+    ( mkdir -p "$T/intro" && cd "$T/intro" && "$CC" -O2 -w -D_GNU_SOURCE -I "$RC/runtime/syscalls" "$RC/tests/test_intro_movie.c" -o t && ./t ) > "$T/intro.txt" 2>&1 ||
+        { grep -v "  ok " "$T/intro.txt"; fail "test intro_movie"; }                    # when the opening movie plays
+    unit menu_wait libs/video/tests/test_menu_wait.c      # a new car waited for in a menu, never in a race or replay
+    unit full_size libs/video/tests/test_full_size.c -lm   # the picture at the window's own pixels: every window and margin comes out whole
+    # [smoke] tyre smoke and dust at the picture's resolution: which passes, and what scale (rsx_smoke_scale.h)
+    unit smoke_scale -I include -I libs/video libs/video/tests/test_smoke_scale.c
+    # [mips] a DXT texture's smaller levels, checked and made again: against the plain versions, with SSE4.1 and without
+    unit dxt_mips -std=gnu17 -msse4.1 -I include -I libs/video libs/video/tests/test_dxt_mips.c -lm
+    unit dxt_mips_plain -std=gnu17 -I include -I libs/video libs/video/tests/test_dxt_mips.c -lm
+    unit engine_mips $(printf '%s\n' "${DE[@]}" | grep -v '^libs/video/rsx_draw_engine.c$') libs/video/tests/test_engine_mips.c   # it takes the engine in
     # The same engine on a Vulkan driver, Mesa's software one if there is no other: random scenes, the targets' pixels
     # summed. The sums must not change with the record thread (VK_REC). With the packed vertices (LD_VX_PACK) the driver
     # turns bytes into floats itself, rounded either way in the last bit: a step of 255 here and there (px_diff.py). And
@@ -195,6 +212,67 @@ if [ -f "$RC/libs/video/tests/test_rsx_write_watch.c" ]; then
         done
         echo "  vk_pixels: $(grep -o 'using device.*' "$T/vkpx_1-both.txt.err" | head -n 1): the same pixels with the record thread and the vertex thread"
         for k in plain both; do echo "  vk_pixels: $k: $(grep -o 'processor.*' "$T/vkpx_1-$k.txt.err")"; done
+        # What the drawing thread waits for the card for: a picture the game copies out every frame stops nothing
+        # shellcheck disable=SC2086
+        ( cd "$RC" && "$CC" -O2 -w -D_GNU_SOURCE -DPS3RECOMP_HAVE_SPIRV_TRANSLATION=1 -DPS3RECOMP_HAS_VULKAN=1 "${DE[@]}" \
+              libs/video/rsx_vulkan_backend.c libs/video/tests/vk_test_host.c libs/video/tests/test_vk_waits.c "$SP" \
+              -Wl,--start-group $GL -Wl,--end-group $(pkg-config --cflags --libs sdl2) -o "$T/vk_waits" -lstdc++ -lpthread -ldl -lm \
+        ) >> "$LOG" 2>&1 || { grep -E "error|undefined" "$LOG" | tail -n 20; fail "test vk_waits doesn't compile (see $LOG)"; }
+        env PS3RECOMP_VK_GUEST_PROGRAMS=1 VK_DRAW_BATCH=1 PS3RECOMP_VK_ASYNC_SHADERS=0 VK_REC=0 timeout 300 "$T/vk_waits" read \
+            > "$T/vk_waits.txt" 2> "$T/vk_waits.err" || { cat "$T/vk_waits.txt"; tail -n 20 "$T/vk_waits.err"; fail "test vk_waits"; }
+        sed 's/^/  vk_waits: /' "$T/vk_waits.txt"
+        # The in-game menu: opened by F1 and by Select + Start, a change written to settings.sh, the quit question
+        IG="$GT5/third_party/imgui"
+        if [ -f "$IG/backends/imgui_impl_vulkan.cpp" ]; then
+            MD=(-O1 -w -D_GNU_SOURCE -DVK_NO_PROTOTYPES -DIMGUI_DISABLE_DEMO_WINDOWS -DIMGUI_DISABLE_DEBUG_TOOLS
+                -DIMGUI_DISABLE_OBSOLETE_FUNCTIONS -I "$GT5/src/menu" -I "$GT5/src" -I "$GT5/linux" -I "$IG" -I "$IG/backends"
+                -I runtime/settings -I runtime/platform -I include -I libs/codec)
+            # shellcheck disable=SC2046
+            ( cd "$RC" && "$CC" "${MD[@]}" -std=gnu17 -c "$GT5/src/menu/gt5_binds.c" -o "$T/mn_b.o" &&
+              "$CC" "${MD[@]}" -std=gnu17 -c runtime/settings/gt5_settings.c -o "$T/mn_s.o" &&
+              "$CC" "${MD[@]}" -std=gnu17 -c runtime/platform/win32_compat.c -o "$T/mn_w.o" &&
+              "$CC" "${MD[@]}" -std=gnu17 -c libs/system/ps3_ask.c -o "$T/mn_a.o" &&
+              "$CXX" "${MD[@]}" -std=c++20 $(pkg-config --cflags sdl2) "$GT5/linux/test_menu_sdl.cpp" \
+                  "$GT5"/src/menu/{gt5_menu,gt5_menu_ui,gt5_menu_vk,gt5_menu_sdl,gt5_menu_wlook,gt5_drift_ui,gt5_shot_file,gt5_shot_vk}.cpp "$GT5/src/gt5_hud_layout.cpp" \
+                  "$IG"/{imgui,imgui_draw,imgui_tables,imgui_widgets}.cpp "$IG/backends/imgui_impl_vulkan.cpp" \
+                  "$T/mn_b.o" "$T/mn_s.o" "$T/mn_w.o" "$T/mn_a.o" $(pkg-config --libs sdl2) -o "$T/menu_sdl" -lpthread -ldl -lm \
+            ) >> "$LOG" 2>&1 || { grep -E "error|undefined" "$LOG" | tail -n 20; fail "test menu_sdl doesn't compile (see $LOG)"; }
+            ( cd "$T" && timeout 300 ./menu_sdl > menu_sdl.txt 2> menu_sdl.err ) || { cat "$T/menu_sdl.txt"; tail -n 20 "$T/menu_sdl.err"; fail "test menu_sdl"; }
+            echo "  menu_sdl: $(grep -c PASS "$T/menu_sdl.txt") checks passed; $(grep -m 1 -o 'font: .*' "$T/menu_sdl.err")"
+        fi
+        # [smaa] LD_AA=smaa: the edges nearer to their lines, everything else and the HUD as it was, off again as before
+        if [ -f "$GT5/third_party/smaa/AreaTex.h" ]; then
+            # shellcheck disable=SC2046,SC2086
+            ( cd "$RC" && "$CXX" -std=c++20 -O2 -w -c -I libs/video -I "$GT5/third_party/smaa" $(pkg-config --cflags sdl2) \
+                  "$GT5/src/aa/gt5_smaa_vk.cpp" -o "$T/smaa_vk.o" &&
+              "$CC" -O2 -w -D_GNU_SOURCE -DVK_TEST_SMAA=1 -DPS3RECOMP_HAVE_SPIRV_TRANSLATION=1 -DPS3RECOMP_HAS_VULKAN=1 "${DE[@]}" \
+                  libs/video/rsx_vulkan_backend.c libs/video/tests/vk_test_host.c libs/video/tests/test_vk_smaa.c "$T/smaa_vk.o" "$SP" \
+                  -Wl,--start-group $GL -Wl,--end-group $(pkg-config --cflags --libs sdl2) -o "$T/vk_smaa" -lstdc++ -lpthread -ldl -lm \
+            ) >> "$LOG" 2>&1 || { grep -E "error|undefined" "$LOG" | tail -n 20; fail "test vk_smaa doesn't compile (see $LOG)"; }
+            env PS3RECOMP_VK_GUEST_PROGRAMS=1 VK_DRAW_BATCH=1 PS3RECOMP_VK_ASYNC_SHADERS=0 timeout 300 "$T/vk_smaa" \
+                > "$T/vk_smaa.txt" 2> "$T/vk_smaa.err" || { cat "$T/vk_smaa.txt"; tail -n 20 "$T/vk_smaa.err"; fail "test vk_smaa"; }
+            grep -c PASS "$T/vk_smaa.txt" | sed 's/$/ checks passed/; s/^/  vk_smaa: /'
+        fi
+        # [smoke] the smoke's pass on the same driver: the size of its blocks before and after, and nothing else changed
+        SE=(); for a in "${DE[@]}"; do [ "$a" = libs/video/rsx_draw_engine.c ] || SE+=("$a"); done    # the test includes it
+        # shellcheck disable=SC2086
+        ( cd "$RC" && "$CC" -O2 -w -D_GNU_SOURCE -DPS3RECOMP_HAVE_SPIRV_TRANSLATION=1 -DPS3RECOMP_HAS_VULKAN=1 "${SE[@]}" \
+              libs/video/rsx_vulkan_backend.c libs/video/tests/vk_test_host.c libs/video/tests/test_vk_smoke_scale.c "$SP" \
+              -Wl,--start-group $GL -Wl,--end-group $(pkg-config --cflags --libs sdl2) -o "$T/vk_smoke" -lstdc++ -lpthread -ldl -lm \
+        ) >> "$LOG" 2>&1 || { grep -E "error|undefined" "$LOG" | tail -n 20; fail "test vk_smoke doesn't compile (see $LOG)"; }
+        env VK_DRAW_BATCH=1 PS3RECOMP_VK_ASYNC_SHADERS=0 timeout 300 "$T/vk_smoke" 1 > "$T/vk_smoke.txt" 2> "$T/vk_smoke.err" ||
+            { grep -v PASS "$T/vk_smoke.txt"; tail -n 20 "$T/vk_smoke.err"; fail "test vk_smoke"; }
+        grep "blocks of" "$T/vk_smoke.txt" | sed 's/^.PASS./  vk_smoke:/'
+        # [refl] the reflections in the cars' paint at 2x and 4x: sharper, every level's colours as before, and back again
+        # shellcheck disable=SC2086
+        ( cd "$RC" && "$CC" -O2 -w -D_GNU_SOURCE -DPS3RECOMP_HAVE_SPIRV_TRANSLATION=1 -DPS3RECOMP_HAS_VULKAN=1 "${SE[@]}" \
+              libs/video/rsx_vulkan_backend.c libs/video/tests/vk_test_host.c libs/video/tests/test_vk_refl_cube.c "$SP" \
+              -Wl,--start-group $GL -Wl,--end-group $(pkg-config --cflags --libs sdl2) -o "$T/vk_refl" -lstdc++ -lpthread -ldl -lm \
+        ) >> "$LOG" 2>&1 || { grep -E "error|undefined" "$LOG" | tail -n 20; fail "test vk_refl doesn't compile (see $LOG)"; }
+        mkdir -p "$T/refl"
+        ( cd "$T/refl" && env VK_DRAW_BATCH=1 PS3RECOMP_VK_ASYNC_SHADERS=0 timeout 300 "$T/vk_refl" > "$T/vk_refl.txt" 2> "$T/vk_refl.err" ) ||
+            { grep -v PASS "$T/vk_refl.txt"; tail -n 20 "$T/vk_refl.err"; fail "test vk_refl"; }
+        echo "  vk_refl: $(grep -c PASS "$T/vk_refl.txt") checks"
         if ls /usr/share/vulkan/explicit_layer.d/*validation*.json > /dev/null 2>&1; then
             VL=(VK_LOADER_DEBUG=layer VK_LAYER_ENABLES=VK_VALIDATION_FEATURE_ENABLE_SYNCHRONIZATION_VALIDATION_EXT)
             px v-plain 0 0 3 8 80 VK_INSTANCE_LAYERS=VK_LAYER_KHRONOS_validation "${VL[@]}"
@@ -230,6 +308,15 @@ if [ -f "$RC/libs/video/tests/test_rsx_write_watch.c" ]; then
         tests/sync_stress/test_shims.c runtime/syscalls/sys_event.c runtime/platform/win32_compat.c
     # When a finished frame is shown (used by the Direct3D 12 renderer, but the rules are plain C)
     unit present_pace -I libs/video libs/video/tests/test_present_pace.c
+    # ... and whether the screen follows the pictures, told from the times they were shown at
+    unit vrr libs/video/tests/test_vrr.c -lm
+    # Resolution on Automatic: the lines for a card and a window
+    unit auto_res -std=gnu17 -I runtime/settings -I libs/video libs/video/tests/test_auto_res.c
+    # Packed files and textures, unpacked by the PC: streams made by hand, damaged ones, the game's two calls
+    unit unpack -std=c++17 -O2 -I runtime/ppu -I include "$GT5/linux/test_unpack.cpp" -lstdc++
+    # What is on Automatic, decided while a track loads: made-up computers, a laptop's battery, the next session
+    "$CC" -O2 -w -I "$GT5/linux" -c "$GT5/linux/test_function_table.c" -o "$T/function_table.o" || fail "test_function_table.c doesn't compile"
+    unit auto -std=c++17 -O2 -I libs/video -I runtime/ppu -I include "$GT5/linux/test_auto.cpp" "$GT5/src/gt5_find.cpp" -x none "$T/function_table.o" -lstdc++ -lm
     # Steam Deck: the graphics clock while the game runs, against a stand-in for SteamOS' command
     bash "$GT5/linux/test_deck_gpu.sh" > "$T/deck_gpu.txt" 2>&1 || { cat "$T/deck_gpu.txt"; fail "test deck_gpu"; }
     tail -n 1 "$T/deck_gpu.txt" | sed 's/^/  deck_gpu: /'
@@ -243,6 +330,11 @@ if [ -f "$RC/libs/video/tests/test_rsx_write_watch.c" ]; then
     unit threadstats -std=c++20 -I include "$GT5/linux/test_threadstats.cpp" "$GT5/src/gt5_threadstats.cpp" -lstdc++
     # The drawing thread's own core: which core, and the on/off comparison
     unit owncore -std=c++20 "$GT5/linux/test_owncore.cpp" "$GT5/src/gt5_owncore.cpp" "$GT5/src/gt5_squeeze.cpp" -lstdc++ -lm
+    # The sound's job chain goes on as soon as the game asks for the next block
+    JG=(); for f in spu_channels spu_drain spu_lockstep spu_coherency spu_workload spurs_policy spurs_job spu_tsp_weak spu_vm_pagemap \
+                    spurs_policy_blob_weak spu_interp; do JG+=("runtime/spu/$f.c"); done
+    unit jobguard -std=gnu17 -ffunction-sections -fdata-sections -Wl,--gc-sections -I include -I runtime/spu -I runtime/platform \
+        -I runtime/settings tests/test_jobguard_wait.c "${JG[@]}" runtime/platform/win32_compat.c
     # A job fills the command line the drawing thread waits in: whoever sees the word sees the commands behind it
     unit put_order -I runtime/spu tests/test_put_order.c
     unit text_fmt -I libs/video libs/video/tests/test_text_fmt.c
@@ -268,8 +360,26 @@ if [ -f "$RC/libs/video/tests/test_rsx_write_watch.c" ]; then
     # The game's memcpy: the same bytes as a plain copy, reservations ended, reserved lines written whole
     unit guestcopy -std=c++20 "${LW[@]}" -Wl,--gc-sections "$GT5/linux/test_guestcopy.cpp" "$GT5/src/gt5_guestcopy.cpp" \
         "$T/lw_spu_coherency.o" "$T/lw_win32_compat.o" -lstdc++
+    # settings.sh: read as the shell reads it, and a change made in the game touches that setting's line alone
+    unit settings_sh -std=gnu17 -I runtime/settings runtime/settings/tests/test_settings_sh.c runtime/settings/gt5_settings.c
+    # Lighter in the background: the window's focus as SDL notes it, and back at once
+    # shellcheck disable=SC2046
+    unit idlerate -std=c++20 -DGT5_FOCUS_SDL -I "$GT5/src" $(pkg-config --cflags sdl2) "$GT5/linux/test_idlerate.cpp" -lstdc++ -lpthread
+    # Aspect ratio Auto: the shape of the screen SDL reports
+    # shellcheck disable=SC2046
+    unit display_aspect -std=gnu17 -I include $(pkg-config --cflags sdl2) libs/video/tests/test_display_aspect.c -lm
+    # A steering wheel through /dev/input, with made-up wheels: axes, buttons, forces, the cable pulled
+    unit wheel -std=gnu17 -DWHEEL_EVDEV=1 '-DWHEEL_EVDEV_KERNEL="tests/evdev_kernel.h"' -I include -I libs -I libs/input -I libs/hardware \
+        -I runtime/settings -I runtime/platform libs/hardware/tests/test_wheel_evdev.c libs/hardware/dinput_evdev.c \
+        libs/hardware/wheel_g27.c libs/input/input_layer.c runtime/settings/gt5_settings.c "$T/lw_win32_compat.o" -lm -lpthread
     # A method of an object that is half destroyed: left out and noted, but no endless loop
     unit purecall -std=c++20 "${LW[@]}" "$GT5/linux/test_purecall.cpp" "$GT5/src/gt5_purecall.cpp" -lstdc++
+    # Shorter endurance races (GT5_ENDURANCE): made-up event files through the hook of the game's file loads, alone and with a mod on
+    unit endurance -std=c++20 -I include -I runtime/ppu "$GT5/linux/test_endurance.cpp" "$GT5/src/gt5_endurance.cpp" \
+        "$GT5/src/gt5_modevents.cpp" "$GT5/src/gt5_modfiles.cpp" -lstdc++
+    "$T/endurance" mod > "$T/endurance_mod.txt" 2>&1 || { cat "$T/endurance_mod.txt"; fail "test endurance with a mod"; }
+    # A track loaded again waits until the one before has left the memory, and never writes its list where there is none
+    unit courseroom -std=c++20 "${LW[@]}" "$GT5/linux/test_courseroom.cpp" "$GT5/src/gt5_courseroom.cpp" -lstdc++ -lpthread
     # The runtime side of the rewritten game code (scripts/ppu_opt.py): stores, reservations, calls through pointers.
     # It needs the loader but not the rest of the runtime, so names only the rest has stay open (never called).
     H="$(dirname "$(find "$OUT/cmake" -name ppu_recomp.h -path '*check_recomp*' | head -n 1)")"
@@ -318,7 +428,8 @@ if [ -f "$RC/runtime/spu/tests/test_spu_flush.c" ]; then
     printf '%s\n' '#!/bin/sh' 'for a in "$@"; do [ "$a" = -c ] && exec "'"$CC"'" "$@"; done' \
         'exec "'"$CC"'" "$@" "'"$T/extras.o"'"' > "$T/cc.sh"; chmod +x "$T/cc.sh"
     for t in $SPU_TESTS; do
-        ( cd "$RC" && CC="$T/cc.sh" timeout 300 python3 "tools/$t.py" ) > "$T/$t.txt" 2>&1
+        f="tools/$t.py"; [ -f "$RC/$f" ] || f="tests/$t.py"      # a new one goes into tests/: tools/ is part of the lift stamp
+        ( cd "$RC" && CC="$T/cc.sh" timeout 300 python3 "$f" ) > "$T/$t.txt" 2>&1
         rc=$?
         tail -n 1 "$T/$t.txt" | cut -c1-150 | sed "s/^/  $t: /"
         grep " busy threads, " "$T/$t.txt" | sed "s/^/    /"

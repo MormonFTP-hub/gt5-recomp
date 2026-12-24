@@ -75,7 +75,7 @@ key unless you choose one).
   ABS, stability management, brake balance and the like). They reach the game only while it sees a Driving
   Force GT: launcher > **Controls** > **Wheel model** > **Driving Force GT** (`PS3_WHEEL_MODEL=dfgt`),
   with a wheel, or with [stick](#stick-steering), [tilt](#tilt-steering) or [mouse steering](#mouse-steering)
-  on. No key by default; Windows only.
+  on. No key by default.
 - **Keys:** `A`-`Z`, `0`-`9`, `F1`-`F24`, `Num0`-`Num9`, `Space` `Enter` `Tab` `Backspace` `CapsLock`
   `LShift` `RShift` `LCtrl` `RCtrl` `LAlt` `RAlt` `Up` `Down` `Left` `Right` `Insert` `Delete` `Home` `End`
   `PageUp` `PageDown` `NumPlus` `NumMinus` `NumMultiply` `NumDivide` `NumDecimal` `Comma` `Period` `Slash`
@@ -155,6 +155,25 @@ side, such as the Xbox 360 Wireless Speed Wheel, the right side therefore stays 
 both sides* on the launcher's Controls page (or `PAD_RUMBLE_BOTH=1`) and the right motor vibrates as strongly as the
 left one. Most controllers have a smaller motor on the right, which feels more like a buzz. Off by default.
 
+<a id="dualsense-haptics"></a>
+
+## DualSense haptics
+
+Off by default, Windows only, a DualSense over Bluetooth only. GT5 asks a controller for one vibration level, which a
+DualSense turns into a steady buzz. With *DualSense haptics (Bluetooth)* on the launcher's Controls page (or
+`PAD_DS_HAPTICS=1`) the controller plays what the car does instead:
+
+- **Each wheel has its own voice.** The left wheels are felt on the left, the right ones on the right. The front
+  wheels are a high buzz, the rear ones a low rumble.
+- **Kerbs and bumps** come from that wheel's spring, first at the front, then at the rear.
+- **Grip:** a tyre starts to shudder just before it lets go, and harder the further it slides. High: the front pushes
+  wide. Low: the rear comes round. A locked wheel beats, a spinning one rises in pitch.
+- **Grass, sand and kerbs** are rough under the wheels that are on them.
+- **Gear changes** are a knock, **hits** a thud on the side they come from.
+
+A car that rolls quietly is silent. *Vibration strength* makes it weaker or stronger. It is still in menus, while the
+race is paused, in replays and while the autopilot drives. Over USB the controller vibrates as before.
+
 <a id="dualsense-triggers"></a>
 
 ## DualSense trigger resistance
@@ -222,7 +241,8 @@ seconds the log has draft profile lines to copy into a file in `GT5\controls`.
 ## Steering wheels and force feedback
 
 Your PC wheel appears to the game as a Logitech G27 (900°, three pedals, paddles, H-shifter), and the
-game's force feedback is played on it through DirectInput. Plug the wheel in before starting the game; it
+game's force feedback is played on it through DirectInput ([on Linux](LINUX.md#linux-wheels) through the system's own
+drivers). Plug the wheel in before starting the game; it
 is found automatically. Players have used a Logitech G923, a Logitech Driving Force Pro, a Thrustmaster
 T-GT and a Genius Speed Wheel 3 ([which wheels and pads players have reported](COMPATIBILITY.md#wheels-and-pads)). Buttons and pedals are preset for Logitech G29 / G923 / G920;
 Thrustmaster wheels get Thrustmaster's pedal layout. A wheel without a d-pad moves through the menus with

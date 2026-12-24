@@ -16,6 +16,7 @@ Automatic detail	Dettaglio automatico
 Lowers detail while the PC can't keep up.	Riduce il dettaglio quando il PC non ce la fa.
 Shadow quality	Qualità ombre
 Standard	Standard
+High or less	Alta o meno
 High	Alta
 Ultra	Ultra
 Cars in a race	Auto in gara
@@ -74,7 +75,7 @@ Scenery	Scenario
 Track detail	Dettaglio del tracciato
 Detail distance	Distanza dei dettagli
 Automatic	Automatico
-Automatic goes farther while the PC has room.	Automatico arriva più lontano se il PC ha margine.
+Automatic chooses before each race, if there's room.	Automatico sceglie prima di ogni gara, se c'è margine.
 Draw distance	Distanza di disegno
 No effect on most tracks.	Nessun effetto sulla maggior parte dei circuiti.
 Simplest models	Modelli più semplici
@@ -145,6 +146,9 @@ The last update didn't finish: press Update now.	L'ultimo aggiornamento non è f
 Version	Versione
 development build	versione di sviluppo
 Resolution	Risoluzione
+{0}p or less	{0}p o meno
+Automatic: as sharp as the graphics card allows.	Automatico: nitido quanto permette la scheda grafica.
+Set for this PC: {0}. Click to change.	Impostato per questo PC: {0}. Clicca per cambiare.
 Anti-aliasing	Anti-aliasing
 Off	Disattivato
 SMAA	SMAA
@@ -182,6 +186,10 @@ Game video mode	Modalità video del gioco
 720p: sharper on ultrawide screens.	720p: più nitido su schermi ultrawide.
 Fill the screen	Riempi lo schermo
 On	Attivato
+Exact screen pixels	Pixel esatti dello schermo
+Always	Sempre
+Never	Mai
+Sharper, a quarter more work for the graphics card. Automatic: when it has room.	Più nitido, un quarto di lavoro in più per la scheda grafica. Automatico: quando ha margine.
 Sharp final picture	Immagine finale nitida
 No effect with DLSS, FSR or SMAA.	Nessun effetto con DLSS, FSR o SMAA.
 FSR version	Versione FSR
@@ -197,7 +205,25 @@ Where the mouse is	Dove si trova il mouse
 Window size	Dimensioni finestra
 Default	Predefinite
 Frame rate	Frequenza fotogrammi
-Skip opening movie	Salta il filmato iniziale
+Opening movie	Filmato iniziale
+Start logos	Loghi iniziali
+Until the game is ready	Finché il gioco non è pronto
+In full	Per intero
+Laps in A-Spec and B-Spec	Giri in A-Spec e B-Spec
+1 lap	1 giro
+3 laps	3 giri
+5 laps	5 giri
+Double	Doppio
+From the next event. Endurance races too.	Dal prossimo evento. Anche le gare di durata.
+Endurance races	Gare di durata
+From the next event. Same prizes, shorter days.	Dal prossimo evento. Stessi premi, giornate più corte.
+Up to 4 hours	Fino a 4 ore
+Up to 2 hours	Fino a 2 ore
+Up to 1 hour	Fino a 1 ora
+Up to 30 minutes	Fino a 30 minuti
+Once	Una volta
+Always	Sempre
+Never	Mai
 LAN play	Gioco in LAN
 In the game: Online Race > LAN Battle.	Nel gioco: Online Race > LAN Battle.
 Needs game update 2.11 and the Master Mod (Mods page).	Richiede l'aggiornamento 2.11 e la Master Mod (pagina Mod).
@@ -345,7 +371,7 @@ Shows 60 fps from 30	Mostra 60 fps partendo da 30
 For your high-refresh screen	Per il tuo schermo ad alta frequenza
 Costs graphics card time	Costa tempo alla scheda grafica
 A third less processor work	Un terzo in meno per il processore
-This step runs at 60 fps	Questo livello va a 60 fps
+Automatic is 60 fps or more	Automatico dà 60 fps o più
 Lowers detail only when needed	Riduce il dettaglio solo se serve
 Your PC had time to spare	Il tuo PC aveva margine
 The processor was the limit	Il limite era il processore
@@ -357,7 +383,7 @@ The game ran on {0}. Windows Settings > Display > Graphics can give gt5.exe the 
 30 fps	30 fps
 Match the screen	Come lo schermo
 No limit	Nessun limite
-Above 60: races and replays, not with frame generation.	Oltre 60: gare e replay, non con la generazione dei fotogrammi.
+Automatic: as fast as screen and PC allow.	Automatico: quanto consentono schermo e PC.
 Frame generation	Generazione dei fotogrammi
 Multiplier	Moltiplicatore
 Only in replays	Solo nei replay
@@ -559,6 +585,7 @@ DualSense and DualShock 4.	DualSense e DualShock 4.
 Tilt for full lock	Inclinazione per sterzata massima
 Vibration strength	Intensità della vibrazione
 Vibration on both sides	Vibrazione su entrambi i lati
+DualSense haptics (Bluetooth)	Feedback aptico DualSense (Bluetooth)
 DualSense trigger resistance	Resistenza dei grilletti DualSense
 Strong	Forte
 Settings in the game	Impostazioni nel gioco
@@ -794,6 +821,7 @@ Power unit	Unità di potenza
 Torque unit	Unità di coppia
 Units for power and torque	Unità di potenza e coppia
 Same as Windows	Come Windows
+Same as the system	Come il sistema
 Mods	Mod
 No mods.	Nessuna mod.
 RPCS3 patch by {0}.	Patch di RPCS3 di {0}.
@@ -1134,6 +1162,26 @@ Save restored. The old one is kept as {0}.	Salvataggio ripristinato. Il preceden
 Save not restored: {0}	Salvataggio non ripristinato: {0}
 That file isn't a save backup.	Quel file non è un backup del salvataggio.
 That backup is from another game version.	Quel backup è di un'altra versione del gioco.
+From RPCS3...	Da RPCS3...
+A save from RPCS3	Un salvataggio di RPCS3
+RPCS3's folder is only read. Your save here is kept as a save profile.	La cartella di RPCS3 viene solo letta. Il tuo salvataggio qui resta come profilo.
+Last saved	Ultimo salvataggio
+Progress	Progressi
+Bring it over	Importa
+Looking for saves...	Ricerca dei salvataggi...
+RPCS3 wasn't found. Choose its folder.	RPCS3 non trovato. Scegli la sua cartella.
+No GT5 save in this folder.	Nessun salvataggio di GT5 in questa cartella.
+RPCS3's folder (the one with rpcs3.exe)	La cartella di RPCS3 (quella con rpcs3.exe)
+From RPCS3	Da RPCS3
+The save from RPCS3 is in the game. Your old one is the profile {0}.	Il salvataggio di RPCS3 è nel gioco. Quello di prima è il profilo {0}.
+Bring it over anyway?	Importarlo comunque?
+This save is from another copy of the game ({0}). Yours is {1}: it can't be used here.	Questo salvataggio è di un'altra copia del gioco ({0}). La tua è {1}: qui non funziona.
+This save is from {0}, your game is {1}. Update the game first: Help > Game version and DLC.	Questo salvataggio è della {0}, il tuo gioco è la {1}. Prima aggiorna il gioco: Aiuto > Versione del gioco e DLC.
+This save needs the GT5 Master Mod. Install it first: Mods > GT5 Master Mod.	Questo salvataggio richiede il GT5 Master Mod. Prima installalo: Mod > GT5 Master Mod.
+This save can't be read. One copied from a PS3 is encrypted.	Questo salvataggio non si può leggere. Quelli copiati da una PS3 sono cifrati.
+This save is from {0}, your game is {1}. It may not work.	Questo salvataggio è della {0}, il tuo gioco è la {1}. Potrebbe non funzionare.
+The save changed meanwhile. Close RPCS3 and try again.	Nel frattempo il salvataggio è cambiato. Chiudi RPCS3 e riprova.
+The copy wasn't the same as the original. Nothing was changed.	La copia non era uguale all'originale. Non è cambiato nulla.
 Save profiles...	Profili di salvataggio...
 Save profiles	Profili di salvataggio
 Several saves side by side. One is in the game.	Più salvataggi affiancati. Uno è nel gioco.
@@ -2025,7 +2073,13 @@ Enter or Cross  choose	Invio o Croce  scegli
 Esc or Circle  back	Esc o Cerchio  indietro
 L1 / R1 or Page Up / Down  page	L1 / R1 o Page Up / Down  pagina
 No	No
+Quit the game	Esci dal gioco
 Quit the game?	Uscire dal gioco?
+An error has occurred.	Si è verificato un errore.
+Not enough free space on the drive. %u MB more are needed.	Spazio libero sul disco insufficiente. Mancano %u MB.
+Not enough free space on the drive.	Spazio libero sul disco insufficiente.
+The game's data on the drive is damaged.	I dati del gioco sul disco sono danneggiati.
+The game could not be saved.	Impossibile salvare la partita.
 Not saved since the start	Nessun salvataggio dall'avvio
 Saved less than a minute ago	Salvato meno di un minuto fa
 Last saved %d min ago	Ultimo salvataggio: %d min fa
@@ -2041,15 +2095,17 @@ Autopilot on. Same key ends it.	Pilota automatico attivo. Lo stesso tasto lo fer
 Autopilot on. Menu, Game: end it.	Pilota automatico attivo. Menu, Gioco: fermalo.
 Screenshot saved	Screenshot salvato
 Screenshot failed: can't write to its folder	Screenshot non riuscito: cartella non scrivibile
-Screenshots need DirectX 12, no frame generation	Screenshot: serve DirectX 12, senza generazione dei fotogrammi
+Screenshots: not with this graphics driver	Screenshot: non con questo driver grafico
 Recording. Same key stops.	Registrazione. Lo stesso tasto la ferma.
 Recording	Registrazione
 Recorded. scripts\\encode_replays.ps1 makes the video.	Registrato. scripts\\encode_replays.ps1 crea il video.
 Video saved	Video salvato
 Recording failed: can't write to its folder	Registrazione non riuscita: cartella non scrivibile
-Video needs DirectX 12, no frame generation	Video: serve DirectX 12, senza generazione dei fotogrammi
+Video: not with this graphics driver	Video: non con questo driver grafico
+Video: Windows only	Video: solo su Windows
 Wheel not found	Volante non trovato
 Wheel not responding	Il volante non risponde
+Force feedback is off: it pushed the wrong way	Force feedback spento: spingeva al contrario
 Turn the wheel a little	Gira un po' il volante
 Pedals not found	Pedali non trovati
 Wheel buttons not found	Pulsanti del volante non trovati
@@ -2198,3 +2254,5 @@ Menu buttons	Pulsanti menu
 Menu language	Lingua del menu
 Menu size	Dimensione menu
 Unlocked (mod)	Senza limite (mod)
+The last video is still being saved	L'ultimo video è ancora in fase di salvataggio
+Disk almost full: recording paused	Disco quasi pieno: registrazione in pausa

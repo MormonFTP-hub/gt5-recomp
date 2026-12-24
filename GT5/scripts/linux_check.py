@@ -11,7 +11,7 @@ see in the sources. This one reads the dev tree and the runtime (ps3recomp with 
              cellPad_kb_wheel_buttons in v0.1.248). Fix: give it a name without those prefixes, make it static, or add
              a stand-in in the #else.
   2. winonly A function only Windows code defines (a Windows-only file such as wheel_host_win.c's Windows half,
-             gt5_ticks.cpp, the F1 menu's files, or a `#ifdef _WIN32` block) that code the Linux build compiles calls.
+             gt5_governor.cpp, the F1 menu's files, or a `#ifdef _WIN32` block) that code the Linux build compiles calls.
   3. lists   A GT5/src/gt5_*.cpp the Windows list builds that the Linux list neither builds nor names as Windows-only
              (ship.ps1's $notOnLinux = GT5_WINDOWS_ONLY in GT5/linux/CMakeLists.txt; the two must be the same list),
              a source either list names that doesn't exist, and a file the Linux build needs that export_share.py's
@@ -20,6 +20,8 @@ see in the sources. This one reads the dev tree and the runtime (ps3recomp with 
              Linux build compiles or by a header one of them includes.
   5. settings The Linux settings program's table (GT5/linux/settings_pages.json) is what linux_settings_gen.py makes
              from today's launcher and menu tables (skipped when either file is missing).
+  6. menu    A row the in-game menu shows on Linux for a setting that does nothing there, or hides although it works
+             (rsx_vulkan_backend.c, k_vk_menu_hidden).
 
   python GT5/scripts/linux_check.py [--runtime DIR] [--only table,winonly,...] [--verbose]
 
@@ -46,7 +48,7 @@ GT5 = os.path.dirname(HERE)
 DEV = os.path.dirname(GT5)
 sys.path.insert(0, HERE)
 
-CHECKS = ("table", "winonly", "lists", "headers", "settings")
+CHECKS = ("table", "winonly", "lists", "headers", "settings", "lift", "menu")
 PLAT_WIN, PLAT_LIN = 0, 1
 
 # ---- reading --------------------------------------------------------------------------------------------------------
@@ -80,6 +82,7 @@ def blank_comments(src):
 # branches of an #if that can go either way are followed, and a macro then has every value either branch gives it).
 # Three-valued: 1, 0, or None (can't tell); a line is compiled unless it is certainly left out.
 KNOWN = {
+    "WHEEL_EVDEV": (0, 1), "PAD_DESKTOP": (1, 1),      # dinput_evdev.h; cellPad.c
     "_WIN32": (1, 0), "_WIN64": (1, 0), "_MSC_VER": (1, 0), "WIN32": (1, 0), "_M_X64": (1, 0), "_M_AMD64": (1, 0),
     "__MINGW32__": (0, 0), "__MINGW64__": (0, 0), "__CYGWIN__": (0, 0),
     "__linux__": (0, 1), "__linux": (0, 1), "linux": (0, 1), "__unix__": (0, 1), "__unix": (0, 1), "__gnu_linux__": (0, 1),
@@ -865,7 +868,70 @@ def check_settings(rt, say):
             "GT5/scripts/linux_settings_gen.py and commit it" % stale] if stale else []
 
 
+LIFT_TOOLS = os.path.join("scripts", "lift_tools.txt")
+
+
+def lift_tools(rt):
+    """{file: sha1} of what lift_stamp.py counts, less this copy's game and mods: any change makes every player's PC
+    translate the whole game again (10 minutes and more), also a test script that only happens to lie in tools/."""
+    import hashlib
+    import lift_stamp
+    files = [("tools/" + n, os.path.join(rt, "tools", n)) for n in sorted(os.listdir(os.path.join(rt, "tools"))) if n.endswith(".py")]
+    files += [("scripts/" + n, os.path.join(GT5, "scripts", n)) for n in lift_stamp.SCRIPTS]
+    return {n: hashlib.sha1(open(p, "rb").read().replace(b"\r\n", b"\n")).hexdigest() for n, p in files if os.path.exists(p)}
+
+
+def check_lift(rt, say):
+    """What the lift is made with is what the last release had (GT5/scripts/lift_tools.txt; linux_check.py --write-lift
+    when it is meant to change)."""
+    known = os.path.join(GT5, LIFT_TOOLS)
+    if not os.path.exists(known):
+        say("lift: no %s here: skipped" % LIFT_TOOLS)
+        return []
+    now = lift_tools(rt)
+    was = dict(l.split() for l in open(known, encoding="ascii") if l.strip() and not l.startswith("#"))
+    say("lift: %d files make the translated code" % len(now))
+    return ["%s %s: every player's PC would translate the whole game again at the update. Meant? python GT5/scripts/"
+            "linux_check.py --write-lift. A test script belongs into tests/, not tools/." %
+            (n, "is new" if n not in was else "is gone" if n not in now else "has changed")
+            for n in sorted(set(now) | set(was)) if now.get(n) != was.get(n)]
+
+
 # ---- main -----------------------------------------------------------------------------------------------------------
+
+
+# ---- 6. the in-game menu's rows ---------------------------------------------------------------------------------------
+
+def check_menu(rt, say):
+    """The rows the in-game menu hides on Linux (rsx_vulkan_backend.c, k_vk_menu_hidden) against what the Linux build does
+    with each setting (linux_settings_gen's verdicts): a row that does nothing must be hidden, a working one must not."""
+    sys.path.insert(0, HERE)
+    import settings_inventory as inv
+    import renderer_parity as rp
+    import linux_settings_gen as gen
+    backend = read(os.path.join(rt, "libs", "video", "rsx_vulkan_backend.c"))
+    m = re.search(r"k_vk_menu_hidden\[\] = \{(.*?)\n\};", backend, re.S)
+    if not m:
+        return []                      # a runtime without the menu on Linux, or a test's made-up one
+    found = []
+    body = blank_comments(m.group(1))
+    both, _, linux = body.partition("#ifndef _WIN32")
+    names = lambda t: set(re.findall(r'"([A-Z][A-Z0-9_]+)"', t))
+    hidden, extra = names(body), names(linux)
+    keys, _, _ = inv.collect(rt, os.path.join(GT5, "play.bat"))
+    lists, wraps = rp.build_lists(rt), rp.wrap_files()
+    table = read(os.path.join(rt, "runtime", "settings", "gt5_settings_table.h"))
+    for key, page in re.findall(r'\{\s*"([A-Z][A-Z0-9_]+)"\s*,\s*GT5_SET_\w+\s*,\s*\w+\s*,\s*(\w+)', table):
+        if page == "GT5_PAGE_NONE" or key not in keys:
+            continue
+        lin = gen.verdict(key, rp.verdicts(key, keys[key], lists, rt, wraps))[0]
+        if lin == "no" and key not in hidden:
+            found.append("the in-game menu shows %s on Linux, where it does nothing: add it to k_vk_menu_hidden "
+                         "(rsx_vulkan_backend.c), under #ifndef _WIN32" % key)
+        elif lin != "no" and key in extra:
+            found.append("the in-game menu hides %s on Linux, where it works: take it out of k_vk_menu_hidden" % key)
+    say("menu: %d settings hidden on Linux" % len(hidden))
+    return found
 
 
 def run(rt, only=CHECKS, verbose=False, out=print, dev=None):
@@ -898,6 +964,10 @@ def run(rt, only=CHECKS, verbose=False, out=print, dev=None):
             got = check_headers(files, rt, say)
         elif c == "settings":
             got = check_settings(rt, say)
+        elif c == "menu":
+            got = check_menu(rt, say)
+        elif c == "lift":
+            got = check_lift(rt, say)
         else:
             raise SystemExit("linux_check: no check named %s (%s)" % (c, ", ".join(CHECKS)))
         found += ["[%s] %s" % (c, g) for g in got]
@@ -909,12 +979,18 @@ def main(argv=None):
     ap.add_argument("--runtime")
     ap.add_argument("--only", help="comma-separated: " + ",".join(CHECKS))
     ap.add_argument("--verbose", "-v", action="store_true")
+    ap.add_argument("--write-lift", action="store_true", help="what the translated code is made with has changed on purpose")
     a = ap.parse_args(argv)
     rt = find_runtime(a.runtime)
     if not rt:
         print("linux_check: no runtime checkout found (give --runtime: the runtime fork, a worktree of it, or the "
               "ps3recomp folder setup.sh made)")
         return 2
+    if a.write_lift:
+        with open(os.path.join(GT5, LIFT_TOOLS), "w", encoding="ascii", newline="\n") as f:
+            f.write("# what the game's translated code is made with, as last shipped (linux_check.py --write-lift)\n")
+            f.writelines("%s %s\n" % kv for kv in sorted(lift_tools(rt).items()))
+        print("wrote GT5/scripts/lift_tools.txt")
     only = tuple(x.strip() for x in a.only.split(",")) if a.only else CHECKS
     print("linux_check: dev %s, runtime %s" % (DEV, rt))
     found = run(rt, only, a.verbose)

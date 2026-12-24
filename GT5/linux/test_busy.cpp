@@ -34,6 +34,7 @@ static std::atomic<int> s_window{0};
 extern "C" {
 uint8_t* vm_base;
 void spurs_run_totals(unsigned long long out[6]) { static unsigned long long n; for (int i = 0; i < 6; i++) out[i] = n += 1000; }
+unsigned long long spurs_run_nojob(void) { static unsigned long long n; return n += 100; }
 void spu_wwsprof_window(int on) { s_window += on ? 1 : -1; }
 uint32_t spu_wwsprof_job_of(unsigned long t) { return s_window == 1 && (t == tid[2] || t == tid[4]) ? 0x0123ABCDu : 0; }
 }   // gt5_timeline.cpp: test_timeline.cpp is its test
@@ -132,6 +133,12 @@ int main()
     gt5_busy_period(th, 5, 100.0, 4, 80.0);    // too soon after
     gt5_busy_period(th, 5, 100.0, 4, 96.0);    // the SPU jobs
     gt5_busy_period(th, 5, 100.0, 4, 122.0);   // the walker
+#ifdef _WIN32
+    g_ppu_threads[3].host_tid = tid[0];        // a race loads: found among the game's threads by itself
+    gt5_busy_load();
+    gt5_busy_load();                           // one at a time
+    Sleep(3500);
+#endif
     fflush(stderr);
     dup2(old, fileno(stderr));
     fclose(out);
@@ -170,11 +177,18 @@ int main()
     const double runs = share("[busy] spu jobs, a second: ", "a second: ");   // the counters: 1000 between the two looks
     const bool counted = runs > 200.0 && runs < 5000.0 && share("[busy] spu jobs, a second: ", "empty channel ") > 0.0;
 #ifdef _WIN32
-    const int want = 9;
+    const int want = 9 + 3;
+    const char* const load = strstr(log.c_str(), "[busy] a race loads; the thread that works most:");
+    const bool loads = load && strstr(load, "[busy] ppu gTest: ") && strstr(load, "00400010 100.0");
+    if (!loads) printf("the thread of a load isn't named\n");
 #else
     const int want = 10;        // the C library's build
 #endif
-    const bool ok = lines == want && game && jobs && walker && job && counted;
+    const bool ok = lines == want && game && jobs && walker && job && counted
+#ifdef _WIN32
+                    && loads
+#endif
+                    ;
     if (!ok) printf("lines %d, game thread %d, SPU jobs %d, walker %d, the job's line %d, counters %d\n", lines, game, jobs, walker, job, counted);
     printf("test_busy: %s\n%s", ok ? "ok" : "FAILED", log.c_str());
     return ok ? 0 : 1;

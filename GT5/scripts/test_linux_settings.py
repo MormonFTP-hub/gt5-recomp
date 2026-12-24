@@ -48,6 +48,124 @@ class Scratch(unittest.TestCase):
                         addresses=["192.0.2.7"])
 
 
+class FirstTest(Scratch):
+    """A new install's resolution, and the two copies of the launcher's rules."""
+
+    def test_cards_as_the_launcher_sees_them(self):
+        for name, mb, tier in (("NVIDIA GeForce GTX 1650", 4096, 1), ("NVIDIA GeForce GTX 1650 SUPER", 4096, 2), ("NVIDIA GeForce GTX 1660", 6144, 2),
+                               ("NVIDIA GeForce GTX 1060 3GB", 3072, 1), ("NVIDIA GeForce GTX 1080 Ti", 0, 3), ("NVIDIA GeForce RTX 2070 SUPER", 0, 3),
+                               ("NVIDIA GeForce RTX 3060", 0, 3), ("NVIDIA GeForce RTX 4060 Laptop GPU", 8000, 2), ("NVIDIA GeForce RTX 4070", 0, 4),
+                               ("NVIDIA GeForce RTX 5070 Ti", 0, 4), ("AMD Radeon RX 6800 XT (RADV NAVI21)", 16384, 4), ("AMD Radeon RX 580 Series (RADV POLARIS10)", 8192, 2),
+                               ("Advanced Micro Devices, Inc. [AMD/ATI] Navi 22 [Radeon RX 6700/6700 XT/6750 XT / 6800M/6850M XT] (rev c1)", 12272, 2),
+                               ("AMD Custom GPU 0932 (RADV VANGOGH)", 1024, 0), ("AMD Radeon 780M (RADV PHOENIX)", 512, 1), ("Intel(R) UHD Graphics 630 (CFL GT2)", 0, 0),
+                               ("Intel(R) Arc(tm) A770 Graphics (DG2)", 16000, 3), ("AMD Radeon Graphics (RADV RENOIR)", 512, 0), ("", 0, -1)):
+            self.assertEqual(sm.gpu_tier(name, mb), tier, name)
+
+    def test_weak_cards_as_in_the_launcher(self):
+        path = os.path.join(GT5, "..", "share_docs", "launcher", "GT5Launcher.cs")
+        if not os.path.exists(path):
+            path = os.path.join(GT5, "..", "launcher", "GT5Launcher.cs")
+        if not os.path.exists(path):
+            self.skipTest("no launcher source here")
+        with open(path, encoding="utf-8") as f:
+            text = f.read()
+        at = text.index("string[] WeakCards =")
+        cs = re.findall(r'@"([^"]*)=(\d+)"', text[at:text.index("};", at)])
+        self.assertGreater(len(cs), 50)
+        self.assertEqual([(p, int(n)) for p, n in cs], sm.WEAK_CARDS)
+
+    def test_lines(self):
+        a, b, c, d = "NVIDIA GeForce GTX 1650", "NVIDIA GeForce GTX 1660", "NVIDIA GeForce RTX 3060", "NVIDIA GeForce RTX 4070"
+        for name, w, h, want in ((a, 1920, 1080, "1080"), (b, 2560, 1440, "1440"), (b, 3440, 1440, "1080"), (c, 3440, 1440, "1440"), (c, 3840, 2160, "1440"),
+                                 (d, 3840, 2160, "2160"), (d, 1440, 2560, "1440"), (d, 1280, 720, "1080"), (d, 0, 0, "1080"), ("", 1920, 1080, "1080"),
+                                 ("NVIDIA GeForce GTX 1050", 1920, 1080, "1080"), ("NVIDIA GeForce GTX 1050", 2560, 1080, "900"), ("NVIDIA GeForce GTX 750 Ti", 1920, 1080, "900"),
+                                 ("Intel(R) Iris(R) Xe Graphics (TGL GT2)", 1920, 1080, "720"), ("Intel(R) UHD Graphics 630 (CFL GT2)", 1920, 1080, "540"),
+                                 ("AMD Radeon 780M (RADV PHOENIX)", 1920, 1200, "900"), ("AMD Radeon Graphics (RADV RENOIR)", 1920, 1080, "540")):
+            self.assertEqual(sm.first_lines((name, 0), w, h), want, (name, w, h))
+
+    def test_first_start(self):
+        self.assertIn("1440p", sm.first_start(self.m, ("NVIDIA GeForce RTX 3060", 0), (2560, 1440), False))
+        for line in ("LD_RES_TARGET=auto", "LD_RES_FIRST=1440", "LD_SHADOWS=auto", "PS3_DETAIL_DIST=auto"):
+            self.assertIn("export %s\n" % line, self.file())
+        self.assertNotIn("GT5_AUTO_DETAIL", self.file())
+        self.assertEqual(self.reload().value("LD_AA")[0], "smaa")
+        before = self.file()
+        self.assertEqual(sm.first_start(self.reload(), ("NVIDIA GeForce RTX 4090", 0), (3840, 2160)), "", "chosen already: kept")
+        self.assertEqual(before, self.file())
+
+    def test_first_start_on_a_weak_pc(self):
+        self.assertIn("540p", sm.first_start(self.m, ("Intel(R) UHD Graphics 630 (CFL GT2)", 0), (1920, 1080), True))
+        for line in ("GT5_DETAIL=light", "LD_RES_TARGET=auto", "LD_RES_FIRST=540", "LD_ANISO=4", "GT5_AUTO_DETAIL=1", "PS3_WORLD_DETAIL=50", "LD_SHADOWS=standard"):
+            self.assertIn("export %s\n" % line, self.file())
+        self.assertEqual(self.reload().value("GT5_DETAIL")[0], "light", "still that step, not Custom")
+        self.assertEqual(self.reload().value("LD_AA")[0], "", "no SMAA on the slowest graphics")
+
+    def test_first_start_keeps_what_is_there(self):
+        self.m.set("LD_SHADOWS", "ultra")
+        sm.first_start(self.reload(), ("NVIDIA GeForce GTX 1650", 4096), (1920, 1080), False)
+        self.assertIn("export LD_SHADOWS=ultra\n", self.file())
+
+    def test_the_processor(self):
+        os.makedirs(os.path.join(self.dir, "proc"))
+        for cores, threads, slow in ((4, 8, True), (6, 6, True), (6, 12, False), (8, 16, False), (2, 4, True)):
+            with open(os.path.join(self.dir, "proc", "cpuinfo"), "w") as f:
+                for i in range(threads):
+                    f.write("processor\t: %d\nphysical id\t: 0\ncore id\t\t: %d\n\n" % (i, i % cores))
+            self.assertEqual(sm.slow_processor(self.dir), slow, (cores, threads))
+        self.assertFalse(sm.slow_processor(os.path.join(self.dir, "nowhere")))
+
+    def test_first_start_no_smaa_on_the_weakest(self):
+        sm.first_start(self.m, ("NVIDIA GeForce RTX 3060", 0), (1920, 1080))
+        self.assertEqual(self.reload().value("LD_AA"), ("smaa", "file"))
+        os.remove(os.path.join(self.dir, "settings.sh"))
+        self.assertIn("540p", sm.first_start(self.reload(), ("Intel(R) UHD Graphics 630 (CFL GT2)", 0), (1920, 1080), False))
+        self.assertEqual(self.reload().value("LD_AA")[0], "")
+        self.assertNotIn("LD_AA", self.file())
+
+    def test_first_start_leaves_a_deck_alone(self):
+        self.assertEqual(sm.first_start(self.reload(deck=True), ("NVIDIA GeForce RTX 4090", 0), (3840, 2160)), "")
+        self.m.set("GT5_PRESET", "deck")
+        self.assertEqual(sm.first_start(self.reload(), ("NVIDIA GeForce RTX 4090", 0), (3840, 2160)), "")
+
+    def test_the_screen(self):
+        d = os.path.join(self.dir, "sys/class/drm")
+        for n, st, modes in (("card1-DP-1", "connected", "2560x1440\n1920x1080\n"), ("card1-HDMI-A-1", "disconnected", ""), ("card1-eDP-1", "connected", "1920x1200\n")):
+            os.makedirs(os.path.join(d, n))
+            for f, t in (("status", st + "\n"), ("modes", modes)):
+                with open(os.path.join(d, n, f), "w") as o:
+                    o.write(t)
+        old, sm.run_text = sm.run_text, lambda *c: "DP-1 connected primary 2560x1440+0+0\n" if c[0] == "xrandr" else ""
+        try:
+            self.assertEqual(sm.this_screen(self.dir), (2560, 1440))
+            sm.run_text = lambda *c: ""
+            self.assertEqual(sm.this_screen(self.dir), (1920, 1200))
+        finally:
+            sm.run_text = old
+
+    def test_the_card(self):
+        old, sm.run_text = sm.run_text, lambda *c: ("GPU0:\n\tdeviceType = PHYSICAL_DEVICE_TYPE_INTEGRATED_GPU\n\tdeviceName = AMD Radeon Graphics (RADV RENOIR)\n"
+                                                    "GPU1:\n\tdeviceType = PHYSICAL_DEVICE_TYPE_DISCRETE_GPU\n\tdeviceName = AMD Radeon RX 6600 (RADV NAVI23)\n") if c[0] == "vulkaninfo" else ""
+        try:
+            self.assertEqual(sm.this_card(self.dir)[0], "AMD Radeon RX 6600 (RADV NAVI23)")
+            sm.run_text = lambda *c: "03:00.0 VGA compatible controller: Advanced Micro Devices, Inc. [AMD/ATI] Navi 23 [Radeon RX 6600]\n" if c[0] == "lspci" else ""
+            self.assertEqual(sm.gpu_tier(sm.this_card(self.dir)[0]), 3)
+        finally:
+            sm.run_text = old
+
+    def test_the_row_says_what_is_drawn(self):
+        row = self.m.rows["LD_RES_TARGET"]
+        self.assertEqual(self.m.shown(row, self.t), "720p or less")  # play.sh's 720 mode
+        self.m.choose("LD_RES_TARGET", "1080")
+        self.assertIn("export LD_RES_TARGET=1080\n", self.file())
+        self.assertEqual(self.reload().shown(row, self.t), "1080p")
+        self.m.choose("LD_RES_TARGET", "720")
+        self.assertIn("export LD_RES_TARGET=720\n", self.file())     # chosen: never less
+        self.m.choose("LD_RES_TARGET", "")
+        self.assertNotIn("LD_RES_TARGET", self.file())
+        self.m.choose("PS3_VIDEO_MODE", "1080")
+        self.assertEqual(self.m.shown(row, self.t), "1080p or less")
+
+
 class FileTest(Scratch):
     def test_values_bash_reads_back(self):
         vals = {"PS3_USER_NAME": "Jo's car", "GT5_MUSIC_DIR": "/home/deck/My Music/$HOME `x`", "PS3_KEYS": "cross:W,square:Space",
@@ -74,23 +192,43 @@ class FileTest(Scratch):
         self.assertEqual(self.file(), "# mine\nexport PS3_WHEEL_PEDALS=inverted\nalias x=y\nexport A=1 B=2\n"
                                       "export PS3_VIDEO_MODE=1080\n")
 
-    def test_last_line_wins_and_one_line_left(self):
+    def test_a_players_own_if(self):
+        # both halves keep a line: an empty one is a syntax error at which the shell stops reading the file
+        text = "if [ -e /dev/dri/card1 ]; then\n    export LD_ANISO=16\nelse\n    export LD_ANISO=4\nfi\nexport GT5_SPEED=30\n"
+        for value, line in (("8", "export LD_ANISO=8"), ("", ":")):
+            with open(os.path.join(self.dir, "settings.sh"), "w", encoding="utf-8", newline="\n") as f:
+                f.write(text)
+            self.reload().choose("LD_ANISO", value)
+            self.assertEqual(self.file(), "if [ -e /dev/dri/card1 ]; then\n    %s\nelse\n    %s\nfi\nexport GT5_SPEED=30\n" % (line, line))
+            if BASH:
+                r = subprocess.run([BASH, "-c", '. ./settings.sh; printf "%s %s" "$LD_ANISO" "$GT5_SPEED"'], cwd=self.dir, capture_output=True)
+                self.assertEqual((r.stdout.decode(), r.stderr.decode()), (value + " 30", ""))
+        for line, d in (("if a; then b; fi", 0), ("if a; then", 1), ("  fi", -1), ("for x in 1 2; do", 1), ("done # if", -1), ("f() {", 1), ("}", -1),
+                        ("echo if fi", 0), ("case $x in", 1), ("a && { b; }", 0), ("else", 0), ("while :; do echo 'done'; done", 0)):
+            self.assertEqual(sm.shell_depth(line), d, line)
+
+    def test_last_line_wins_and_every_line_is_changed(self):
         with open(os.path.join(self.dir, "settings.sh"), "w", encoding="utf-8") as f:
             f.write("export LD_ANISO=8\nexport LD_ANISO=4\n")
         m = self.reload()
         self.assertEqual(m.value("LD_ANISO")[0], "4")
         m.set("LD_ANISO", "2")
-        self.assertEqual(self.file(), "export LD_ANISO=2\n")
+        self.assertEqual(self.file(), "export LD_ANISO=2\nexport LD_ANISO=2\n")
 
     def test_play_sh_values(self):
-        # play.sh exports PS3_VIDEO_MODE=720 and PS3_SKIP_INTRO=1 before it reads settings.sh
+        # play.sh exports PS3_VIDEO_MODE=720 and PS3_SKIP_INTRO=once before it reads settings.sh
         self.assertEqual(self.m.value("PS3_VIDEO_MODE"), ("720", "play.sh"))
+        self.assertEqual(self.m.value("LD_AA"), ("", "game"), "an install there is already: no SMAA by itself")
+        self.m.set("LD_AA", "smaa")
+        self.assertEqual(self.reload().value("LD_AA"), ("smaa", "file"))
+        self.m.set("LD_AA", "")
+        self.assertNotIn("LD_AA", self.file())
         self.m.set("PS3_VIDEO_MODE", "720")
         self.assertFalse(os.path.exists(os.path.join(self.dir, "settings.sh")) and "PS3_VIDEO_MODE" in self.file())
         self.m.set("PS3_SKIP_INTRO", "")
         self.assertIn("unset PS3_SKIP_INTRO\n", self.file())
         self.assertEqual(self.reload().value("PS3_SKIP_INTRO"), ("", "file"))
-        self.m.set("PS3_SKIP_INTRO", "1")
+        self.m.set("PS3_SKIP_INTRO", "once")
         self.assertNotIn("PS3_SKIP_INTRO", self.file())
 
     def test_number_default_is_no_line(self):
@@ -265,7 +403,8 @@ class LadderTest(Scratch):
         col = {r[0]: r[4] for r in lad["table"]}
         for k, want in col.items():
             if want != "^" and TABLE_ROWS.get(k, {}).get("linux") != "no":
-                self.assertEqual(self.m.value(k)[0], want, k)
+                # (720 lines are what is drawn there with nothing chosen: no line for them)
+                self.assertIn(self.m.value(k)[0], ("", want) if (k, want) == ("LD_RES_TARGET", "720") else (want,), k)
         self.assertTrue(self.m.detail_holds(3))
         self.m.choose("PS3_CAR_DETAIL", "70")
         self.assertEqual(self.m.value("GT5_DETAIL")[0], "custom")
@@ -288,10 +427,20 @@ class TableTest(unittest.TestCase):
         self.assertGreater(len(TABLE_ROWS), 140)
         for k in ("LD_RES_TARGET", "GT5_SPEED", "PS3_VIDEO_MODE", "GT5_DETAIL", "PAD_TRIGGERS", "GT5_LAN"):
             self.assertEqual(TABLE_ROWS[k]["linux"], "yes", k)
-        for k in ("LD_AA", "GT5_LOOK", "PS3_MONITOR", "GT5_RENDERER", "GT5_HUD_RADAR_POS"):
+        self.assertEqual([c["value"] for c in TABLE_ROWS["LD_AA"]["choices"]], ["", "smaa"])
+        for k in ("GT5_LOOK", "PS3_MONITOR", "GT5_RENDERER"):
             self.assertEqual(TABLE_ROWS[k]["linux"], "no", k)
             self.assertIn("why", TABLE_ROWS[k])
         self.assertEqual(TABLE_ROWS["PS3_CAR_DETAIL"]["linux"], "detail")
+        # automatic detail and 30 fps in B-Spec come with the Detail settings, city tracks and the shadow rates with the
+        # hooks (GT5_PPU_NATIVE), the menus' rate and the lighter background are in every build
+        # (and the in-game menu, with all it draws over the game)
+        for k in ("GT5_AUTO_DETAIL", "GT5_BSPEC_LIGHT", "GT5_HUD_RADAR", "GT5_HUD_RADAR_POS", "GT5_HUD_DELTA"):
+            self.assertEqual(TABLE_ROWS[k]["linux"], "detail", k)
+        for k in ("GT5_HEAVY_TRACKS", "PS3_SHADOW_RATE", "PS3_SHADOW_FAR_RATE"):
+            self.assertEqual(TABLE_ROWS[k]["linux"], "native", k)
+        for k in ("GT5_MENU_FPS", "GT5_BACKGROUND"):
+            self.assertEqual(TABLE_ROWS[k]["linux"], "yes", k)
 
     def test_no_computed_junk_in_choices(self):
         for k, it in TABLE_ROWS.items():
@@ -380,7 +529,8 @@ class PlainMenuTest(Scratch):
         pages = [p["id"] for p in TABLE["pages"]]
         page = TABLE["pages"][pages.index("display")]
         main = [it for it in page["items"] if not it.get("more")]
-        answers = iter([str(pages.index("display") + 1), str(len(main) + 1), "", "q"])
+        rows = len([it for it in main if "heading" not in it])
+        answers = iter([str(pages.index("display") + 1), str(rows + 1), "", "q"])
         out = []
         sm.PlainMenu(self.m, self.t, inp=lambda p: next(answers), out=out.append).run()
         self.assertIn("export GT5_LAUNCHER_MORE=display", self.file())
@@ -395,9 +545,9 @@ class PlainMenuTest(Scratch):
         page = TABLE["pages"][pages.index("display")]
         self.m.more_turn(page)
         rows = [it.get("key") for it in self.m.page_items(page) if "heading" not in it]
-        answers = iter([str(pages.index("display") + 1), str(rows.index("LD_AA") + 1), "2", "", "q"])
+        answers = iter([str(pages.index("display") + 1), str(rows.index("PS3_MONITOR") + 1), "2", "", "q"])
         sm.PlainMenu(self.m, self.t, inp=lambda p: next(answers), out=lambda s: None).run()
-        self.assertNotIn("LD_AA", self.file())
+        self.assertNotIn("PS3_MONITOR", self.file())
 
     def name_prompt(self, last):
         """The Game page's Player name row, then `last` at its value prompt (a text, or an exception to raise)."""
@@ -509,11 +659,11 @@ class CursesMenuTest(Scratch):
         page = TABLE["pages"][pages.index("display")]
         main = len([it for it in page["items"] if not it.get("more")])
         self.m.more_turn(page)
-        n = [it.get("key") for it in self.m.page_items(page) if "heading" not in it].index("LD_AA")
+        n = [it.get("key") for it in self.m.page_items(page) if "heading" not in it].index("PS3_MONITOR")
         self.m.more_turn(page)
         # down to More, right opens it, on to the row
         scr = self.run_keys([c.KEY_DOWN, 10] + [c.KEY_DOWN] * main + [c.KEY_RIGHT] + [c.KEY_DOWN] * (n - main) + [c.KEY_RIGHT, 10, 27, ord("q")])
-        self.assertNotIn("LD_AA", self.file())
+        self.assertNotIn("PS3_MONITOR", self.file())
         self.assertIn("export GT5_LAUNCHER_MORE=display", self.file())
         self.assertTrue(any("Not on Linux" in line for f in scr.frames for line in f))
 

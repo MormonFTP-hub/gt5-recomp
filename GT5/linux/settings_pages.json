@@ -1,6 +1,8 @@
 {
  "deck": {
   "GT5_DECK_GPU_CLOCK": "1100",
+  "LD_REFLECTIONS": "1",
+  "LD_RES_FILL": "0",
   "LD_SHADOWS": "standard",
   "LD_TEX_DETAIL": "half",
   "PS3_CAR_DETAIL": "35",
@@ -332,18 +334,6 @@
      "linux": "yes"
     },
     {
-     "help": {
-      "ui": "fullscreen_help"
-     },
-     "key": "PS3RECOMP_VK_FULLSCREEN",
-     "kind": "tick",
-     "label": {
-      "ui": "fullscreen"
-     },
-     "linux": "yes",
-     "on": "1"
-    },
-    {
      "choices": [
       {
        "label": {
@@ -431,7 +421,29 @@
    "id": "display",
    "items": [
     {
+     "heading": {
+      "en": "Picture",
+      "zh": "图像"
+     },
+     "level": 2
+    },
+    {
      "choices": [
+      {
+       "label": {
+        "en": "Automatic",
+        "zh": "自动"
+       },
+       "value": "auto"
+      },
+      {
+       "arg": "own",
+       "label": {
+        "en": "{0}p or less",
+        "zh": "{0}p 或更低"
+       },
+       "value": ""
+      },
       {
        "label": {
         "en": "240p"
@@ -466,7 +478,7 @@
        "label": {
         "en": "1080p"
        },
-       "value": ""
+       "value": "1080"
       },
       {
        "label": {
@@ -487,6 +499,10 @@
        "value": "2880"
       }
      ],
+     "help": {
+      "en": "Automatic: as sharp as the graphics card allows.",
+      "zh": "自动：以显卡能承受的最高清晰度绘制。"
+     },
      "key": "LD_RES_TARGET",
      "kind": "list",
      "label": {
@@ -499,8 +515,8 @@
      "choices": [
       {
        "label": {
-        "en": "60 fps",
-        "zh": "60 fps"
+        "en": "Automatic",
+        "zh": "自动"
        },
        "value": ""
       },
@@ -510,6 +526,13 @@
         "zh": "30 fps"
        },
        "value": "30"
+      },
+      {
+       "label": {
+        "en": "60 fps",
+        "zh": "60 fps"
+       },
+       "value": "60"
       },
       {
        "label": {
@@ -551,8 +574,8 @@
       }
      ],
      "help": {
-      "en": "Above 60: races and replays, not with frame generation.",
-      "zh": "高于 60：仅用于比赛和回放，不能与帧生成同时使用。"
+      "en": "Automatic: as fast as screen and PC allow.",
+      "zh": "自动：以屏幕和电脑所能达到的最高帧率运行。"
      },
      "key": "GT5_SPEED",
      "kind": "list",
@@ -586,6 +609,39 @@
       "zh": "垂直同步"
      },
      "linux": "yes"
+    },
+    {
+     "choices": [
+      {
+       "label": {
+        "en": "Window",
+        "zh": "窗口模式"
+       },
+       "value": "windowed"
+      },
+      {
+       "label": {
+        "en": "Maximized",
+        "zh": "最大化"
+       },
+       "value": "max"
+      },
+      {
+       "label": {
+        "en": "Borderless full screen",
+        "zh": "无边框全屏"
+       },
+       "value": "borderless"
+      }
+     ],
+     "key": "GT5_LAUNCH_WINDOW",
+     "kind": "list",
+     "label": {
+      "en": "Window mode",
+      "zh": "窗口模式"
+     },
+     "linux": "yes",
+     "start": "windowed"
     },
     {
      "choices": [
@@ -690,6 +746,38 @@
      "linux": "yes"
     },
     {
+     "heading": {
+      "en": "Smoothing",
+      "zh": "平滑"
+     },
+     "level": 2
+    },
+    {
+     "choices": [
+      {
+       "label": {
+        "en": "Off",
+        "zh": "关"
+       },
+       "value": ""
+      },
+      {
+       "label": {
+        "en": "SMAA",
+        "zh": "SMAA"
+       },
+       "value": "smaa"
+      }
+     ],
+     "key": "LD_AA",
+     "kind": "list",
+     "label": {
+      "en": "Anti-aliasing",
+      "zh": "抗锯齿"
+     },
+     "linux": "yes"
+    },
+    {
      "choices": [
       {
        "label": {
@@ -774,6 +862,43 @@
      "label": {
       "en": "Fill the screen",
       "zh": "铺满画面"
+     },
+     "linux": "yes",
+     "more": true
+    },
+    {
+     "choices": [
+      {
+       "label": {
+        "en": "Automatic",
+        "zh": "自动"
+       },
+       "value": ""
+      },
+      {
+       "label": {
+        "en": "Always",
+        "zh": "始终"
+       },
+       "value": "1"
+      },
+      {
+       "label": {
+        "en": "Never",
+        "zh": "从不"
+       },
+       "value": "0"
+      }
+     ],
+     "help": {
+      "en": "Sharper, a quarter more work for the graphics card. Automatic: when it has room.",
+      "zh": "更清晰，显卡负担增加约四分之一。自动：显卡有余力时使用。"
+     },
+     "key": "LD_RES_FILL",
+     "kind": "list",
+     "label": {
+      "en": "Exact screen pixels",
+      "zh": "逐像素显示"
      },
      "linux": "yes",
      "more": true
@@ -871,9 +996,16 @@
      "choices": [
       {
        "label": {
-        "en": "16x"
+        "en": "Automatic",
+        "zh": "自动"
        },
        "value": ""
+      },
+      {
+       "label": {
+        "en": "16x"
+       },
+       "value": "16"
       },
       {
        "label": {
@@ -948,40 +1080,6 @@
      "choices": [
       {
        "label": {
-        "en": "Window",
-        "zh": "窗口模式"
-       },
-       "value": "windowed"
-      },
-      {
-       "label": {
-        "en": "Maximized",
-        "zh": "最大化"
-       },
-       "value": "max"
-      },
-      {
-       "label": {
-        "en": "Borderless full screen",
-        "zh": "无边框全屏"
-       },
-       "value": "borderless"
-      }
-     ],
-     "key": "GT5_LAUNCH_WINDOW",
-     "kind": "list",
-     "label": {
-      "en": "Window mode",
-      "zh": "窗口模式"
-     },
-     "linux": "no",
-     "more": true,
-     "why": "windows"
-    },
-    {
-     "choices": [
-      {
-       "label": {
         "en": "Where the mouse is",
         "zh": "鼠标所在的显示器"
        },
@@ -993,96 +1091,6 @@
      "label": {
       "en": "Monitor",
       "zh": "显示器"
-     },
-     "linux": "no",
-     "more": true,
-     "why": "windows"
-    },
-    {
-     "choices": [
-      {
-       "label": {
-        "en": "Off",
-        "zh": "关"
-       },
-       "value": ""
-      },
-      {
-       "label": {
-        "en": "SMAA",
-        "zh": "SMAA"
-       },
-       "value": "smaa"
-      },
-      {
-       "label": {
-        "en": "DLSS: Quality",
-        "zh": "DLSS：质量"
-       },
-       "value": "dlss_q"
-      },
-      {
-       "label": {
-        "en": "DLSS: Balanced",
-        "zh": "DLSS：平衡"
-       },
-       "value": "dlss_b"
-      },
-      {
-       "label": {
-        "en": "DLSS: Performance",
-        "zh": "DLSS：性能"
-       },
-       "value": "dlss_p"
-      },
-      {
-       "label": {
-        "en": "DLSS: Ultra Performance",
-        "zh": "DLSS：超级性能"
-       },
-       "value": "dlss_u"
-      },
-      {
-       "label": {
-        "en": "DLAA",
-        "zh": "DLAA"
-       },
-       "value": "dlaa"
-      },
-      {
-       "label": {
-        "en": "FSR: Quality",
-        "zh": "FSR：质量"
-       },
-       "value": "fsr_q"
-      },
-      {
-       "label": {
-        "en": "FSR: Balanced",
-        "zh": "FSR：平衡"
-       },
-       "value": "fsr_b"
-      },
-      {
-       "label": {
-        "en": "FSR: Performance",
-        "zh": "FSR：性能"
-       },
-       "value": "fsr_p"
-      },
-      {
-       "label": {
-        "en": "FSR: Native AA",
-        "zh": "FSR：原生抗锯齿"
-       },
-       "value": "fsr_aa"
-      }
-     ],
-     "key": "LD_AA",
-     "kind": "list",
-     "label": {
-      "en": "Anti-aliasing",
-      "zh": "抗锯齿"
      },
      "linux": "no",
      "more": true,
@@ -1254,6 +1262,20 @@
      "linux": "yes"
     },
     {
+     "help": {
+      "en": "Lowers detail while the PC can't keep up.",
+      "zh": "电脑跟不上时降低细节。"
+     },
+     "key": "GT5_AUTO_DETAIL",
+     "kind": "tick",
+     "label": {
+      "en": "Automatic detail",
+      "zh": "自动细节"
+     },
+     "linux": "detail",
+     "on": "1"
+    },
+    {
      "choices": [
       {
        "label": {
@@ -1376,17 +1398,6 @@
       "zh": "省电"
      },
      "linux": "yes"
-    },
-    {
-     "key": "GT5_BSPEC_LIGHT",
-     "kind": "tick",
-     "label": {
-      "en": "30 fps in B-Spec",
-      "zh": "B-Spec 时 30 fps"
-     },
-     "linux": "yes",
-     "more": true,
-     "on": "1"
     },
     {
      "heading": {
@@ -1806,6 +1817,46 @@
      "choices": [
       {
        "label": {
+        "en": "Automatic",
+        "zh": "自动"
+       },
+       "value": ""
+      },
+      {
+       "label": {
+        "en": "Original",
+        "zh": "原版"
+       },
+       "value": "1"
+      },
+      {
+       "label": {
+        "en": "2x",
+        "zh": "2x"
+       },
+       "value": "2"
+      },
+      {
+       "label": {
+        "en": "4x",
+        "zh": "4x"
+       },
+       "value": "4"
+      }
+     ],
+     "key": "LD_REFLECTIONS",
+     "kind": "list",
+     "label": {
+      "en": "Reflection quality",
+      "zh": "反射质量"
+     },
+     "linux": "yes",
+     "more": true
+    },
+    {
+     "choices": [
+      {
+       "label": {
         "en": "Every frame",
         "zh": "每帧"
        },
@@ -1955,7 +2006,7 @@
       "en": "No rain or dirt on glass",
       "zh": "车窗无雨滴和污渍"
      },
-     "linux": "detail",
+     "linux": "yes",
      "more": true,
      "on": "1"
     },
@@ -2032,17 +2083,17 @@
      "choices": [
       {
        "label": {
-        "en": "Automatic",
-        "zh": "自动"
+        "en": "Original",
+        "zh": "原版"
        },
        "value": ""
       },
       {
        "label": {
-        "en": "Original",
-        "zh": "原版"
+        "en": "Automatic",
+        "zh": "自动"
        },
-       "value": "100"
+       "value": "auto"
       },
       {
        "label": {
@@ -2064,8 +2115,8 @@
       }
      ],
      "help": {
-      "en": "Automatic goes farther while the PC has room.",
-      "zh": "电脑有余力时，自动会更远。"
+      "en": "Automatic chooses before each race, if there's room.",
+      "zh": "自动会在每场比赛前按电脑余力选择。"
      },
      "key": "PS3_DETAIL_DIST",
      "kind": "list",
@@ -2135,7 +2186,7 @@
       "en": "No spectators",
       "zh": "无观众"
      },
-     "linux": "detail",
+     "linux": "yes",
      "more": true,
      "on": "1"
     },
@@ -2176,72 +2227,16 @@
       "en": "Less detail on city tracks",
       "zh": "城市赛道减少细节"
      },
-     "linux": "yes",
+     "linux": "native",
      "more": true
     },
     {
      "heading": {
-      "ui": "not_linux"
+      "en": "Processor",
+      "zh": "处理器"
      },
      "level": 2,
      "more": true
-    },
-    {
-     "help": {
-      "en": "Lowers detail while the PC can't keep up.",
-      "zh": "电脑跟不上时降低细节。"
-     },
-     "key": "GT5_AUTO_DETAIL",
-     "kind": "tick",
-     "label": {
-      "en": "Automatic detail",
-      "zh": "自动细节"
-     },
-     "linux": "no",
-     "more": true,
-     "on": "1",
-     "why": "windows"
-    },
-    {
-     "choices": [
-      {
-       "label": {
-        "en": "Original",
-        "zh": "原版"
-       },
-       "value": ""
-      },
-      {
-       "label": {
-        "en": "2x",
-        "zh": "2x"
-       },
-       "value": "2"
-      },
-      {
-       "label": {
-        "en": "4x",
-        "zh": "4x"
-       },
-       "value": "4"
-      },
-      {
-       "label": {
-        "en": "Automatic",
-        "zh": "自动"
-       },
-       "value": "auto"
-      }
-     ],
-     "key": "LD_REFLECTIONS",
-     "kind": "list",
-     "label": {
-      "en": "Reflection quality",
-      "zh": "反射质量"
-     },
-     "linux": "no",
-     "more": true,
-     "why": "dx12"
     },
     {
      "choices": [
@@ -2273,9 +2268,8 @@
       "en": "Menu frame rate",
       "zh": "菜单帧率"
      },
-     "linux": "no",
-     "more": true,
-     "why": "windows"
+     "linux": "yes",
+     "more": true
     },
     {
      "choices": [
@@ -2307,9 +2301,26 @@
       "en": "Background power saving",
       "zh": "后台省电"
      },
-     "linux": "no",
+     "linux": "yes",
+     "more": true
+    },
+    {
+     "key": "GT5_BSPEC_LIGHT",
+     "kind": "tick",
+     "label": {
+      "en": "30 fps in B-Spec",
+      "zh": "B-Spec 时 30 fps"
+     },
+     "linux": "detail",
      "more": true,
-     "why": "windows"
+     "on": "1"
+    },
+    {
+     "heading": {
+      "ui": "not_linux"
+     },
+     "level": 2,
+     "more": true
     },
     {
      "choices": [
@@ -3334,7 +3345,7 @@
      },
      "linux": "no",
      "more": true,
-     "why": "windows"
+     "why": "dx12"
     },
     {
      "choices": [
@@ -3375,7 +3386,7 @@
      },
      "linux": "no",
      "more": true,
-     "why": "windows"
+     "why": "dx12"
     },
     {
      "choices": [
@@ -3402,7 +3413,7 @@
      },
      "linux": "no",
      "more": true,
-     "why": "windows"
+     "why": "dx12"
     },
     {
      "choices": [
@@ -3425,7 +3436,7 @@
      },
      "linux": "no",
      "more": true,
-     "why": "windows"
+     "why": "dx12"
     },
     {
      "choices": [
@@ -3464,7 +3475,7 @@
      },
      "linux": "no",
      "more": true,
-     "why": "windows"
+     "why": "dx12"
     },
     {
      "choices": [
@@ -3487,7 +3498,7 @@
      },
      "linux": "no",
      "more": true,
-     "why": "windows"
+     "why": "dx12"
     },
     {
      "choices": [
@@ -3714,6 +3725,31 @@
      "choices": [
       {
        "label": {
+        "en": "Auto",
+        "zh": "自动"
+       },
+       "value": ""
+      },
+      {
+       "label": {
+        "en": "Off",
+        "zh": "关"
+       },
+       "value": "off"
+      }
+     ],
+     "key": "PS3_WHEEL",
+     "kind": "list",
+     "label": {
+      "en": "Steering wheel",
+      "zh": "方向盘"
+     },
+     "linux": "yes"
+    },
+    {
+     "choices": [
+      {
+       "label": {
         "en": "Default",
         "zh": "默认"
        },
@@ -3757,141 +3793,6 @@
       "zh": "方向盘转角"
      },
      "linux": "yes"
-    },
-    {
-     "key": "PAD_RUMBLE_BOTH",
-     "kind": "tick",
-     "label": {
-      "en": "Vibration on both sides",
-      "zh": "两侧振动"
-     },
-     "linux": "yes",
-     "more": true,
-     "on": "1"
-    },
-    {
-     "choices": [
-      {
-       "label": {
-        "en": "Off",
-        "zh": "关"
-       },
-       "value": ""
-      },
-      {
-       "label": {
-        "en": "Light",
-        "zh": "轻"
-       },
-       "value": "light"
-      },
-      {
-       "label": {
-        "en": "Strong",
-        "zh": "强"
-       },
-       "value": "strong"
-      }
-     ],
-     "key": "PAD_DS_TRIGGERS",
-     "kind": "list",
-     "label": {
-      "en": "DualSense trigger resistance",
-      "zh": "DualSense 扳机阻力"
-     },
-     "linux": "yes",
-     "more": true
-    },
-    {
-     "choices": [
-      {
-       "label": {
-        "en": "Logitech G27 (clutch, H-shifter)",
-        "zh": "Logitech G27（离合、H 挡）"
-       },
-       "value": ""
-      },
-      {
-       "label": {
-        "en": "Driving Force GT (+, -, dial)",
-        "zh": "Driving Force GT（+、-、旋钮）"
-       },
-       "value": "dfgt"
-      }
-     ],
-     "key": "PS3_WHEEL_MODEL",
-     "kind": "list",
-     "label": {
-      "en": "Wheel model",
-      "zh": "方向盘型号"
-     },
-     "linux": "yes",
-     "more": true
-    },
-    {
-     "help": {
-      "en": "DualSense and DualShock 4.",
-      "zh": "DualSense 和 DualShock 4。"
-     },
-     "key": "PS3_TILT_STEER",
-     "kind": "tick",
-     "label": {
-      "en": "Tilt steering",
-      "zh": "体感转向"
-     },
-     "linux": "yes",
-     "more": true,
-     "on": "1"
-    },
-    {
-     "decimals": 0,
-     "default": 40,
-     "key": "PS3_TILT_STEER_ANGLE",
-     "kind": "number",
-     "label": {
-      "en": "Tilt for full lock",
-      "zh": "满舵所需倾斜角度"
-     },
-     "linux": "yes",
-     "max": 120,
-     "min": 10,
-     "more": true,
-     "step": 5,
-     "unit": "°"
-    },
-    {
-     "heading": {
-      "ui": "not_linux"
-     },
-     "level": 2,
-     "more": true
-    },
-    {
-     "choices": [
-      {
-       "label": {
-        "en": "Auto",
-        "zh": "自动"
-       },
-       "value": ""
-      },
-      {
-       "label": {
-        "en": "Off",
-        "zh": "关"
-       },
-       "value": "off"
-      }
-     ],
-     "key": "PS3_WHEEL",
-     "kind": "list",
-     "label": {
-      "en": "Steering wheel",
-      "zh": "方向盘"
-     },
-     "linux": "no",
-     "more": true,
-     "why": "windows"
     },
     {
      "choices": [
@@ -3975,6 +3876,199 @@
       "en": "Force feedback",
       "zh": "力反馈"
      },
+     "linux": "yes"
+    },
+    {
+     "key": "PAD_RUMBLE_BOTH",
+     "kind": "tick",
+     "label": {
+      "en": "Vibration on both sides",
+      "zh": "两侧振动"
+     },
+     "linux": "yes",
+     "more": true,
+     "on": "1"
+    },
+    {
+     "decimals": 0,
+     "default": 3,
+     "help": {
+      "en": "0: never.",
+      "zh": "0：从不。"
+     },
+     "key": "GT5_CURSOR_HIDE",
+     "kind": "number",
+     "label": {
+      "en": "Hide mouse pointer after",
+      "zh": "隐藏鼠标指针"
+     },
+     "linux": "detail",
+     "max": 60,
+     "min": 0,
+     "more": true,
+     "step": 1,
+     "unit": "s"
+    },
+    {
+     "key": "PS3_WHEEL_FFB_INVERT",
+     "kind": "tick",
+     "label": {
+      "en": "Invert force feedback",
+      "zh": "反转力反馈"
+     },
+     "linux": "yes",
+     "more": true,
+     "on": "1"
+    },
+    {
+     "choices": [
+      {
+       "label": {
+        "en": "Logitech G27 (clutch, H-shifter)",
+        "zh": "Logitech G27（离合、H 挡）"
+       },
+       "value": ""
+      },
+      {
+       "label": {
+        "en": "Driving Force GT (+, -, dial)",
+        "zh": "Driving Force GT（+、-、旋钮）"
+       },
+       "value": "dfgt"
+      }
+     ],
+     "key": "PS3_WHEEL_MODEL",
+     "kind": "list",
+     "label": {
+      "en": "Wheel model",
+      "zh": "方向盘型号"
+     },
+     "linux": "yes",
+     "more": true
+    },
+    {
+     "decimals": 0,
+     "default": 2,
+     "key": "PS3_WHEEL_PEDAL_DEADZONE",
+     "kind": "number",
+     "label": {
+      "en": "Pedal dead zone",
+      "zh": "踏板死区"
+     },
+     "linux": "yes",
+     "max": 30,
+     "min": 0,
+     "more": true,
+     "step": 1,
+     "unit": "%"
+    },
+    {
+     "key": "PS3_PAD_STEER",
+     "kind": "tick",
+     "label": {
+      "en": "Direct stick steering",
+      "zh": "摇杆直接转向"
+     },
+     "linux": "yes",
+     "more": true,
+     "on": "1"
+    },
+    {
+     "decimals": 0,
+     "default": 100,
+     "key": "PS3_PAD_STEER_LOCK",
+     "kind": "number",
+     "label": {
+      "en": "Stick steering lock",
+      "zh": "摇杆转向幅度"
+     },
+     "linux": "yes",
+     "max": 100,
+     "min": 10,
+     "more": true,
+     "step": 5,
+     "unit": "%"
+    },
+    {
+     "help": {
+      "en": "DualSense and DualShock 4.",
+      "zh": "DualSense 和 DualShock 4。"
+     },
+     "key": "PS3_TILT_STEER",
+     "kind": "tick",
+     "label": {
+      "en": "Tilt steering",
+      "zh": "体感转向"
+     },
+     "linux": "yes",
+     "more": true,
+     "on": "1"
+    },
+    {
+     "decimals": 0,
+     "default": 40,
+     "key": "PS3_TILT_STEER_ANGLE",
+     "kind": "number",
+     "label": {
+      "en": "Tilt for full lock",
+      "zh": "满舵所需倾斜角度"
+     },
+     "linux": "yes",
+     "max": 120,
+     "min": 10,
+     "more": true,
+     "step": 5,
+     "unit": "°"
+    },
+    {
+     "heading": {
+      "ui": "not_linux"
+     },
+     "level": 2,
+     "more": true
+    },
+    {
+     "key": "PAD_DS_HAPTICS",
+     "kind": "tick",
+     "label": {
+      "en": "DualSense haptics (Bluetooth)",
+      "zh": "DualSense 触觉反馈（蓝牙）"
+     },
+     "linux": "no",
+     "more": true,
+     "on": "1",
+     "why": "windows"
+    },
+    {
+     "choices": [
+      {
+       "label": {
+        "en": "Off",
+        "zh": "关"
+       },
+       "value": ""
+      },
+      {
+       "label": {
+        "en": "Light",
+        "zh": "轻"
+       },
+       "value": "light"
+      },
+      {
+       "label": {
+        "en": "Strong",
+        "zh": "强"
+       },
+       "value": "strong"
+      }
+     ],
+     "key": "PAD_DS_TRIGGERS",
+     "kind": "list",
+     "label": {
+      "en": "DualSense trigger resistance",
+      "zh": "DualSense 扳机阻力"
+     },
      "linux": "no",
      "more": true,
      "why": "windows"
@@ -4002,56 +4096,6 @@
      "linux": "no",
      "more": true,
      "on": "1",
-     "why": "windows"
-    },
-    {
-     "decimals": 0,
-     "default": 3,
-     "help": {
-      "en": "0: never.",
-      "zh": "0：从不。"
-     },
-     "key": "GT5_CURSOR_HIDE",
-     "kind": "number",
-     "label": {
-      "en": "Hide mouse pointer after",
-      "zh": "隐藏鼠标指针"
-     },
-     "linux": "no",
-     "max": 60,
-     "min": 0,
-     "more": true,
-     "step": 1,
-     "unit": "s",
-     "why": "windows"
-    },
-    {
-     "key": "PS3_WHEEL_FFB_INVERT",
-     "kind": "tick",
-     "label": {
-      "en": "Invert force feedback",
-      "zh": "反转力反馈"
-     },
-     "linux": "no",
-     "more": true,
-     "on": "1",
-     "why": "windows"
-    },
-    {
-     "decimals": 0,
-     "default": 2,
-     "key": "PS3_WHEEL_PEDAL_DEADZONE",
-     "kind": "number",
-     "label": {
-      "en": "Pedal dead zone",
-      "zh": "踏板死区"
-     },
-     "linux": "no",
-     "max": 30,
-     "min": 0,
-     "more": true,
-     "step": 1,
-     "unit": "%",
      "why": "windows"
     },
     {
@@ -4122,35 +4166,6 @@
      },
      "linux": "no",
      "more": true,
-     "why": "windows"
-    },
-    {
-     "key": "PS3_PAD_STEER",
-     "kind": "tick",
-     "label": {
-      "en": "Direct stick steering",
-      "zh": "摇杆直接转向"
-     },
-     "linux": "no",
-     "more": true,
-     "on": "1",
-     "why": "windows"
-    },
-    {
-     "decimals": 0,
-     "default": 100,
-     "key": "PS3_PAD_STEER_LOCK",
-     "kind": "number",
-     "label": {
-      "en": "Stick steering lock",
-      "zh": "摇杆转向幅度"
-     },
-     "linux": "no",
-     "max": 100,
-     "min": 10,
-     "more": true,
-     "step": 5,
-     "unit": "%",
      "why": "windows"
     }
    ],
@@ -4389,15 +4404,169 @@
      "linux": "yes"
     },
     {
+     "choices": [
+      {
+       "label": {
+        "en": "Once",
+        "zh": "一次"
+       },
+       "value": "once"
+      },
+      {
+       "label": {
+        "en": "Always",
+        "zh": "始终"
+       },
+       "value": ""
+      },
+      {
+       "label": {
+        "en": "Never",
+        "zh": "从不"
+       },
+       "value": "1"
+      }
+     ],
      "key": "PS3_SKIP_INTRO",
-     "kind": "tick",
+     "kind": "list",
      "label": {
-      "en": "Skip opening movie",
-      "zh": "跳过开场影片"
+      "en": "Opening movie",
+      "zh": "开场影片"
      },
      "linux": "yes",
-     "on": "1",
-     "start": "1"
+     "start": "once"
+    },
+    {
+     "choices": [
+      {
+       "label": {
+        "en": "Until the game is ready",
+        "zh": "直到游戏就绪"
+       },
+       "value": ""
+      },
+      {
+       "label": {
+        "en": "In full",
+        "zh": "完整播放"
+       },
+       "value": "1"
+      }
+     ],
+     "key": "GT5_LOGOS",
+     "kind": "list",
+     "label": {
+      "en": "Start logos",
+      "zh": "启动标志画面"
+     },
+     "linux": "yes"
+    },
+    {
+     "choices": [
+      {
+       "label": {
+        "en": "Original",
+        "zh": "原版"
+       },
+       "value": ""
+      },
+      {
+       "label": {
+        "en": "1 lap",
+        "zh": "1 圈"
+       },
+       "value": "1"
+      },
+      {
+       "label": {
+        "en": "3 laps",
+        "zh": "3 圈"
+       },
+       "value": "3"
+      },
+      {
+       "label": {
+        "en": "5 laps",
+        "zh": "5 圈"
+       },
+       "value": "5"
+      },
+      {
+       "label": {
+        "en": "Half",
+        "zh": "一半"
+       },
+       "value": "x0.5"
+      },
+      {
+       "label": {
+        "en": "Double",
+        "zh": "两倍"
+       },
+       "value": "x2"
+      }
+     ],
+     "help": {
+      "en": "From the next event. Endurance races too.",
+      "zh": "从下一场赛事起生效，耐力赛也适用。"
+     },
+     "key": "GT5_RACE_LAPS",
+     "kind": "list",
+     "label": {
+      "en": "Laps in A-Spec and B-Spec",
+      "zh": "A-Spec 与 B-Spec 圈数"
+     },
+     "linux": "yes"
+    },
+    {
+     "choices": [
+      {
+       "label": {
+        "en": "Original",
+        "zh": "原版"
+       },
+       "value": ""
+      },
+      {
+       "label": {
+        "en": "Up to 4 hours",
+        "zh": "最长 4 小时"
+       },
+       "value": "240"
+      },
+      {
+       "label": {
+        "en": "Up to 2 hours",
+        "zh": "最长 2 小时"
+       },
+       "value": "120"
+      },
+      {
+       "label": {
+        "en": "Up to 1 hour",
+        "zh": "最长 1 小时"
+       },
+       "value": "60"
+      },
+      {
+       "label": {
+        "en": "Up to 30 minutes",
+        "zh": "最长 30 分钟"
+       },
+       "value": "30"
+      }
+     ],
+     "help": {
+      "en": "From the next event. Same prizes, shorter days.",
+      "zh": "从下一场赛事起生效。奖励不变，昼夜更短。"
+     },
+     "key": "GT5_ENDURANCE",
+     "kind": "list",
+     "label": {
+      "en": "Endurance races",
+      "zh": "耐力赛"
+     },
+     "linux": "yes"
     },
     {
      "key": "PS3_USER_NAME",
@@ -4539,6 +4708,28 @@
      "more": true
     },
     {
+     "key": "GT5_HUD_INPUTS",
+     "kind": "tick",
+     "label": {
+      "en": "Pedals and steering",
+      "zh": "踏板和转向"
+     },
+     "linux": "detail",
+     "more": true,
+     "on": "1"
+    },
+    {
+     "key": "GT5_HUD_DELTA",
+     "kind": "tick",
+     "label": {
+      "en": "Lap time difference",
+      "zh": "单圈时间差"
+     },
+     "linux": "detail",
+     "more": true,
+     "on": "1"
+    },
+    {
      "choices": [
       {
        "label": {
@@ -4574,6 +4765,250 @@
       "zh": "HUD 主题"
      },
      "linux": "yes",
+     "more": true
+    },
+    {
+     "key": "GT5_HUD_SECTORS",
+     "kind": "tick",
+     "label": {
+      "en": "Sector times",
+      "zh": "分段时间"
+     },
+     "linux": "detail",
+     "more": true,
+     "on": "1"
+    },
+    {
+     "key": "GT5_HUD_FUEL",
+     "kind": "tick",
+     "label": {
+      "en": "Fuel per lap",
+      "zh": "每圈油耗"
+     },
+     "linux": "detail",
+     "more": true,
+     "on": "1"
+    },
+    {
+     "choices": [
+      {
+       "label": {
+        "en": "Off",
+        "zh": "关"
+       },
+       "value": ""
+      },
+      {
+       "label": {
+        "en": "On",
+        "zh": "开"
+       },
+       "value": "1"
+      },
+      {
+       "label": {
+        "en": "Only near other cars",
+        "zh": "仅在有车靠近时"
+       },
+       "value": "near"
+      }
+     ],
+     "key": "GT5_HUD_RADAR",
+     "kind": "list",
+     "label": {
+      "en": "Radar",
+      "zh": "雷达"
+     },
+     "linux": "detail",
+     "more": true
+    },
+    {
+     "choices": [
+      {
+       "label": {
+        "en": "Standard",
+        "zh": "标准"
+       },
+       "value": ""
+      },
+      {
+       "label": {
+        "en": "Crosshair",
+        "zh": "十字线"
+       },
+       "value": "cross"
+      },
+      {
+       "label": {
+        "en": "Minimal",
+        "zh": "极简"
+       },
+       "value": "minimal"
+      }
+     ],
+     "key": "GT5_HUD_RADAR_STYLE",
+     "kind": "list",
+     "label": {
+      "en": "Radar style",
+      "zh": "雷达样式"
+     },
+     "linux": "detail",
+     "more": true
+    },
+    {
+     "choices": [
+      {
+       "label": {
+        "en": "20 m"
+       },
+       "value": "20"
+      },
+      {
+       "label": {
+        "en": "30 m"
+       },
+       "value": ""
+      },
+      {
+       "label": {
+        "en": "50 m"
+       },
+       "value": "50"
+      },
+      {
+       "label": {
+        "en": "80 m"
+       },
+       "value": "80"
+      }
+     ],
+     "key": "GT5_HUD_RADAR_RANGE",
+     "kind": "list",
+     "label": {
+      "en": "Radar range",
+      "zh": "雷达范围"
+     },
+     "linux": "detail",
+     "more": true
+    },
+    {
+     "choices": [
+      {
+       "label": {
+        "en": "Left",
+        "zh": "左侧"
+       },
+       "value": ""
+      },
+      {
+       "label": {
+        "en": "Right",
+        "zh": "右侧"
+       },
+       "value": "right"
+      },
+      {
+       "label": {
+        "en": "Bottom",
+        "zh": "下方"
+       },
+       "value": "bottom"
+      },
+      {
+       "label": {
+        "en": "Top",
+        "zh": "上方"
+       },
+       "value": "top"
+      },
+      {
+       "label": {
+        "en": "Custom",
+        "zh": "自定义"
+       },
+       "value": "custom"
+      }
+     ],
+     "key": "GT5_HUD_RADAR_POS",
+     "kind": "list",
+     "label": {
+      "en": "Radar position",
+      "zh": "雷达位置"
+     },
+     "linux": "detail",
+     "more": true
+    },
+    {
+     "decimals": 0,
+     "default": 50,
+     "help": {
+      "en": "0: left edge. 100: right edge.",
+      "zh": "0：左边缘。100：右边缘。"
+     },
+     "key": "GT5_HUD_RADAR_X",
+     "kind": "number",
+     "label": {
+      "en": "Radar X",
+      "zh": "雷达 X"
+     },
+     "linux": "detail",
+     "max": 100,
+     "min": 0,
+     "more": true,
+     "step": 1,
+     "unit": "%"
+    },
+    {
+     "decimals": 0,
+     "default": 50,
+     "help": {
+      "en": "0: top edge. 100: bottom edge.",
+      "zh": "0：上边缘。100：下边缘。"
+     },
+     "key": "GT5_HUD_RADAR_Y",
+     "kind": "number",
+     "label": {
+      "en": "Radar Y",
+      "zh": "雷达 Y"
+     },
+     "linux": "detail",
+     "max": 100,
+     "min": 0,
+     "more": true,
+     "step": 1,
+     "unit": "%"
+    },
+    {
+     "choices": [
+      {
+       "label": {
+        "en": "Small",
+        "zh": "小"
+       },
+       "value": "75"
+      },
+      {
+       "label": {
+        "en": "Normal",
+        "zh": "正常"
+       },
+       "value": ""
+      },
+      {
+       "label": {
+        "en": "Large",
+        "zh": "大"
+       },
+       "value": "140"
+      }
+     ],
+     "key": "GT5_HUD_RADAR_SIZE",
+     "kind": "list",
+     "label": {
+      "en": "Radar size",
+      "zh": "雷达大小"
+     },
+     "linux": "detail",
      "more": true
     },
     {
@@ -5221,290 +5656,6 @@
      "linux": "native",
      "more": true,
      "on": "1"
-    },
-    {
-     "heading": {
-      "ui": "not_linux"
-     },
-     "level": 2,
-     "more": true
-    },
-    {
-     "key": "GT5_HUD_INPUTS",
-     "kind": "tick",
-     "label": {
-      "en": "Pedals and steering",
-      "zh": "踏板和转向"
-     },
-     "linux": "no",
-     "more": true,
-     "on": "1",
-     "why": "overlay"
-    },
-    {
-     "key": "GT5_HUD_DELTA",
-     "kind": "tick",
-     "label": {
-      "en": "Lap time difference",
-      "zh": "单圈时间差"
-     },
-     "linux": "no",
-     "more": true,
-     "on": "1",
-     "why": "overlay"
-    },
-    {
-     "key": "GT5_HUD_SECTORS",
-     "kind": "tick",
-     "label": {
-      "en": "Sector times",
-      "zh": "分段时间"
-     },
-     "linux": "no",
-     "more": true,
-     "on": "1",
-     "why": "overlay"
-    },
-    {
-     "key": "GT5_HUD_FUEL",
-     "kind": "tick",
-     "label": {
-      "en": "Fuel per lap",
-      "zh": "每圈油耗"
-     },
-     "linux": "no",
-     "more": true,
-     "on": "1",
-     "why": "overlay"
-    },
-    {
-     "choices": [
-      {
-       "label": {
-        "en": "Off",
-        "zh": "关"
-       },
-       "value": ""
-      },
-      {
-       "label": {
-        "en": "On",
-        "zh": "开"
-       },
-       "value": "1"
-      },
-      {
-       "label": {
-        "en": "Only near other cars",
-        "zh": "仅在有车靠近时"
-       },
-       "value": "near"
-      }
-     ],
-     "key": "GT5_HUD_RADAR",
-     "kind": "list",
-     "label": {
-      "en": "Radar",
-      "zh": "雷达"
-     },
-     "linux": "no",
-     "more": true,
-     "why": "overlay"
-    },
-    {
-     "choices": [
-      {
-       "label": {
-        "en": "Standard",
-        "zh": "标准"
-       },
-       "value": ""
-      },
-      {
-       "label": {
-        "en": "Crosshair",
-        "zh": "十字线"
-       },
-       "value": "cross"
-      },
-      {
-       "label": {
-        "en": "Minimal",
-        "zh": "极简"
-       },
-       "value": "minimal"
-      }
-     ],
-     "key": "GT5_HUD_RADAR_STYLE",
-     "kind": "list",
-     "label": {
-      "en": "Radar style",
-      "zh": "雷达样式"
-     },
-     "linux": "no",
-     "more": true,
-     "why": "overlay"
-    },
-    {
-     "choices": [
-      {
-       "label": {
-        "en": "20 m"
-       },
-       "value": "20"
-      },
-      {
-       "label": {
-        "en": "30 m"
-       },
-       "value": ""
-      },
-      {
-       "label": {
-        "en": "50 m"
-       },
-       "value": "50"
-      },
-      {
-       "label": {
-        "en": "80 m"
-       },
-       "value": "80"
-      }
-     ],
-     "key": "GT5_HUD_RADAR_RANGE",
-     "kind": "list",
-     "label": {
-      "en": "Radar range",
-      "zh": "雷达范围"
-     },
-     "linux": "no",
-     "more": true,
-     "why": "overlay"
-    },
-    {
-     "choices": [
-      {
-       "label": {
-        "en": "Left",
-        "zh": "左侧"
-       },
-       "value": ""
-      },
-      {
-       "label": {
-        "en": "Right",
-        "zh": "右侧"
-       },
-       "value": "right"
-      },
-      {
-       "label": {
-        "en": "Bottom",
-        "zh": "下方"
-       },
-       "value": "bottom"
-      },
-      {
-       "label": {
-        "en": "Top",
-        "zh": "上方"
-       },
-       "value": "top"
-      },
-      {
-       "label": {
-        "en": "Custom",
-        "zh": "自定义"
-       },
-       "value": "custom"
-      }
-     ],
-     "key": "GT5_HUD_RADAR_POS",
-     "kind": "list",
-     "label": {
-      "en": "Radar position",
-      "zh": "雷达位置"
-     },
-     "linux": "no",
-     "more": true,
-     "why": "overlay"
-    },
-    {
-     "decimals": 0,
-     "default": 50,
-     "help": {
-      "en": "0: left edge. 100: right edge.",
-      "zh": "0：左边缘。100：右边缘。"
-     },
-     "key": "GT5_HUD_RADAR_X",
-     "kind": "number",
-     "label": {
-      "en": "Radar X",
-      "zh": "雷达 X"
-     },
-     "linux": "no",
-     "max": 100,
-     "min": 0,
-     "more": true,
-     "step": 1,
-     "unit": "%",
-     "why": "overlay"
-    },
-    {
-     "decimals": 0,
-     "default": 50,
-     "help": {
-      "en": "0: top edge. 100: bottom edge.",
-      "zh": "0：上边缘。100：下边缘。"
-     },
-     "key": "GT5_HUD_RADAR_Y",
-     "kind": "number",
-     "label": {
-      "en": "Radar Y",
-      "zh": "雷达 Y"
-     },
-     "linux": "no",
-     "max": 100,
-     "min": 0,
-     "more": true,
-     "step": 1,
-     "unit": "%",
-     "why": "overlay"
-    },
-    {
-     "choices": [
-      {
-       "label": {
-        "en": "Small",
-        "zh": "小"
-       },
-       "value": "75"
-      },
-      {
-       "label": {
-        "en": "Normal",
-        "zh": "正常"
-       },
-       "value": ""
-      },
-      {
-       "label": {
-        "en": "Large",
-        "zh": "大"
-       },
-       "value": "140"
-      }
-     ],
-     "key": "GT5_HUD_RADAR_SIZE",
-     "kind": "list",
-     "label": {
-      "en": "Radar size",
-      "zh": "雷达大小"
-     },
-     "linux": "no",
-     "more": true,
-     "why": "overlay"
     }
    ],
    "title": {
@@ -5596,13 +5747,14 @@
  ],
  "play_sh": {
   "GCM_PARK_GRACE_MS": "600000",
+  "GT5_LAUNCH_WINDOW": "windowed",
   "PAD_BACKGROUND": "1",
   "PS3RECOMP_VK_ASYNC_SHADERS": "1",
   "PS3RECOMP_VK_GUEST_PROGRAMS": "1",
   "PS3RECOMP_VK_NO_READBACK": "1",
   "PS3RECOMP_VK_WINDOW": "1",
   "PS3_EDAT_STRICT": "1",
-  "PS3_SKIP_INTRO": "1",
+  "PS3_SKIP_INTRO": "once",
   "PS3_VERBOSE": "0",
   "PS3_VIDEO_MODE": "720",
   "SPURS_EXTRA_SPUS": "2",
@@ -5691,24 +5843,6 @@
    "it": "Impostazioni Steam Deck: {0}",
    "pt-br": "Configurações do Steam Deck: {0}",
    "zh": "Steam Deck 设置：{0}"
-  },
-  "fullscreen": {
-   "de": "Vollbild",
-   "en": "Full screen",
-   "es": "Pantalla completa",
-   "fr": "Plein écran",
-   "it": "Schermo intero",
-   "pt-br": "Tela cheia",
-   "zh": "全屏"
-  },
-  "fullscreen_help": {
-   "de": "Im Spielmodus des Decks aus lassen.",
-   "en": "Leave off in the Deck's Game Mode.",
-   "es": "En el Modo Juego de la Deck, dejar en No.",
-   "fr": "En mode Jeu du Deck, laissez sur Non.",
-   "it": "In Modalità Gioco del Deck, lascia No.",
-   "pt-br": "No Modo Jogo do Deck, deixe desligado.",
-   "zh": "在 Deck 的游戏模式下保持关闭。"
   },
   "keys": {
    "de": "Pfeile: bewegen   Enter: ändern   Esc: zurück   Q: beenden",

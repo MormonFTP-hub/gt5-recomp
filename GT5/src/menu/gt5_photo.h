@@ -1,10 +1,12 @@
 // gt5_photo.h - [photo] Photo Mode in the free camera (gt5_photo.cpp) and [campath] the free camera's camera path
-// (gt5_camera_path.cpp): what the menu's files call. Menu side only (Windows); the free camera itself is
-// GT5/src/gt5_freecam.cpp.
+// (gt5_camera_path.cpp): what the menu's files call. Menu side only (Windows; Linux has neither yet: gt5_menu_sdl.cpp
+// answers for them); the free camera itself is GT5/src/gt5_freecam.cpp.
 #pragma once
 #include <stdint.h>
 #include <filesystem>
+#if defined(_WIN32) && !defined(GT5_MENU_SDL)
 #include "gt5_photo_dx12.h"
+#endif
 
 struct gt5_setting_def;
 
@@ -25,7 +27,9 @@ const gt5_setting_def* photo_rows(int* n);
 // The renderer's side (gt5_menu_dx12.cpp, once per picture sent to the window): Photo Mode wants this frame;
 // what to do with this picture (w x h: the back buffer); a save that couldn't be recorded after all.
 bool photo_wanted();
+#if defined(_WIN32) && !defined(GT5_MENU_SDL)
 void photo_plan(unsigned w, unsigned h, gt5photogpu::Frame* out);
+#endif
 void photo_save_failed();
 void photo_written(const float* rgba, unsigned w, unsigned h, size_t pitch);   // gt5photogpu::Done
 void photo_renderer(bool can);   // the renderer can take photos (Direct3D 12 without frame generation)

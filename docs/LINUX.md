@@ -45,7 +45,7 @@ Windows.
 <a id="linux-settings"></a>
 
 **Settings:** `bash GT5/play.sh settings` shows the Windows launcher's setting pages in the terminal (Display,
-Performance, Camera, Controls, Game, LAN play, and a Linux and Steam Deck page with full screen and the Steam Deck settings).
+Performance, Camera, Controls, Game, LAN play, and a Linux and Steam Deck page with the Steam Deck settings).
 Move with the arrow keys, change with Enter or left/right, go back with Esc; a controller works too where Linux lets
 the program read it. Each change is saved at once in `GT5/settings.sh` and counts from the next start. A page shows
 the main settings; the rest is under its More. Settings the Linux build doesn't use are last there, greyed with the
@@ -80,10 +80,66 @@ If an update doesn't install, the game goes back to the version it was at. Your 
 or comes off. Going back to an older version, the Debug Cam add-on and the Sound mod are only in the Windows launcher
 so far. New on 16 Dec and not yet tried on a Linux PC: please report how it goes.
 
-**Not on Linux yet:** the launcher window (its settings are in the settings program above) and installer, the F1 menu and what it draws over the game (radar, inputs,
-lap delta), screenshots and recording, steering wheels, monitor choice, ultrawide. Movies and the on-screen
+<a id="linux-menu"></a>
+
+**In the game:** F1 opens the settings menu over the picture, as on Windows. With a controller, hold Select and Start
+together for half a second (View and Menu on a Steam Deck). Resolution, frame rate, detail, camera, the race display and the
+rest are there; what you change is saved in `GT5/settings.sh`. The race waits while the menu is open. The radar, pedals, lap time
+difference and frame rate it can draw over the picture work too, and so do F6 (free camera), F7 (race display off
+and on) and F8 (a [screenshot](FAQ.md#screenshots), into `GT5/screenshots`). Esc asks before it ends the game. Not yet tried on a Linux PC or a Deck. Another key or other buttons: Controls page.
+
+<a id="linux-wheels"></a>
+
+**Steering wheels:** a wheel is found when it is plugged in, before or during the game, with its pedals, shifter and force
+feedback, and the game sees a Logitech G27, as on Windows. Everything on the [wheels page](CONTROLS.md#wheels) counts here:
+F1 > Controls has the wheel's rows and **Wheel buttons and pedals**, the settings program has them too, and a
+`set "PS3_WHEEL...=..."` line becomes `export PS3_WHEEL...=...` in `GT5/settings.sh`. The numbers and axis names are the same
+as on Windows.
+
+- The kernel's own driver for the Logitech G25, G27, G29 and Driving Force wheels makes one kind of force, the steering force
+  GT5 uses in races. The springs and dampers of the menus are worked out by the port and added to it. Drivers that make
+  more (Thrustmaster, Fanatec, MOZA, the G920, `new-lg4ff`) are given each force as the game asked for it. The log's
+  `[wheel] forces:` line says which.
+- A wheel gives a few small twitches to both sides when the game starts, for one to four seconds: best leave the rim alone
+  then. Some Linux drivers may have their forces the wrong way round, and this shows it before the first
+  real force. The port turns them round if it has to, or switches them off when neither way is right. Until it knows, no force
+  is stronger than 30 % of what the wheel can do, in a race too, and it tries again while your car stands on the grid. The
+  log's `[wheel]` lines say what it found. `export PS3_WHEEL_FFB_INVERT=1` turns the forces round by hand,
+  `export PS3_WHEEL_GUARD=0` leaves out the twitches and the limit.
+- Some wheels need a driver of their own on Linux before any game sees their force feedback. A wheel that has one shows up in
+  the log as `[wheel] found ... (force feedback)`.
+- `[wheel] ... this user may not read it` in the log: your system keeps the wheel from your user. Put this line into
+  `/etc/udev/rules.d/70-wheel.rules` (as root), then plug the wheel in again:
+  `KERNEL=="event*", SUBSYSTEM=="input", ENV{ID_INPUT_JOYSTICK}=="1", TAG+="uaccess"`
+- `export PS3_WHEEL=off`: the game doesn't look for a wheel.
+
+Nobody has tried it with a real wheel on Linux yet. If a pedal is another one than it should be or a force pushes the wrong
+way (`export PS3_WHEEL_FFB_INVERT=1`), please report it with `GT5/logs/play.err`.
+
+**Steering with a controller's stick or by tilting it** (`export PS3_PAD_STEER=1`, `export PS3_TILT_STEER=1`, or F1 >
+Controls) works as on [Windows](CONTROLS.md#stick-steering). Tilting takes a controller whose motion sensors SDL can read, such
+as a DualSense or DualShock 4. Not yet tried on Linux.
+
+**Not on Linux yet:** the launcher window (its settings are in the settings program above) and installer,
+Photo Mode's photos, framed screenshots and recording, steering with the mouse, monitor choice. Movies and the on-screen
 keyboard are untried. Please report picture bugs with a screenshot. `play.sh` names any setting in
 `settings.sh` that the Linux build doesn't use, at the start and at the top of `GT5/logs/play.err`.
+
+**Window and full screen:** F11 or Alt+Enter goes to full screen and back, and the window can be dragged to any size or
+maximised. Display > Window (`export GT5_LAUNCH_WINDOW=borderless`, `max` or `windowed` in `GT5/settings.sh`) says how the
+game opens, Display > Window size how large. In the Deck's Game Mode leave it at a window: Steam shows it full screen. Not
+yet tried on Linux.
+
+**Anti-aliasing:** `setup.sh` turns SMAA on for a new install, but not on a Steam Deck or with weak graphics; an install you
+have already keeps what it had. It smooths the
+stair steps on edges of the 3D picture; menus and the race display stay sharp. Display > Anti-aliasing (`export LD_AA=smaa`,
+or `export LD_AA=` for off, in `GT5/settings.sh`) changes it, and the log's `[smaa] a picture takes` line says what it costs. DLSS and FSR are for Windows only.
+
+**A screen wider than 16:9:** Display > Aspect ratio > Auto (`export PS3_ASPECT=auto` in `GT5/settings.sh`) draws the
+race for your screen's shape, with the menus in the middle. Not yet tried on Linux, so it is off until you turn it on.
+
+**Automatic detail:** Performance > Automatic detail (`GT5_AUTO_DETAIL=1`) lowers the detail one step at a time while
+the game can't keep up in a race and brings it back when it can. Not yet tried in a race on Linux.
 
 **Detail settings and mods:** every build has the Detail settings (`PS3_CAR_DETAIL`, `PS3_WORLD_DETAIL`,
 shadows, crowd) and the parts that hook into the game code (mirrors, reflections, chase camera, mods that
@@ -158,16 +214,7 @@ window opens at the Deck's 1280x800, and the Detail settings are those of the Wi
   Throttle and brake on the triggers: `export PAD_TRIGGERS=drive` in `GT5/settings.sh` (the shoulder buttons
   then shift), as **Triggers: Throttle and brake** does on Windows.
 
-**Thread priority inside the box (optional):** the game asks for a higher priority for its busiest threads
-(PPU, RSX) and a lower one for housekeeping threads, as it does on Windows. Inside an unprivileged distrobox
-those requests are refused (SteamOS caps raising a priority at nice -8, and GameMode can't reach into the
-container), so every thread runs at normal priority. One command, run outside the container, lets them
-take effect:
-
-```
-sudo setcap cap_sys_nice+ep ~/gt5-recomp/GT5/build-linux/gt5
-```
-
-Run it again after every rebuild: an update replaces the file, and the setting goes with it. `setup.sh`
-prints this line when it isn't set. With it set, Linux starts the game in its secure mode, which ignores
-loader variables such as `LD_LIBRARY_PATH` and `LD_PRELOAD`.
+**Thread priority:** the game asks for a higher priority for its busiest threads (sound, PPU, RSX) and a lower one for
+housekeeping threads, as it does on Windows. SteamOS allows that up to nice -8, in the box too, and `play.sh` asks for it by
+itself. The log's `[prio]` line says whether it took. Many other systems don't allow it to a normal user; a line
+`<your user name> - nice -8` in `/etc/security/limits.conf` does, from the next login on.

@@ -41,21 +41,31 @@ LANGS = [("en", "English"), ("zh", "中文（简体）"), ("es", "Español"), ("
 # What the Linux build does with a setting, where the code alone can't say it (each checked by hand, 17 Dec 2026):
 # (verdict, reason). Verdicts: yes, no, detail (needs GT5_LINUX_DETAIL), native (needs GT5_PPU_NATIVE).
 OVERRIDES = {
-    # Anti-aliasing: SMAA is DirectX 12's (src/gt5_smaa.cpp is not in GT5/linux/CMakeLists.txt); DLSS and FSR come as
-    # Windows plug-ins (rsx_vulkan_win32.c is empty off Windows). rsx_draw_engine.c reads LD_AA, but with no upscaler.
-    "LD_AA": ("no", "windows"),
+    # Anti-aliasing: SMAA (src/aa/gt5_smaa_vk.cpp); DLSS and FSR come as Windows plug-ins (LINUX_CHOICES).
+    "LD_AA": ("yes", ""),
     # The Detail step: this program writes the step's settings itself, as the launcher does (DetailApply).
     "GT5_DETAIL": ("yes", ""),
     # The launcher's own language: on Linux, this program's.
     "GT5_LAUNCHER_LANG": ("yes", ""),
     "GT5_RENDERER": ("no", "vulkan"),
-    # src/gt5_autoquality.cpp names it too, but only the DirectX 12 renderer draws the reflections larger.
-    "LD_REFLECTIONS": ("no", "dx12"),
-    # [curhide] #185: the pointer is hidden by the Windows window's WM_SETCURSOR (menu/gt5_menu.cpp); the SDL window has none.
-    "GT5_CURSOR_HIDE": ("no", "windows"),
-    # gt5_telemetry.cpp gathers these, the F1 overlay (menu/gt5_menu.cpp, gt5_hud_edit_ui.h) draws them, and Linux has
-    # no overlay yet (as GT5_HUD_RADAR in renderer_parity.LINUX_FACTS)
-    **{k: ("no", "overlay") for k in ("GT5_HUD_SECTORS", "GT5_HUD_FUEL", "GT5_HUD_RADAR_STYLE", "GT5_HUD_RADAR_RANGE",
+    # The in-game menu (menu/gt5_menu_ui.cpp) names these for their rows; what they do is the Windows window's
+    # (GT5_LAUNCH_WINDOW; SDL's here), AMD's plug-in's, and the wheel code's (libs/hardware/wheel_host_win.c: DirectInput, evdev here).
+    "GT5_LAUNCH_WINDOW": ("yes", ""),
+    "GT5_FSR_UP_VERSION": ("no", "windows"),
+    **{k: ("yes", "") for k in ("PS3_WHEEL_BUTTONS", "PS3_WHEEL_PEDALS", "PS3_WHEEL_PEDAL_DEVICE", "PS3_WHEEL_BUTTON_DEVICE",
+                                "PS3_WHEEL_THROTTLE_DEVICE", "PS3_WHEEL_BRAKE_DEVICE", "PS3_WHEEL_CLUTCH_DEVICE",
+                                "PS3_WHEEL_SHIFTER_DEVICE")},
+    # Steering with the mouse takes Windows' raw input (wheel_host_win.c, mouse_thread).
+    **{k: ("no", "windows") for k in ("PS3_MOUSE_STEER", "PS3_MOUSE_STEER_SENS", "PS3_MOUSE_STEER_CENTER")},
+    # The colour looks are Direct3D 12's (gt5_look_dx12.cpp); the menu's file with their rows is built here all the same.
+    **{k: ("no", "dx12") for k in ("GT5_LOOK", "GT5_LOOK_COLOUR", "GT5_LOOK_CONTRAST", "GT5_LOOK_BRIGHT", "GT5_LOOK_WARM", "GT5_LOOK_PIXELS",
+                                   "GT5_LOOK_GRAIN", "GT5_LOOK_VIGNETTE", "GT5_LOOK_SHARPEN", "GT5_LOOK_LUT", "GT5_LOOK_LUT_MIX", "GT5_LOOK_FILE")},
+    # cellPad.c reads a DualSense itself on Windows only; SDL2's controller has neither its triggers nor its haptics here.
+    "PAD_DS_TRIGGERS": ("no", "windows"),
+    "PAD_DS_HAPTICS": ("no", "windows"),
+    # gt5_telemetry.cpp gathers these, the F1 overlay (menu/gt5_menu.cpp, gt5_hud_edit_ui.h) draws them; it comes with the
+    # Detail settings (as GT5_HUD_RADAR in renderer_parity.LINUX_FACTS)
+    **{k: ("detail", "") for k in ("GT5_HUD_SECTORS", "GT5_HUD_FUEL", "GT5_HUD_RADAR_STYLE", "GT5_HUD_RADAR_RANGE",
                                       "GT5_HUD_RADAR_POS", "GT5_HUD_RADAR_X", "GT5_HUD_RADAR_Y", "GT5_HUD_RADAR_SIZE",
                                       "GT5_HUD_RADAR", "GT5_HUD_INPUTS", "GT5_HUD_DELTA")},
 }
@@ -149,12 +159,6 @@ UI = {
                      "fr": "Steam Deck : activez les Réglages Steam Deck.",
                      "it": "Steam Deck: attiva le Impostazioni Steam Deck.",
                      "de": "Steam Deck: Steam-Deck-Einstellungen einschalten."},
-    "fullscreen": {"en": "Full screen", "zh": "全屏", "es": "Pantalla completa", "pt-br": "Tela cheia",
-                   "fr": "Plein écran", "it": "Schermo intero", "de": "Vollbild"},
-    "fullscreen_help": {"en": "Leave off in the Deck's Game Mode.", "zh": "在 Deck 的游戏模式下保持关闭。",
-                        "es": "En el Modo Juego de la Deck, dejar en No.", "pt-br": "No Modo Jogo do Deck, deixe desligado.",
-                        "fr": "En mode Jeu du Deck, laissez sur Non.", "it": "In Modalità Gioco del Deck, lascia No.",
-                        "de": "Im Spielmodus des Decks aus lassen."},
     "deck_sets": {"en": "Sets:", "zh": "包含：", "es": "Fija:", "pt-br": "Define:", "fr": "Règle :", "it": "Imposta:",
                   "de": "Setzt:"},
     # [deckarg] the last start was "bash GT5/play.sh deck" (settings_menu.started_with_deck reads play.sh's note)
@@ -308,6 +312,10 @@ def computed_choices(key, row, src, texts):
     return None
 
 
+# Choices that do something on Linux, where not all of a list's do: the rest are left out.
+LINUX_CHOICES = {"LD_AA": ("", "smaa")}
+
+
 def literal_choices(row):
     out, seen = [], set()
     for c in row.get("choices", []):
@@ -342,7 +350,7 @@ def play_sh():
     if block:
         code = "\n".join(l for l in block.group(1).split("\n") if not l.lstrip().startswith("#"))
         for m in re.finditer(r"\bdeck ([A-Z][A-Z0-9_]*) (\S+?)(?:;|\s|$)", code):
-            deck[m.group(1)] = m.group(2)
+            deck[m.group(1)] = m.group(2).strip('"')
     return starts, deck
 
 
@@ -446,6 +454,11 @@ def build(rt=None):
                 item["choices_from"] = ch
                 ch = []
             item["choices"] = ch if ch is not None else literal_choices(row)
+            if key == "LD_RES_TARGET":      # not set is the video mode's own lines or less: 720 here (play.sh), settings_menu.py puts them in
+                item["choices"] = [c for c in item["choices"] if c["value"]]
+                item["choices"].insert(1, {"value": "", "label": T(texts, "res.own"), "arg": "own"})
+            if key in LINUX_CHOICES:
+                item["choices"] = [c for c in item["choices"] if c["value"] in LINUX_CHOICES[key]]
         elif item["kind"] == "tick":
             item["on"] = row.get("on_value") or "1"
         elif item["kind"] == "number":
@@ -498,8 +511,6 @@ def build(rt=None):
     linux_items = lang_row + [
         {"key": "GT5_PRESET", "kind": "list", "label": {"ui": "deck_label"}, "help": {"ui": "deck_help"}, "linux": "yes",
          "choices": [{"value": "", "label": {"ui": "off"}}, {"value": "deck", "label": {"ui": "on"}}], "deck": True},
-        {"key": "PS3RECOMP_VK_FULLSCREEN", "kind": "tick", "on": "1", "label": {"ui": "fullscreen"},
-         "help": {"ui": "fullscreen_help"}, "linux": "yes"},
         {"key": "PS3RECOMP_VK_ASYNC_SHADERS", "kind": "list", "label": T(texts, "shaders"),
          "linux": "yes", "choices": shaders_choices, "start": starts.get("PS3RECOMP_VK_ASYNC_SHADERS", "1")},
         {"key": "VK_RB_ASYNC", "kind": "list", "label": {"ui": "rb"}, "help": {"ui": "rb_help"},

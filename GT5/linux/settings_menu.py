@@ -6,6 +6,7 @@
     python3 GT5/linux/settings_menu.py --get PS3_VIDEO_MODE
     python3 GT5/linux/settings_menu.py --set GT5_SPEED=30     (--set NAME= : back to play.sh's / the game's own)
     python3 GT5/linux/settings_menu.py --deck on|off          the Steam Deck settings (GT5_PRESET=deck)
+    python3 GT5/linux/settings_menu.py --first                a new install (setup.sh): Resolution for this screen and card
     python3 GT5/linux/settings_menu.py --plain                numbered menus instead of the full-screen one
 
 What it writes: GT5/settings.sh, the file play.sh reads after its own lines ("export NAME=value", one a line). Each
@@ -154,6 +155,23 @@ def shell_quote(v):
     return v if SAFE.match(v) else "'" + v.replace("'", "'\\''") + "'"
 
 
+def shell_depth(line):
+    """How many blocks (if, for, while, until, case, { ... }) a line opens, less those it closes."""
+    d, start = 0, True
+    for w in re.findall(r"#.*|'[^']*'|\"[^\"]*\"|[;&|]+|[^\s;&|]+", line):
+        if w[0] == "#":
+            break
+        if w[0] in ";&|":
+            start = True
+            continue
+        if start:
+            d += (w in ("if", "for", "while", "until", "case", "select", "{")) - (w in ("fi", "done", "esac", "}"))
+        elif w == "{" and line.split("{")[0].rstrip().endswith("()"):
+            d += 1                                       # name() {
+        start = start and w in ("then", "do", "else", "elif", "!", "{")
+    return d
+
+
 class SettingsFile:
     """GT5/settings.sh: read, changed one setting at a time, written back with the other lines as they were."""
 
@@ -199,22 +217,26 @@ class SettingsFile:
         return state, value
 
     def put(self, key, line):
-        """Replace the key's lines with this one (None: remove them), at the first one's place, else at the end."""
-        at, keep = None, []
+        """Every line of the key becomes this one, in its place; without one it goes to the end. None: they are removed.
+        Never only some of them: with one in each half of a player's own if ... else ... fi, a half left empty is an
+        error at which the shell stops reading the file."""
+        found, keep, depth = False, [], 0
         for l in self.lines:
             p = self._parse(l)
             if p and p[1] == key:
-                if at is None:
-                    at = len(keep)
+                found = True
+                indent = l[:len(l) - len(l.lstrip())]
+                if line is not None:
+                    keep.append(indent + line)
+                elif depth > 0:
+                    keep.append(indent + ":")          # the shell's "nothing": the block stays whole
                 continue
+            depth += shell_depth(l)
             keep.append(l)
-        if line is not None:
-            if at is None:
-                if not keep:
-                    keep.append(HEADER)
-                keep.append(line)
-            else:
-                keep.insert(at, line)
+        if line is not None and not found:
+            if not keep:
+                keep.append(HEADER)
+            keep.append(line)
         self.lines = keep
 
     def save(self):
@@ -336,6 +358,11 @@ class Model:
             return self.table["play_sh"][key], "play.sh"
         return "", "game"
 
+    def own_lines(self):
+        """The resolution with nothing chosen: the video mode's own lines (play.sh starts in 720), or fewer on a slow card."""
+        v = self.value("PS3_VIDEO_MODE")[0]
+        return v if v.isdigit() else "1080"
+
     def value(self, key):
         """(value, source): source is "file", "deck", "play.sh" or "game"."""
         state, v = self.file.get(key)
@@ -407,12 +434,15 @@ class Model:
                 continue
             yield row
 
-    def _stored(self, key):
-        v = self.value(key)[0].strip()
-        return "" if key == "LD_RES_TARGET" and v == "1080" else v
+    def _stored(self, key, v=None):
+        v = (self.value(key)[0] if v is None else v).strip()
+        if key == "LD_RES_TARGET" and v == self.own_lines():
+            return ""
+        return "" if (key, v) in (("PS3_DETAIL_DIST", "100"), ("LD_REFLECTIONS", "auto")) else v
 
     def detail_holds(self, step):
         for row in self._ladder_rows():
+            row = [row[0]] + [x if x == "^" else self._stored(row[0], x) for x in row[1:]]
             cur, want = self._stored(row[0]), row[1 + step]
             if want == "^":
                 if any(x not in ("", "^") and x == cur for x in row[1:]):
@@ -423,12 +453,16 @@ class Model:
 
     def detail_apply(self, step):
         for row in self._ladder_rows():
+            row = [row[0]] + [x if x == "^" else self._stored(row[0], x) for x in row[1:]]
             cur, want = self._stored(row[0]), row[1 + step]
             if want == "^":
                 if any(x not in ("", "^") and x == cur for x in row[1:]):
                     self.set(row[0], "", save=False, sync=False)
             elif cur != want:
                 self.set(row[0], want, save=False, sync=False)
+        # Very light and 1999 go without SMAA (the launcher's DetailApply and the in-game menu do the same)
+        if step >= 3 and self.value("LD_AA")[0] == "smaa":
+            self.set("LD_AA", "", save=False, sync=False)
 
     def detail_sync(self):
         """A step the player picked whose settings no longer all hold becomes Custom. Only a step in the file: with
@@ -460,7 +494,7 @@ class Model:
             return [(a, a) for a in self._addresses] or [("", texts.u("no_address"))]
         out = []
         for c in item.get("choices", []):
-            lab = texts.t(c["label"], c["arg"]) if "arg" in c else texts.t(c["label"])
+            lab = texts.t(c["label"], self.own_lines() if c["arg"] == "own" else c["arg"]) if "arg" in c else texts.t(c["label"])
             out.append((c["value"], lab))
         return out
 
@@ -475,6 +509,8 @@ class Model:
             return texts.u("on") if v == item.get("on", "1") else texts.u("off")
         if kind == "list":
             ch = self.choices(item, texts)
+            if v not in [cv for cv, _ in ch]:
+                v = self._stored(item["key"], v)     # another way to write one of them
             for cv, lab in ch:
                 if cv == v:
                     return lab
@@ -678,6 +714,8 @@ def step_choice(model, texts, item, d):
         if not ch:
             return False
         cur = model.value(key)[0]
+        if cur not in ch:
+            cur = model._stored(key)
         i = ch.index(cur) if cur in ch else (-1 if d > 0 else 0)
         model.choose(key, ch[(i + d) % len(ch)])
     elif kind == "number":
@@ -1089,6 +1127,253 @@ class PlainMenu:
             self.m.choose(it["key"], clean_text(it, v))
 
 
+# ---- a new install: the resolution for this screen and card ------------------------------------------------------
+
+def gpu_tier(name, mb=0):
+    """0 built into the processor or very old ... 4 high end, from the card's name: the launcher's TuneRules.GpuTier
+    (test_linux_settings.py holds the two together). -1: nothing known about it."""
+    n = (name or "").strip()
+    by_mb = 3 if mb >= 8192 else 2 if mb >= 6144 else 1 if mb >= 3072 else 0 if mb > 0 else -1
+    if not n:
+        return by_mb
+
+    def has(p):
+        return re.search(p, n, re.I)
+    laptop, t = has(r"Laptop|Mobile|Max-Q|\b\d{3,4}M\b"), -1
+    m = None
+    if has(r"Custom GPU (0405|0932)|Van ?Gogh|Sephiroth"):
+        return 0
+    if has(r"\bArc\b"):
+        m = has(r"\b([AB])(\d)(\d\d)")
+        t = 1 if not m else 3 if m.group(1).upper() == "B" else {"3": 1, "5": 2}.get(m.group(2), 3)
+    elif has(r"Intel"):
+        t = 0
+    elif has(r"Radeon\s+(\d)(\d)0M\b"):
+        return 1 if has(r"Radeon\s+(\d)(\d)0M\b").group(1) >= "7" else 0
+    elif has(r"Radeon(\s*\(TM\))?\s+(Graphics|Vega|R[2-7]\b)|Vega\s+\d+\s+Graphics"):
+        t = 0
+    elif has(r"RX\s*(\d{3,4})\s*(XT|GRE|XTX)?"):
+        num = int(has(r"RX\s*(\d{3,4})").group(1))
+        if num < 1000:
+            t = 2 if num >= 580 or num == 480 else 1 if num >= 570 or num == 470 else 0
+        elif num < 6000:
+            t = 3 if num >= 5700 else 2 if num >= 5500 else 1
+        elif num < 7000:
+            t = 4 if num >= 6800 else 3 if num >= 6600 else 1
+        elif num < 8000:
+            t = 4 if num >= 7700 else 3
+        else:
+            t = 4 if num >= 9070 else 3
+    elif has(r"\b(R[579]|HD)\s+\d"):
+        t = 0
+    elif has(r"RTX\s*A?(\d{2})(\d0)") and not has(r"Quadro"):
+        m = has(r"RTX\s*A?(\d{2})(\d0)")
+        series, model = int(m.group(1)), int(m.group(2))
+        t = {20: 3 if model >= 70 else 2, 30: 4 if model >= 80 else 3 if model >= 60 else 2,
+             40: 4 if model >= 70 else 3 if model >= 60 else 2}.get(series, (4 if model >= 70 else 3) if series >= 50 else 3)
+    elif has(r"GTX\s*(\d{3,4})\s*(Ti|SUPER)?"):
+        m = has(r"GTX\s*(\d{3,4})\s*(Ti|SUPER)?")
+        num, plus = int(m.group(1)), bool(m.group(2))
+        if num >= 1600:
+            t = 2 if num >= 1660 or (num >= 1650 and plus) else 1 if num >= 1650 else 0
+        elif num >= 1000:
+            t = 3 if num >= 1080 else 2 if num >= 1060 else 1 if num == 1050 and plus else 0
+        else:
+            t = 1 if num >= 960 else 0
+        if num == 1060 and 0 < mb < 4096:
+            t = 1
+        if num == 980 and plus:
+            t = 2
+    elif has(r"\b(GT|MX)\s*\d"):
+        t = 0
+    elif has(r"Quadro|RTX"):
+        t = 2
+    if t < 0:
+        t = by_mb
+    if laptop and t > 0:
+        t -= 1
+    if 0 < mb < 2048 and t > 0:
+        t = 0
+    return t
+
+
+# The launcher's TuneRules.WeakCards: how fast the weaker cards draw, a GTX 1650 = 100, the first that fits
+# (test_linux_settings.py holds the two together).
+WEAK_CARDS = [
+    (r"Custom GPU (0405|0932)|Van ?Gogh|Sephiroth", 55),
+    (r"\bArc.*\bA3\d\d", 85),
+    (r"\bArc\b", 55),
+    (r"Iris.*Xe", 38),
+    (r"Iris.*(Plus|Pro)", 18),
+    (r"UHD Graphics 7[357]0", 18),
+    (r"Intel", 10),
+    (r"Radeon\s+8[89]0M", 62),
+    (r"Radeon\s+8\d0M", 42),
+    (r"Radeon\s+780M", 58),
+    (r"Radeon\s+760M", 45),
+    (r"Radeon\s+7\d0M", 28),
+    (r"Radeon\s+680M", 50),
+    (r"Radeon\s+660M", 30),
+    (r"Radeon\s+6\d0M", 8),
+    (r"Vega\s+1[01]", 34),
+    (r"Vega\s+[89]", 28),
+    (r"Vega\s+\d\b", 20),
+    (r"RX\s*6[45]\d0", 95),
+    (r"RX\s*5[35]\d0", 95),
+    (r"RX\s*[45][78]0", 105),
+    (r"RX\s*[45]60", 55),
+    (r"RX\s*(540|550|640)", 30),
+    (r"R9\s+([23]9\d|Fury)", 115),
+    (r"R9\s+[23]8\d", 75),
+    (r"R9\s+[23]7\d", 52),
+    (r"R7\s+[23]6\d", 40),
+    (r"R7\s+[23][45]\d", 16),
+    (r"R9\s+[23]\d\d", 60),
+    (r"R7\s+[23]\d\d", 22),
+    (r"HD\s+79\d\d", 72),
+    (r"HD\s+78\d\d", 48),
+    (r"HD\s+77\d\d", 26),
+    (r"\b(R[579]|HD)\s+\d", 8),
+    (r"Radeon", 26),
+    (r"GTX\s*1650", 100),
+    (r"GTX\s*1630", 50),
+    (r"GTX\s*1060", 130),
+    (r"GTX\s*1050\s*Ti", 72),
+    (r"GTX\s*1050", 60),
+    (r"GTX\s*980M", 95),
+    (r"GTX\s*970M", 75),
+    (r"GTX\s*965M", 55),
+    (r"GTX\s*8[78]0M", 52),
+    (r"GTX\s*[89]\d0M", 38),
+    (r"GTX\s*9[78]0", 130),
+    (r"GTX\s*960", 75),
+    (r"GTX\s*950", 60),
+    (r"GTX\s*780", 100),
+    (r"GTX\s*770", 78),
+    (r"GTX\s*760", 64),
+    (r"GTX\s*750\s*Ti", 45),
+    (r"GTX\s*750", 38),
+    (r"GTX\s*6[78]0", 72),
+    (r"GTX\s*660", 55),
+    (r"GTX\s*650\s*Ti", 40),
+    (r"GTX\s*\d+", 30),
+    (r"MX\s*(350|4[35]0|5\d0)", 48),
+    (r"MX\s*(150|250|330)", 28),
+    (r"MX\s*\d+", 18),
+    (r"GT\s*1030", 28),
+    (r"\bGT\s*\d", 8),
+    (r"\b\d{3}MX?\b", 18),
+]
+
+
+def card_index(name, mb=0):
+    """TuneRules.CardIndex: the card's place in that list, or by its class; 0: nothing known."""
+    t = gpu_tier(name, mb)
+    if t >= 2:
+        return (160, 260, 450)[t - 2]
+    if not (name or "").strip() and mb <= 0:
+        return 0
+    for pattern, index in WEAK_CARDS:
+        if re.search(pattern, name or "", re.I):
+            return index
+    return 90 if t == 1 else 25
+
+
+def first_lines(card, w, h):
+    """The launcher's TuneRules.FirstLines for (name, MB): the lines the card surely has time for, no more than the screen
+    has a use for. The start of Resolution on Automatic."""
+    tier, index = gpu_tier(*card), card_index(*card)
+    w, h = max(w, h), min(w, h)
+    wide = h > 0 and w > h * 2
+    if tier < 2:
+        index = index * 3 // 4 if wide else index
+        return "1080" if index == 0 or index >= 60 else "900" if index >= 45 else "720" if index >= 30 else "540"
+    if wide:
+        tier -= 1
+    if h >= 2000:
+        return "2160" if tier >= 4 else "1440" if tier >= 2 else "1080"
+    return "1440" if h >= 1400 and tier >= 2 else "1080"
+
+
+def slow_processor(root="/"):
+    """Four cores or fewer, or six or fewer threads: Automatic detail is on from the start (a rough TuneRules.CpuTier)."""
+    text = read_text(os.path.join(root, "proc/cpuinfo"))
+    threads = len(re.findall(r"^processor\s*:", text, re.M))
+    cores = set(zip(re.findall(r"^physical id\s*:\s*(\d+)", text, re.M), re.findall(r"^core id\s*:\s*(\d+)", text, re.M)))
+    return 0 < threads and (threads <= 6 or 0 < len(cores) <= 4)
+
+
+def run_text(*cmd):
+    try:
+        return subprocess.run(cmd, capture_output=True, text=True, timeout=10, errors="replace").stdout
+    except (OSError, subprocess.SubprocessError):
+        return ""
+
+
+def this_card(root="/"):
+    """(name, MB of its own or 0) of the card games run on: NVIDIA's driver, else Vulkan's list, else lspci."""
+    for p in sorted(glob.glob(os.path.join(root, "proc/driver/nvidia/gpus/*/information"))):
+        m = re.search(r"^Model:\s*(.+)$", read_text(p), re.M)
+        if m:
+            return m.group(1).strip(), 0
+    mb = 0
+    for p in glob.glob(os.path.join(root, "sys/class/drm/card*/device/mem_info_vram_total")):
+        v = read_text(p).strip()
+        mb = max(mb, int(v) >> 20 if v.isdigit() else 0)
+    best = ""
+    for part in re.split(r"^GPU\d+:", run_text("vulkaninfo", "--summary"), flags=re.M)[1:]:
+        kind, name = re.search(r"deviceType\s*=\s*(\S+)", part), re.search(r"deviceName\s*=\s*(.+)", part)
+        if name and (not best or (kind and "DISCRETE" in kind.group(1))) and not re.search("llvmpipe", name.group(1), re.I):
+            best = name.group(1).strip()
+    if best:
+        return best, mb
+    cards = re.findall(r"(?:VGA compatible controller|3D controller|Display controller): (.+)", run_text("lspci"))
+    cards.sort(key=lambda c: gpu_tier(c), reverse=True)
+    return (cards[0] if cards else ""), mb
+
+
+def this_screen(root="/"):
+    """(width, height) of the screen: the main one by xrandr, else the lowest connected (0, 0: not known)."""
+    on = {}
+    for p in glob.glob(os.path.join(root, "sys/class/drm/card*-*")):
+        m = re.match(r"(\d+)x(\d+)", read_text(os.path.join(p, "modes")))
+        if m and read_text(os.path.join(p, "status")).strip() == "connected":
+            on[os.path.basename(p).split("-", 1)[1]] = (int(m.group(1)), int(m.group(2)))
+    if len(on) > 1:
+        m = re.search(r"^(\S+) connected primary", run_text("xrandr", "--query"), re.M)
+        if m and m.group(1) in on:
+            return on[m.group(1)]
+    return min(on.values(), key=lambda s: min(s)) if on else (0, 0)
+
+
+def first_start(model, card=None, screen=None, slow=None):
+    """setup.sh after the first build: what suits this PC, as the Windows launcher's first start has it (TuneRules.First):
+    Resolution on Automatic with a start by the card, Automatic shadows and detail distance. Only where nothing about it was
+    chosen yet, and never over the Steam Deck settings. The line that says so, "" for none."""
+    if model.is_deck or model.deck_file() or any(model.file.get(k)[0] for k in ("LD_RES_TARGET", "LD_RES_SCALE", "PS3_VIDEO_MODE", "GT5_DETAIL")):
+        return ""
+    card = this_card() if card is None else card
+    screen = this_screen() if screen is None else screen
+    lines, index = first_lines(card, *screen), card_index(*card)
+    want = [("LD_RES_TARGET", "auto"), ("LD_RES_FIRST", lines)]
+    if 0 < index < 25:
+        model.choose("GT5_DETAIL", "light")     # writes rows of its own
+    else:
+        want += [("LD_SHADOWS", "auto"), ("PS3_DETAIL_DIST", "auto")]
+    if 0 < index < 45:
+        want.append(("LD_ANISO", "4"))
+    else:
+        want.append(("LD_AA", "smaa"))          # not for the slowest graphics; an install there is already keeps what it has
+    if slow_processor() if slow is None else slow:
+        want.append(("GT5_AUTO_DETAIL", "1"))
+    for k, v in want:
+        if not model.file.get(k)[0]:
+            model.set(k, v)
+    shown = min(int(lines), min(screen)) if min(screen) >= 480 else int(lines)
+    return "Set for this PC (%s): %s to start with, then by what your races show. To change it: bash GT5/play.sh settings" % (
+        card[0] or "graphics card not known", "4K" if shown == 2160 else "%dp" % shown)
+
+
 # ---- start ------------------------------------------------------------------------------------------------------
 
 def main(argv=None):
@@ -1101,6 +1386,7 @@ def main(argv=None):
     ap.add_argument("--get", metavar="NAME")
     ap.add_argument("--set", metavar="NAME=VALUE", action="append")
     ap.add_argument("--deck", choices=("on", "off"), help="the Steam Deck settings on or off")
+    ap.add_argument("--first", action="store_true", help="a new install: Resolution for this screen and graphics card")
     a = ap.parse_args(argv)
     for stream in (sys.stdout, sys.stderr):
         try:      # a terminal that can't show a letter gets an escape for it, not a crash
@@ -1108,6 +1394,11 @@ def main(argv=None):
         except (AttributeError, ValueError):
             pass
     model = Model(a.gt5)
+    if a.first:
+        said = first_start(model)
+        if said:
+            print(said)
+        return 0
     lang = a.lang or model.value("GT5_LAUNCHER_LANG")[0] or system_lang()
     texts = Texts(model.table, lang, os.path.join(a.gt5, "lang"))
     if a.get:

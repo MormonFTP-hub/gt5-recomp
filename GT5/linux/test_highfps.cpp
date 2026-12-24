@@ -3,7 +3,8 @@
 //   - with an executable given: the search, then the real wrappers around stand-ins for the game's functions, in a made-up
 //     race on a made-up clock: a race thread that makes a step every beat, a drawing thread that takes two states, and a car
 //     whose drawn places are compared with where it was at the time;
-//   - the hand-over with two real threads as fast as they can.
+//   - the hand-over with two real threads as fast as they can, and the game's script on a third;
+//   - all of it again where the menus' clock (gt5_menuclock.cpp) isn't in or only reports: races are what they were.
 // Build (from GT5/linux, ps3recomp beside GT5): clang++ -std=c++20 -O2 -pthread -I../src -I../../ps3recomp/runtime/ppu
 //   -I../../ps3recomp/include test_highfps.cpp ../src/gt5_highfps.cpp ../src/gt5_find.cpp -o test_highfps
 // Run: test_highfps [<EBOOT.elf>], once for each release. Exit 0 = everything right.
@@ -18,9 +19,11 @@
 #include <chrono>
 #include <functional>
 #include <map>
+#include <string>
 #include <thread>
 #include <vector>
 
+#include "gt5_find.h"
 #include "gt5_highfps.h"
 #include "ppu_context.h"
 
@@ -30,7 +33,7 @@ struct gt5_func_entry {
     const char* name;
 };
 struct gt5_highfps_places {
-    uint32_t step, take, end, held, car, car_status, camera_vt, org_vt, screen[3];
+    uint32_t step, take, end, held, car, car_status, camera_vt, org_vt;
 };
 
 static const double P = 16683.0;
@@ -47,9 +50,12 @@ static std::map<uint32_t, void (*)(ppu_context*)> s_reg;
 static void (*s_loaded_fn)(void);
 static void (*s_changed)(const char*, const char*, const char*, void*);
 static int s_want, s_ready_calls;
+static int s_want_menu = -2;                   // -2: the same as a race
 static unsigned s_rate_us;
 static uint32_t s_app_ea;
 static long long s_view_age = 0;
+static int s_fast_beat;
+static int s_menus = 2;                        // what the menus' clock can do: 2 any rate, 1 it only reports, 0 it isn't in
 
 extern "C" {
 unsigned char* vm_base;
@@ -74,16 +80,37 @@ int ps3_host_sleep_on(void*, unsigned us)
     return 0;
 }
 int rsx_high_rate_want(void) { return s_want; }
+int rsx_high_rate_want_menu(void) { return s_want_menu == -2 ? s_want : s_want_menu; }
+void gt5_telemetry_org_seen(uint32_t) {}
 int rsx_high_rate_asked(void) { return s_want != 0; }
 void rsx_high_rate_set(unsigned us) { s_rate_us = us; }
 void rsx_high_rate_ready(void) { s_ready_calls++; }
 uint32_t gt5_framerate_app(void) { return s_app_ea; }
 long long gt5_race_view_age_ms(void) { return s_view_age; }
+int cellGcm_fast_beat_on(void) { return s_fast_beat; }
+int gt5_menuclock_ready(const char** why) { *why = s_menus == 2 ? "" : "the test's reason"; return s_menus; }
+#ifndef GT5_TEST_BLEND                          // test_stepblend.cpp has the real one (gt5_stepblend.cpp)
+void gt5_stepblend_start(void) {}
+#endif
+#ifndef GT5_TEST_MOVES                          // test_moves.cpp has the real ones (gt5_moves.cpp)
+int gt5_moves_on(void) { return 0; }
+void gt5_moves_step(uint32_t, uint32_t, double, double) {}
+void gt5_moves_car(uint32_t, uint32_t, uint32_t, uint32_t) {}
+void gt5_moves_camera(uint32_t, uint32_t, uint32_t) {}
+void gt5_moves_end(uint32_t, uint32_t) {}
+#endif
 
 int gt5_highfps_find(gt5_highfps_places* out, const char** missing);
+int gt5_highfps_screens(uint32_t out[3]);
+void gt5_highfps_interval(int before);
 void gt5_highfps_beat(void);
 void gt5_highfps_camera(uint32_t status);
 unsigned gt5_highfps_serial(void);
+void gt5_highfps_screen(void);
+void gt5_highfps_menu_begin(void);
+void gt5_highfps_work_read(unsigned long long* us, unsigned* pictures, unsigned* steps, unsigned* menu_pictures);
+void gt5_highfps_menu_end(int may);
+int gt5_highfps_picture(double* start, double* before);
 }
 
 static uint32_t rd(uint32_t ea) { const unsigned char* p = vm_base + ea; return (uint32_t)p[0] << 24 | p[1] << 16 | p[2] << 8 | p[3]; }
@@ -204,6 +231,7 @@ static void arithmetic()
 static const uint32_t ORG = 0x02100000, APP = 0x02140000, CAR = 0x02150000, STATES = 0x02170000, CAM = 0x02180000;
 static const uint32_t MET[2] = {0xA8, 0x188};
 static gt5_highfps_places s_p;
+static uint32_t s_screens[3];                      // the menus' showroom, paint room and film, found by their code
 static std::function<gt5hf::Pose(int)> s_world;    // where the car is after step n
 static int s_step_n;                               // steps made
 static std::atomic<bool> s_paused{false};
@@ -265,10 +293,12 @@ static void fake_car(ppu_context* c)
     }
     c->gpr[3] = 0;
 }
-static void fake_screen(ppu_context*) {}
 
-extern "C" gt5_func_entry function_table[7];
-gt5_func_entry function_table[7];
+static int s_drawn_screens;
+static void fake_screen(ppu_context*) { s_drawn_screens++; }
+
+extern "C" gt5_func_entry function_table[16];
+gt5_func_entry function_table[16];
 extern "C" uint64_t function_table_count;
 uint64_t function_table_count = 7;
 
@@ -400,11 +430,26 @@ static void executable(const char* path)
     const auto t0 = std::chrono::steady_clock::now();
     const int ok = gt5_highfps_find(&s_p, &missing);
     const double ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count();
-    printf("%s\n  hand-over %08X take %08X end %08X, held +%X; car %08X +%X; camera %08X; screens %08X %08X %08X (%.0f ms)\n", path,
-           s_p.step, s_p.take, s_p.end, s_p.held, s_p.car, s_p.car_status, s_p.camera_vt, s_p.screen[0], s_p.screen[1], s_p.screen[2], ms);
+    printf("%s\n  hand-over %08X take %08X end %08X, held +%X; car %08X +%X; camera %08X (%.0f ms)\n", path,
+           s_p.step, s_p.take, s_p.end, s_p.held, s_p.car, s_p.car_status, s_p.camera_vt, ms);
     CHECK(ok, "%s", missing ? missing : "?");
     if (!ok) return;
     CHECK(s_p.held == 0x1BFB0 || s_p.held == 0x2E408 || s_p.held == 0x34FD8, "held +%X", s_p.held);
+    // the menus' screens, by the code alone: against the drawing of the showroom and of the paint room, and the film's step,
+    // in the disassembly
+    const int n = gt5_highfps_screens(s_screens);
+    static const uint32_t kKnown[5][3] = {{0x355B4, 0x3DAD8, 0x7402C8}, {0x355B8, 0x3DADC, 0x7402CC}, {0x35B8C, 0x3F7A0, 0x7E5B58},
+                                          {0x312DC, 0x399DC, 0x684720}, {0x312D4, 0x399D4, 0x6862F4}};
+    int same = 0;
+    for (const auto& k : kKnown) same += rd(s_screens[0]) == k[0] && rd(s_screens[1]) == k[1] && rd(s_screens[2]) == k[2];
+    CHECK(n == 3 && same == 1, "the menus' screens: %d, at %08X %08X %08X", n, rd(s_screens[0]), rd(s_screens[1]), rd(s_screens[2]));
+}
+
+// Another class uses this descriptor too, as a mod might have it: not one to wrap.
+static void share(uint32_t opd)
+{
+    const gt5_find_segs* s = gt5_find_segments();
+    for (uint32_t a = s->data_hi - 4; a > s->data_lo; a -= 4) if (!rd(a) && !rd(a - 4)) { wr(a, opd); return; }
 }
 
 static double speed_x(int n) { return 1.39 * n; }      // 300 km/h
@@ -439,10 +484,15 @@ static void one_rate(const char* what, int want, double fps_lo, double fps_hi, d
 static void made_up_race()
 {
     s_world = [](int n) { return pose(speed_x(n)); };
-    const uint32_t opds[7] = {s_p.step, s_p.take, s_p.end, s_p.car, s_p.screen[0], s_p.screen[1], s_p.screen[2]};
+    const uint32_t opds[7] = {s_p.step, s_p.take, s_p.end, s_p.car, s_screens[0], s_screens[1], s_screens[2]};
     void (*const fakes[7])(ppu_context*) = {fake_step, fake_take, fake_end, fake_car, fake_screen, fake_screen, fake_screen};
     uint32_t code[7];
     for (int i = 0; i < 7; i++) { code[i] = rd(opds[i]); function_table[i].addr = code[i]; function_table[i].func = fakes[i]; }
+    // Where the menus' clock isn't in, their screens are wrapped from here, those that were found.
+    uint32_t found[3];
+    gt5_highfps_screens(found);
+    auto wrapped = [&](int i) { return i < 4 || (!s_menus && found[i - 4]); };
+    auto a_screen = [&](int i) { if (s_menus) gt5_highfps_screen(); else call(s_screens[i % 3], CAM); };
 
     // the default: found, offered, and nothing in the game's way
     s_want = 0;
@@ -461,10 +511,27 @@ static void made_up_race()
     // chosen in the menu
     s_want = 144000;
     s_changed("GT5_SPEED", "", "144", nullptr);
-    for (int i = 0; i < 7; i++) CHECK(rd(opds[i]) == opds[i], "place %d isn't wrapped", i);
+    for (int i = 0; i < 7; i++) CHECK(rd(opds[i]) == (wrapped(i) ? opds[i] : code[i]), "place %d %s wrapped", i, wrapped(i) ? "isn't" : "is");
 
-    one_rate("144, drawing 2.5-5 ms", 144000, 143.5, 144.5, 2500, 5000, 0.012);
-    CHECK(s_rate_us == 6944, "the runtime's rate %u", s_rate_us);
+    {   // what Automatic measures (gt5_auto.cpp): the drawing thread's own time, the pictures, the race's steps
+        unsigned long long us[3];
+        unsigned pics[3], steps[3], menu[3];
+        gt5_highfps_work_read(&us[0], &pics[0], &steps[0], &menu[0]);
+        one_rate("144, drawing 2.5-5 ms", 144000, 143.5, 144.5, 2500, 5000, 0.012);
+        CHECK(s_rate_us == 6944, "the runtime's rate %u", s_rate_us);
+        gt5_highfps_work_read(&us[1], &pics[1], &steps[1], &menu[1]);
+        const double ms = (us[1] - us[0]) / 1000.0 / (pics[1] - pics[0]), per = (double)(pics[1] - pics[0]) / (steps[1] - steps[0]);
+        CHECK(ms > 2.5 && ms < 5.0, "measured at 144: %.2f ms a picture", ms);
+        CHECK(per > 2.3 && per < 2.45 && menu[1] == menu[0], "measured at 144: %.2f pictures a step", per);
+        reset_game();
+        s_want = 0;
+        { World w; race(w, 300, [](int) { return rnd(2500, 5000); }, [](int) { return 300.0; }); }
+        s_want = 144000;
+        gt5_highfps_work_read(&us[2], &pics[2], &steps[2], &menu[2]);
+        const double ms60 = (us[2] - us[1]) / 1000.0 / (pics[2] - pics[1]), per60 = (double)(pics[2] - pics[1]) / (steps[2] - steps[1]);
+        CHECK(ms60 > 2.5 && ms60 < 5.0, "measured at 60: %.2f ms a picture", ms60);
+        CHECK(per60 > 0.97 && per60 < 1.03, "measured at 60: %.2f pictures a step", per60);
+    }
     one_rate("100, drawing 4-7 ms", 100000, 99.7, 100.3, 4000, 7000, 0.012);
     one_rate("120, drawing 3-6 ms", 120000, 119.6, 120.4, 3000, 6000, 0.012);
     one_rate("165, drawing 2-4 ms", 165000, 164.5, 165.5, 2000, 4000, 0.012);
@@ -536,7 +603,10 @@ static void made_up_race()
     fresh(); sixty("no race view", [](int i) { s_view_age = i < 300 ? 0 : 5000; });
     fresh(); sixty("race view not known", [](int) { s_view_age = -1; });
     fresh(); sixty("a menu step holds the race", [](int i) { wr(ORG + s_p.held, i < 300 ? 0 : 0x02000100); });
-    fresh(); sixty("a showroom over it", [](int i) { if (i >= 300 && i % 5 == 0) call(s_p.screen[i % 3], CAM); });
+    s_drawn_screens = 0;
+    fresh(); sixty("a showroom over it", [&](int i) { if (i >= 300 && i % 5 == 0) a_screen(0); });
+    if (!s_menus) CHECK(s_drawn_screens == 120, "the showroom is still drawn: %d", s_drawn_screens);
+    if (s_menus || found[2]) { fresh(); sixty("a film over it", [&](int i) { if (i >= 300 && i % 5 == 0) a_screen(2); }); }
     fresh(); sixty("switched off", [](int i) { s_want = i < 300 ? 144000 : 0; });
     fresh(); sixty("the game asks for 30", [](int i) { if (i == 300) wr(APP + 0x1C, 2); }, 29.97);
     {   // the race goes away between a picture's end and the next one's start
@@ -556,8 +626,127 @@ static void made_up_race()
         World w;
         race(w, 300, fast, soon);
         CHECK(rd(APP + 0x1C) == 0, "ready for the next picture");
-        call(s_p.screen[0], CAM);
+        a_screen(0);
         CHECK(rd(APP + 0x1C) == 1 && vm_base[APP + 0x19] == 1 && !s_rate_us && !gt5_highfps_serial(), "a showroom after the race");
+    }
+    {   // the game's script reads and sets the refreshes a picture, whenever it likes: it never sees the 0 that is there
+        // between two pictures, and costs no picture
+        auto script = [&](uint32_t set) {
+            gt5_highfps_interval(1);
+            const uint32_t got = rd(APP + 0x1C);
+            if (set) wr(APP + 0x1C, set > 1 ? 1 : set);                          // (gt5_framerate.cpp makes 2 to 4 a 1)
+            gt5_highfps_interval(0);
+            return got;
+        };
+        for (const uint32_t set : {0u, 1u, 2u}) {
+            fresh();
+            World w;
+            uint32_t least = 9;
+            const auto s = race(w, 1200, fast, soon, [&](int i) { if (i > 100) least = std::min(least, script(set)); });
+            CHECK(least == 1, "the script reads %u", least);
+            CHECK(fabs(rate(s, 300) - 144) < 1, "a script that asks in every picture (%u): %.1f", set, rate(s, 300));
+            CHECK(rd(APP + 0x1C) == 0, "ready for the next picture");
+            script(0);
+            CHECK(rd(APP + 0x1C) == 0 && vm_base[APP + 0x19] == 0, "still ready");
+            const uint32_t kept = script(0);
+            call(s_p.take, ORG);
+            CHECK(rd(APP + 0x1C) == 1, "the picture has the game's number");
+            wr(APP + 0x1C, kept);                                                // set again later
+            call(s_p.end, ORG); call(s_p.take, ORG);
+            CHECK(kept == 1 && rd(APP + 0x1C) == 1 && vm_base[APP + 0x19] == 1, "what it kept is the game's: %u", kept);
+        }
+        // GT5_GAME_30FPS=1: its 30 stays, and the pacer goes by it
+        call(s_p.end, ORG);
+        CHECK(rd(APP + 0x1C) == 0, "ready");
+        gt5_highfps_interval(1); wr(APP + 0x1C, 2); gt5_highfps_interval(0);
+        CHECK(rd(APP + 0x1C) == 2, "the script's 30");
+        call(s_p.take, ORG);
+        CHECK(rd(APP + 0x1C) == 2 && vm_base[APP + 0x19] == 1, "and it stays");
+        // a picture ends, or the next one starts, while the script is at it
+        auto on_again = [&] { fresh(); World w; race(w, 300, fast, soon); call(s_p.take, ORG); };
+        on_again();
+        gt5_highfps_interval(1);
+        call(s_p.end, ORG);
+        CHECK(rd(APP + 0x1C) == 1 && vm_base[APP + 0x19] == 0, "a picture ends meanwhile: %u", rd(APP + 0x1C));
+        gt5_highfps_interval(0);
+        CHECK(rd(APP + 0x1C) == 0, "then the pacer is told: %u", rd(APP + 0x1C));
+        gt5_highfps_interval(1);
+        call(s_p.take, ORG);
+        gt5_highfps_interval(0);
+        CHECK(rd(APP + 0x1C) == 1 && vm_base[APP + 0x19] == 1, "a picture starts meanwhile: %u", rd(APP + 0x1C));
+        // it never comes back from it (an exception in the game): a few pictures, no more
+        on_again();
+        gt5_highfps_interval(1);
+        World w;
+        CHECK(fabs(rate(race(w, 1200, fast, soon), 300) - 144) < 1, "a script that never came back");
+        gt5_highfps_interval(0);
+    }
+    if (s_menus) {   // the menus' object paces where no race view is drawn: before or after the race's object, which is there or not
+        for (const int order : {0, 1, 2}) {
+            fresh();
+            s_view_age = 5000;
+            World w;
+            s_time = [&] { w.run(); };
+            unsigned last = w.vblanks, n = 0, known = 0, wrong = 0;
+            double t0 = 0, sum = 0, first = 0;
+            for (int i = 0; i < 1200; i++) {
+                const uint32_t interval = rd(APP + 0x1C);
+                const bool always = vm_base[APP + 0x19] != 0;
+                const unsigned until = always && w.vblanks >= last + interval ? w.vblanks + 1 : last + interval;
+                while ((int)(until - w.vblanks) > 0) { s_now++; w.run(); }
+                last = w.vblanks;
+                if (order != 2) call(s_p.take, ORG);
+                gt5_highfps_menu_begin();
+                CHECK(rd(APP + 0x1C) == 1 && vm_base[APP + 0x19] == 1, "the pacer is the game's while a menu is drawn");
+                double a = 0, b = 0;
+                if (i > 200) {
+                    n++;
+                    if (gt5_highfps_picture(&a, &b)) { known++; sum += a - b; wrong += fabs(a - b - 6944.4) > 1.0; if (first == 0) first = b; }
+                }
+                if (i == 200) t0 = (double)s_now;
+                for (const uint64_t t = s_now + 2500; s_now < t;) { s_now++; w.run(); }
+                if (order == 0) call(s_p.end, ORG);
+                gt5_highfps_menu_end(1);
+                if (order == 1) call(s_p.end, ORG);
+            }
+            s_time = nullptr;
+            const double fps = n * 1e6 / ((double)s_now - t0);
+            CHECK(fabs(fps - 144) < 1, "menus at 144, order %d: %.1f", order, fps);
+            CHECK(known == n && !wrong, "menus, order %d: %u of %u pictures with their distance, %u of them uneven", order, known, n, wrong);
+            CHECK(fabs(sum - n * 1e6 / 144) < 2, "menus: the distances add up to %.0f", sum);
+            CHECK(s_rate_us == 6944 && gt5_highfps_serial(), "menus: the runtime's rate %u", s_rate_us);
+        }
+        // a race view, a load on faster beats, counters that aren't right, no such setting: 60, or the race's own pace
+        auto menu60 = [&](const char* what, const std::function<void()>& set, int may = 1) {
+            gt5_highfps_menu_begin(); gt5_highfps_menu_end(1);
+            set();
+            for (int i = 0; i < 3; i++) { gt5_highfps_menu_begin(); gt5_highfps_menu_end(may); }
+            double a, b;
+            CHECK(!s_rate_us && !gt5_highfps_serial() && !gt5_highfps_picture(&a, &b) && rd(APP + 0x1C) == 1, "menus: %s", what);
+            s_view_age = 5000; s_fast_beat = 0; s_want = 144000;
+            for (int i = 0; i < 100; i++) { s_now += 6000; gt5_highfps_menu_begin(); gt5_highfps_menu_end(1); }
+            CHECK(s_rate_us == 6944 && gt5_highfps_serial(), "menus: back after %s", what);
+        };
+        menu60("a race view", [] { s_view_age = 5; });
+        menu60("race view not known", [] { s_view_age = -1; });
+        menu60("a load's beats", [] { s_fast_beat = 1; });
+        menu60("counters not right", [] {}, 0);
+        menu60("60 chosen", [] { s_want = 0; });
+        // Automatic: a race and the menus each have their own
+        s_want = 0; s_want_menu = 120000;
+        for (int i = 0; i < 100; i++) { s_now += 6000; gt5_highfps_menu_begin(); gt5_highfps_menu_end(1); }
+        CHECK(s_rate_us == 8333 && gt5_highfps_serial(), "menus at 120, races at 60: %u us", s_rate_us);
+        s_want = 144000; s_want_menu = 0;
+        for (int i = 0; i < 3; i++) { gt5_highfps_menu_begin(); gt5_highfps_menu_end(1); }
+        CHECK(!s_rate_us && !gt5_highfps_serial(), "menus at 60, races at 144: %u us", s_rate_us);
+        s_want_menu = -2;
+        for (int i = 0; i < 100; i++) { s_now += 6000; gt5_highfps_menu_begin(); gt5_highfps_menu_end(1); }
+        s_want = -1;
+        for (int i = 0; i < 50; i++) { gt5_highfps_menu_begin(); gt5_highfps_menu_end(1); }
+        CHECK(s_rate_us == 4167, "no limit: menus at 240, not %u us", s_rate_us);
+        gt5_highfps_menu_begin();
+        s_view_age = 0;
+        gt5_highfps_menu_end(1);
     }
     {   // two ends without a start between them: the game's own numbers come back all the same
         fresh();
@@ -611,6 +800,19 @@ static void two_threads()
     const auto t0 = std::chrono::steady_clock::now();
     while (std::chrono::steady_clock::now() - t0 < std::chrono::milliseconds(300)) { call(s_p.take, ORG); call(s_p.end, ORG); }
     CHECK(gt5_highfps_serial() != 0, "on");
+    // ... and the game's script, on a third thread, reads the refreshes a picture as often as it can.
+    unsigned asked = 0, zeros = 0;
+    std::thread script([&] {
+        while (!stop) {
+            const uint64_t t = cellGcm_clock_us();
+            gt5_highfps_interval(1);
+            const bool zero = rd(APP + 0x1C) == 0;
+            zeros += zero && cellGcm_clock_us() - t < 40000;                    // (this thread wasn't stopped for longer than that in between)
+            gt5_highfps_interval(0);
+            asked++;
+            for (unsigned k = 200; k; k--) std::atomic_signal_fence(std::memory_order_seq_cst);
+        }
+    });
     std::thread race([&] {
         for (uint32_t n = 1; !stop; n++) {
             for (int i = 0; i < 2; i++) of[i][rd(ORG + MET[i] + 0x30)] = n;    // what is about to be handed over
@@ -632,22 +834,69 @@ static void two_threads()
     }
     stop = true;
     race.join();
+    script.join();
     s_real = false;
+    call(s_p.take, ORG);
+    printf("  the script asked %u times meanwhile\n", asked);
+    CHECK(!zeros && asked > 1000, "the script read a 0 %u of %u times", zeros, asked);
+    CHECK(rd(APP + 0x1C) == 1, "the game's number after it all: %u", rd(APP + 0x1C));
     printf("  two threads: %u pictures against %u passes, %u of two passes\n", total, passes.load(), mixed);
     CHECK(mixed <= total / 1000, "%u pictures took two passes", mixed);
     CHECK(known > total / 2, "only %u had their time", known);
 }
 
+// Something of the race isn't as expected: nothing goes in, and nothing is offered.
+static void nothing()
+{
+    share(s_p.end);
+    const uint32_t opds[7] = {s_p.step, s_p.take, s_p.end, s_p.car, s_screens[0], s_screens[1], s_screens[2]};
+    uint32_t code[7];
+    for (int i = 0; i < 7; i++) code[i] = rd(opds[i]);
+    s_want = 144000;
+    s_loaded_fn();
+    CHECK(!s_ready_calls && s_reg.empty() && !s_changed, "offered all the same");
+    for (int i = 0; i < 7; i++) CHECK(rd(opds[i]) == code[i], "place %d is touched", i);
+}
+
+// The start is made once a run, so what a version of the game or a mod can lack has a run each.
+struct Mode { const char* name; const char* what; };
+static const Mode kModes[] = {
+    {"unknown", "the menus' clock isn't in: a version it doesn't know, or a mod changed one of its places"},
+    {"film", "the same, and the film's place isn't found either"},
+    {"off", "the menus' clock is in and only says when a screen is drawn (GT5_MENU_CLOCK=0, or a number a mod changed)"},
+    {"nothing", "a place of the race isn't as expected"},
+};
+
 int main(int argc, char** argv)
 {
     vm_base = (unsigned char*)calloc(1, 0x02400000);
     arithmetic();
-    printf("arithmetic: %d checks, %d wrong\n", s_checks, s_bad);
+    const std::string mode = argc > 2 ? argv[2] : "";
+    if (mode.empty()) printf("arithmetic: %d checks, %d wrong\n", s_checks, s_bad);
     if (argc > 1) {
         executable(argv[1]);
-        if (!s_bad) made_up_race();
-        if (!s_bad) two_threads();
+        for (const Mode& m : kModes) if (mode == m.name) printf("  [%s] %s\n", m.name, m.what);
+        fflush(stdout);
+        s_menus = mode.empty() || mode == "nothing" ? 2 : mode == "off" ? 1 : 0;
+        if (!s_bad && mode == "film") {
+            share(s_screens[2]);
+            uint32_t two[3];
+            CHECK(gt5_highfps_screens(two) == 2 && two[0] == s_screens[0] && two[1] == s_screens[1] && !two[2], "two of the menus' screens");
+        }
+        if (!s_bad && mode == "nothing") nothing();
+        else {
+            if (!s_bad) made_up_race();
+            if (!s_bad) two_threads();
+        }
     }
+    if (argc == 2 && !s_bad)
+        for (const Mode& m : kModes) {
+            std::string run = "\"" + std::string(argv[0]) + "\" \"" + argv[1] + "\" " + m.name;
+#ifdef _WIN32
+            run = "\"" + run + "\"";                                             // cmd /c takes the outer pair away
+#endif
+            CHECK(!system(run.c_str()), "%s: %s", m.name, m.what);
+        }
     if (s_bad) printf("%d of %d WRONG\n", s_bad, s_checks);
     else printf("ok, %d checks\n", s_checks);
     return s_bad != 0;

@@ -241,7 +241,7 @@ CODE_EXT = (".c", ".cc", ".cpp", ".h", ".hpp", ".inc")
 # rsx_texpack.c (texture dumps and packs) is both renderers' since the mods overhaul: "common".
 DX12_FILES = {"rsx_live_draw.c", "rsx_live_draw_config.c", "rsx_d3d12_backend.c", "rsx_upscale.c",
               "rsx_framegen.c", "rsx_smaa_none.c", "rsx_vertex_compact.c", "rsx_standin.c", "rsx_shader_prep.inc",
-              "rsx_shader_found.inc", "rsx_standin_d3d12.inc", "gt5_smaa.cpp"}
+              "rsx_shader_found.inc", "rsx_standin_d3d12.inc", "rsx_draw_keep.inc", "rsx_draw_scene.inc", "gt5_smaa.cpp"}
 VK_FILES = {"rsx_vulkan_backend.c", "rsx_vulkan_win32.c", "rsx_draw_engine.c", "rsx_shader_spirv.cpp", "gt5_menu_vk.cpp",
             "gt5_menu_vk_stub.c"}
 OTHER_BACKEND = {"rsx_metal_backend.m", "rsx_shader_msl.cpp"}
