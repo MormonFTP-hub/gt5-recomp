@@ -342,6 +342,7 @@ if [ -f "$RC/libs/video/tests/test_rsx_write_watch.c" ]; then
     unit auto -std=c++17 -O2 -I libs/video -I runtime/ppu -I include "$GT5/linux/test_auto.cpp" "$GT5/src/gt5_find.cpp" -x none "$T/function_table.o" -lstdc++ -lm
     # The layers of the sun's shadow map on a fixed grid, with made-up cameras
     unit shadowgrid -std=c++17 -O2 -I "$GT5/src" "$GT5/linux/test_shadowgrid.cpp" -lstdc++ -lm
+    unit steadyview -std=c++17 -O2 -I "$GT5/src" "$GT5/linux/test_steadyview.cpp" -lstdc++ -lm
     # Steam Deck: the graphics clock while the game runs, against a stand-in for SteamOS' command
     bash "$GT5/linux/test_deck_gpu.sh" > "$T/deck_gpu.txt" 2>&1 || { cat "$T/deck_gpu.txt"; fail "test deck_gpu"; }
     tail -n 1 "$T/deck_gpu.txt" | sed 's/^/  deck_gpu: /'

@@ -9,8 +9,6 @@ release on the tested rig in [STATUS.md](STATUS.md) unless a day says otherwise.
 
 ## 24 Dec 2026
 
-🏷️ Released as **v1.1.1**
-
 🔧 **Fixes**
 - Races at **Circuito de Madrid** no longer freeze (gaznik80-coder, [#208](https://github.com/MormonFTP-hub/gt5-recomp/issues/208); marcosmtr456, [#209](https://github.com/MormonFTP-hub/gt5-recomp/issues/209); Corrosion37, [#211](https://github.com/MormonFTP-hub/gt5-recomp/issues/211); cannedskag-design, [#214](https://github.com/MormonFTP-hub/gt5-recomp/issues/214)). Since v1.0.3 all textures of a track stay loaded. The game has room for 1,024 of them and Madrid has over 1,200; now there is room for 4,096.
 - **Track textures** on game versions 2.11 and later: during a race they were thrown out and loaded again although there is room for all of them, 1,329 times in the log of one race. They stay now.
