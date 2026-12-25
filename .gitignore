@@ -81,6 +81,8 @@ ucrtbase*.dll
 tools/
 # The launcher, built on your PC by launcher\build-launcher.ps1, and the settings it saves
 GT5Launcher.exe
+GT5Link.exe
+GT5CourseMaker.exe
 # The texture tool, built on your PC by GT5\scripts\texpack.ps1; your liveries and installed theme packs
 GT5TexPack.exe
 GT5TexPack.new-*.exe

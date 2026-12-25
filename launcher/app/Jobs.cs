@@ -17,7 +17,7 @@ namespace Gt5Launcher
 {
     // ---- Helpers: scripts run with no window, their progress inside the launcher ---------------------------
     // One helper run: the script, its arguments, and how the launcher tells that it worked. The add-ons, Vulkan,
-    // joining GT.VOL and installing .pkg files are each one of these, run and shown by the TaskStrip.
+    // joining GT.VOL and installing .pkg files are each one of these, run by Work.cs.
     class HelperJob
     {
         public string TitleKey;                        // a few plain words: "Adding NVIDIA DLSS"
@@ -35,6 +35,7 @@ namespace Gt5Launcher
         public Func<string, bool, string> Explain;     // (an output line, it worked) -> the text key for the end, or null
         public bool NoCancel;                          // it puts something back: no Cancel, and the launcher closes after it
         public Action<bool> Ended;                     // on the window's thread, once the end is shown
+        public StepBar Bar;                            // a long one: one figure for all of it, by time (Updating.cs)
     }
 
     // A script run by powershell.exe with no window at all: CreateNoWindow, its output and errors read on two threads

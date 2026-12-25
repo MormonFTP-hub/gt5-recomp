@@ -19,7 +19,7 @@
  *
  * Taken over at the loops' heads (0x22D0, 0x5AD8), before their first pass, up to the code behind them (0x58E0, 0x9918), which
  * restores the caller's registers from the stack; nothing there reads another register. One pass: 32 samples down to 16 / 16 up
- * to 32. GT5_NATIVE_SND=0 (or 2, which compares the reverb and the EQ): the lifted code.
+ * to 32. GT5_NATIVE_SND=0: the lifted code; 2: both, compared.
  *
  * Measured on 24 Dec 2026 (wip_v0102/deck1221/lnx/snd: the whole job on the game's runtime, i9-14900KF, slow core, in turns):
  * 161-173 us a block lifted, 39-41 with this. The same bits on all 48 captured blocks and over 3 x 4 minutes of made-up sound,
@@ -27,6 +27,8 @@
 #include "spu_recomp.h"
 #include "spu_helpers.h"
 #include "native_snd.h"
+#include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 #ifndef NATIVE_HOOKED
 #  error "this file defines the lifted functions' own names: build it with -DNATIVE_HOOKED (natives.txt: hooked)"
@@ -152,13 +154,58 @@ NS_INLINE int dl_up(spu_context* ctx)
 
 SPU_SV void gt5_j5DA19516_spu_func_000022D0_orig_sv(spu_context* ctx);
 SPU_SV void gt5_j5DA19516_spu_func_00005AD8_orig_sv(spu_context* ctx);
+
+/* GT5_NATIVE_SND=2: this and the lifted loop on the same memory, compared by what they leave behind: the samples and the
+ * filter's state (its ring and `pos`). Scratch numbers in the loop's stack frame differ and are nobody's. The lifted one's
+ * memory stays. The loop is run by hand, function by function (ctx->steps = 0: each hands its successor over instead of
+ * jumping to it), up to `end`, the code behind it. 0: not a call this takes, the lifted loop runs as ever. */
+static SPU_THREAD_LOCAL uint8_t* t_dl_ls;                   /* the local store before, and after the native half */
+__attribute__((noinline)) static int dl_compare(spu_context* ctx, const char* name, int up, ns_sv_fn orig, void (*end)(spu_context*))
+{
+    const u128* const g = ctx->gpr;
+    const uint32_t sp = g[1]._u32[0], st = up ? g[122]._u32[0] + 1040u : g[125]._u32[0], to = up ? g[125]._u32[0] : g[123]._u32[0];
+    if ((sp & 15u) || sp > SPU_LS_SIZE - 0x200u || dl_be32(ctx->ls + sp + (up ? 0x120u : 0x40u))) return 0;     /* a later pass of the loop */
+    if (!t_dl_ls && !(t_dl_ls = (uint8_t*)malloc(2u * SPU_LS_SIZE))) return 0;
+    uint8_t *const before = t_dl_ls, *const mine = t_dl_ls + SPU_LS_SIZE;
+    memcpy(before, ctx->ls, SPU_LS_SIZE);
+    if (!(up ? dl_up(ctx) : dl_down(ctx))) { __atomic_add_fetch(&g_native_snd_cmp_skipped, 1, __ATOMIC_RELAXED); return 0; }
+    const uint32_t want = dl_be32(before + sp + (up ? 0x130u : 0x50u)), out = ((want + 15u) & ~15u) * (up ? 8u : 4u);
+    memcpy(mine, ctx->ls, SPU_LS_SIZE);
+    memcpy(ctx->ls, before, SPU_LS_SIZE);
+    const uint32_t steps = ctx->steps;
+    ctx->steps = 0;
+    g_spu_trampoline_fn = 0;
+    orig(ctx);
+    for (unsigned k = 0; g_spu_trampoline_fn && g_spu_trampoline_fn != end && k < 4000000u; k++) {
+        void (* const f)(spu_context*) = g_spu_trampoline_fn;
+        g_spu_trampoline_fn = 0;
+        f(ctx);
+    }
+    ctx->steps = steps;
+    const unsigned long long calls = __atomic_add_fetch(&g_native_snd_cmp_calls, 1, __ATOMIC_RELAXED);
+    const int bad = g_spu_trampoline_fn != end ? 1 : memcmp(mine + to, ctx->ls + to, out) ? 2 : memcmp(mine + st, ctx->ls + st, 1040u) ? 3 : 0;
+    if (bad && __atomic_add_fetch(&g_native_snd_cmp_mismatches, 1, __ATOMIC_RELAXED) <= 20) {
+        uint32_t at = 0; const uint32_t a = bad == 3 ? st : to, n = bad == 3 ? 1040u : out;
+        while (at < n && mine[a + at] == ctx->ls[a + at]) at++;
+        fprintf(stderr, "[native-snd] MISMATCH echo %s call=%llu %s, byte %u of %u, samples wanted %u, native %08X lifted %08X\n", name, calls,
+                bad == 1 ? "the lifted loop ended elsewhere" : bad == 2 ? "samples" : "state", at, n, want,
+                dl_be32(mine + a + (at & ~3u)), dl_be32(ctx->ls + a + (at & ~3u)));
+        fflush(stderr);
+    }
+    static unsigned long long s_echo;
+    const unsigned long long e = __atomic_add_fetch(&s_echo, 1, __ATOMIC_RELAXED);
+    if (e == 1000 || e % 100000ull == 0) fprintf(stderr, "[native-snd] echo: compared %llu calls, %llu of all differed\n", e, g_native_snd_cmp_mismatches);
+    return 1;                                               /* g_spu_trampoline_fn holds what comes next: back to the drain loop */
+}
 SPU_SV void gt5_j5DA19516_spu_func_000022D0_sv(spu_context* ctx)
 {
     if (ns_mode() == 1 && !ns_diag_armed() && dl_down(ctx)) { SPU_DIRECT_SV(ctx, 0x58E0, gt5_j5DA19516_spu_func_000058E0); }
+    if (ns_mode() == 2 && !ns_diag_armed() && dl_compare(ctx, "down", 0, gt5_j5DA19516_spu_func_000022D0_orig_sv, gt5_j5DA19516_spu_func_000058E0)) return;
     __attribute__((musttail)) return gt5_j5DA19516_spu_func_000022D0_orig_sv(ctx);
 }
 SPU_SV void gt5_j5DA19516_spu_func_00005AD8_sv(spu_context* ctx)
 {
     if (ns_mode() == 1 && !ns_diag_armed() && dl_up(ctx)) { SPU_DIRECT_SV(ctx, 0x9918, gt5_j5DA19516_spu_func_00009918); }
+    if (ns_mode() == 2 && !ns_diag_armed() && dl_compare(ctx, "up", 1, gt5_j5DA19516_spu_func_00005AD8_orig_sv, gt5_j5DA19516_spu_func_00009918)) return;
     __attribute__((musttail)) return gt5_j5DA19516_spu_func_00005AD8_orig_sv(ctx);
 }

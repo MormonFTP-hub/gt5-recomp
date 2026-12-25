@@ -62,7 +62,7 @@ thousand. The game holds 20,000,000 credits at most, so the McLaren F1 is set to
 ## Save backups
 
 Launcher > **Save** > **Backups** > **Back up** writes your whole save (progress, garage, replays, ghosts and Course Maker tracks)
-as one zip in `GT5\save_backups`. It can be done while the game runs. **Restore** puts one back, with the game closed: the save as
+as one zip in `GT5\save_backups`, with a name if you give it one. It can be done while the game runs. **Restore** puts one back, with the game closed: the save as
 it is at that moment is backed up first, so a restore can be undone.
 
 A backup is also made by itself before a change in **Edit save** and before a mod for the game's files (the Master Mod) is

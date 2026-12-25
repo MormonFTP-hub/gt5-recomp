@@ -28,6 +28,7 @@
 #include "ps3emu/thread_name.h"
 
 extern "C" { volatile uint64_t g_gcm_pass_since; volatile unsigned long g_gcm_drain_tid; }   // cellGcmSys.c, for gt5_timeline.cpp
+extern "C" { long long (*g_rsx_race_view_age)(void); }   // rsx_slow_frame.c, not set here: no race
 
 static std::atomic<unsigned long> tid[5];
 static std::atomic<int> s_window{0};

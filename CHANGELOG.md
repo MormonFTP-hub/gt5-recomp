@@ -9,6 +9,23 @@ release on the tested rig in [STATUS.md](STATUS.md) unless a day says otherwise.
 
 ## 25 Dec 2026
 
+🏷️ Released as **v1.3.0**
+
+🎛️ **New**
+- **Standard car cockpits** have a steering wheel now. It turns, with the driver's hands on it (KDBNR78). Looked at in five cars.
+- **Radar**: a shorter range, from 10 m, and up to 300 % of its size (LeshaSche).
+- **The first start**: the Play page asks for name, language, units, triggers and button symbols until you have played once (JohnnyGusta).
+- **Saves**: import one from a zip, and give a backup a name. Importing from another copy of this port brings its pictures and replays along (JohnnyGusta).
+- **The installer** has a *Details* button that shows what it is doing, and its bar keeps moving during the long steps (JohnnyGusta).
+- Changing the game version, adding the Master Mod and building again show one progress bar, and a line when it is installed. *Player name* is under **Settings > Game**, and the Play button is at the bottom right on every page (JohnnyGusta).
+
+⚡ **Speed**
+- **Races with many cars**: with *Fast drawing* on, the memory for finished car parts was full after about a minute with 16 cars, and from then on many parts were worked out anew in every picture. It now grows as needed (up to 256 MB, 96 MB on a PC with little memory) and gives up only what hasn't been drawn for a while. With 16 cars on our test PC's slower cores, a picture takes 9 % less time in the first half minute, and the slowest spot went from 77 to 82 fps.
+
+🔧 **Fixes**
+- **Updating on a PC without Git**: the updater fetches Git by itself. Before, a game folder copied from another PC stayed at its old version and called itself "development build" (JohnnyGusta).
+- Running the installer over an install that is up to date takes under a minute on the PC we tested instead of four: it no longer prepares the game's code again.
+
 🏷️ Released as **v1.2.2**
 
 🔧 **Fixes**

@@ -18,8 +18,9 @@ namespace Gt5Launcher
     }
     class SetRow
     {
-        public string Id = "", Place = "", Group = "", Kind = "choice", Key = "", Default = "", When = "", Source = "", Unit = "", On = "1", Off = "";
+        public string Id = "", Place = "", Group = "", Kind = "choice", Key = "", Default = "", When = "", Source = "", Unit = "", On = "1", Off = "", Hint = "";
         public string[] Name = new string[0], GroupName = new string[0];
+        public string[] Opens;                      // while it is on: the word on a button beside it (OpenParts.cs)
         public SetChoice[] Choices = new SetChoice[0];
         public int Order;
         public bool Live;
@@ -364,6 +365,7 @@ namespace Gt5Launcher
             {
                 var sw = new OnOff(IsOn(r), Word("On"), Word("Off"));
                 sw.S.Changed += delegate (bool on) { Put(r.Key, First(on ? r.On : r.Off)); A.Saved(r.Key); done(); };
+                if (r.Opens != null && IsOn(r)) return new WithBtn(sw, new Btn(T.Of(r.Opens), Look2.Plain, delegate { A.OpenPart(r.Id); }));
                 return sw;
             }
             if (r.Kind == "number")
@@ -376,7 +378,7 @@ namespace Gt5Launcher
             }
             if (r.Kind == "text")
             {
-                var f = new Field(S.Get(r.Key), r.Default, r.Max > 0 && r.Max < 1000 ? (int)r.Max : 240);
+                var f = new Field(S.Get(r.Key), r.Hint, (int)r.Max);
                 f.Done += delegate (string v) { S.Set(r.Key, v.Trim().Replace("\"", "")); A.Saved(r.Key); done(); };
                 return new FieldValue(f, Ui.Col);
             }
@@ -398,7 +400,7 @@ namespace Gt5Launcher
             d.Changed += delegate (int i) { choose(i, delegate (int was) { d.Chosen = was; }); };
             return d;
         }
-        bool IsOn(SetRow r)
+        public bool IsOn(SetRow r)
         {
             string v = Now(r.Key).Trim();
             if (OneOf(v, r.On)) return true;
@@ -436,7 +438,7 @@ namespace Gt5Launcher
         // Not as it comes: the round arrow in its row.
         public bool Changed(SetRow r)
         {
-            if (r.Kind == "action" || (r.Source == "controllers" && !A.Devices.Wheel)) return false;
+            if (r.Kind == "action" || r.Kind == "text" || (r.Source == "controllers" && !A.Devices.Wheel)) return false;
             if (r.Kind == "choice")
             {
                 var l = Picks(r); int at = At(r, l);

@@ -82,7 +82,7 @@ namespace Gt5Launcher
         public void Packages(string[] files)
         {
             if (!A.Free() || Unfinished("cut")) return;
-            Go(new HelperJob { TitleKey = "j.pkg", Script = A.Script("install_pkg.ps1"), Log = "install_pkg" }, files, delegate (string l)
+            Go(new HelperJob { TitleKey = "j.pkg", Script = A.Script("install_pkg.ps1"), Log = "install_pkg", Bar = new VersionSteps(DateTime.Now) }, files, delegate (string l)
             {
                 if (l.StartsWith("A game mod is installed")) return "ver.modon";
                 if (l.StartsWith("The save couldn't be backed up first")) return "save.nobackup";
@@ -95,10 +95,11 @@ namespace Gt5Launcher
         }
         // To another version: downloads Sony's updates or puts the disc's version back (game_version.ps1), then builds the game for it.
         // then: instead of the build, with (it worked, the game still needs building).
-        public void To(string ver, Action<bool, bool> then)
+        public void To(string ver, StepBar bar, Action<bool, bool> then)
         {
             if (!A.Free() || Unfinished("cut")) return;
-            Go(new HelperJob { TitleKey = "j.version", Script = A.Script("game_version.ps1"), Log = "game_version" }, new[] { "-To", ver }, delegate (string l)
+            double b = VersionSteps.Install + 200, all = b + SetupSteps.Secs;
+            Go(new HelperJob { TitleKey = "j.version", Script = A.Script("game_version.ps1"), Log = "game_version", Bar = bar ?? new VersionSteps(DateTime.Now) { Last = b / all } }, new[] { "-To", ver }, delegate (string l)
             {
                 if (l.StartsWith("A game mod is installed")) return "ver.modon";
                 if (l.StartsWith("The save couldn't be backed up first")) return "save.nobackup";
@@ -130,15 +131,17 @@ namespace Gt5Launcher
                 Forget();
                 if (!ok && NotDone(from, rebuild)) return;
                 if (then != null) { then(ok, ok && build); return; }
-                if (ok && build) Build(null);
+                if (ok && build) Build(j.Bar.Last < 1 ? j.Bar.Last : 0, Installed);
             };
             A.Run(j);
         }
-        // setup.ps1 does whatever is still to do: for a new game executable, convert it and build the game.
-        public void Build(Action<bool> then)
+        void Installed(bool ok) { if (ok) A.Work.Ready = string.Format(T.Get("ver.in"), "GT5 " + GameVersions.Plain(Now)); }
+        // setup.ps1 does whatever is still to do: for a new game executable, convert it and build the game. from: how far the whole is by then.
+        public void Build(Action<bool> then) { Build(0, then); }
+        public void Build(double first, Action<bool> then)
         {
             if (Setup == null) return;
-            var j = new HelperJob { TitleKey = "j.build", Script = Setup, Log = "setup" };
+            var j = new HelperJob { TitleKey = "j.build", Script = Setup, Log = "setup", Bar = new SetupSteps(DateTime.Now) { First = first } };
             string from = ""; bool rebuild = false;
             // setup.ps1 puts the version before back itself when it can't build this one.
             j.Explain = delegate (string l, bool worked) { return worked ? null : VersionChange.Told(l, "failed", ref from, ref rebuild); };

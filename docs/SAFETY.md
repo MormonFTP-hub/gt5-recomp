@@ -61,7 +61,7 @@ What is fetched when:
 | Part | What for | From | Size | Checked by | Pinned in |
 |---|---|---|---|---|---|
 | GT5 Recomp (this repository) | The port's own code | github.com/MormonFTP-hub/gt5-recomp |  | git, at the release you install | [GT5-Installer.bat line 103](../GT5-Installer.bat#L103) |
-| Git 2.56.1 | Git, only on a PC without it | github.com/git-for-windows/git | 38 MB | SHA-256 of the download, and the program's signature (Johannes Schindelin) | [get-git.ps1 line 16](../get-git.ps1#L16) |
+| Git 2.56.1 | Git, only on a PC without it (install or update) | github.com/git-for-windows/git | 38 MB | SHA-256 of the download, and the program's signature (Johannes Schindelin) | [get-git.ps1 line 16](../get-git.ps1#L16) |
 | Python 3.11.9 | Python, for the build scripts | www.nuget.org | 17 MB | SHA-256 of the download, and python.exe's signature (Python Software Foundation) | [get-python.ps1 line 19](../get-python.ps1#L19) |
 | LLVM 19.1.5 | Compiler tools, only on a PC without Visual Studio | github.com/llvm/llvm-project | 806 MB | SHA-256 of the download | [get-toolchain.ps1 line 32](../get-toolchain.ps1#L32) |
 | CMake 3.31.6 | Compiler tools, only on a PC without Visual Studio | github.com/Kitware/CMake | 44 MB | SHA-256 of the download | [get-toolchain.ps1 line 35](../get-toolchain.ps1#L35) |
@@ -84,7 +84,7 @@ What is fetched when:
 | RPCS3's rpcs3/Crypto/key_vault.cpp | Sony's key tables, read to unlock your EBOOT.BIN at install (RPCS3 v0.0.37-18154) | raw.githubusercontent.com/RPCS3/rpcs3 |  | SHA-256 of the file, at one fixed commit ([GT5/scripts/ps3_unlock.py line 61](../GT5/scripts/ps3_unlock.py#L61)) | [GT5/scripts/ps3_unlock.py line 64](../GT5/scripts/ps3_unlock.py#L64) |
 | RPCS3's rpcs3/Crypto/key_vault.h | Sony's key tables, read to unlock your EBOOT.BIN at install (RPCS3 v0.0.37-18154) | raw.githubusercontent.com/RPCS3/rpcs3 |  | SHA-256 of the file, at one fixed commit ([GT5/scripts/ps3_unlock.py line 61](../GT5/scripts/ps3_unlock.py#L61)) | [GT5/scripts/ps3_unlock.py line 65](../GT5/scripts/ps3_unlock.py#L65) |
 | Python packages: capstone==5.0.9, construct==2.10.70, pycryptodome==4.2.0, tabulate==0.10.0, tqdm==4.70.1 | Python, for the build scripts | pypi.org |  | pinned by version only | [setup.ps1 line 272](../setup.ps1#L272) |
-| ps3recomp (the runtime the port builds on), with this version's patch | The port's own code | github.com/sp00nznet/ps3recomp |  | git, at the commit GT5/patches/ps3recomp-base.txt names | [update.ps1 line 846](../update.ps1#L846) |
+| ps3recomp (the runtime the port builds on), with this version's patch | The port's own code | github.com/sp00nznet/ps3recomp |  | git, at the commit GT5/patches/ps3recomp-base.txt names | [update.ps1 line 863](../update.ps1#L863) |
 | GT5's official game updates (108 packages) | Game updates, only when you pick a game version | b0.ww.np.dl.playstation.net (Sony's update server) |  | size and SHA-1 of each package | [GT5/scripts/gt5_updates.txt line 1](../GT5/scripts/gt5_updates.txt#L1) |
 
 <!-- end of downloads table -->

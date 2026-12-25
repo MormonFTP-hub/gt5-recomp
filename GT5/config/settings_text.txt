@@ -64,6 +64,7 @@ Keyboard keys | 键盘按键 | Teclas | Teclas | Touches du clavier | Tasti | Ta
 Controller buttons | 手柄按键 | Botones del mando | Botões do controle | Boutons de la manette | Tasti del controller | Controllertasten | Кнопки геймпада
 Mouse steering | 鼠标转向 | Dirección con ratón | Direção com mouse | Direction à la souris | Sterzo con mouse | Lenken mit der Maus | Руление мышью
 Tilt steering | 体感转向 | Dirección por inclinación | Direção por inclinação | Direction par inclinaison | Sterzo inclinando | Lenken durch Neigen | Руление наклоном
+Player name | 玩家名称 | Nombre del jugador | Nome do jogador | Nom du joueur | Nome giocatore | Spielername | Имя игрока
 Language | 语言 | Idioma | Idioma | Langue | Lingua | Sprache | Язык
 Units | 单位 | Unidades | Unidades | Unités | Unità | Einheiten | Единицы измерения
 km/h, PS | | | | km/h, ch | km/h, CV | | км/ч, PS
@@ -72,7 +73,7 @@ km/h, hp | | | | | | | км/ч, hp
 mph, hp | | | | | | | миль/ч, hp
 Volume | 音量 | Volumen | Volume | Volume | Volume | Lautstärke | Громкость
 Music from a folder | 文件夹中的音乐 | Música de una carpeta | Música de uma pasta | Musique d'un dossier | Musica da una cartella | Musik aus einem Ordner | Музыка из папки
-Music folders | 音乐文件夹 | Carpetas de música | Pastas de música | Dossiers de musique | Cartelle musicali | Musikordner | Папки с музыкой
+Folders | 文件夹 | Carpetas | Pastas | Dossiers | Cartelle | Ordner | Папки
 Field of view | 视野 | Campo de visión | Campo de visão | Champ de vision | Campo visivo | Sichtfeld | Угол обзора
 Chase camera distance | 追尾视角距离 | Distancia de cámara trasera | Distância da câmera traseira | Distance caméra arrière | Distanza visuale esterna | Abstand der Verfolgerkamera | Дальность камеры сзади
 Opening movie | 开场影片 | Vídeo de introducción | Vídeo de abertura | Vidéo d'introduction | Filmato iniziale | Vorspannfilm | Вступительный ролик
@@ -150,6 +151,7 @@ Right | 右侧 | Derecha | Direita | Droite | Destra | Rechts | Справа
 Bottom | 下方 | Abajo | Embaixo | Bas | In basso | Unten | Внизу
 Top | 上方 | Arriba | Em cima | Haut | In alto | Oben | Вверху
 Radar size | 雷达大小 | Tamaño del radar | Tamanho do radar | Taille du radar | Dimensione radar | Radargröße | Размер радара
+Radar range | 雷达范围 | Alcance del radar | Alcance do radar | Portée du radar | Raggio del radar | Radarreichweite | Дальность радара
 Cockpit field of view | 车内视野 | Campo de visión interior | Campo de visão interno | Champ de vision cockpit | Campo visivo abitacolo | Sichtfeld im Cockpit | Угол обзора в кокпите
 Seat position | 座椅前后 | Posición del asiento | Posição do banco | Position du siège | Posizione sedile | Sitzposition | Положение сиденья
 -30 cm | | | | | | | -30 см

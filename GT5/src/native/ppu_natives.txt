@@ -215,6 +215,11 @@
 002A7C20 hook:car_info elf:9:bde65360f1b97bdc44ebbde15396253aa9770598   # Europe and North America 2.11
 002A7D80 hook:car_info elf:9:bde65360f1b97bdc44ebbde15396253aa9770598   # Europe and North America 2.17
 0035B7CC hook:car_info elf:9:bde65360f1b97bdc44ebbde15396253aa9770598   # Asia 2.01
+# The same option's steering wheel: the function that works out a model's joint matrices for a car (its first twelve words, up to its
+# first branch; they stand at one place in each of these releases and in no other release).
+002BA06C wrap:cabin_joints elf:12:5c90fef600af90e579fef79551a8f5ade031ca27   # Europe and North America 2.11
+002BA778 wrap:cabin_joints elf:12:5c90fef600af90e579fef79551a8f5ade031ca27   # Europe and North America 2.17
+00371A84 wrap:cabin_joints elf:12:5c90fef600af90e579fef79551a8f5ade031ca27   # Asia 2.01
 
 # A car's headlights whatever the light on the track (src/gt5_headlamps.cpp, PS3_HEADLIGHTS): the captured car's "which light
 # mode" (lwz r9,0x14(r3); ld r3,D(r9); rldicl; blr; reached through the class's table only): races and replays are drawn from it.

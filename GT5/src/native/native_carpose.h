@@ -1,23 +1,29 @@
 /*
  * native_carpose.h -- car parts with matrices of their own, for GT5_CAR_KEEP (part of native_carkeep.h).
  *
- * Two thirds of a race's car jobs have some (op 25: n of 48 bytes, up to 60; 23 Dec: 1,581 of 2,481). Two thirds of those parts say "nothing
+ * Two thirds of a race's car jobs have some (op 25: n of 48 bytes, up to 227 in a near car's
+ * largest parts; 23 Dec: 1,581 of 2,481). Two thirds of those parts say "nothing
  * has moved" in all of them, picture after picture, and were worked out vertex by vertex for it. The matrices are the picture's, in one table
  * for the whole car: its address stands in the model's head at +0x10. Which of them a part uses is the model's: runs {first, how many}, up
- * to 33 of them, the same for every car of the model and in every picture.
+ * to 89 of them, the same for every car of the model and in every picture.
  *   So a kept part holds for one pose. Its matrices are looked at in every picture: the same as a pose there is a kept draw of, and it is
  * drawn from there, else its job runs. "The same" is every value to 0.0001: many tremble by less while a car drives, and a vertex a metre
  * from the joint is 0.1 mm off then. It is measured against the kept pose, not the last picture's, so it doesn't add up.
  */
 #define CK_POSES 8192u                           /* parts, 2 a set */
-#define CK_RUNS 40u
+#define CK_RUNS 120u
+#define CK_RUNS_WAS 40u                          /* GT5_CAR_KEEP_BIG=0: no part with more pieces or more matrices than these */
+#define CK_PAL_WAS 64u
+#ifndef CK_POSE_N
+#define CK_POSE_N 8u                              /* poses a part: several cars of one model at once, each with its own */
+#endif
 #define CK_HAIR 1e-4f
 typedef struct { uint32_t id, seen, ready; uint8_t* m; } ck_pose;      /* id 0: none; m: its matrices as they lay in the table */
 typedef struct {
     volatile long lock;
     uint32_t op7, n, runs, used;                 /* the part (the address of its op 7 data), its matrices, the runs they lie in */
     uint16_t at[CK_RUNS], many[CK_RUNS];
-    ck_pose p[4];
+    ck_pose p[CK_POSE_N];
 } ck_posed;
 static ck_posed* g_ck_p;
 static volatile long g_ck_pose_id = 1;           /* (1 is what a part without matrices answers) */
@@ -63,7 +69,7 @@ static ck_posed* ck_posed_find(uint32_t op7, int make, uint32_t now)      /* loc
         if (old->op7 && (!e->op7 || (int32_t)(e->used - old->used) < 0)) { ck_unlock(&old->lock); old = e; } else ck_unlock(&e->lock);
     }
     if (!old) return NULL;
-    for (uint32_t i = 0; i < 4u; i++) old->p[i].id = 0;                       /* (their memory is used again) */
+    for (uint32_t i = 0; i < CK_POSE_N; i++) old->p[i].id = 0;                       /* (their memory is used again) */
     old->n = old->runs = 0; old->used = now;
     __atomic_store_n(&old->op7, op7, __ATOMIC_RELEASE);
     return old;
@@ -78,7 +84,8 @@ static uint32_t ck_pose_at(uint32_t op7, uint32_t table, uint32_t now, int ready
     *known = e != NULL;
     if (!e) return 0;
     uint32_t id = 0;
-    for (uint32_t i = 0; i < 4u && !id; i++) {
+    if (!g_ck_big && (e->n > CK_PAL_WAS || e->runs > CK_RUNS_WAS)) { ck_unlock(&e->lock); return 0; }
+    for (uint32_t i = 0; i < CK_POSE_N && !id; i++) {
         ck_pose* const p = &e->p[i];
         if (!p->id || (ready && (int32_t)(now - p->ready) >= 8)) continue;
         uint32_t at = 0, same = 1;
@@ -97,25 +104,25 @@ static void ck_pose_take(uint32_t op7, uint8_t* m, uint32_t n, uint32_t now)
 {
     ck_posed* const e = ck_posed_find(op7, 0, now);
     if (!e) return;
-    for (uint32_t i = 0; i < 4u && e->n == n; i++) if (e->p[i].id && ck_same_pose(m, e->p[i].m, 48u * n)) { memcpy(m, e->p[i].m, 48u * n); e->p[i].seen = now; break; }
+    for (uint32_t i = 0; i < CK_POSE_N && e->n == n; i++) if (e->p[i].id && ck_same_pose(m, e->p[i].m, 48u * n)) { memcpy(m, e->p[i].m, 48u * n); e->p[i].seen = now; break; }
     ck_unlock(&e->lock);
 }
 /* There is a kept draw of this part in this pose: where its matrices lie in the table, and the pose. Its number, 0: not to be remembered */
 static uint32_t ck_pose_teach(uint32_t op7, const uint16_t* at, const uint16_t* many, uint32_t runs, const uint8_t* m, uint32_t n, uint32_t now, int whole)
 {
-    if (!runs || runs > CK_RUNS || !n || n > 64u) return 0;
+    if (!runs || runs > CK_RUNS || !n || n > 256u) return 0;
     { uint32_t all = 0; for (uint32_t r = 0; r < runs; r++) all += many[r]; if (all != n) return 0; }
     ck_posed* const e = ck_posed_find(op7, 1, now);
     if (!e) return 0;
     if (e->n != n || e->runs != runs || memcmp(e->at, at, 2u * runs) || memcmp(e->many, many, 2u * runs)) {     /* another model lies there now */
-        for (uint32_t i = 0; i < 4u; i++) { free(e->p[i].m); e->p[i].m = NULL; e->p[i].id = 0; }
+        for (uint32_t i = 0; i < CK_POSE_N; i++) { free(e->p[i].m); e->p[i].m = NULL; e->p[i].id = 0; }
         e->n = n; e->runs = runs; memcpy(e->at, at, 2u * runs); memcpy(e->many, many, 2u * runs);
     }
     ck_pose* p = NULL;
-    for (uint32_t i = 0; i < 4u && !p; i++) if (e->p[i].id && !memcmp(e->p[i].m, m, 48u * n)) p = &e->p[i];
+    for (uint32_t i = 0; i < CK_POSE_N && !p; i++) if (e->p[i].id && !memcmp(e->p[i].m, m, 48u * n)) p = &e->p[i];
     if (!p) {
         p = &e->p[0];
-        for (uint32_t i = 1; i < 4u; i++) if (p->id && (!e->p[i].id || (int32_t)(e->p[i].seen - p->seen) < 0)) p = &e->p[i];
+        for (uint32_t i = 1; i < CK_POSE_N; i++) if (p->id && (!e->p[i].id || (int32_t)(e->p[i].seen - p->seen) < 0)) p = &e->p[i];
         if (!p->m) p->m = (uint8_t*)malloc(48u * n);
         p->id = 0;
         if (p->m) { memcpy(p->m, m, 48u * n); p->id = (uint32_t)__atomic_add_fetch(&g_ck_pose_id, 1L, __ATOMIC_RELAXED); p->ready = now - 1000u; }
@@ -131,7 +138,7 @@ static void ck_pose_ready(uint32_t op7, uint32_t id, uint32_t now)
 {
     ck_posed* const e = ck_posed_find(op7, 0, now);
     if (!e) return;
-    for (uint32_t i = 0; i < 4u; i++) if (e->p[i].id == id) e->p[i].ready = now;
+    for (uint32_t i = 0; i < CK_POSE_N; i++) if (e->p[i].id == id) e->p[i].ready = now;
     ck_unlock(&e->lock);
 }
 /* ---- is the pose the scene goes by the one the car job gets? ---------------------------------------------------------------------
@@ -191,7 +198,7 @@ static int ck_pose_holds(uint32_t op7, uint32_t id, const uint8_t* m, uint32_t n
     ck_posed* const e = ck_posed_find(op7, 0, now);
     if (!e) return -1;
     int is = -1;
-    for (uint32_t i = 0; i < 4u && is < 0; i++) {
+    for (uint32_t i = 0; i < CK_POSE_N && is < 0; i++) {
         if (e->p[i].id != id || e->n != n) continue;
         is = 1;
         for (uint32_t k = 0; k < n && is; k++) if (!ck_same_pose(m + 48u * k, e->p[i].m + 48u * k, 48u)) { is = 0; *which = k; for (uint32_t q = 0; q < 12u; q++) was[q] = nc_f(e->p[i].m, 48u * k + 4u * q); }
@@ -204,7 +211,7 @@ static void ck_pose_drop(uint32_t op7)
 {
     ck_posed* const e = ck_posed_find(op7, 0, 0u);
     if (!e) return;
-    for (uint32_t i = 0; i < 4u; i++) e->p[i].id = 0;
+    for (uint32_t i = 0; i < CK_POSE_N; i++) e->p[i].id = 0;
     e->n = e->runs = 0;
     __atomic_store_n(&e->op7, 0u, __ATOMIC_RELEASE);
     ck_unlock(&e->lock);

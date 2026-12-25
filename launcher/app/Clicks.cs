@@ -107,6 +107,7 @@ namespace Gt5Launcher
             Lay(); var sc = Ui.Above<Scroll>(row); if (sc != null) sc.Show(row); Lay();
             var v = row.V;
             if (v is Fact || v is Buttons) return;
+            if (v is FieldValue) { Types(id, what, file, start); return; }
             string first = v.Says;
             // 1. by mouse
             if (v is OnOff) Click(v, what);
@@ -121,7 +122,7 @@ namespace Gt5Launcher
             if (after == start) Bad(what + ": settings.bat hasn't changed with " + first + " -> " + now);
             // 2. back, by keys
             S.Put(row, true);
-            if (row.V is OnOff) S.Press(Key.Enter, ModifierKeys.None, null);
+            if (Turns(row.V)) S.Press(Key.Enter, ModifierKeys.None, null);
             else if (row.V is Slide) S.Press(Key.Right, ModifierKeys.None, null);
             else
                 for (int i = 0; i < 60; i++)
@@ -143,7 +144,7 @@ namespace Gt5Launcher
             row = RowOf(id);
             if (row == null || row.Changed) return;
             S.Put(row, true);
-            NavKey go = v is OnOff ? NavKey.Ok : NavKey.Right;
+            NavKey go = Turns(v) ? NavKey.Ok : NavKey.Right;
             S.Do(go); Shots.Pump(); Lay(); row = RowOf(id);
             if (row != null && row.V.Says == first) { S.Put(row, true); S.Do(NavKey.Left); Shots.Pump(); Lay(); row = RowOf(id); }
             if (row == null) { Bad(what + ": the row is gone after another change"); return; }
@@ -155,6 +156,20 @@ namespace Gt5Launcher
             if (row == null || row.Changed || row.V.Says != first) Bad(what + ": the round arrow doesn't bring back " + first + (row == null ? "" : " but " + row.V.Says));
             end = File.ReadAllText(file);
             if (end != start) { Bad(what + ": settings.bat differs after the round arrow:\r\n" + Differ(start, end)); A.S.Reload(); File.WriteAllText(file, start); A.S.Reload(); S.RefreshAll(); }
+        }
+        static bool Turns(Value v) { return v is OnOff || v is WithBtn; }      // (one with a button beside it while it is on)
+        // A line to type in: written once it is left, and nothing left in the file when it is empty again.
+        static void Types(string id, string what, string file, string start)
+        {
+            foreach (string t in new[] { "Marta", "" })
+            {
+                var row = RowOf(id); if (row == null) { Bad(what + ": gone from the page"); return; }
+                var f = ((FieldValue)row.V).F; Click(f, what); f.Box.Text = t; f.Finish(); Shots.Pump(); Lay();
+                string now = File.ReadAllText(file);
+                if (t != "" && now.IndexOf("=" + t + "\"", StringComparison.Ordinal) < 0) Bad(what + ": settings.bat doesn't have " + t);
+                if (t == "" && now != start) Bad(what + ": settings.bat differs after emptying it:\r\n" + Differ(start, now));
+            }
+            changed++;
         }
         static int arrows;
         // Another line of the open list.
@@ -175,8 +190,9 @@ namespace Gt5Launcher
         // -- everything can be reached by keys alone: from the page's first stop on, with the arrows, Enter's place not needed --
         static void Reach()
         {
-            foreach (string t in new[] { "play", "settings", "mods", "save", "online" })
+            foreach (string t in new[] { "first", "play", "settings", "mods", "save", "online" })
             {
+                if (t == "first") { S.Go("settings"); PagePlay.Started = false; S.Go("play"); Lay(); Walk("play before the first start", S.Now.First(), "play"); PagePlay.Started = true; S.Go("settings"); continue; }
                 S.Go(t);
                 var set = S.Now as PageSettings;
                 foreach (string part in set == null ? new[] { "" } : new[] { "graphics", "controls", "game", "all" })

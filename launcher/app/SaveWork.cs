@@ -103,7 +103,7 @@ namespace Gt5Launcher
                 case "nolist": case "horn": return T.Get("trk.nodata");
                 case "changed": case "differs": return T.Get("sv.f.rpcs3");
                 case "nothing": case "other_car": return T.Get("sv.f.nothere");
-                case "title": case "newer": case "mod": case "unread": return T.Get("sv.i." + a.Why);
+                case "title": case "newer": case "mod": case "unread": case "ps3": return T.Get("sv.i." + a.Why);
             }
             return T.Get("sv.f.save") + " " + T.Get("up.same");
         }

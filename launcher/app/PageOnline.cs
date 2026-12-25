@@ -126,7 +126,7 @@ namespace Gt5Launcher
                 Rect r = Ui.Where(more, Shell); Shell.OpenMenu(new Rect(r.Right - 220, r.Top, 220, r.Height), 220, m);
             });
             return Bar(P.Name, true, PageMods.Under(P.Code, P.Cruise ? T.Get("on.cruise") : "", P.Checking >= 0 ? string.Format(T.Get("on.checking"), P.Checking) : ""),
-                       more, new Btn(T.Get("on.invite"), Look2.Plain, Invite), new Btn(T.Get("play.b"), Look2.Main, A.Game.Play));
+                       more, new Btn(T.Get("on.invite"), Look2.Plain, Invite));
         }
         void Invite() { Sheets.Code(Shell, T.Get("on.invite"), P.Code, P.Invite()); }
         void Members()
@@ -171,7 +171,6 @@ namespace Gt5Launcher
         void PlayerRows()
         {
             var S = A.S;
-            side.Add("name", T.Get("on.name"), null, RowList.Typed(S.Get("PS3_USER_NAME"), "", 16, delegate (string t) { S.Set("PS3_USER_NAME", t.Trim()); A.Lan.Prepare(); A.Saved("PS3_USER_NAME"); return true; }));
             var show = new OnOff(!P.Hidden, T.Get("on"), T.Get("off")); show.S.Changed += delegate (bool b) { S.Set("GT5_PARTY_HIDE_NAME", b ? "" : "1"); A.Saved("GT5_PARTY_HIDE_NAME"); };
             side.Add("show", T.Get("on.show"), null, show);
             if (!ModTools.Ready(A.P, A.Script("mod_profile.py")) && !A.Look) return;

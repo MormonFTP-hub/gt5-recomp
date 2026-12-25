@@ -1,4 +1,4 @@
-// The inside of the launcher's window: title line with the tabs, the page, the strip for work in progress, and what opens over
+// The inside of the launcher's window: title line with the tabs, the page, its foot with PLAY (Strip.cs), and what opens over
 // a page (lists, questions, small menus). It also moves between the stops for the arrow keys and the controller.
 using System;
 using System.Collections.Generic;
@@ -49,8 +49,7 @@ namespace Gt5Launcher
         public bool ByKeys;                          // the keyboard or the controller was used last: the current stop is drawn
         public Action Quit = delegate { }, Small = delegate { };
         public IconBtn HelpBtn;
-        public readonly Border StripPlace = new Border();
-        public Strip Strip;
+        public readonly Foot Foot;
         readonly Border toast; readonly TextBlock toastText; DispatcherTimer toastEnd;
         TextBlock word5;
 
@@ -62,8 +61,8 @@ namespace Gt5Launcher
             Children.Add(Backdrop);
             var d = new DockPanel();
             Title.Height = 60; Title.Background = Ui.None; DockPanel.SetDock(Title, Dock.Top); d.Children.Add(Title);
-            DockPanel.SetDock(StripPlace, Dock.Bottom); d.Children.Add(StripPlace);
             d.Children.Add(Body); Children.Add(d);
+            Foot = new Foot(this); Children.Add(Foot);
             Children.Add(Over);
             var logo = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center, IsHitTestVisible = false, Margin = new Thickness(28, 0, 28, 0) };
             var w = Ui.Label("GRAN TURISMO", 14.5, Ui.Text); w.FontWeight = FontWeights.Bold; w.FontFamily = Ui.Wide;
@@ -74,7 +73,7 @@ namespace Gt5Launcher
             left.Children.Add(logo); left.Children.Add(Tabs); Title.Children.Add(left);
             toastText = Ui.Label("", 14, Ui.Text); toastText.TextWrapping = TextWrapping.Wrap; toastText.TextAlignment = TextAlignment.Center;
             toast = new Border { Background = Ui.Hot, CornerRadius = new CornerRadius(8), Padding = new Thickness(18, 10, 18, 11), MaxWidth = 620, HorizontalAlignment = HorizontalAlignment.Center,
-                                 VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(0, 0, 0, 28), Child = toastText, Visibility = Visibility.Collapsed, IsHitTestVisible = false };
+                                 VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(0, 0, 0, Foot.High + 4), Child = toastText, Visibility = Visibility.Collapsed, IsHitTestVisible = false };
             Children.Add(toast);
             Ends.HorizontalAlignment = HorizontalAlignment.Right; Ends.VerticalAlignment = VerticalAlignment.Center; Ends.Margin = new Thickness(0, 0, 18, 0);
             Title.Children.Add(Ends);
@@ -115,8 +114,7 @@ namespace Gt5Launcher
                 tabs.Add(t); Tabs.Children.Add(t);
                 var p = Make(id); p.Shell = this; pages[id] = p;
             }
-            if (Strip == null) { Strip = new Strip(this); StripPlace.Child = Strip; }
-            Strip.Refresh();
+            Foot.Refresh();
             HelpBtn = new IconBtn("M5.6,6 A2.4,2.4 0 1 1 8.9,8.3 C8.2,8.6 8,9 8,9.8 M8,12.3 L8,12.31", "?", 40, delegate { HelpMenu.Open(this); });
             Ends.Children.Add(HelpBtn);
             var min = new IconBtn(Ui.Min, T.Get("w.small"), 40, delegate { Small(); }); Ends.Children.Add(min);
@@ -138,13 +136,14 @@ namespace Gt5Launcher
                 Body.Children.Clear(); Backdrop.Children.Clear();
                 foreach (var t in tabs) t.Selected = t.Id == id;
                 Body.Children.Add(to);
-                to.Shown();
+                Body.Margin = new Thickness(0, 0, 0, id == "play" ? 0 : Foot.High);       // (its picture goes to the bottom)
+                to.Shown(); Foot.Refresh();
                 if (!Ui.Still) { to.Opacity = 0; Ui.Fade(to, 1, 140); }
             }
             Settle();
             Put(to.First(), ByKeys);
         }
-        public void RefreshAll() { foreach (var p in pages.Values) p.Refresh(); if (cur != null && !Holds(Top, cur)) Put(null, false); }
+        public void RefreshAll() { foreach (var p in pages.Values) p.Refresh(); Foot.Refresh(); if (cur != null && !Holds(Top, cur)) Put(null, false); }
 
         // Everything in its place now (a page just built has no sizes yet).
         public void Settle()
@@ -242,7 +241,7 @@ namespace Gt5Launcher
         {
             var l = new List<Stop>();
             if (layers.Count > 0) Ui.Stops(layers[layers.Count - 1].Root, l);
-            else { Ui.Stops(Title, l); Ui.Stops(Body, l); Ui.Stops(StripPlace, l); }
+            else { Ui.Stops(Title, l); Ui.Stops(Body, l); Ui.Stops(Foot, l); }
             return l;
         }
 
@@ -295,12 +294,15 @@ namespace Gt5Launcher
         {
             Rect a = Ui.Where(from, this);
             Stop best = null; double low = double.MaxValue;
+            bool page = At != "play" && !Holds(Foot, from);
             foreach (var s in All())
             {
                 if (s == from) continue;
                 Rect b = Ui.Where(s, this);
                 if (b.IsEmpty) continue;
                 double ahead, aside;
+                // From a page to its foot only down, and only where the page has nothing more (the end of a long list lies lower than the window).
+                if (page && Holds(Foot, s)) { if (k == NavKey.Down && best == null) best = s; continue; }
                 if (k == NavKey.Up || k == NavKey.Down)
                 {
                     ahead = k == NavKey.Down ? b.Top - a.Bottom : a.Top - b.Bottom;

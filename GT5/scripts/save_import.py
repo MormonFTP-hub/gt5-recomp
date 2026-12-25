@@ -1,9 +1,11 @@
 #!/usr/bin/env python3
-"""Bring a GT5 save over from RPCS3.
+"""Bring a GT5 save over from RPCS3, or out of a zip.
 
     python scripts/save_import.py find                     RPCS3 folders with a GT5 save in the usual places of this PC
     python scripts/save_import.py look <folder>            the GT5 saves in one: RPCS3's folder, its dev_hdd0, or a copy of
-                                                           a save (a folder <title>-GAME, or the one it is in)
+                                                           a save (a folder <title>-GAME, or the one it is in), a
+                                                           copy of this port, a backup of its save, or a zip with any
+                                                           of these at any depth
     python scripts/save_import.py bring <folder> --title BCES00569 [--user 00000001] [--name "From RPCS3"]
     --json: one line of JSON instead of sentences (the launcher's window reads it).
 
@@ -15,6 +17,9 @@ pictures, replays, ghosts and tracks. The game's own data and updates there stay
 Every file is copied, read back from the drive and compared with RPCS3's before the profile counts; one that differs, or
 one RPCS3 changed meanwhile, ends it with nothing changed here.
 
+Of a zip only the save's own files are unpacked, into a folder of their own beside the system's other temporary files. One
+with a name in it that leads anywhere else ("..", a drive, a link) is refused as a whole, and so is one too big for a save.
+
 Which version of the game a save is from is read in the save (src/gt5_savever.cpp tells the same way): its database has the
 tables that version had, and a save of the GT5 Master Mod starts with another number. "fits" says what that means here:
     yes     it can be used
@@ -22,17 +27,25 @@ tables that version had, and a save of the GT5 Master Mod starts with another nu
     title   it is from another release of the game (Europe, North America, Asia): it can't be used
     newer   it is from an update and the game here is 1.00, where GT Mode would stop answering: update first
     mod     it is a save of the Master Mod, which the game reads only with that mod
-    unread  it isn't a save this port knows: one copied from a PS3 is encrypted, or the file is damaged
+    ps3     it was copied from a PS3, which encrypts its saves
+    unread  it isn't a save this port knows, or the file is damaged
 """
 import argparse
+import contextlib
 import datetime
 import hashlib
 import json
+import lzma
 import os
 import re
 import shutil
+import stat
+import struct
 import sys
+import tempfile
 import time
+import zipfile
+import zlib
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -47,6 +60,9 @@ Fail = sb.Fail
 GAME = re.compile(r"^([A-Z]{4}\d{5})-GAME$")
 USER = re.compile(r"^\d{8}$")
 MAX_SAVE = 64 << 20
+ZIP_FILES, ZIP_SIZE = 50000, 2 << 30                       # more than any save has: files in a zip, bytes unpacked
+ZIP_SAVES = 100                                            # as many as the list can show
+TEMP = "gt5_import_"                                       # where a zip is unpacked
 CHUNK = 1 << 20
 
 
@@ -103,7 +119,7 @@ def hdd0_of(folder):
     for d in [own] if own else []:
         if (d / "home").is_dir():
             return d
-    for d in [folder / "dev_hdd0", folder] + list(folder.parents)[:6]:
+    for d in [folder / "dev_hdd0", folder / "gamedata" / "dev_hdd0", folder / "GT5" / "gamedata" / "dev_hdd0", folder] + list(folder.parents)[:6]:
         if (d / "home").is_dir() and (d.name.lower() == "dev_hdd0" or (d / "game").is_dir()):
             return d
     return None
@@ -134,6 +150,13 @@ def saves_in(folder):
     return out
 
 
+def game_of(s):
+    """The game's folder beside a save: in RPCS3's dev_hdd0; a copy of this port has it in hdd0 instead."""
+    h = s["hdd0"]
+    ours = h.parent.parent / "hdd0"
+    return (ours if h.parent.name == "gamedata" and (ours / "game").is_dir() else h) / "game" / s["title"]
+
+
 def parts_of(s):
     """[(name in a backup or a profile, path)] of one save and [folders left out as too big]: save_parts for RPCS3's
     folders. There the save folders of every game lie together: only this title's."""
@@ -141,7 +164,7 @@ def parts_of(s):
     for d in sorted(s["dir"].parent.iterdir()):
         if d.is_dir() and d.name.startswith(s["title"] + "-"):
             parts.append(("savedata/" + d.name, d))
-    usr = s["hdd0"] / "game" / s["title"] / "USRDIR" if s["hdd0"] else None
+    usr = game_of(s) / "USRDIR" if s["hdd0"] else None
     if usr and usr.is_dir():
         for c in sorted(usr.iterdir()):
             if sb.skip_child(c.name) or sb.game_child(c.name) or c.is_symlink():
@@ -151,6 +174,152 @@ def parts_of(s):
             else:
                 parts.append(("usrdir/%s/%s" % (s["title"], c.name), c))
     return parts, left
+
+
+# ------------------------------------------------------------------ a zip
+NOZIP = "This file can't be used: "
+DEVICE = re.compile(r"^(con|prn|aux|nul|com\d|lpt\d)\s*(\..*)?$", re.I)
+
+
+def zip_bits(name):
+    """A name in a zip as its parts. Fail for one that leads out of the folder it is unpacked into."""
+    name = name.replace("\\", "/")
+    bits = [b for b in name.rstrip("/").split("/") if b != "."]
+    # Windows drops dots and blanks at the end of a name: ".. " would be "..", "x." would be "x".
+    if name.startswith("/") or re.match(r"^[A-Za-z]:", name) or any(b != "" and b.rstrip(". ") == "" for b in bits):
+        raise Fail("file", NOZIP + "it has a name that leads out of its folder (%r)" % name[:80])
+    return tuple(bits)
+
+
+def plain(bits):
+    """Every part is a name a folder here can have as it stands."""
+    return all(b and b == b.rstrip(". ") and not re.search(r'[\x00-\x1f:*?"<>|]', b) and not DEVICE.match(b) for b in bits)
+
+
+def zip_saves(names):
+    """{a file's parts: ...} of a zip -> [(where the save folders lie, title, user, where the game's folder is, PARAM.SFO)]."""
+    out, used = [], set()
+    for b in sorted(names):
+        m = GAME.match(b[-2]) if len(b) > 1 and b[-1] == "GT5.0" and "__MACOSX" not in b else None
+        if not m:
+            continue
+        if len(out) == ZIP_SAVES:
+            raise Fail("file", NOZIP + "it has more than %d saves in it" % ZIP_SAVES)
+        top, title = b[:-2], m.group(1)
+        usr = sfo = None
+        user = top[-2] if len(top) > 2 and top[-1] == "savedata" and top[-3] == "home" and USER.match(top[-2]) else ""
+        if user:                                           # RPCS3's dev_hdd0
+            game = top[:-3] + ("game", title)
+            if top[-5:-3] == ("gamedata", "dev_hdd0"):     # a copy of this port has the game's folder in hdd0 instead
+                game = top[:-5] + ("hdd0", "game", title)
+            usr, sfo = game + ("USRDIR",), game + ("PARAM.SFO",)
+        elif top[-1:] == ("savedata",):                    # a backup of this port (save_backup.py)
+            usr = top[:-1] + ("usrdir", title)
+        n = 1
+        while not user or (title, user) in used:
+            user, n = "%08d" % n, n + 1
+        used.add((title, user))
+        out.append((top, title, user, usr, sfo))
+    return out
+
+
+def unpack(path, to):
+    """The saves of a zip, each below a folder of its own in `to` the way RPCS3 has them; -> those folders."""
+    try:
+        with zipfile.ZipFile(path) as z:
+            infos = z.infolist()
+            if len(infos) > ZIP_FILES:
+                raise Fail("file", NOZIP + "it has too many files for a save")
+            files, folders = {}, set()
+            for i in infos:
+                b = zip_bits(i.filename)
+                if not b:
+                    continue
+                if b in files:
+                    raise Fail("file", NOZIP + "it has the same file twice")
+                if i.is_dir():
+                    folders.add(b)
+                elif stat.S_ISLNK(i.external_attr >> 16):
+                    raise Fail("file", NOZIP + "it has a link in it")
+                else:
+                    files[b] = i
+            tops, todo = [], []
+            for n, (top, title, user, usr, sfo) in enumerate(zip_saves(files)):
+                hdd0 = Path(to) / str(n) / "dev_hdd0"
+                game = hdd0 / "game" / title
+
+                def place(b):
+                    k = len(top)
+                    if b[:k] == top and len(b) > k and b[k].startswith(title + "-"):
+                        return (hdd0 / "home" / user / "savedata").joinpath(*b[k:]) if plain(b[k:]) else None
+                    k = len(usr or ())
+                    if usr and b[:k] == usr and len(b) > k and not sb.skip_child(b[k]) and not sb.game_child(b[k]):
+                        return (game / "USRDIR").joinpath(*b[k:]) if plain(b[k:]) else None
+                    return game / "PARAM.SFO" if sfo and b == sfo else ""
+
+                mine = [(b, i, place(b)) for b, i in files.items()] + [(b, None, place(b)) for b in folders]
+                if any(x[2] is None for x in mine):
+                    raise Fail("file", NOZIP + "a file in it has a name that can't be used here")
+                todo += [(i, d) for _, i, d in mine if d != ""]
+                tops.append(hdd0.parent)
+            # Two names that are one here (Windows makes no difference between a and A), or a file where a folder is.
+            whole = {str(d).casefold() for i, d in todo if i}
+            if len(whole) < sum(1 for i, _ in todo if i) or any(str(p).casefold() in whole for i, d in todo for p in ([d] if i is None else []) + list(d.parents)):
+                raise Fail("file", NOZIP + "it has two files of one name")
+            size = sum(i.file_size for i, _ in todo if i)  # (a zip can't hold more of a file than it says: it isn't read further)
+            if size > ZIP_SIZE:
+                raise Fail("file", NOZIP + "it is too big for a save (%.0f MB)" % (size / 1048576))
+            if todo and shutil.disk_usage(str(to)).free < size + (64 << 20):
+                raise Fail("space", "There isn't enough free space to unpack the save (%.0f MB)" % (size / 1048576))
+            root = os.path.realpath(to) + os.sep
+            for i, d in todo:
+                if not os.path.realpath(d).startswith(root):
+                    raise Fail("file", NOZIP + "it has a name that leads out of its folder")
+                if i is None:
+                    d.mkdir(parents=True, exist_ok=True)
+                    continue
+                d.parent.mkdir(parents=True, exist_ok=True)
+                with z.open(i) as f, open(d, "xb") as g:
+                    shutil.copyfileobj(f, g, CHUNK)
+                try:                                       # 1980-01-01 is a zip's word for "no date"
+                    t = time.mktime(i.date_time + (0, 0, -1)) if i.date_time[:3] != (1980, 1, 1) else 0
+                    os.utime(d, (t, t))
+                except (ValueError, OverflowError, OSError):
+                    pass
+            return tops
+    except (zipfile.BadZipFile, zlib.error, lzma.LZMAError, struct.error, EOFError, ValueError, MemoryError, NotImplementedError, RuntimeError) as e:
+        # (RuntimeError: a password; ValueError: also a name that isn't text)
+        raise Fail("file", NOZIP + "it isn't a zip, is damaged or has a password (%s)" % " ".join(str(e).split())[:80])
+    except OSError as e:
+        if e.errno is not None:
+            raise
+        raise Fail("file", NOZIP + "it is damaged (%s)" % str(e)[:80])      # (bz2)
+
+
+def tidy():
+    """What an import that was ended while it unpacked left behind, once it is a day old."""
+    try:
+        old = [e for e in os.scandir(tempfile.gettempdir()) if e.name.startswith(TEMP) and e.is_dir(follow_symlinks=False)]
+    except OSError:
+        return
+    for e in old:
+        try:
+            st = os.lstat(e.path)
+            if not getattr(st, "st_reparse_tag", 0) and time.time() - st.st_mtime > 86400:
+                shutil.rmtree(e.path, ignore_errors=True)  # (a link in it goes, what it leads to stays)
+        except OSError:
+            pass
+
+
+@contextlib.contextmanager
+def saves_of(folder):
+    """The GT5 saves in a chosen folder or zip, for as long as they are needed."""
+    if not Path(folder).is_file():
+        yield saves_in(folder)
+        return
+    tidy()
+    with tempfile.TemporaryDirectory(prefix=TEMP, ignore_cleanup_errors=True) as t:
+        yield [s for top in unpack(folder, t) for s in saves_in(top)]
 
 
 # ------------------------------------------------------------------ does it fit
@@ -191,21 +360,33 @@ def played(f):
 
 def describe(folder, gt5):
     h = here(gt5)
+    with saves_of(folder) as saves:
+        out = rows(saves, h)
+    if Path(folder).is_file():
+        called = sb.note_name(sb.read_note(folder))
+        for x in out:
+            x.update(folder=str(folder), name=called)
+    return {"folder": str(folder), "here": {"title": h["title"], "version": gv.shown(h["version"]), "mod": h["mod"]}, "saves": out}
+
+
+def rows(saves, h):
     out = []
-    for s in saves_in(folder):
+    for s in saves:
         f = s["dir"] / "GT5.0"
         ver = ""
         if s["hdd0"]:
-            sfo = gv.read_sfo(str(s["hdd0"] / "game" / s["title"] / "PARAM.SFO")).get("APP_VER", "")
+            sfo = gv.read_sfo(str(game_of(s) / "PARAM.SFO")).get("APP_VER", "")
             ver = gv.norm(sfo) if sfo else ""
         kind = save_version(f)
         # The save itself says at least 1.00 or an update; RPCS3's folder says which one is installed now.
         shown = {"1.00": "1.00", "mod": "2.11", "": ""}.get(kind, gv.shown(ver) if ver > "01.00" else "2.11" if kind == "2.11" else "2.xx")
+        fit = fits(kind, s["title"], ver if kind in ("2.xx", "2.11") else "", h)
+        if fit == "unread" and (s["dir"] / "PARAM.PFD").is_file():      # the PS3's list of keys: only a save from one has it
+            fit = "ps3"
         out.append(dict(progress(f), title=s["title"], user=s["user"], folder=str(s["dir"]), version=shown, master_mod=kind == "mod",
-                        played=played(f),
-                        fits=fits(kind, s["title"], ver if kind in ("2.xx", "2.11") else "", h)))
+                        played=played(f), fits=fit))
     out.sort(key=lambda x: x["played"], reverse=True)
-    return {"folder": str(folder), "here": {"title": h["title"], "version": gv.shown(h["version"]), "mod": h["mod"]}, "saves": out}
+    return out
 
 
 # ------------------------------------------------------------------ the usual places
@@ -308,14 +489,19 @@ def files_of(parts):
 
 
 def bring(folder, gt5, title, user="", name="", anyway=False):
+    with saves_of(folder) as saves:
+        return bring_one(saves, folder, gt5, title, user, name, anyway)
+
+
+def bring_one(saves, folder, gt5, title, user, name, anyway):
     gt5 = Path(gt5)
     if sb.game_running():
         raise Fail("game", "Close the game first")
-    found = [s for s in saves_in(folder) if s["title"] == title and (not user or s["user"] == user)]
+    found = [s for s in saves if s["title"] == title and (not user or s["user"] == user)]
     if not found:
         raise Fail("nothing", "There's no GT5 save of %s in %s" % (title, folder))
     s = found[0]
-    why = next(x["fits"] for x in describe(folder, gt5)["saves"] if x["folder"] == str(s["dir"]))
+    why = rows([s], here(gt5))[0]["fits"]
     if why == "maybe" and not anyway:
         raise Fail("maybe", "This save is from a later update than the game here: it may not work (--anyway brings it over)")
     if why not in ("yes", "maybe"):
@@ -323,7 +509,8 @@ def bring(folder, gt5, title, user="", name="", anyway=False):
                          "newer": "This save is from an update of the game and the one here is 1.00: update it first "
                                   "(launcher: Help > Game version and DLC)",
                          "mod": "This save is from the GT5 Master Mod: install that mod first (launcher: Mods)",
-                         "unread": "This save can't be read: one copied from a PS3 is encrypted"}[why])
+                         "ps3": "This save is encrypted: it was copied from a PS3",
+                         "unread": "This save can't be read"}[why])
     parts, left = parts_of(s)
     files = files_of(parts)
     size = sum(x[1] for x in files.values())
@@ -333,7 +520,7 @@ def bring(folder, gt5, title, user="", name="", anyway=False):
         raise Fail("space", "There isn't enough free space for the save (%.0f MB)" % (size / 1048576))
     st = sp.ensure_state(gt5)
     pid = sp.next_id(gt5, st)
-    name = sp.unique_name(st, sp.clean_name(name) or "From RPCS3")
+    name = sp.unique_name(st, sp.clean_name(name) or ("Imported" if Path(folder).is_file() else "From RPCS3"))
     part = sp.pdir(gt5) / (pid + ".part")
     try:
         if part.exists():
@@ -353,7 +540,7 @@ def bring(folder, gt5, title, user="", name="", anyway=False):
             if f.is_file():
                 os.chmod(f, 0o644)
         try:
-            kept = sb.backup(gt5, "before a save from RPCS3", auto=True)["name"]
+            kept = sb.backup(gt5, "before an imported save", auto=True)["name"]
         except Fail as e:
             if e.why != "nosave":
                 raise
@@ -402,7 +589,7 @@ def main():
         except (AttributeError, ValueError):
             pass
     if (a.what == "find") == bool(a.folder):
-        ap.error("look and bring take a folder; find takes none")
+        ap.error("look and bring take a folder or a zip; find takes none")
     try:
         if a.what == "find":
             r = {"found": [describe(d, a.gt5) for d in find(a.gt5)]}
@@ -412,12 +599,12 @@ def main():
             r = describe(a.folder, a.gt5)
             text = "\n".join("%s  %s%s  last saved %s  fits: %s  %s" % (s["title"], s["version"] or "?", " Master Mod" if s["master_mod"] else "",
                                                                         s["played"], s["fits"], s["folder"]) for s in r["saves"]) or \
-                   "There's no GT5 save in that folder."
+                   "There's no GT5 save in it."
         else:
             if not a.title:
                 ap.error("bring needs --title (look shows it)")
             r = bring(a.folder, a.gt5, a.title, a.user, a.name, a.anyway)
-            text = "The save is in the game as the profile %s (%d files, %.1f MB, each compared with RPCS3's). Your save from before " \
+            text = "The save is in the game as the profile %s (%d files, %.1f MB, each compared with the original). Your save from before " \
                    "is the profile %s%s." % (r["name"], r["files"], r["size"] / 1048576, r["from"],
                                              " and the backup " + r["backup"] if r["backup"] else "")
     except Fail as e:

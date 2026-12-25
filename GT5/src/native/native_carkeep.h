@@ -50,11 +50,16 @@
  * (op 15), the records (op 43), which lie before op 7's data: they change no byte of the vertices (checked with other
  * cameras on captured jobs, and in the game by GT5_CAR_KEEP=2).
  *
+ * Programs without a camera (neither op 14 nor op 37: the cars' simple shapes for the shadow maps; GT5_CAR_KEEP_BLIND=0 leaves them to their job). They look at
+ * nothing, so all triangles stay, in every pass, and such a batch is drawn whole wherever it is and without a facing rule, as its job does. No cull routine runs that
+ * ck_list could take the triangles from: they are taken where the job has them ready for the graphics side (ck_writer).
+ *
  * "Comes again" means in a later picture. Many batches are drawn in several passes of one picture (mirror, reflection)
  * and are new in the next: those would fill the memory for nothing. The count of pictures here is the graphics side's, and
  * it can go up once while the title builds one picture: so a sighting counts from two pictures on.
  *
- * The memory: 6 pieces of 16 MB, filled one after the other (and 16 of 2 MB for what lives a few pictures only: native_carmorph.h). A piece is taken again when no draw named it for 8
+ * The memory: native_carstore.h, part by part. For what lives a few pictures only (native_carmorph.h), and with GT5_CAR_STORE=0 for all of it, rings of
+ * pieces filled one after the other: 16 of 2 MB, 6 of 16 MB. A piece is taken again when no draw named it for 8
  * pictures (the title has two in flight). A piece's number goes up before that is asked, and a job notes its use before
  * it looks at the number: so either the job sees the new number or the other side sees the use. The picture count is read
  * after the number went up, so it isn't behind any use noted before that; one noted later may be ahead of it (that
@@ -69,7 +74,7 @@
 #include "drawless_key.h"   /* dlk_block: where op 42 puts the vertices */
 
 enum { CK_OFF = 0, CK_ON = 1, CK_COMPARE = 2 };
-#define CK_SLOTS  16384u                         /* 4 a set */
+#define CK_SLOTS  65536u                         /* 4 a set */
 #define CK_SEEN   65536u
 #ifndef CK_PIECE                                 /* (a test makes them small and few) */
 #  define CK_PIECE 0x01000000u
@@ -92,11 +97,13 @@ typedef struct {
     uint32_t stride;                             /* bytes a vertex */
     float lo[3], hi[3];
     float face[10];                              /* the way its triangles look (ck_face_make): axis, how wide (2: every way), the two points */
+    uint32_t blind;                              /* its program has no camera: drawn whole, always, without a facing rule */
     uint32_t w[CK_WORDS];
 } ck_ent;
 
 enum { CKS_JOBS, CKS_HIT, CKS_NONE, CKS_RECORDS, CKS_CROSS, CKS_FIRST, CKS_MADE, CKS_LOST, CKS_FULL, CKS_FULLMEM, CKS_OTHER,
-       CKS_Q_BEHIND, CKS_Q_CLEAR, CKS_Q_PART, CKS_EARLY, CKS_EARLY_NONE, CKS_EARLY_T, CKS_EARLY_CHECK, CKS_EARLY_OTHER, CKS_MORPHED, CKS_MORPH_EARLY, CKS_MORPH_JOB, CKS_PART, CKS_W_LOOK, CKS_W_OTHER, CKS_BAD, CKS_T_HIT, CKS_T_JOB, CKS_N_JOB, CKS_SAME, CKS_DIFF, CKS_BYTES, CKS_TRIS, CKS_SAMPLE, CKS_SAMPLE_OLD, CKS_AWAY, CKS_LOOK, CKS_LOOK_OLD, CKS_LOOK_BLEND, CKS_N };
+       CKS_Q_BEHIND, CKS_Q_CLEAR, CKS_Q_PART, CKS_EARLY, CKS_EARLY_NONE, CKS_EARLY_T, CKS_EARLY_CHECK, CKS_EARLY_OTHER, CKS_MORPHED, CKS_MORPH_EARLY, CKS_MORPH_JOB, CKS_PART, CKS_W_LOOK, CKS_W_OTHER, CKS_BAD, CKS_T_HIT, CKS_T_JOB, CKS_N_JOB, CKS_SAME, CKS_DIFF, CKS_BYTES, CKS_TRIS, CKS_SAMPLE, CKS_SAMPLE_OLD, CKS_AWAY, CKS_LOOK, CKS_LOOK_OLD, CKS_LOOK_BLEND,
+       CKS_GIVEN, CKS_GIVEN_PG, CKS_BLIND, CKS_BLIND_JOB, CKS_N };
 #ifdef CK_TEST                                   /* a test program outside the game looks in (wip_v0102/deck1221/max) */
 #  define CK_ST
 uint32_t g_ck_t[8];                              /* the hole, its size, where the view, the matrix and the records came from, the stride, where the blend came from */
@@ -122,7 +129,7 @@ static uint64_t* g_ck_seen;                      /* a batch's tag, and the pictu
 static volatile long g_ck_lock[64], g_ck_mem_lock;
 typedef struct { uint64_t a0, a1, k0, k1; uint32_t seen, checked, mor, pad[5]; } ck_addr;   /* addresses -> the batch; a1 0: empty; mor: k is a part between two levels of detail */
 static ck_addr* g_ck_a;                          /* CK_SLOTS, 4 a set, g_ck_lock */
-CK_ST int g_ck_early = 1, g_ck_morph = 1;
+CK_ST int g_ck_early = 1, g_ck_morph = 1, g_ck_blind = 1, g_ck_big = 1;
 static uint8_t g_ck_len[64], g_ck_arg[8];        /* the job's own table of op lengths and its two constants, from the first job */
 static volatile int g_ck_len_ok;
 CK_ST SPU_THREAD_LOCAL uint32_t g_ck_turn;
@@ -142,14 +149,25 @@ static SPU_THREAD_LOCAL struct {
     int sample;                                  /* a kept batch made the old way all the same, for the log's time */
     uint32_t quads, quads_at;                    /* occluders it came with, and where */
     int mor; float mt;                           /* an end of a part between two levels of detail, made at this t */
+    uint32_t blind;                              /* its program has no camera */
     ck_ent e;
 } t_ck;
 static SPU_THREAD_LOCAL uint16_t* t_ck_list;     /* 3 x 0x4000, as the job has them (big-endian) */
 #define CK_MAX_TRIS 0x4000u
 
-static inline void ck_lock(volatile long* l) { while (__atomic_exchange_n(l, 1L, __ATOMIC_ACQUIRE)) while (__atomic_load_n(l, __ATOMIC_RELAXED)) _mm_pause(); }
+#ifdef _WIN32
+#  define ck_yield() ((void)SwitchToThread())
+#else
+#  define ck_yield() ((void)sched_yield())
+#endif
+/* (who holds one may have been put aside in the middle of it, by one of these on a PC with few cores: after a while its core is wanted more than a look) */
+static inline void ck_lock(volatile long* l)
+{
+    for (uint32_t n = 0; __atomic_exchange_n(l, 1L, __ATOMIC_ACQUIRE); ) while (__atomic_load_n(l, __ATOMIC_RELAXED)) if (++n & 255u) _mm_pause(); else ck_yield();
+}
 static inline void ck_unlock(volatile long* l) { __atomic_store_n(l, 0L, __ATOMIC_RELEASE); }
 #include "native_carpose.h"
+#include "native_carstore.h"
 
 static int ck_early(uint8_t* ls, uint32_t block, uint32_t block_ea, uint32_t place, uint32_t place_ea, uint32_t bytes, uint32_t head, uint32_t item, uint32_t frame);
 static uint32_t ck_part(uint8_t* ls, uint32_t head, uint32_t item, uint32_t frame, uint32_t place);
@@ -157,7 +175,7 @@ static int ck_mor_open(void);                    /* native_carmorph.h */
 static int ck_scene_part(uint32_t record_ea);
 static uint32_t ck_scene_pose(uint32_t record_ea, uint32_t table_ea);
 static uint32_t ck_scene_number(uint32_t record_ea, uint32_t table_ea, uint32_t shape, float box[6], uint32_t* what);
-static void ck_scene_touch(uint32_t main_offset);
+static int ck_scene_touch(uint32_t main_offset);
 #define CK_SPOTS 8
 typedef struct { volatile long lock; uint32_t op7, pose, seen, asked, looked, at; float box[6]; uint32_t src[CK_SPOTS], spots, what; } ck_whole;
 #define CK_WHOLES 16384u                         /* 4 a set */
@@ -202,8 +220,9 @@ static __attribute__((noinline)) int ck_init(void)
             fprintf(stderr, "[car-keep] off: %s; every car batch is made in every picture, as always\n", why);
             on = 0;
         } else {
-            fprintf(stderr, "[car-keep] on%s: a car batch that comes again with the same input is drawn from where it was kept (up to %u MB), "
-                            "blend steps 1/%.0f\n", on == 2 ? " (compared only)" : "", RSX_KEPT_SIZE >> 20, (double)g_ck_steps);
+            fprintf(stderr, "[car-keep] on%s: a car batch that comes again with the same input is drawn from where it was kept, "
+                            "blend steps 1/%.0f\n", on == 2 ? " (compared only)" : "", (double)g_ck_steps);
+            ck_store_set();
         }
         fflush(stderr);
     }
@@ -285,11 +304,13 @@ typedef struct {
     uint32_t prog, prog_len, n20, n25, list;
     uint32_t f20, a35;                           /* op 20's flags; op 35 is there */
     uint32_t pal;                                /* where the piece with the first of op 25's matrices begins */
+    uint32_t blind;                              /* no camera: neither op 14 nor op 37 */
 } ck_job;
-/* A part's own matrices (native_carpose.h): the list names them in as many pieces as they lie apart in the car's table, up to 33. In front of
+/* A part's own matrices (native_carpose.h): the list names them in as many pieces as they lie apart in the car's table. In front of
  * the first one there may be up to 80 bytes of other parts' matrices, which nobody reads. */
-#define CK_PAL 64u
-#define CK_LIST 0x200u                           /* the longest list seen: 0x1A0 bytes */
+#define CK_PAL 256u                              /* (25 Dec: the nearest cars' largest parts have up to 227, in up to 89 pieces; with 64 and 40 as the limit they were never drawn without their job;
+                                                  * GT5_CAR_KEEP_BIG=0: that limit again) */
+#define CK_LIST 0x400u                           /* as far as ck_read looks for its beginning */
 static inline int ck_is_pal(const ck_job* j, uint32_t cur, uint32_t s) { return j->a[25] && s && cur < j->a[25] + 48u * j->n25 && cur + s > j->a[25]; }
 /* 1: a batch this file reads. The programs of the five releases are made of these ops; ops 18 and 28 (another block for
  * the blend, a condition), one the length table doesn't know or an op twice: not ours */
@@ -298,7 +319,8 @@ static int ck_read(const uint8_t* ls, uint32_t base, ck_job* j)
     const uint64_t known = 1ull | 1ull << 4 | 1ull << 7 | 1ull << 8 | 1ull << 9 | 1ull << 10 | 1ull << 12 | 1ull << 14 | 1ull << 15 | 1ull << 19 |
                            1ull << 20 | 1ull << 24 | 1ull << 25 | 1ull << 31 | 1ull << 33 | 1ull << 35 | 1ull << 37 | 1ull << 39 | 1ull << 42 |
                            1ull << 43 | 1ull << 44;
-    const uint64_t need = 1ull | 1ull << 4 | 1ull << 7 | 1ull << 14 | 1ull << 19 | 1ull << 31 | 1ull << 37 | 1ull << 39 | 1ull << 42;
+    const uint64_t need = 1ull | 1ull << 4 | 1ull << 7 | 1ull << 19 | 1ull << 31 | 1ull << 39 | 1ull << 42, view = 1ull << 14 | 1ull << 37;
+    const uint64_t views = view | 1ull << 15 | 1ull << 43 | 1ull << 44;      /* and what is nothing without one */
     const uint32_t in = nc_be32(ls, base + 0x90u), p = nc_be32(ls, base + 0x1C0u);
     if ((in & 15u) || in + 0x8000u > base || in < 0x11900u || (p & 1u) || p + 0x140u > SPU_LS_SIZE) return 0;
     memset(j->a, 0, sizeof j->a);
@@ -315,12 +337,14 @@ static int ck_read(const uint8_t* ls, uint32_t base, ck_job* j)
         if (!op) break;
     }
     if ((have & need) != need || ((have >> 44 & 1u) && !j->a[43])) return 0;
+    j->blind = (have & view) != view;
+    if (j->blind && ((have & views) || !g_ck_blind)) return 0;
     j->in = in; j->prog = p + 2u; j->prog_len = at - (p + 2u);
     const uint32_t d = j->a[7];
     if ((d & 15u) || d < 0x100u || d >= 0x8000u) return 0;
     /* what belongs to the picture lies before the car's data, the car's data after it */
     static const uint8_t before[5] = { 4, 14, 15, 19, 43 }, len16[5] = { 9, 7, 4, 1, 1 };
-    for (int i = 0; i < 5; i++) if (j->a[before[i]] && ((j->a[before[i]] & 15u) || j->a[before[i]] + 16u * len16[i] > d)) return 0;
+    for (int i = 0; i < 5; i++) if (j->a[before[i]] && ((j->a[before[i]] & 15u) || j->a[before[i]] + 16u * (!i && j->blind ? 3u : len16[i]) > d)) return 0;      /* (without a camera op 4's block is its 48 bytes, else more follows) */
     if (j->a[43]) { const uint32_t r = nc_be32(ls, in + j->a[43]); if (r > 64u || j->a[43] + 16u + 64u * r > d) return 0; }
     static const uint8_t after[7] = { 8, 9, 10, 12, 20, 24, 25 };
     for (int i = 0; i < 7; i++) if (j->a[after[i]] && j->a[after[i]] < d) return 0;
@@ -486,12 +510,6 @@ static __attribute__((noinline)) int ck_behind(const uint8_t* ls, uint32_t quads
 
 /* ---- the table ------------------------------------------------------------------------------------------------ */
 static inline uint32_t ck_set(uint64_t k0) { return (uint32_t)(k0 >> 20) & (CK_SLOTS / 4u - 1u); }
-/* a piece is used in picture `now` (never back to an earlier one, whoever comes late) */
-static inline void ck_use(uint32_t piece, uint32_t now)
-{
-    uint32_t was = __atomic_load_n(&g_ck_piece[piece].used, __ATOMIC_SEQ_CST);
-    while ((int32_t)(now - was) > 0 && !__atomic_compare_exchange_n(&g_ck_piece[piece].used, &was, now, 0, __ATOMIC_SEQ_CST, __ATOMIC_SEQ_CST)) {}
-}
 /* 1: *out is the kept batch, and its piece stays as it is for the next CK_AGE pictures */
 static int ck_find(uint64_t k0, uint64_t k1, ck_ent* out)
 {
@@ -502,11 +520,12 @@ static int ck_find(uint64_t k0, uint64_t k1, ck_ent* out)
         ck_ent* e = &g_ck_e[4u * s + i];
         if (e->k0 != k0 || e->k1 != k1) continue;
         const uint32_t now = rsx_kept_pictures();
-        ck_use(e->piece, now);
+        const int there = ck_use(e->piece, now);                              /* 0: it is being given away, its gen may still be the old one */
         __atomic_thread_fence(__ATOMIC_SEQ_CST);
-        if (__atomic_load_n(&g_ck_piece[e->piece].gen, __ATOMIC_SEQ_CST) != e->gen) { e->k1 = 0; CK_ADD(CKS_LOST, 1); break; }
+        if (!there || ck_gen_of(e->piece) != e->gen) { e->k1 = 0; CK_ADD(CKS_LOST, 1); break; }
         e->used = now;
         *out = *e; hit = 1;
+        ck_count(k0, 0u, now);
     }
     ck_unlock(&g_ck_lock[s & 63u]);
     return hit;
@@ -525,8 +544,14 @@ static void ck_put(const ck_ent* n)
     ck_unlock(&g_ck_lock[s & 63u]);
 }
 /* size bytes of the memory, on pages of their own (the walker's write tracking counts pages). ring: 0 for what stays, 1 for a few pictures */
-static int ck_alloc(int ring, uint32_t size, uint32_t* at, uint32_t* piece, uint32_t* gen)
+static int ck_alloc(int ring, uint32_t size, uint64_t k0, uint32_t* at, uint32_t* piece, uint32_t* gen)
 {
+    if (ring == 0 && g_ck_store > 0) {
+        ck_lock(&g_ck_mem_lock);
+        const int got = ck_store_new(size, k0, rsx_kept_pictures(), at, piece, gen);
+        ck_unlock(&g_ck_mem_lock);
+        return got;
+    }
     uint32_t* const cur = &g_ck_ring[ring].cur; uint32_t* const fill = &g_ck_ring[ring].at; int* const open = &g_ck_ring[ring].open;
     const uint32_t first = g_ck_ring[ring].first, count = g_ck_ring[ring].count, psize = g_ck_ring[ring].size, base = g_ck_ring[ring].base;
     int ok = 0;
@@ -598,6 +623,16 @@ static __attribute__((noinline)) void ck_say(void)
                 char t2[256]; int at = 0;
                 for (int i = 0; i < 7; i++) if (why >> i & 1u) at += snprintf(t2 + at, sizeof t2 - (size_t)at, "%s%s", at ? ", " : "", k_why[i]);
                 fprintf(stderr, "[car-keep] %llu jobs of batches that can't be kept: %s\n", d[CKS_BAD], t2);
+            }
+            if (d[CKS_BLIND] + d[CKS_BLIND_JOB])
+                fprintf(stderr, "[car-keep] parts without a camera a picture: %.0f drawn from kept ones without their job, %.0f with it\n", (double)d[CKS_BLIND] / np, (double)d[CKS_BLIND_JOB] / np);
+            {   /* the memory */
+                extern volatile unsigned g_gt5_settings_gen;
+                static unsigned gen;
+                if (g_ck_store > 0)
+                    fprintf(stderr, "[car-store] %u MB taken of at most %u; %llu parts (%.1f MB) gave their place away, for %llu there was none\n", g_ck_pg_open >> 8, g_ck_pg_most >> 8, d[CKS_GIVEN], (double)d[CKS_GIVEN_PG] / 256.0, d[CKS_FULL] + d[CKS_FULLMEM]);
+                ck_count_say(p);
+                if (gen != g_gt5_settings_gen) { gen = g_gt5_settings_gen; ck_lock(&g_ck_mem_lock); ck_store_set(); ck_unlock(&g_ck_mem_lock); }
             }
             if (d[CKS_EARLY] + d[CKS_EARLY_NONE])
                 fprintf(stderr, "[car-keep] besides those, without starting their job: %.0f a picture drawn, %.0f off the screen or hidden; %.2f us each (%.0f of them before their job was even written), their memory looked at %.0f times a picture\n",
@@ -932,19 +967,20 @@ static uint32_t ck_scene_number(uint32_t record_ea, uint32_t table_ea, uint32_t 
     ck_unlock(&w->lock);
     return !ok ? 0u : pose ? pose : 1u;
 }
-/* somebody else draws from there: the piece stays for the next pictures */
-static void ck_scene_touch(uint32_t main_offset)
-{
-    const uint32_t at = main_offset - RSX_KEPT_IO;
-    if (at >= RSX_KEPT_SIZE) return;
-    ck_use(at < g_ck_ring[1].base ? at / CK_PIECE : CK_PIECES + (at - g_ck_ring[1].base) / CK_MPIECE, rsx_kept_pictures());
-}
+/* somebody else draws from there: it stays for the next pictures. 0: too late */
+static int ck_scene_touch(uint32_t main_offset) { return ck_use_at(main_offset - RSX_KEPT_IO, rsx_kept_pictures()); }
 /* the end of both ways: the box against the pass, the occluders, and the finished draw (or nothing) at `place` in local store. v: what belongs to the
  * picture, at view, bmat, quads in it. 0: not drawable like this, nothing changed */
 static int ck_draw(uint8_t* ls, uint32_t place, uint32_t hsize, const uint8_t* v, uint32_t view, uint32_t bmat, uint32_t quads, uint32_t nq, const ck_ent* e)
 {
     nc_call c;
     int whole;
+    if (e->blind) {
+        if (4u * ck_hole_words(e) > hsize) return 0;
+        ck_hole_make(ls, place, hsize, e, e->ntri, 1u, 0u);
+        CK_ADD(CKS_BLIND, 1); CK_ADD(CKS_TRIS, e->ntri); CK_ADD(CKS_EARLY, 1);
+        return 1;
+    }
     c.two_sided = 0; c.view = view; c.bmat = bmat;
     int box = nc_view_load(v, &c) ? ck_box(&c, e->lo, e->hi, &whole) : NC_BOX_MIXED;
     if (box == NC_BOX_MIXED || 4u * ck_hole_words(e) > hsize) return 0;
@@ -986,7 +1022,8 @@ static uint32_t ck_part(uint8_t* ls, uint32_t head, uint32_t item, uint32_t fram
     if ((head | item | frame | place) & 15u || head + 0x100u > SPU_LS_SIZE || item + 0x70u > SPU_LS_SIZE || frame + 0x30u > SPU_LS_SIZE || place + 0x1000u > SPU_LS_SIZE) return 0;
     const unsigned long long t0 = __rdtsc();
     const uint32_t cam = nc_be32(ls, head + 8u), mat = nc_be32(ls, head + 12u), bytes = nc_be32(ls, item + 20u), qa = nc_be32(ls, item + 24u);
-    if (bytes < 0x50u || bytes > 0x1000u || bytes & 15u || (cam | mat | qa) & 15u || cam < 0x10000u || cam >= 0xE0000000u || mat < 0x10000u || mat >= 0xE0000000u || qa >= 0xE0000000u) return 0;
+    if (bytes < 0x50u || bytes > 0x1000u || bytes & 15u) return 0;
+    const int sees = !((cam | mat | qa) & 15u) && cam >= 0x10000u && cam < 0xE0000000u && mat >= 0x10000u && mat < 0xE0000000u && qa < 0xE0000000u;
     uint64_t p0, p1, k[2];
     ck_pkey(ls, head, item, frame, &p0, &p1);
     int mor, posed;
@@ -1000,17 +1037,18 @@ static uint32_t ck_part(uint8_t* ls, uint32_t head, uint32_t item, uint32_t fram
     { const int f = ck_addr_find(p0, p1, k, &mor, now, &since); if (f != 1) return CK_BACK(f ? CKB_MEMORY : CKB_NEW); }
     ck_ent e;
     if (mor ? !ck_mor_take(k[0], k[1], 1.0f - nc_f(ls, head + 4u), &e, now) : !ck_find(k[0], k[1], &e)) return CK_BACK(mor ? CKB_MORPH : CKB_GONE);
+    if (e.blind ? !g_ck_blind : !sees) return CK_BACK(CKB_DRAW);
     uint8_t v[0x100 + 64 * 16] __attribute__((aligned(16)));
-    memcpy(v, vm_base + cam, 0x70); memcpy(v + 0x80, vm_base + mat, 0x40);
+    if (!e.blind) { memcpy(v, vm_base + cam, 0x70); memcpy(v + 0x80, vm_base + mat, 0x40); }
     uint32_t nq = 0;
-    if (qa) {
+    if (qa && !e.blind) {
         nq = __builtin_bswap32(*(const uint32_t*)(vm_base + qa));
         if (nq > 16u || (nq && !g_ck_quads)) return 0;
         memcpy(v + 0xC0, vm_base + qa, 16u + 64u * nq);
     }
     if (!ck_draw(ls, place, bytes - 16u, v, 0u, 0x80u, 0xC0u, nq, &e)) return CK_BACK(CKB_DRAW);
     CK_ADD(CKS_PART, 1); CK_ADD(CKS_MORPH_EARLY, mor);
-    if (!mor) { if (pose) ck_pose_ready(op7, pose, now); else ck_ready(op7, now); ck_whole_put(op7, pose, ck_whole_shape(ls, head), &e, now, NULL, NULL); }
+    if (!mor && !e.blind) { if (pose) ck_pose_ready(op7, pose, now); else ck_ready(op7, now); ck_whole_put(op7, pose, ck_whole_shape(ls, head), &e, now, NULL, NULL); }
     CK_ADD(CKS_EARLY_T, __rdtsc() - t0);
     return bytes;
 }
@@ -1042,7 +1080,7 @@ static int ck_early(uint8_t* ls, uint32_t block, uint32_t block_ea, uint32_t pla
     uint8_t* const v = t_v;
     if (block & 15u || block + 0x100u > SPU_LS_SIZE || (nc_be32(ls, block) & 0x7FFFu) != 0x100u) return 0;
     const uint32_t lsz = nc_be32(ls, block + 4u) - block_ea;                    /* the list ends where the program, its first piece, begins */
-    if (lsz < 0x30u || lsz > CK_LIST || lsz & 15u || block + lsz + 0x100u > SPU_LS_SIZE) return 0;
+    if (lsz < 0x30u || lsz > (g_ck_big ? CK_LIST : 0x200u) || lsz & 15u || block + lsz + 0x100u > SPU_LS_SIZE) return 0;
     const uint32_t list = V_TOP - lsz, bend = block_ea + lsz + 0x100u;
     if (looked) { ck_look_send(bend - 0x100u, &look); return 0; }
     memcpy(v + V_BASE + 0x500, ls + block + lsz, 0x100);
@@ -1072,7 +1110,7 @@ static int ck_early(uint8_t* ls, uint32_t block, uint32_t block_ea, uint32_t pla
         if (!ck_read(v, V_BASE, &j)) { CK_ADD(CKS_EARLY_OTHER, 1); return 0; }
         op7 = nc_be32(ls, block + 8u * stat + 4u);
         if (j.a[25]) {
-            if (j.n25 > CK_PAL) return 0;
+            if (j.n25 > (g_ck_big ? CK_PAL : CK_PAL_WAS)) return 0;
             int apart = !table;                                               /* the pieces aren't whole matrices of the table: nothing to remember them by */
             for (uint32_t i = stat; i < n; i++) {
                 const uint32_t s = nc_be32(ls, block + 8u * i) & 0x7FFFu, ea = nc_be32(ls, block + 8u * i + 4u);
@@ -1081,7 +1119,7 @@ static int ck_early(uint8_t* ls, uint32_t block, uint32_t block_ea, uint32_t pla
                 memcpy(v + V_IN + off[i], vm_base + ea, s); pal = i;
                 const uint32_t lead = off[i] < j.a[25] ? j.a[25] - off[i] : 0, to = j.a[25] + 48u * j.n25;
                 const uint32_t len = (off[i] + s > to ? to - off[i] : s) - lead, d48 = ea + lead - table;
-                if (apart || runs == CK_RUNS || ea + lead < table || d48 % 48u || len % 48u || d48 / 48u > 0xFFFFu) { apart = 1; continue; }
+                if (apart || runs == (g_ck_big ? CK_RUNS : CK_RUNS_WAS) || ea + lead < table || d48 % 48u || len % 48u || d48 / 48u > 0xFFFFu) { apart = 1; continue; }
                 at[runs] = (uint16_t)(d48 / 48u); many[runs++] = (uint16_t)(len / 48u);
             }
             if (!pal) return 0;
@@ -1104,7 +1142,7 @@ static int ck_early(uint8_t* ls, uint32_t block, uint32_t block_ea, uint32_t pla
     uint32_t since = now;
     int f = ck_addr_find(a0, a1, k, &was, now, &since);
     if (!f || was != mor) return 0;
-    if (f == 1 && !mor && head && (!pal || runs) && !ck_whole_has(op7, pose0, ck_whole_shape(ls, head))) f = 2;
+    if (f == 1 && !mor && !j.blind && head && (!pal || runs) && !ck_whole_has(op7, pose0, ck_whole_shape(ls, head))) f = 2;
     if (f == 2) {
         uint64_t k0, k1;
         for (uint32_t i = stat; i < n; i++) { const uint32_t s = nc_be32(ls, block + 8u * i) & 0x7FFFu; if (s && !ck_is_pal(&j, off[i], s)) memcpy(v + V_IN + off[i], vm_base + nc_be32(ls, block + 8u * i + 4u), s); }
@@ -1128,11 +1166,11 @@ static int ck_early(uint8_t* ls, uint32_t block, uint32_t block_ea, uint32_t pla
     if (mor ? !ck_mor_take(k[0], k[1], t, &e, now) : !ck_find(k[0], k[1], &e)) return 0;
     if (!ck_draw(ls, place, j.hsize, v, V_IN + j.a[14], j.a[15] ? V_IN + j.a[15] : 0u, V_IN + j.a[43], nq, &e)) return 0;
     CK_ADD(CKS_MORPH_EARLY, mor);
-    const uint32_t pose = pal ? ck_pose_teach(op7, at, many, runs, v + V_IN + j.a[25], j.n25, now, !mor) : 0;
+    const uint32_t pose = pal ? ck_pose_teach(op7, at, many, runs, v + V_IN + j.a[25], j.n25, now, !mor && !j.blind) : 0;
     ck_pkey_pose(&p0, &p1, pose);
-    if (head && (!pal || pose) && j.a[15] && bytes == j.hsize + 16u && j.sema && (!mor || t == 1.0f - nc_f(ls, head + 4u))) ck_addr_put(p0, p1, k[0], k[1], mor, now, since);   /* from now on before its function runs */
-    if (!mor && !pal) ck_ready(op7, now);
-    if (!mor && head && (!pal || pose)) {
+    if (head && (!pal || pose) && (j.a[15] || j.blind) && bytes == j.hsize + 16u && j.sema && (!mor || t == 1.0f - nc_f(ls, head + 4u))) ck_addr_put(p0, p1, k[0], k[1], mor, now, since);   /* from now on before its function runs */
+    if (!mor && !pal && !j.blind) ck_ready(op7, now);
+    if (!mor && !j.blind && head && (!pal || pose)) {
         uint32_t src[CK_SPOTS], all = 0, n8 = 0, to = 0;                     /* spread over what is the part's own of its input */
         for (uint32_t i = stat; i < n; i++) if (!ck_is_pal(&j, off[i], nc_be32(ls, block + 8u * i) & 0x7FFFu)) all += nc_be32(ls, block + 8u * i) & 0x7FFFu;
         for (uint32_t i = stat; i < n; i++) {
@@ -1212,10 +1250,11 @@ static __attribute__((noinline)) int ck_enter(spu_context* ctx, uint32_t base)
     }
     if (mor) nc_st32(ls, j.in + j.a[19], 0u);                                 /* the key of all its t */
     ck_key(ls, base, &j, &k0, &k1);
-    t_ck.mor = 0;
+    t_ck.mor = 0; t_ck.blind = j.blind;
     t_ck.t0 = t0; t_ck.base = base; t_ck.quads = nq; t_ck.quads_at = nq ? j.in + j.a[43] : 0u;
     nc_call c;
     c.two_sided = 0;                                                          /* ck_list keeps none */
+    CK_ADD(CKS_BLIND_JOB, j.blind);
     c.view = t_ck.view = j.in + j.a[14]; c.bmat = t_ck.bmat = j.a[15] ? j.in + j.a[15] : 0;
     { uint32_t n = 1; for (int i = 0; i < 16; i++) n += ls[j.in + j.a[4] + i] != 0;       /* a word pair each, one before them */
       t_ck.room = j.hsize / 4u > 2u * n ? j.hsize / 4u - 2u * n : 0u; }
@@ -1254,8 +1293,8 @@ static __attribute__((noinline)) int ck_enter(spu_context* ctx, uint32_t base)
 #endif
     ck_teach(ls, base, &j, k0, k1, 0, rsx_kept_pictures());
     int whole;
-    int box = nc_view_load(ls, &c) ? ck_box(&c, t_ck.e.lo, t_ck.e.hi, &whole) : NC_BOX_MIXED;
-    if (on == CK_ON && box == NC_BOX_INSIDE && ck_faces_away(&c, &t_ck.e)) { CK_ADD(CKS_AWAY, 1); box = NC_BOX_OFFSCREEN; }
+    int box = j.blind ? NC_BOX_INSIDE : nc_view_load(ls, &c) ? ck_box(&c, t_ck.e.lo, t_ck.e.hi, &whole) : NC_BOX_MIXED;
+    if (!j.blind && on == CK_ON && box == NC_BOX_INSIDE && ck_faces_away(&c, &t_ck.e)) { CK_ADD(CKS_AWAY, 1); box = NC_BOX_OFFSCREEN; }
     if (nq && box == NC_BOX_INSIDE) {
         const int q = ck_behind(ls, t_ck.quads_at, &c, t_ck.e.lo, t_ck.e.hi, nq);
         CK_ADD(q == CK_Q_BEHIND ? CKS_Q_BEHIND : q == CK_Q_CLEAR ? CKS_Q_CLEAR : CKS_Q_PART, 1);
@@ -1281,7 +1320,7 @@ static __attribute__((noinline)) int ck_enter(spu_context* ctx, uint32_t base)
     if (on == CK_COMPARE) { CK_ADD(CKS_HIT, 1); t_ck.ctx = ctx; t_ck.state = CKJ_MAKE; t_ck.check = 1; return 0; }
     if (box == NC_BOX_OFFSCREEN) CK_ADD(CKS_NONE, 1);
     else { CK_ADD(CKS_HIT, 1); CK_ADD(CKS_TRIS, t_ck.e.ntri); }
-    ck_hole(ctx, base, &j, &t_ck.e, box == NC_BOX_INSIDE ? t_ck.e.ntri : 0u, nc_rule(&c, 0));
+    ck_hole(ctx, base, &j, &t_ck.e, box == NC_BOX_INSIDE ? t_ck.e.ntri : 0u, j.blind ? 1u : nc_rule(&c, 0));
     CK_ADD(CKS_T_HIT, __rdtsc() - t0);
     return 1;
 }
@@ -1294,7 +1333,7 @@ static __attribute__((noinline)) int ck_list(spu_context* ctx, uint32_t pos, uin
     const uint32_t list = ctx->gpr[3]._u32[0], line = ctx->gpr[4]._u32[0] & NC_LSM & ~15u;
     const uint32_t ntri = nc_be32(ls, line), nv = nc_be32(ls, line + 4u);
     t_ck.state = CKJ_COUNT;
-    if (((list | pos) & 15u) || !ntri || ntri > CK_MAX_TRIS || !nv || nv > 0x4000u || list + 8u * ntri > SPU_LS_SIZE || pos + 16u * nv > SPU_LS_SIZE) { CK_NO(0); return 0; }
+    if (t_ck.blind || ((list | pos) & 15u) || !ntri || ntri > CK_MAX_TRIS || !nv || nv > 0x4000u || list + 8u * ntri > SPU_LS_SIZE || pos + 16u * nv > SPU_LS_SIZE) { CK_NO(0); return 0; }
     if ((int32_t)map > 0) { CK_NO(1); return 0; }
     if ((int32_t)two_sided_at > 0 && (int8_t)ls[two_sided_at & NC_LSM & ~15u] > 0) { CK_NO(2); return 0; }
     if (!t_ck_list && !(t_ck_list = (uint16_t*)malloc(6u * CK_MAX_TRIS))) return 0;
@@ -1342,7 +1381,8 @@ static __attribute__((noinline)) void ck_block(spu_context* ctx)
     r.r12 = ctx->gpr[12]._u32[0]; r.r91 = ctx->gpr[91]._u32[0];
     dlk_job j;
     t_ck.state = CKJ_COUNT;
-    if (ctx->gpr[13]._u32[0] || dlk_block(ctx->ls, &r, &j) != DLK_OK || j.ctx != t_ck.base || r.r12 < t_ck.nvert) { CK_NO(5); return; }
+    if (t_ck.blind) t_ck.nvert = nc_be32(ctx->ls, t_ck.base + 0x104u);
+    if (ctx->gpr[13]._u32[0] || dlk_block(ctx->ls, &r, &j) != DLK_OK || j.ctx != t_ck.base || r.r12 < t_ck.nvert || !t_ck.nvert) { CK_NO(5); return; }
     t_ck.out = j.out; t_ck.stride = j.stride; t_ck.size = j.size;
     if (t_ck.mor) { t_nv_note.on = 1; t_nv_note.n = 0; }
 #ifdef CK_TEST
@@ -1360,6 +1400,24 @@ static __attribute__((noinline)) void ck_writer(spu_context* ctx)
     if (t_ck.sample) { CK_ADD(CKS_T_JOB, __rdtsc() - t_ck.t0); CK_ADD(CKS_N_JOB, 1); }
     if (state != CKJ_BLOCK || nc_be32(ls, t_ck.base + 0x114u) == nc_be32(ls, t_ck.base + 0x118u) || nc_be32(ls, t_ck.base + 0x1A0u)) { t_ck.ctx = NULL; return; }
     ck_ent* const e = &t_ck.e;
+    if (t_ck.blind) {
+        /* the triangles as they go out, three numbers each: at ctx+0x11C in the buffer that is written next, which begins at ctx+0xE0. The job's own list at ctx+0x110,
+         * {where, end, start}, four numbers a triangle, has to say the same */
+        const uint32_t list = nc_be32(ls, t_ck.base + 0x110u) & NC_LSM, from = nc_be32(ls, t_ck.base + 0x118u), n = nc_be32(ls, t_ck.base + 0x114u);
+        const uint32_t out = (nc_be32(ls, t_ck.base + 0xE0u) & NC_LSM) + nc_be32(ls, t_ck.base + 0x11Cu);
+        if (from || !n || n % 3u || n / 3u > CK_MAX_TRIS || (list & 7u) || list + 8u * (n / 3u) > SPU_LS_SIZE || out > SPU_LS_SIZE || out + 2u * n > SPU_LS_SIZE ||
+            (!t_ck_list && !(t_ck_list = (uint16_t*)malloc(6u * CK_MAX_TRIS)))) { CK_NO(0); t_ck.ctx = NULL; return; }
+        memcpy(t_ck_list, ls + out, 2u * n);
+        uint32_t mx = 0, other = 0;
+        for (uint32_t i = 0; i < n; i++) { const uint32_t v = __builtin_bswap16(t_ck_list[i]); if (v > mx) mx = v; }
+        for (uint32_t i = 0; i < n / 3u; i++) other |= memcmp(t_ck_list + 3u * i, ls + list + 8u * i, 6) != 0;
+        if (other || mx >= t_ck.nvert) { CK_NO(3); t_ck.ctx = NULL; return; }
+        t_ck.ntri = n / 3u;
+        if (t_ck.check && (e->ntri != t_ck.ntri || memcmp(vm_base + RSX_KEPT_EA + e->iat, t_ck_list, 2u * n))) t_ck.check = 2;
+        for (int i = 0; i < 3; i++) { e->lo[i] = -1e6f; e->hi[i] = 1e6f; }
+        e->face[3] = 2.0f;
+    }
+    e->blind = t_ck.blind;
     if (t_ck.check) {
         const uint8_t* kept = vm_base + RSX_KEPT_EA + e->vat;
         if (t_ck.check == 1 && e->vlen == t_ck.size && !memcmp(kept, ls + t_ck.out, t_ck.size)) CK_ADD(CKS_SAME, 1);
@@ -1379,7 +1437,7 @@ static __attribute__((noinline)) void ck_writer(spu_context* ctx)
     }
     e->vlen = t_ck.size; e->ntri = t_ck.ntri; e->stride = t_ck.stride;
     const uint32_t v = (t_ck.size + 127u) & ~127u;
-    if (!ck_alloc(0, v + 6u * t_ck.ntri, &e->vat, &e->piece, &e->gen)) { t_ck.ctx = NULL; return; }
+    if (!ck_alloc(0, v + 6u * t_ck.ntri, e->k0, &e->vat, &e->piece, &e->gen)) { t_ck.ctx = NULL; return; }
     e->iat = e->vat + v;
     memcpy(vm_base + RSX_KEPT_EA + e->vat, ls + t_ck.out, t_ck.size);
     memcpy(vm_base + RSX_KEPT_EA + e->iat, t_ck_list, 6u * t_ck.ntri);

@@ -1,4 +1,4 @@
-// Save: the profiles (one of them is in the game), their backups, and saves of RPCS3.
+// Save: the profiles (one of them is in the game), their backups, and saves of RPCS3 or out of a zip.
 using System;
 using System.Collections.Generic;
 using System.Globalization;
@@ -11,7 +11,8 @@ namespace Gt5Launcher
     class PageSave : Page
     {
         Side side; readonly Dictionary<string, Answer> last = new Dictionary<string, Answer>(); int turn;
-        string looked = "";                                      // the folder saves are brought over from; empty: the usual places
+        string looked = "";                                      // the folder or the zip saves are brought over from; empty: the usual places
+        bool Zip { get { return File.Exists(looked); } }
         SaveWork W { get { return A.Saves; } }
         public Side Side { get { return side; } }
         public void Open(string part) { side.Open(part); Read(); }
@@ -44,10 +45,11 @@ namespace Gt5Launcher
 
         FrameworkElement Top(string id)
         {
-            Btn b = id == "profiles" ? new Btn(T.Get("sv.new"), Look2.Plain, delegate { New("fresh", "sv.new"); })
-                  : id == "backups" ? new Btn(T.Get("sv.backup"), Look2.Plain, BackUp) : new Btn(T.Get("hd.folder"), Look2.Plain, Folder);
-            b.HorizontalAlignment = HorizontalAlignment.Right; b.Margin = new Thickness(0, 0, -1.5, 0);
-            var d = new DockPanel { Margin = new Thickness(12, 4, 12, 14) }; d.Children.Add(b); return d;
+            var l = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 0, -1.5, 0) };
+            if (id == "profiles") l.Children.Add(new Btn(T.Get("sv.new"), Look2.Plain, delegate { New("fresh", "sv.new"); }));
+            else if (id == "backups") l.Children.Add(new Btn(T.Get("sv.backup"), Look2.Plain, BackUp));
+            else { l.Children.Add(new Btn(T.Get("sv.zip"), Look2.Plain, ChooseZip) { Margin = new Thickness(0, 0, 12, 0) }); l.Children.Add(new Btn(T.Get("hd.folder"), Look2.Plain, Folder)); }
+            var d = new DockPanel { Margin = new Thickness(12, 4, 12, 14) }; d.Children.Add(l); return d;
         }
         // The answer for this part; null: none yet, or it says itself why there is nothing.
         Answer Have(string part)
@@ -109,41 +111,49 @@ namespace Gt5Launcher
         }
 
         // -- backups --
-        void BackUp() { W.Change("save_backup.py", new[] { "backup", "--reason", "by hand" }, delegate { A.Say(T.Get("sv.backed")); }, null); }
+        // A name when the player wants one; without it the list has its date.
+        void BackUp()
+        {
+            Sheets.Type(Shell, T.Get("sv.backup"), "", T.Get("on.name.of"), 40, T.Get("sv.backup"), delegate (string n)
+            { W.Change("save_backup.py", new[] { "backup", "--reason", "by hand", "--name=" + n }, delegate { A.Say(T.Get("sv.backed")); }, null); return true; }, true);
+        }
         void Backups()
         {
             var a = Have("backups"); if (a == null) return;
             var l = ModTools.Rows(a.R, "backups"); if (l.Count == 0) return;
             foreach (var x in l)
             {
-                string zip = ModTools.Str(x, "zip"), day = Day(ModTools.Str(x, "made"));
+                string zip = ModTools.Str(x, "zip"), day = Day(ModTools.Str(x, "made")), name = ModTools.Str(x, "called");
                 var b = new Btn(T.Get("sv.restore"), Look2.Plain, delegate { Shell.Ask(string.Format(T.Get("sv.restore.ask"), day), T.Get("sv.restore.text"), T.Get("sv.restore"), T.Get("b.cancel"), delegate { W.Change("save_backup.py", new[] { "restore", zip }, delegate { A.Say(T.Get("sv.restored")); }, null); }, null); });
-                side.Add(ModTools.Str(x, "name"), day, Size(Num(x, "size")), new WithMenu(new Buttons(b), delegate { return new[] { new Entry(T.Get("b.folder"), delegate { Files2.Show(zip); }) }; }));
+                side.Add(ModTools.Str(x, "name"), name == "" ? day : name, PageMods.Under(name == "" ? "" : day, Size(Num(x, "size"))), new WithMenu(new Buttons(b), delegate { return new[] { new Entry(T.Get("b.folder"), delegate { Files2.Show(zip); }) }; }));
             }
         }
 
-        // -- from RPCS3 --
+        // -- from RPCS3, or out of a zip --
         // The release a title number belongs to: BCES00569 Europe, BCUS98114 US, BCJS30001 Japan, BCAS20108 Asia.
         public static string Region(string title)
         {
             string p = (title ?? "").Length >= 4 ? title.Substring(0, 4).ToUpperInvariant() : ""; char c = p.Length < 4 ? ' ' : p[2];
             return c == 'E' ? T.Get("r.eu") : c == 'U' ? T.Get("r.us") : c == 'J' ? T.Get("r.jp") : c == 'A' ? T.Get("r.asia") : title;
         }
-        void Folder() { string d = Files2.Folder(looked); if (d == null) return; looked = d; last.Remove("import"); side.Again(); Read(); }
+        void Folder() { LookIn(Files2.Folder(Zip ? Path.GetDirectoryName(looked) : looked)); }
+        void ChooseZip() { LookIn(Files2.One("Zip (*.zip)|*.zip")); }
+        void LookIn(string d) { if (d == null) return; looked = d; last.Remove("import"); side.Again(); Read(); }
         void Import()
         {
             var a = Have("import"); if (a == null) return;
             var saves = new List<KeyValuePair<string, Dictionary<string, object>>>();
             if (a.R.ContainsKey("found")) foreach (var f in ModTools.Rows(a.R, "found")) foreach (var s in ModTools.Rows(f, "saves")) saves.Add(new KeyValuePair<string, Dictionary<string, object>>(ModTools.Str(f, "folder"), s));
             else foreach (var s in ModTools.Rows(a.R, "saves")) saves.Add(new KeyValuePair<string, Dictionary<string, object>>(ModTools.Str(a.R, "folder"), s));
-            if (saves.Count == 0) { None(T.Get("sv.i.none")); return; }
+            if (saves.Count == 0) { None(T.Get(Zip ? "sv.i.nozip" : "sv.i.none")); return; }
             int n = 0;
             foreach (var k in saves)
             {
                 string from = k.Key; var s = k.Value; string fits = ModTools.Str(s, "fits"), title = ModTools.Str(s, "title"), user = ModTools.Str(s, "user"), day = Day(ModTools.Str(s, "played"));
                 Action<bool> bring = delegate (bool anyway)
                 {
-                    var args = new List<string> { "bring", from, "--title", title, "--name", T.Get("sv.i.name") }; if (user != "") { args.Add("--user"); args.Add(user); } if (anyway) args.Add("--anyway");
+                    string name = ModTools.Str(s, "name");               // the one its backup was given
+                    var args = new List<string> { "bring", from, "--title", title, "--name=" + (name != "" ? name : T.Get(Zip ? "sv.i.zip" : "sv.i.name")) }; if (user != "") { args.Add("--user"); args.Add(user); } if (anyway) args.Add("--anyway");
                     W.Change("save_import.py", args, delegate { side.Open("profiles"); Read(); }, null);
                 };
                 Value v = fits != "yes" && fits != "maybe" ? (Value)new Word(fits == "title" ? string.Format(T.Get("sv.i.title.s"), Region(title)) : T.Get("sv.i." + fits + ".s"))

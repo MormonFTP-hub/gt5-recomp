@@ -65,6 +65,8 @@
 #include <string.h>
 #ifdef _WIN32
 #  include <windows.h>
+#else
+#  include <sched.h>
 #endif
 
 #ifdef NATIVE_HOOKED
@@ -3961,7 +3963,7 @@ static SPU_SV void dls_57D8(spu_context* ctx)
 SPU_SV void NC_NATIVE(000057D8)(spu_context* ctx)
 {
 #ifdef CK_HERE
-    if (NC_UNLIKELY(t_ck.ctx == ctx) && t_ck.state == CKJ_LIST && ctx->gpr[82]._u32[0] == 1u && ctx->gpr[0]._u32[0] == 0x5C90u) ck_block(ctx);
+    if (NC_UNLIKELY(t_ck.ctx == ctx) && (t_ck.state == CKJ_LIST || (t_ck.blind && t_ck.state == CKJ_MAKE)) && ctx->gpr[82]._u32[0] == 1u && ctx->gpr[0]._u32[0] == 0x5C90u) ck_block(ctx);
 #endif
     if (NC_LIKELY(g_dl_on == 0)) { __attribute__((musttail)) return NC_ORIG(000057D8)(ctx); }
     __attribute__((musttail)) return dls_57D8(ctx);

@@ -83,6 +83,7 @@ namespace Gt5Launcher
         // A row was changed: written at once.
         public void Saved(string key)
         {
+            if (key == "PS3_USER_NAME") Lan.Prepare();       // the name in a LAN room is made from it
             Save();
             if (key == "PS3_LANG" || key == "GT5_LAUNCHER_LANG") { string was = T.Lang; T.Follow(S); if (was != T.Lang) Later(delegate { if (Shell != null) Shell.Rebuild(); }); }
         }
