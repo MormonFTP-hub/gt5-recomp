@@ -116,7 +116,7 @@ A setting that isn't in the file is chosen for this PC.
 | Drift score | `GT5_HUD_DRIFT` | `1` On, empty Off |
 | Radar | `GT5_HUD_RADAR` | empty Off, `near` Near cars, `1` On |
 | Radar position | `GT5_HUD_RADAR_POS` | empty Left, `right` Right, `bottom` Bottom, `top` Top |
-| Radar size | `GT5_HUD_RADAR_SIZE` | `75`, empty 100 %, `140` |
+| Radar size | `GT5_HUD_RADAR_SIZE` | `75`, empty 100 %, `140`, `200` |
 
 ## All settings: Camera
 
