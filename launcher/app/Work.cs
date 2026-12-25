@@ -38,20 +38,37 @@ namespace Gt5Launcher
         bool[] watchAlive;
         DispatcherTimer tick;
 
+        // The word for something long that is finished; it stands until the next work, the game's start or its cross.
+        string ready = "";
+        public string Ready { get { return Busy ? "" : ready; } set { if (ready == value) return; ready = value; Changed(); } }
         public event Action Changed = delegate { };        // its words or its figure
         public event Action<HelperJob, bool, string> Over = delegate { };   // it ended: it worked, and the sentence for it
-        public bool Busy { get { return hp != null || cleaning; } }
+        public bool Busy { get { return hp != null || cleaning || posed; } }
+        // Pictures: as if this were being done (null: nothing), and as if it had ended with these words.
+        bool posed;
+        public void Pose(HelperJob j) { if (j != null) { job = j; ready = ""; phase = j.StartKey; figure = ""; } posed = j != null; Changed(); }
+        public void Pose(string failed) { posed = false; Over(job, false, failed); Changed(); }
         public string Title { get { return job == null ? "" : T.Get(job.TitleKey); } }
-        public string Doing { get { return stopped ? T.Get("st.stopping") : T.Get(phase) + (figure == "" ? "" : "  " + figure); } }
+        public string Doing
+        {
+            get
+            {
+                if (stopped) return T.Get("st.stopping");
+                StepBar b = job == null ? null : job.Bar; bool its = b != null && b.Key != null; string n = its ? b.Figure : figure, k = its ? b.Key : phase;
+                if (k == "st.buildgame" && job.TitleKey == "j.build") return n;      // the title says it already
+                return T.Get(k) + (n == "" ? "" : "  " + n);
+            }
+        }
         // 0 to 1, or -1 while there is no figure.
-        public double Part { get { double p = pct >= 0 ? pct : watchPct; return p < 0 ? -1 : p / 100; } }
+        public double Part { get { if (job != null && job.Bar != null) return job.Bar.Part(DateTime.Now); double p = pct >= 0 ? pct : watchPct; return p < 0 ? -1 : p / 100; } }
         public bool CanStop { get { return hp != null && !stopped && job != null && !job.NoCancel; } }
         public string LogPath { get { return logPath; } }
+        public string Sentence = "";                       // the last one's end
 
         public bool Run(HelperJob j)
         {
             if (Busy) return false;
-            job = j; phase = j.StartKey; figure = ""; pct = -1; watchPct = -1; stopped = false; addFmt = false; addEnd = null;
+            job = j; ready = ""; phase = j.StartKey; figure = ""; pct = -1; watchPct = -1; stopped = false; addFmt = false; addEnd = null;
             lines.Clear(); live[0] = live[1] = null; watched = -1;
             StartLog();
             hp = new HelperProcess();
@@ -109,7 +126,6 @@ namespace Gt5Launcher
             lines.Add(l);
             if (lines.Count > 5000) lines.RemoveRange(0, 1000);
             if (log != null) { try { log.WriteLine(l); } catch { } }
-            
         }
 
         void Take(HelperProcess.Item it)
@@ -150,6 +166,7 @@ namespace Gt5Launcher
         {
             string t = text.Trim();
             if (t.Length == 0) return;
+            if (job.Bar != null) job.Bar.Line(t, DateTime.Now);
             // The add scripts' own progress lines (GT5\scripts\addon_common.ps1): the phase, and the whole run's
             // percent, which then leads the bar (git's and the build's own figures only fill in the words).
             Match m = ShaderLine.Match(t);   /* gt5.exe --prepare-shaders */
@@ -395,7 +412,8 @@ namespace Gt5Launcher
             CloseLog();
             if (tick != null) tick.Stop();
             var j = job;
-            Over(j, good, string.IsNullOrEmpty(sentence) ? "" : T.Get(sentence));
+            Sentence = string.IsNullOrEmpty(sentence) ? "" : T.Get(sentence);
+            Over(j, good, Sentence);
             if (j.Ended != null) j.Ended(good);
             Changed();
         }

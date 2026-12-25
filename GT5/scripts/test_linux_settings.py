@@ -213,7 +213,7 @@ class RowsTest(Scratch):
         self.assertIn("gt5_hud_wide", self.ids("all", self.reload(screen=(3440, 1440))))
         self.assertEqual(self.ids("lan"), ["lan"])
         self.m.step(self.m.rows["lan"], 1)
-        self.assertEqual(self.ids("lan"), ["lan", "lanname", "lanpeers", "lanpassword"])        # one address: nothing to choose
+        self.assertEqual(self.ids("lan"), ["lan", "lanpeers", "lanpassword"])        # one address: nothing to choose
         self.assertIn("lanip", self.ids("lan", self.reload(addresses=["192.0.2.7", "198.51.100.3"])))
 
     def test_nothing_set(self):
@@ -678,7 +678,7 @@ class PlainMenuTest(Scratch):
     def test_end_of_input_and_esc_keep(self):
         self.m.write([("GT5_LAN", "1"), ("PS3_USER_NAME", "Kaz")])
         for last in (EOFError, "\x1b"):
-            self.run_with(*self.number("lan", "lanname"), last)
+            self.run_with(*self.number("game", "name"), last)
             self.assertEqual(self.reload().value("PS3_USER_NAME")[0], "Kaz")
 
 
@@ -753,7 +753,7 @@ class CursesMenuTest(Scratch):
         self.run_keys(self.to("graphics", "rate") + [10, c.KEY_DOWN, c.KEY_DOWN, c.KEY_DOWN, 10, 27, ord("q")])
         self.assertIn("export GT5_SPEED=60\n", self.file())
         self.m.write([("GT5_LAN", "1")])
-        self.run_keys(self.to("lan", "lanname") + [10] + list("Kaz") + [10, 27, ord("q")])
+        self.run_keys(self.to("game", "name") + [10] + list("Kaz") + [10, 27, ord("q")])
         self.assertIn("export PS3_USER_NAME=Kaz", self.file())
         self.run_keys(self.to("controls", "vibration") + [10, 127, 127, 127] + list("80") + [10, 27, ord("q")])
         self.assertIn("export PAD_RUMBLE_STRENGTH=80", self.file())
@@ -809,7 +809,7 @@ class CursesMenuTest(Scratch):
             def poll(self):
                 return []
         self.m.write([("GT5_LAN", "1")])
-        scr = TimedScreen(self.to("lan", "lanname") + [10] + list("Kaz") + [10, 27, ord("q")])
+        scr = TimedScreen(self.to("game", "name") + [10] + list("Kaz") + [10, 27, ord("q")])
         self.run_keys(None, scr=scr, pad=OnePad())
         self.assertIn("export PS3_USER_NAME=Kaz", self.file())
         self.assertEqual(scr.ms, 100)                             # the menus' own wait is back afterwards

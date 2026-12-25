@@ -1,5 +1,5 @@
 // Play: the game's own picture of the last race, PLAY, the version, and an update when there is one. One line with one button only when the game
-// can't start, or when the last run ended by itself.
+// can't start, or when the last run ended by itself. Before the game's first start: the five settings everyone looks for then.
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -15,29 +15,46 @@ namespace Gt5Launcher
 {
     class PagePlay : Page
     {
-        PlayBtn play;
-        TextBlock version, line, big;
+        TextBlock version, line, big, doing;
         Btn update, fix;
         Border now, nowFill; TextBlock nowText;
         IconBtn away;
         Border bar;
         string offer = "", shown = "";
         Grid back;
+        RowList basics;                          // null: the game was started here before
+        Border card;
 
         public override void Shown()
         {
-            if (play == null) Make();
+            if (back == null) Make();
             Shell.Backdrop.Children.Add(back);
             Picture();
+            Basics();
             Refresh();
         }
+        // The game writes this file at every start (play.bat).
+        public static bool? Started;             // tests and pictures: as if it had been started, or not
+        bool First1() { return Started.HasValue ? !Started.Value : !File.Exists(Path.Combine(A.P.Logs, "play.err")) && Own() == ""; }
+        void Basics()
+        {
+            card.Visibility = First1() ? Visibility.Visible : Visibility.Collapsed; basics.Children.Clear();
+            if (card.Visibility != Visibility.Visible) return;
+            foreach (string id in new[] { "name", "language", "units", "triggers", "symbols" })
+            {
+                var r = Array.Find(SettingsTable.Rows, delegate (SetRow x) { return x.Id == id; });
+                // The units a language has by itself are other ones.
+                if (r != null) basics.Add(T.Of(r.Name), null, A.Rows.Make(r, delegate { if (r.Id == "language") A.Later(Basics); })).Id = r.Id;
+            }
+            basics.Children.RemoveAt(basics.Children.Count - 1);       // no line under the last one
+        }
         public override void Hidden() { }
-        public override Stop First() { return play; }
+        public override Stop First() { return Shell.Foot.Play; }
 
         void Make()
         {
             back = new Grid();
-            var low = new Grid { VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(40, 0, 40, 36) };
+            var low = new Grid { VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(40, 0, Foot.Right, Foot.Low) };
             var left = new StackPanel { VerticalAlignment = VerticalAlignment.Bottom, HorizontalAlignment = HorizontalAlignment.Left };
             version = Ui.Label("", 14, Ui.Text); version.HorizontalAlignment = HorizontalAlignment.Left; left.Children.Add(version);
             update = new Btn("", Look2.Light) { Height = 44, HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(-1.5, 12, 0, 0) };
@@ -51,12 +68,16 @@ namespace Gt5Launcher
             left.Children.Add(now);
             low.Children.Add(left);
 
-            var right = new StackPanel { VerticalAlignment = VerticalAlignment.Bottom, HorizontalAlignment = HorizontalAlignment.Right };
-            big = Ui.Label("", 15, Ui.Text); big.HorizontalAlignment = HorizontalAlignment.Right; big.Margin = new Thickness(0, 0, 0, 14); right.Children.Add(big);
-            play = new PlayBtn { HorizontalAlignment = HorizontalAlignment.Right };
-            play.Click += Press;
-            right.Children.Add(play); low.Children.Add(right);
+            // Above PLAY: what is being done, what stands in the way, or what was just finished.
+            big = Ui.Label("", 15, Ui.Text); doing = Ui.Label("", 15, Ui.Dim); doing.Margin = new Thickness(12, 0, 0, 0);
+            var over = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(0, 0, 0, Foot.Tall + 14) };
+            over.Children.Add(big); over.Children.Add(doing); low.Children.Add(over);
             Children.Add(low);
+
+            basics = new RowList();
+            card = new Border { Background = Ui.Glass, CornerRadius = new CornerRadius(10), Padding = new Thickness(12, 8, 12, 8), Width = 680, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center,
+                                Margin = new Thickness(0, 0, 0, Foot.High), Child = basics };
+            Children.Add(card);
 
             // The last run ended by itself: a line at the top, one button, a cross.
             bar = new Border { Background = Ui.Glass, CornerRadius = new CornerRadius(8), Padding = new Thickness(18, 6, 8, 6), HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top,
@@ -71,42 +92,33 @@ namespace Gt5Launcher
         }
         void Again() { if (Shell.At == "play" && Shell.PageOf("play") == this) Refresh(); }
 
-        void Press()
-        {
-            if (A.Busy) return;
-            var t = A.Game.State == GameState.Idle ? A.Game.Stopper() : null;
-            if (t != null && t.Do != null) t.Do(); else A.Game.Play();
-        }
+        // How far an update is, 0 to 1, and as a word.
+        static double UpdatePart(Hub a) { return Updates >= 0 ? Updates : a.Up.Part; }
+        public static string UpdateNow(Hub a) { return string.Format(T.Get("u.now"), Math.Floor(UpdatePart(a) * 100)); }
 
         public override void Refresh()
         {
-            if (play == null) return;
+            if (back == null) return;
+            if (A.Game.State == GameState.Running) card.Visibility = Visibility.Collapsed;
             version.Text = Updater.Say(A.Up.Busy ? A.Up.From : A.P.InstalledVersion());
             bool updates = A.Up.Busy || Updates >= 0;
             offer = A.Game.State == GameState.Idle && !A.Busy && !updates && !Updater.Pending(A.P) ? A.Up.Offer() : "";     // an unfinished one is finished first
             now.Visibility = updates ? Visibility.Visible : Visibility.Collapsed;
             if (updates)
             {
-                double p = Updates >= 0 ? Updates : A.Up.Part;
-                nowText.Text = string.Format(T.Get("u.now"), Math.Floor(p * 100));
-                now.Measure(new Size(400, 60)); nowFill.Width = now.DesiredSize.Width * p;
+                nowText.Text = UpdateNow(A);
+                now.Measure(new Size(400, 60)); nowFill.Width = now.DesiredSize.Width * UpdatePart(A);
             }
             update.Visibility = offer == "" ? Visibility.Collapsed : Visibility.Visible;
             if (offer != "") update.Words = string.Format(T.Get("u.to"), Updater.Say(offer));
 
             var t = A.Game.Now();
             bool stops = t != null && t.Stops, busy = A.Work.Busy;
-            big.Text = busy ? A.Work.Title : stops ? t.Text : "";
+            big.Text = busy ? A.Work.Title : stops ? t.Text : A.Work.Ready;
             big.Visibility = big.Text == "" ? Visibility.Collapsed : Visibility.Visible;
+            doing.Text = busy ? A.Work.Doing : ""; doing.Visibility = doing.Text == "" ? Visibility.Collapsed : Visibility.Visible;
             bar.Visibility = t != null && !stops ? Visibility.Visible : Visibility.Collapsed;
             if (t != null && !stops) { line.Text = t.Text; fix.Words = t.Button ?? ""; fix.Visibility = t.Button == null ? Visibility.Collapsed : Visibility.Visible; away.Visibility = t.Away == null ? Visibility.Collapsed : Visibility.Visible; }
-
-            if (busy) play.Show("", A.Work.Part, true);
-            else if (A.Game.State == GameState.Preparing) play.Show("", A.Game.Part, true);
-            else if (A.Game.State == GameState.Running) play.Show(T.Get("play.runs"), -1, false);
-            else if (stops) play.Show(t.Button == null ? T.Get("play") : t.Button.ToUpper(), -1, false);
-            else play.Show(T.Get("play"), -1, false);
-            play.Dead = stops && t.Do == null || updates;
         }
 
         public static double Updates = -1;      // pictures: as if it were that far
@@ -169,42 +181,6 @@ namespace Gt5Launcher
             all.Children.Add(new Border { Height = 132, VerticalAlignment = VerticalAlignment.Top, Background = Down1(0.0, 246, 0.42, 238, 0.56, 190, 0.78, 70, 1.0, 0) });
             back.Children.Add(all);
             if (!Ui.Still) { all.Opacity = 0; Ui.Fade(all, 1, 260); }
-        }
-    }
-
-    // The big button. While something is being prepared it is its own progress: the red runs through it from the left.
-    class PlayBtn : Stop
-    {
-        readonly TextBlock text;
-        readonly Border fill;
-        readonly Grid g;
-        double part = -1; bool works, dead;
-        public PlayBtn()
-        {
-            Width = 260; Height = 68; CornerRadius = new CornerRadius(8); Cursor = Cursors.Hand; BorderThickness = new Thickness(2); ClipToBounds = true;
-            text = Ui.Label("", 22, Ui.Text); text.FontWeight = FontWeights.Bold; text.FontFamily = Ui.Wide; text.HorizontalAlignment = HorizontalAlignment.Center;
-            fill = new Border { Background = Ui.Red, HorizontalAlignment = HorizontalAlignment.Left, Width = 0, CornerRadius = new CornerRadius(6) };
-            g = new Grid(); g.Children.Add(fill); g.Children.Add(text); Child = g;
-            Look();
-        }
-        public bool Dead { set { dead = value; Look(); } }
-        public void Show(string word, double p, bool working)
-        {
-            part = p; works = working;
-            text.Text = !working ? word : p >= 0 ? Math.Floor(p * 100) + " %" : T.Get("play.prep");
-            text.FontSize = text.Text.Length > 12 ? 17 : 22;
-            Say = text.Text;
-            Look();
-        }
-        protected override void Look()
-        {
-            base.Look();
-            if (fill == null) return;
-            bool hot = (over || mark) && !dead;
-            Background = works || dead ? Ui.Off : hot ? Ui.RedHot : Ui.Red;
-            text.Opacity = dead ? 0.5 : 1;
-            fill.Visibility = works ? Visibility.Visible : Visibility.Collapsed;
-            fill.Width = Math.Max(0, Math.Min(1, part)) * (Width - 4);
         }
     }
 }

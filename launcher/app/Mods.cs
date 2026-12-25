@@ -156,7 +156,7 @@ namespace Gt5Launcher
         public void Build()
         {
             if (A.Look || !File.Exists(P.Update)) return;
-            var j = new HelperJob { TitleKey = "j.build", Script = P.Update, Log = "update-mods" };
+            var j = new HelperJob { TitleKey = "j.build", Script = P.Update, Log = "update-mods", Bar = new UpdateSteps(DateTime.Now) };
             j.Args.Add("-Mods");
             j.Ended = delegate { Now(); };
             A.Run(j);
@@ -334,7 +334,7 @@ namespace Gt5Launcher
         {
             string mod; version = "";
             if (Usr(out mod) == null) return "";
-            var m = Regex.Match(mod, @"[vV]?(\d+(?:[._]\d+)+)");
+            var m = Regex.Match(mod, Master(mod) ? @"Master_Mod_[vV]?(\d+(?:[._]\d+)*)" : @"[vV]?(\d+(?:[._]\d+)+)");      // ("GT5_2.11_Master_Mod_2.0.1_...")
             if (m.Success) version = m.Groups[1].Value.Replace('_', '.');
             return Master(mod) ? "GT5 Master Mod" : mod == "" ? "?" : mod.Replace('_', ' ');
         }
@@ -452,12 +452,14 @@ namespace Gt5Launcher
         {
             if (!A.Free() || A.Version.Unfinished("cut")) return;
             string v = A.Version.Now;
-            if (v == "" || v == "02.11") { FetchMaster(false); return; }
-            A.Version.To("02.11", delegate (bool ok, bool build) { if (ok) A.After(300, delegate { FetchMaster(build); }); else if (build) A.Version.Build(null); });
+            if (v == "" || v == "02.11") { FetchMaster(false, 0, 1); return; }
+            // One bar for all three, each with its share of the time.
+            double a = VersionSteps.Install + 300, b = a + MasterSteps.Secs, all = b + SetupSteps.Secs;
+            A.Version.To("02.11", new VersionSteps(DateTime.Now) { Last = a / all }, delegate (bool ok, bool build) { if (ok) FetchMaster(build, a / all, build ? b / all : 1); });
         }
-        void FetchMaster(bool build)
+        void FetchMaster(bool build, double first, double last)
         {
-            var j = new HelperJob { TitleKey = "m.master", Script = A.Script("master_mod.ps1"), Log = "master_mod" };
+            var j = new HelperJob { TitleKey = "m.master", Script = A.Script("master_mod.ps1"), Log = "master_mod", Bar = new MasterSteps(DateTime.Now) { First = first, Last = last } };
             j.Args.Add("-Get");
             j.Explain = delegate (string l, bool worked)
             {
@@ -468,9 +470,17 @@ namespace Gt5Launcher
                 return AddonWhy(l, false);
             };
             // The version changed for the mod: the game is built for it either way.
-            j.Ended = delegate { masterAsked = false; Now(); if (build) A.After(300, delegate { A.Version.Build(null); }); else AskMaster(); };
+            j.Ended = delegate (bool ok)
+            {
+                masterAsked = false; Now();
+                string why = A.Work.Sentence;
+                if (!build) { AskMaster(); if (ok) MasterIn(); return; }
+                A.Version.Build(last, delegate (bool built) { if (!built) return; if (ok) MasterIn(); else if (why != "") A.Work.Ready = T.Get("m.master") + ": " + why; });
+            };
             Start(j);
         }
+        // It is in, and the game is built for it.
+        void MasterIn() { string v, name = GameModName(out v); if (name == "GT5 Master Mod") A.Work.Ready = string.Format(T.Get("ver.in"), (name + " " + v).Trim()); }
 
         // A change of the game's files that was cut short (Cancel, a crash, a power cut): "mod", the add-on's name, or null. install_mod.ps1 has
         // an "unfinished:" line in its list from the first file to the last; before it had one, the first or the last file is missing then.

@@ -48,8 +48,10 @@ function Stop-AddOn([int]$code, [string]$msg, [string]$words = '') {
 
 # Git for this script: trusted on drives that don't record file owners (exFAT, FAT32: "dubious ownership",
 # #41) through git's environment config, never asks for a password or opens a sign-in window, and is the
-# PC's own or else the port's portable copy in tools\git (get-git.ps1; nothing installed in Windows).
-function Initialize-AddOn([string]$gt5, [bool]$noPause) {
+# PC's own or else the port's portable copy in tools\git (get-git.ps1; nothing installed in Windows), fetched here when
+# there is neither: without Git the check of a part that is here already failed, and it was deleted to be fetched again.
+# $needGit: false for a script that doesn't use Git.
+function Initialize-AddOn([string]$gt5, [bool]$noPause, [bool]$needGit = $true) {
     $script:AddNoPause = $noPause
     if ($env:GT5_GIT_SAFE -ne '1') {
         $gn = 0; if ("$env:GIT_CONFIG_COUNT" -match '^\d+$') { $gn = [int]$env:GIT_CONFIG_COUNT }
@@ -58,7 +60,13 @@ function Initialize-AddOn([string]$gt5, [bool]$noPause) {
     }
     $env:GIT_TERMINAL_PROMPT = '0'; $env:GCM_INTERACTIVE = 'never'
     $ownGit = Join-Path (Split-Path -Parent $gt5) 'tools\git\cmd'
-    if (-not (Get-Command git -ErrorAction SilentlyContinue) -and (Test-Path -LiteralPath (Join-Path $ownGit 'git.exe'))) { $env:Path = "$ownGit;$env:Path" }
+    if (Get-Command git -ErrorAction SilentlyContinue) { return }
+    $getGit = Join-Path (Split-Path -Parent $gt5) 'get-git.ps1'
+    if ($needGit -and -not (Test-Path -LiteralPath (Join-Path $ownGit 'git.exe')) -and (Test-Path -LiteralPath $getGit)) {
+        & powershell -NoProfile -ExecutionPolicy Bypass -File $getGit | ForEach-Object { Write-Host $_ }
+    }
+    if (Test-Path -LiteralPath (Join-Path $ownGit 'git.exe')) { $env:Path = "$ownGit;$env:Path"; return }
+    if ($needGit) { Stop-AddOn 1 "Git couldn't be downloaded: check the internet connection and run this again. Nothing was changed." 'No internet' }
 }
 
 # A folder and everything in it, git's read-only files too. cmd's rmdir: Remove-Item took minutes for the
@@ -141,15 +149,19 @@ function Invoke-Fetch([string[]]$gitArgs, [string]$dir, [double]$expectMB, [doub
     return [int]$code
 }
 
-# A build whose output counts its steps ("[12/240] ..." from ninja): every line shown, the count mapped onto
-# $pct0..$pct1 of the whole run as $phase progress lines. Returns the exit code.
+# A build whose output counts its steps ("[12/240] ..." from ninja, or the game's own build by time: GT5_BUILD, see
+# build_run.ps1): every line shown, the count mapped onto $pct0..$pct1 of the whole run as $phase progress lines.
+# Returns the exit code.
 function Invoke-Counted([scriptblock]$run, [string]$phase, [double]$pct0, [double]$pct1, [string]$words) {
-    $st = @{ Last = -1 }
+    $st = @{ Last = -1; Timed = $false }
     & $run 2>&1 | ForEach-Object {
         $l = "$_"
         Write-Host $l
-        if ($l -match '^\[(\d+)/(\d+)\]' -and [int]$Matches[2] -gt 0) {
-            $pct = $pct0 + ($pct1 - $pct0) * [int]$Matches[1] / [int]$Matches[2]
+        $q = -1.0
+        if ($l -match '^GT5_BUILD (\d+)') { $st.Timed = $true; $q = [int]$Matches[1] / 100 }
+        elseif (-not $st.Timed -and $l -match '^\[(\d+)/(\d+)\]' -and [int]$Matches[2] -gt 0) { $q = [int]$Matches[1] / [int]$Matches[2] }
+        if ($q -ge 0) {
+            $pct = $pct0 + ($pct1 - $pct0) * $q
             if ([int]$pct -ne $st.Last) { $st.Last = [int]$pct; Send-Add $phase $pct $words }
         }
     }

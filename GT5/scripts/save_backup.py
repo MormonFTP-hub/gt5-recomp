@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Backups of the game's save, as zip files in GT5/save_backups.
 
-    python scripts/save_backup.py backup [--reason "before the Master Mod"] [--auto]
+    python scripts/save_backup.py backup [--name "Before the 24 hours"] [--reason "before the Master Mod"] [--auto]
     python scripts/save_backup.py list
     python scripts/save_backup.py restore <a backup's zip>
 
@@ -21,13 +21,16 @@ puts the backup's folders in the place of the current ones. --json prints one JS
 import argparse
 import datetime
 import json
+import lzma
 import os
 import re
 import shutil
+import struct
 import subprocess
 import sys
 import time
 import zipfile
+import zlib
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -109,7 +112,8 @@ def backup_dir(gt5):
     return Path(gt5) / "save_backups"
 
 
-def backup(gt5, reason="", auto=False, keep=None):
+def backup(gt5, reason="", auto=False, keep=None, name=""):
+    """name: the player's own word for it, in the note only: the file's name stays its date."""
     parts, left = save_parts(gt5)
     if not any(n.startswith("savedata/") for n, _ in parts) and not any("/db" in n for n, _ in parts):
         raise Fail("nosave", "There's no save yet: play the game once first")
@@ -125,20 +129,20 @@ def backup(gt5, reason="", auto=False, keep=None):
     files = 0
     try:
         with zipfile.ZipFile(tmp, "w", zipfile.ZIP_DEFLATED) as z:
-            for name, p in parts:
+            for part, p in parts:
                 if p.is_file():
-                    zip_add(z, p, name)
+                    zip_add(z, p, part)
                     files += 1
                     continue
-                z.writestr(name + "/", "")            # an empty folder is still part of the save
+                z.writestr(part + "/", "")            # an empty folder is still part of the save
                 for f in sorted(p.rglob("*")):
-                    rel = name + "/" + f.relative_to(p).as_posix()
+                    rel = part + "/" + f.relative_to(p).as_posix()
                     if f.is_dir():
                         z.writestr(rel + "/", "")
                     elif not skip_child(f.name):
                         zip_add(z, f, rel)
                         files += 1
-            z.writestr(NOTE, json.dumps({"made": stamp, "reason": reason, "auto": auto, "files": files,
+            z.writestr(NOTE, json.dumps({"made": stamp, "name": note_name({"name": name}), "reason": reason, "auto": auto, "files": files,
                                          "parts": [n for n, _ in parts], "left_out": left}, indent=1))
         tmp.replace(out)
     except OSError as e:
@@ -158,11 +162,21 @@ def backup(gt5, reason="", auto=False, keep=None):
     return {"zip": str(out), "name": out.name, "files": files, "size": out.stat().st_size, "left_out": left}
 
 
+def note_name(note):
+    """The name in a backup's note as the lists show it: the zip can be somebody else's, with anything in it."""
+    n = note.get("name") if isinstance(note, dict) else ""
+    n = " ".join(n[:4000].split()) if isinstance(n, str) else ""
+    return "".join(c for c in n if c.isprintable())[:40].strip()
+
+
 def read_note(path):
     try:
         with zipfile.ZipFile(path) as z:
-            return json.loads(z.read(NOTE).decode("utf-8"))
-    except (OSError, KeyError, ValueError, zipfile.BadZipFile):
+            if z.getinfo(NOTE).file_size > 1 << 20:                      # not one of ours
+                return None
+            note = json.loads(z.read(NOTE).decode("utf-8"))
+            return note if isinstance(note, dict) else None
+    except (OSError, KeyError, ValueError, EOFError, RuntimeError, MemoryError, zlib.error, lzma.LZMAError, struct.error, zipfile.BadZipFile):
         return None
 
 
@@ -176,7 +190,7 @@ def listing(gt5):
             continue
         s = m.group(1)
         out.append({"name": p.name, "zip": str(p), "made": f"{s[0:4]}-{s[4:6]}-{s[6:8]} {s[9:11]}:{s[11:13]}",
-                    "reason": str(note.get("reason") or ""), "auto": bool(note.get("auto")), "size": p.stat().st_size})
+                    "called": note_name(note), "reason": str(note.get("reason") or ""), "auto": bool(note.get("auto")), "size": p.stat().st_size})
     return {"folder": str(d), "backups": out}
 
 
@@ -328,6 +342,7 @@ def main():
     ap.add_argument("zip", nargs="?")
     ap.add_argument("--gt5", default=str(ROOT))
     ap.add_argument("--reason", default="")
+    ap.add_argument("--name", default="")
     ap.add_argument("--auto", action="store_true")
     ap.add_argument("--json", action="store_true")
     a = ap.parse_args()
@@ -340,11 +355,11 @@ def main():
         ap.error("restore takes a backup's zip; backup and list take none")
     try:
         if a.what == "backup":
-            r = backup(a.gt5, a.reason[:120], a.auto)
+            r = backup(a.gt5, a.reason[:120], a.auto, name=a.name)
             text = f"Saved: {r['name']} ({r['files']} files, {r['size'] / 1048576:.1f} MB) in {backup_dir(a.gt5)}"
         elif a.what == "list":
             r = listing(a.gt5)
-            text = "\n".join(f"{b['made']}  {b['name']}  {b['size'] / 1048576:.1f} MB  {b['reason']}" for b in r["backups"]) \
+            text = "\n".join(f"{b['made']}  {b['name']}  {b['size'] / 1048576:.1f} MB  {b['called'] or b['reason']}" for b in r["backups"]) \
                    or "No backups yet."
         else:
             r = restore(a.gt5, a.zip)

@@ -39,6 +39,7 @@ A setting that isn't in the file is chosen for this PC.
 
 | | `settings.bat` | |
 |---|---|---|
+| Player name | `PS3_USER_NAME` | text |
 | Language | `PS3_LANG` | `en`, `en-gb`, `ja`, `fr`, `it`, `de`, `es`, ... |
 | Units | `GT5_UNIT_POWER`, `GT5_UNIT_SPEED`, `GT5_UNIT_TORQUE` | mph, hp: `GT5_UNIT_SPEED=mph` `GT5_UNIT_POWER=hp` `GT5_UNIT_TORQUE=ftlb`; km/h, kW: `GT5_UNIT_SPEED=kmh` `GT5_UNIT_POWER=kw` `GT5_UNIT_TORQUE=nm`; km/h, PS: `GT5_UNIT_SPEED=kmh` `GT5_UNIT_TORQUE=kgfm`; km/h, PS: `GT5_UNIT_SPEED=kmh` `GT5_UNIT_POWER=ps` `GT5_UNIT_TORQUE=kgfm`; km/h, hp: `GT5_UNIT_SPEED=kmh` `GT5_UNIT_POWER=hp` `GT5_UNIT_TORQUE=ftlb` |
 | Volume | `GT5_VOLUME` | `0` to `100` % |
@@ -117,7 +118,8 @@ A setting that isn't in the file is chosen for this PC.
 | Drift score | `GT5_HUD_DRIFT` | `1` On, empty Off |
 | Radar | `GT5_HUD_RADAR` | empty Off, `near` Near cars, `1` On |
 | Radar position | `GT5_HUD_RADAR_POS` | empty Left, `right` Right, `bottom` Bottom, `top` Top |
-| Radar size | `GT5_HUD_RADAR_SIZE` | `75`, empty 100 %, `140`, `200` |
+| Radar size | `GT5_HUD_RADAR_SIZE` | `75`, empty 100 %, `140`, `200`, `300` |
+| Radar range | `GT5_HUD_RADAR_RANGE` | `10`, `15`, `20`, empty 30 m, `50`, `80` |
 
 ## All settings: Camera
 
@@ -205,7 +207,6 @@ A setting that isn't in the file is chosen for this PC.
 | `GT5_HUD_HIDDEN` | `1` | HUD off until the game ends (F7). |
 | `GT5_HUD_KEY` | text | Key that hides the HUD. Not set: F7. |
 | `GT5_HUD_LAYOUT` | text | Places of the HUD parts, as Move HUD parts writes them. |
-| `GT5_HUD_RADAR_RANGE` | `20`, `50`, `80` | Range of the radar in metres. Not set: 30. |
 | `GT5_HUD_RADAR_STYLE` | `cross`, `minimal` | Radar with a crosshair, or with nothing but the cars. |
 | `GT5_HUD_RADAR_X` | `0` to `100` % | Place of the radar with GT5_HUD_RADAR_POS=custom. |
 | `GT5_HUD_RADAR_Y` | `0` to `100` % | Place of the radar with GT5_HUD_RADAR_POS=custom. |
@@ -301,7 +302,6 @@ A setting that isn't in the file is chosen for this PC.
 | `PS3_SHADOW_REACH` | `sharp`, `long`, `longer2` | How far the sun's shadows reach. |
 | `PS3_SPIN_SLEEP` | text | How waiting threads wait. |
 | `PS3_TEX_DUMP` | `1` | Saves the game's textures into GT5\textures\dump. |
-| `PS3_USER_NAME` | text | Your name in the game. |
 | `PS3_VIDEO_MODE` | `1080`, `720` | The game's own video mode. |
 | `PS3_WHEEL_BRAKE_DEVICE` | text | A brake that is a device of its own. |
 | `PS3_WHEEL_BUTTONS` | text | Buttons of the wheel, as its set-up writes them. |

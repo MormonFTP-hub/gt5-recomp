@@ -102,13 +102,13 @@ RadarLook radar_look_now()
     l.x = x >= 0.0 ? (float)(x > 100.0 ? 100.0 : x) : 50.0f;
     l.y = y >= 0.0 ? (float)(y > 100.0 ? 100.0 : y) : 50.0f;
     const double z = gt5_setting_float("GT5_HUD_RADAR_SIZE", 100.0);
-    l.size = z == z ? (float)(z < 50.0 ? 50.0 : z > 200.0 ? 200.0 : z) / 100.0f : 1.0f;
+    l.size = z == z ? (float)(z < 50.0 ? 50.0 : z > 400.0 ? 400.0 : z) / 100.0f : 1.0f;
     return l;
 }
 // The radar's middle and radius with the layout's place and size on top (kept on the picture).
 void radar_placed(const RadarLook& look, const PortPlace& p, float W, float H, ImVec2* c, float* R)
 {
-    *R = floorf(radar_radius(look.size) * p.k);
+    *R = floorf(fminf(radar_radius(look.size) * p.k, fminf(W, H) * 0.5f));     // both sizes together: never larger than the picture
     ImVec2 m = radar_centre(W, H, radar_radius(look.size), look.pos, look.x, look.y);
     m.x = clampf(m.x + p.dx, *R, fmaxf(*R, W - *R));
     m.y = clampf(m.y + p.dy, *R, fmaxf(*R, H - *R));

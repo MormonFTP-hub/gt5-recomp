@@ -56,9 +56,9 @@ static ck_mor* ck_mor_find(uint64_t k0, uint64_t k1, int make, uint32_t now)    
 /* an end's memory: still the same? (then it stays for the next CK_AGE pictures) */
 static int ck_mor_there(uint32_t piece, uint32_t gen, uint32_t now)
 {
-    ck_use(piece, now);
+    const int there = ck_use(piece, now);                                     /* (0: it is being given away, its gen may still be the old one) */
     __atomic_thread_fence(__ATOMIC_SEQ_CST);
-    return __atomic_load_n(&g_ck_piece[piece].gen, __ATOMIC_SEQ_CST) == gen;
+    return there && ck_gen_of(piece) == gen;
 }
 static void ck_mor_check(ck_mor* m, uint32_t now)
 {
@@ -163,7 +163,7 @@ static int ck_mor_take(uint64_t k0, uint64_t k1, float t, ck_ent* out, uint32_t 
         if (m->now_ok && !(fabsf(t - m->now_t) <= CK_SAME_T && ck_mor_there(m->now_piece, m->now_gen, now))) m->now_ok = 0;
         if (!m->now_ok) {
             uint32_t at, piece, gen;
-            if (ck_alloc(1, m->e[0].vlen + 16u, &at, &piece, &gen)) {
+            if (ck_alloc(1, m->e[0].vlen + 16u, 0u, &at, &piece, &gen)) {
                 uint8_t* const mem = vm_base + RSX_KEPT_EA;
                 ck_mor_blend(mem + at, mem + m->e[0].vat, mem + m->e[1].vat, m, (t - m->t[0]) / (m->t[1] - m->t[0]), m->e[0].stride, m->e[0].vlen);
                 m->now_t = t; m->now_vat = at; m->now_piece = piece; m->now_gen = gen; m->now_ok = 1;

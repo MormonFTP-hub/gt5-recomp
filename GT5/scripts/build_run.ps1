@@ -17,7 +17,7 @@ function Select-BuildLines {
     begin { $drop = $false; $inc = New-Object System.Collections.Generic.List[string]; $left = 0 }
     process {
         $l = [string]$_
-        if ($showWarnings) { return $l }
+        if ($showWarnings) { $l; Get-BuildPart $l; return }
         if ($l.StartsWith("In file included from ")) { $inc.Add($l); return }
         if ($l.StartsWith("clang-cl: warning: ")) { $drop = $true; $left++; return }   # e.g. an option it ignores
         if ($l -match '(\(\d+,\d+\)|:\d+:\d+): (warning|note|error|fatal error):') {
@@ -31,6 +31,7 @@ function Select-BuildLines {
         foreach ($x in $inc) { $x }
         $inc.Clear()
         $l
+        Get-BuildPart $l
     }
     end {
         foreach ($x in $inc) { $x }
@@ -52,9 +53,64 @@ if (Test-Path -LiteralPath $pcCheck) {
     if ($pcNote) { Write-Host $pcNote }
 }
 
+# How far the build is by the time its steps take, for whoever shows it: "GT5_BUILD <percent> compile", and "link"
+# once only gt5.exe is left. ninja's own [n/total] counts files, and the game's own code, a minute a file, comes last:
+# at 90 of 100 files half of the time is still to come. The steps are ninja's dry run (told the build file by its full
+# path it doesn't set the build up again first, which a dry run would stop at), their seconds update_estimate.py's.
+$plan = @{}; $planDone = 0.0; $planSaid = -1.0; $planOver = -1
+function Read-Plan([int]$j, [string]$t) {
+    $plan.Clear(); $script:planOver = -1
+    $est = Join-Path $PSScriptRoot "update_estimate.py"
+    if (-not (Test-Path -LiteralPath $pcPy) -or -not (Test-Path -LiteralPath $est)) { return }
+    try {
+        foreach ($l in @(cmd /c "cmake --build `"$build`"$t -- -n -f `"$build\build.ninja`" 2>nul | `"$pcPy`" -I `"$est`" plan --jobs $j 2>nul")) {
+            $i = "$l".IndexOf("`t"); if ($i -lt 1) { continue }
+            $k = "$l".Substring($i + 1)
+            $plan[$k] = [double]$plan[$k] + [double]::Parse("$l".Substring(0, $i), [Globalization.CultureInfo]::InvariantCulture)
+        }
+    } catch { $plan.Clear() }
+    $global:LASTEXITCODE = 0
+    if (-not $plan.Count) { return }
+    Send-Part "compile" 0
+    # One long step (cmake\ppu_fast.cmake) keeps nearly all others waiting and says nothing meanwhile: how much of the
+    # build it is, so that whoever shows this goes on by the time until its line comes.
+    $k = @($plan.Keys -like "Preparing the game code*")
+    if ($k.Count) {
+        $all = $planDone; foreach ($v in $plan.Values) { $all += $v }
+        "GT5_BUILD_AHEAD $((100 * $plan[$k[0]] / [math]::Max(0.001, $all)).ToString('0.0', [Globalization.CultureInfo]::InvariantCulture))"
+    }
+}
+function Send-Part([string]$what, [double]$pct) {
+    if ($pct -lt $script:planSaid) { $pct = $script:planSaid }
+    $script:planSaid = $pct
+    "GT5_BUILD $($pct.ToString('0.0', [Globalization.CultureInfo]::InvariantCulture)) $what"
+}
+function Get-BuildPart([string]$l) {
+    if (-not $plan.Count -or $l -notmatch '^\[(\d+)/(\d+)\] (.+)$') { return }
+    $n = [int]$Matches[1]; $of = [int]$Matches[2]; $k = $Matches[3]
+    if (-not $plan.ContainsKey($k)) { return }
+    # ninja's total has a few steps of its own that never come ("[260/263] Linking" is the last one).
+    if ($script:planOver -lt 0) { $script:planOver = [math]::Max(0, $of - $n + 1 - $plan.Count) }
+    $left = [math]::Max(1, $of - $n - $script:planOver)
+    $script:planDone += $plan[$k]; $plan.Remove($k)
+    if (-not $plan.Count) { return }
+    $rest = 0.0; foreach ($v in $plan.Values) { $rest += $v }
+    # Steps whose source came out as it was are dropped from ninja's count: so is their part of what is left.
+    $rest *= [math]::Min(1.0, [double]$left / $plan.Count)
+    $pct = [math]::Min(99.5, 100 * $script:planDone / [math]::Max(0.001, $script:planDone + $rest))
+    if ($left -eq 1 -and @($plan.Keys -like "*gt5.exe").Count) { Send-Part "link" $pct }
+    elseif ($pct -ge $script:planSaid + 0.2) { Send-Part "compile" $pct }
+}
+
 function Invoke-Build([int]$j) {
     $t = if ($Targets) { " --target " + ($Targets -join " ") } else { "" }
-    cmd /c "cmake --build `"$build`" -j $j$t 2>&1" | Tee-Object -FilePath $log | Select-BuildLines | Out-Host
+    # CMake's own part first, when the list of source files changed: the build file still names the files that have gone,
+    # and the dry run would stop at them.
+    cmd /c "cmake --build `"$build`" --target build.ninja 2>&1" | Tee-Object -FilePath $log |
+        Where-Object { "$_" -notmatch '^ninja: no work to do|\] Re-checking globbed' } | Out-Host
+    if ($LASTEXITCODE) { return $LASTEXITCODE }
+    Read-Plan $j $t | Out-Host
+    cmd /c "cmake --build `"$build`" -j $j$t 2>&1" | Tee-Object -FilePath $log -Append | Select-BuildLines | Out-Host
     return $LASTEXITCODE
 }
 

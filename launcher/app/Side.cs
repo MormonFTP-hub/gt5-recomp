@@ -130,6 +130,26 @@ namespace Gt5Launcher
         public override string Says { get { return Inner == null ? "" : Inner.Says; } }
     }
 
+    // A button beside a value, at its left.
+    class WithBtn : Value
+    {
+        public readonly Value Inner; public readonly Btn B;
+        bool there;                                  // the keys are on the button
+        public WithBtn(Value inner, Btn b)
+        {
+            Inner = inner; B = b; b.CanStop = false; b.Margin = new Thickness(0, 0, 8, 0);
+            var p = new StackPanel { Orientation = Orientation.Horizontal }; p.Children.Add(b); p.Children.Add(inner); Child = p;
+        }
+        public override void Mark(bool on) { if (!on) there = false; B.Mark(on && there); Inner.Mark(on && !there); }
+        public override bool On(NavKey k)
+        {
+            if (k == NavKey.Ok) { if (!there) return Inner.On(k); B.Press(); return true; }
+            if (k != NavKey.Left && k != NavKey.Right) return false;
+            there = k == NavKey.Left; B.Mark(there); Inner.Mark(!there); return true;
+        }
+        public override string Says { get { return there ? B.Say : Inner.Says; } }
+    }
+
     // A word at the right edge: there is nothing to press.
     class Word : Value
     {
@@ -430,11 +450,11 @@ namespace Gt5Launcher
     // Small windows that come up in more than one place.
     static class Sheets
     {
-        // One line to type in and a button. take: false leaves it open.
-        public static void Type(Shell s, string title, string text, string hint, int max, string button, Func<string, bool> take)
+        // One line to type in and a button. take: false leaves it open. empty: nothing typed is an answer too.
+        public static void Type(Shell s, string title, string text, string hint, int max, string button, Func<string, bool> take, bool empty = false)
         {
             Layer l = null; var f = new Field(text, hint, max);
-            Action go = delegate { string t = f.Box.Text.Trim(); if (t == "") { f.Box.Focus(); return; } if (take(t)) s.Close(l); };
+            Action go = delegate { string t = f.Box.Text.Trim(); if (t == "" && !empty) { f.Box.Focus(); return; } if (take(t)) s.Close(l); };
             f.Entered += go;
             var b = new Btn(button, Look2.Main, go) { HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 20, 0, 0) };
             var p = new StackPanel(); p.Children.Add(f); p.Children.Add(b);

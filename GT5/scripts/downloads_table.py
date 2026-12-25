@@ -28,7 +28,7 @@ END = "<!-- end of downloads table -->"
 
 # What each script's downloads are for, and when they come. In the order the table lists them.
 SOURCES = [
-    ("get-git.ps1", "root", "Git, only on a PC without it", "install"),
+    ("get-git.ps1", "root", "Git, only on a PC without it", "install or update"),
     ("get-python.ps1", "root", "Python, for the build scripts", "install"),
     ("get-toolchain.ps1", "root", "Compiler tools, only on a PC without Visual Studio", "install"),
     ("get-ffmpeg.ps1", "root", "FFmpeg, for the game's movies", "install"),

@@ -540,7 +540,7 @@ namespace Gt5Launcher
     class FieldValue : Value
     {
         public readonly Field F;
-        public FieldValue(Field f, double w) { F = f; f.CanStop = false; f.Height = 34; Width = w; Child = f; }
+        public FieldValue(Field f, double w) { F = f; f.CanStop = false; f.Height = 37; f.Margin = new Thickness(-1.5); Width = w; Height = 34; Child = f; }
         public override bool On(NavKey k) { return k == NavKey.Ok && F.On(k); }
         public override string Says { get { return F.Box.Text; } }
     }

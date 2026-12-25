@@ -463,10 +463,10 @@ Yes: **Settings** > **All settings** > **HUD**, or the same place in the F1 menu
 - **Drift score** (`GT5_HUD_DRIFT`): top centre: the angle between where the car points and where it goes, the points of the
   drift going on and your best since the game started. A spin (past 100°) loses the points. They are not the game's own
   drift trial score.
-- **Radar** (`GT5_HUD_RADAR`): the cars around you, seen from above, always or only while a car is near. **Radar position**
-  and **Radar size** come with it. In `settings.bat` also `GT5_HUD_RADAR_STYLE=cross` or `minimal`,
-  `GT5_HUD_RADAR_RANGE=50` (metres) and, with `GT5_HUD_RADAR_POS=custom`, `GT5_HUD_RADAR_X` and `GT5_HUD_RADAR_Y` in
-  percent of the picture. Cars more than about 6 m above or below the road you're on (a bridge) are left out.
+- **Radar** (`GT5_HUD_RADAR`): the cars around you, seen from above, always or only while a car is near. **Radar position**,
+  **Radar size** and **Radar range** come with it. The cars are drawn to scale: a range of 10 or 15 m makes them large
+  enough to see how far one overlaps yours. In `settings.bat` also `GT5_HUD_RADAR_STYLE=cross` or `minimal` and, with
+  `GT5_HUD_RADAR_POS=custom`, `GT5_HUD_RADAR_X` and `GT5_HUD_RADAR_Y` in percent of the picture. Cars more than about 6 m above or below the road you're on (a bridge) are left out.
 - **Spotter** (`GT5_SPOTTER=voice` or `beep`, under **Sound**): says "car left", "car right", "three wide" and "clear"
   when a car comes alongside or leaves. **Voice** uses Windows' own voice, **Beeps** plays two short beeps on the side the
   car is on and one lower beep for clear. **Spotter volume** is its own. Linux: beeps only.
@@ -551,8 +551,8 @@ Yes. On a PS3, GT5 could play songs from the console's music library in races an
 the port gives it a folder of your files instead.
 
 1. **Settings** > **Game** > **Music from a folder** > **On**.
-2. Put music in the folder named `music` beside the game. Folders inside it are played too. **Music folders**, the row under
-   it in the launcher, opens the folder or names another.
+2. Put music in the folder named `music` beside the game. Folders inside it are played too. **Folders**, the button
+   beside the switch in the launcher, opens the folder or names another.
 3. In the game: **Options** > **Sound**. Menus, races and slideshows each have a row there for your own
    music. Press its button to pick the music (the port takes the whole folder at once), then tick its box. The game keeps
    both in your save. Until this is done the game plays its own music, and the log has no `[music] selected` or
@@ -564,7 +564,7 @@ work; a file that can't be read is skipped and named in the log. Surround files 
 stereo. **F5** goes to the next song, Shift+F5 to the one before; **Keyboard keys** (Settings > Controls) has other keys, and
 a wheel can have a button for each.
 
-**Music folders** gives races, menus, slideshows, the time before and after a race, the finish, the dealerships, GT Auto, the
+**Folders** gives races, menus, slideshows, the time before and after a race, the finish, the dealerships, GT Auto, the
 tuning shop and the prize car screen a folder of their own. The shops can also keep the music of the menus. A folder plays only
 where the game's own options use your own music. Races, finish and shops need Europe 1.00 or 2.11 or the American 2.11;
 on other releases the menu folder plays everywhere. The log's `[music] the game starts its music for ...` lines say which
@@ -808,7 +808,7 @@ for it.
 <a id="player-name"></a>
 **Q: The game calls me "User". Can I change it?**
 
-**Online** > **Player** in the launcher (up to 16 characters, from the next start), or
+**Settings** > **Game** > **Player name** in the launcher (up to 16 characters, from the next start), or
 `set "PS3_USER_NAME=Jess"` in `settings.bat`. It changes what GT Life and races show, not your save.
 With DLC installed the game shows it as an online name: only letters, digits, `-` and `_` (3 to 16),
 starting with a letter, so "Jess K." shows as "JessK"; a name that can't be written that way shows as
@@ -834,7 +834,9 @@ GT5\gamedata\dev_hdd0\home\00000001\savedata\BCUS98114-GAME     (US)
 
 **From RPCS3 by a button:** **Save** > **Import** in the launcher looks for RPCS3 in the usual
 places (or you choose its folder), lists the GT5 saves in it with version, date and progress, and brings the one you
-pick over: the save, the garage pictures, replays, ghosts and Course Maker tracks. RPCS3's folder is only read. Your
+pick over: the save, the garage pictures, replays, ghosts and Course Maker tracks. **Choose zip** takes one out of a
+`.zip` instead: a `<title ID>-GAME` folder at any depth, a zipped `dev_hdd0`, another copy of this port, or a backup it made.
+A save copied from a PS3 is encrypted and can't be used. The folder or zip is only read. Your
 save here stays as a [save profile](MODS-AND-SAVES.md#save-profiles), with a backup besides, so you can switch back.
 Every copied file is compared with the original; when one differs, nothing changes. A save that doesn't fit is
 named: one from another release of the game, one from an update while yours is 1.00, one of the Master Mod without

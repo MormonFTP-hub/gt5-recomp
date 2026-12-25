@@ -544,7 +544,7 @@ function Get-PcProblem {
 # How long the install's own work takes on this PC (converting and building the game, copying it, the launcher and
 # its parts), in minutes rounded to 5; 0 when it can't tell. The downloads come on top. The same model as
 # GT5\scripts\update_estimate.py, which takes over once Python is here (setup.ps1's GT5_ESTIMATE line): the
-# development PC's times (an i9-14900KF: the full build about 3,550 compile-seconds, linking 80 s, converting about
+# development PC's times (an i9-14900KF: the full build about 4,200 compile-seconds, linking 80 s, converting about
 # 4 minutes), scaled by a short single-thread loop timed here (0.142 s there, in a function as here) and shared among this PC's cores, with
 # the build's jobs as scripts\build.cmd sets them (one per thread, at most one per 2 GB of memory). A guess.
 function Get-InstallMinutes {
@@ -564,7 +564,7 @@ function Get-InstallMinutes {
         $ram = [double](Get-CimInstance Win32_ComputerSystem -ErrorAction Stop).TotalPhysicalMemory
         $jobs = if ("$env:GT5_JOBS" -match '^\d+$' -and [int]$env:GT5_JOBS -gt 0) { [int]$env:GT5_JOBS } else { [math]::Min($threads, [math]::Max(1, [math]::Floor($ram / 2GB))) }
         $par = [math]::Min($jobs, $cores + 0.3 * [math]::Max(0, $threads - $cores))
-        $build = 3550 / $speed / [math]::Max(1, $par * 0.7) + 80 / $speed + 20
+        $build = 4200 / $speed / [math]::Max(1, $par * 0.7) + 80 / $speed + 20
         $lpar = [math]::Min(16, $cores + 0.3 * [math]::Max(0, $threads - $cores))
         $lift = (80 + 170 * 16 / [math]::Max(1, $lpar)) / $speed
         $other = 240 + 90 / $speed
@@ -667,7 +667,7 @@ function Say([string]$t, [string]$c = "Gray") {
 }
 # A step starts; $hint says roughly how long it takes.
 function Step-Start([int]$n, [string]$hint) {
-    $script:CurStep = $n; $script:LastNow = $null; $script:LastPct = -2.0; $script:LastDecile = -1
+    $script:CurStep = $n; $script:LastNow = $null; $script:LastPct = -2.0; $script:LastDecile = -1; $script:LastWhat = ""
     $script:Recent.Clear()
     if ($script:Pipe) { Send "step" @("$n", $hint); return }
     Write-Host ""
@@ -687,9 +687,16 @@ function Set-Now([string]$t, [string]$hint = "") {
     if ($script:Pipe) { Send "now" @($t, $hint); return }
     Say "  $t..."
 }
+# The line under the bar: what the running part of the step is ("Linking"). The window counts its time beside it.
+function Set-What([string]$t) {
+    if ($t -eq $script:LastWhat) { return }
+    $script:LastWhat = $t; $script:LastPct = -2.0
+    if ($script:Pipe) { Send "what" @($t) }
+}
 # The figure for the bar: 0 to 100, or -1 for none (the bar only moves to show it's alive). $sub: the
-# figure in words ("3.1 of 17.2 GB").
-function Set-Pct([double]$p, [string]$sub = "") {
+# figure in words ("3.1 of 17.2 GB"). $to, $sec: until the next figure the bar goes on towards $to, which should
+# take $sec seconds.
+function Set-Pct([double]$p, [string]$sub = "", [double]$to = -1, [double]$sec = 0) {
     if ($p -gt 100) { $p = 100 }
     if ($script:Pipe) {
         $p = [math]::Round($p, 1)
@@ -697,12 +704,29 @@ function Set-Pct([double]$p, [string]$sub = "") {
         if ($p -eq $script:LastPct -and $sub -eq $script:LastSub) { return }
         if ($p -ge 0 -and $script:LastPct -ge 0 -and [int]$p -eq [int]$script:LastPct -and ($tick - $script:LastPctT) -lt 250) { return }
         $script:LastPct = $p; $script:LastPctT = $tick; $script:LastSub = $sub
-        Send "pct" @($p.ToString([Globalization.CultureInfo]::InvariantCulture), $sub)
+        $inv = [Globalization.CultureInfo]::InvariantCulture
+        Send "pct" @($p.ToString($inv), $sub, [math]::Round($to, 1).ToString($inv), [math]::Round($sec).ToString($inv))
         return
     }
     if ($p -lt 0) { return }
     $dec = [int][math]::Floor($p / 10)
     if ($dec -ne $script:LastDecile) { $script:LastDecile = $dec; Say ("  {0,3}%  {1}" -f [int]$p, $sub) "DarkGray" }
+}
+# A step made of parts, each with a share of the bar as long as it takes: this one goes from $a to $b (0 to 100 of the
+# step), should take $sec seconds and is called $what. Set-InPart: how far it is (0 to 1), and the count in words.
+$script:PartOf = @{ A = 0.0; B = 100.0; Sec = 60.0 }
+function Set-Part([double]$a, [double]$b, [double]$sec, [string]$what) {
+    $script:PartOf = @{ A = $a; B = $b; Sec = [math]::Max(1.0, $sec) }
+    Set-What $what
+    Set-Pct $a "" $b $sec
+}
+function Set-InPart([double]$q, [string]$sub = "") {
+    $o = $script:PartOf; $w = $o.B - $o.A
+    if ($w -le 0) { return }
+    $p = $o.A + $w * [math]::Max(0.0, [math]::Min(1.0, $q))
+    # Only a little ahead of what was counted: the next count may take a while. ($o.Ahead: a long step is due, that much of this part)
+    $to = [math]::Min($o.B, $p + [math]::Max(4, $w * [double]$o.Ahead))
+    Set-Pct $p $sub $to ($o.Sec * ($to - $p) / $w)
 }
 # Worth knowing, but not a stop: a retry, a fallback, a warning (with the window: the log only).
 function Note([string]$t) {
@@ -1239,6 +1263,143 @@ function Test-ElfFile([string]$f) {
     return ($b[0] -eq 0x7F -and $b[1] -eq 0x45 -and $b[2] -eq 0x4C -and $b[3] -eq 0x46)
 }
 
+# ---- What setup.ps1 prints, as progress ------------------------------------------------------------------
+# The parts of steps 6 and 7 and how long each takes, in seconds on the PC they were measured on (8 fast cores): their
+# shares of the bar. A count of files or functions alone says little: most files take a second to compile, the game's
+# own code up to a minute each, and those come last.
+function New-SetupState {
+    $W = @{ version_addrs = 1; ppu_loader = 8; find_functions = 36; filter = 1; mods = 1; ppu_lifter = 120; setjmp_patch = 13
+            spu_programs = 13; spu_jobs_find = 4; spu_jobs = 30; gen_hle_nids = 2; lift_stamp = 1 }
+    $sum = 0.0; foreach ($v in $W.Values) { $sum += $v }
+    return @{ Msg = ""; Missing = @(); Phase = ""; Gen = $false; End7 = $false; Lost = @(); W = $W; Sum = $sum; Gen0 = 8.0
+              GenHint = "About 10 minutes."; BuildHint = "20 to 50 minutes the first time."
+              Lift = 600.0; Build = 1800.0; Finish = 120.0; Ahead = 0.0; Part = ""; Adding = $false; Built = $false; InBuild = $false
+              Order = @("version_addrs", "ppu_loader", "find_functions", "filter", "mods", "ppu_lifter", "setjmp_patch", "spu_programs", "spu_jobs_find", "spu_jobs", "gen_hle_nids", "lift_stamp") }
+}
+# Where the parts of the build step begin, 0 to 100: Vulkan, preparing, compiling, linking (inside GT5_BUILD's figure),
+# the launcher, FSR, DLSS (or XeSS), the shaders.
+function Get-BuildMarks($sp) {
+    $v = 0.8 * $sp.Finish; $c = [math]::Min(20.0, 0.1 * $sp.Build); $all = ($v + $sp.Build + $sp.Finish) / 100
+    $e = ($v + $sp.Build) / $all; $f = 100 - $e
+    return @{ V = $v / $all; C = ($v + $c) / $all; E = $e; L = $e + 0.15 * $f; F = $e + 0.55 * $f; D = $e + 0.92 * $f; VSec = $v; CSec = $c }
+}
+function Format-Count($n, $m) { return [string]::Format([Globalization.CultureInfo]::InvariantCulture, "{0:N0} of {1:N0}", [double]$n, [double]$m) }
+# One line of it. True: it doesn't go to the log.
+function Read-SetupLine($sp, [string]$l) {
+    $t = $l.Trim()
+    if ($t -match '^\[missing\]\s+(.*)$') { $sp.Missing += $Matches[1] }
+    elseif ($t -match '^setup stopped: (.*)$') { $sp.Msg = $Matches[1] }
+    elseif ($t -match '^downloading FFmpeg') { Set-Now "Downloading the video player (75 MB)"; Set-Part 3 $sp.Gen0 40 "Downloading the video player" }
+    # An optional part that didn't come: the install goes on, the log says what is missing, and the next update gets it.
+    elseif ($t -match '^\[note\]\s+FFmpeg') { $sp.Lost += "The game's movies need the next update." }
+    # setup.ps1's estimate for this PC (GT5\scripts\update_estimate.py): "GT5_ESTIMATE total convert build finish",
+    # seconds. The two steps' hints say it instead of the general figures.
+    elseif ($t -match '^GT5_ESTIMATE \d+ (\d+) (\d+) (\d+)$') {
+        $x = [int]$Matches[1]; $y = [int]$Matches[2]; $z = [int]$Matches[3]
+        if ($x -gt 0) { $sp.Lift = [double]$x }
+        if ($y -gt 0) { $sp.Build = [double]$y }
+        $sp.Finish = [math]::Max(20.0, [double]$z)
+        $sp.GenHint = Get-AboutHint $x "About 10 minutes."
+        $sp.BuildHint = Get-AboutHint ($y + $z) "20 to 50 minutes the first time."
+        # The bar's shares by it from here on, not only when a step begins (nothing to convert: this step is its checks).
+        if ($script:Pipe) { Send "share" @("6", "$([math]::Max(60, $x))"); Send "share" @("7", "$([math]::Max(20, $y + $z))") }
+        return $true
+    }
+    elseif ($t -match '^Generating the game code \(') { $sp.Gen = $true; Set-Now "Converting the game" $sp.GenHint; Set-Part $sp.Gen0 $sp.Gen0 1 "Reading the game's code" }
+    elseif ($t -match '^Generating the game code stopped') {
+        Say "  The code generation stopped; it is being run once more from the start."
+        Set-Now "Converting the game" $sp.GenHint; Set-Part $sp.Gen0 $sp.Gen0 1 "Reading the game's code"
+    }
+    elseif ($sp.Gen -and $t -match '^== (\w+)$' -and $sp.W.ContainsKey($Matches[1])) {
+        $sp.Phase = $Matches[1]; $done = 0.0
+        foreach ($k in $sp.Order) { if ($k -eq $sp.Phase) { break }; $done += $sp.W[$k] }
+        $u = (100 - $sp.Gen0) / $sp.Sum; $sp.At = $sp.Gen0 + $u * $done; $sp.Wide = $u * $sp.W[$sp.Phase]; $sp.Secs = $sp.Lift * $sp.W[$sp.Phase] / $sp.Sum
+        # The lifter: it reads for a third of its time before its first count.
+        if ($sp.Phase -eq "ppu_lifter") { Set-Part $sp.At ($sp.At + 0.36 * $sp.Wide) (0.36 * $sp.Secs) "Reading the game's code" }
+        else { Set-Part $sp.At ($sp.At + $sp.Wide) $sp.Secs $(if ($sp.Phase -like "spu_*") { "Physics and sound" } elseif ($sp.Phase -eq "setjmp_patch") { "Writing the code" } elseif ($done -gt 100) { "Checking" } else { "Reading the game's code" }) }
+    }
+    elseif ($sp.Phase -eq "ppu_lifter" -and $t -match 'lifted (\d+)/(\d+) functions') {
+        $n = [double]$Matches[1]; $m = [double]$Matches[2]
+        if ($sp.Count -ne "lift") { $sp.Count = "lift"; Set-Part ($sp.At + 0.36 * $sp.Wide) ($sp.At + 0.51 * $sp.Wide) (0.15 * $sp.Secs) "Functions" }
+        Set-InPart ($n / $m) (Format-Count $n $m)
+        # All of them: now it follows the jumps between them, which it doesn't count.
+        if ($n -ge $m) { Set-Part ($sp.At + 0.51 * $sp.Wide) ($sp.At + 0.9 * $sp.Wide) (0.39 * $sp.Secs) "Joining the functions" }
+        return $true
+    }
+    elseif ($sp.Phase -eq "ppu_lifter" -and $t -match 'emitting (\d+)/(\d+) functions') {
+        $n = [double]$Matches[1]; $m = [double]$Matches[2]
+        if ($sp.Count -ne "emit") { $sp.Count = "emit"; Set-Part ($sp.At + 0.9 * $sp.Wide) ($sp.At + $sp.Wide) (0.1 * $sp.Secs) "Writing the code" }
+        Set-InPart ($n / $m)
+    }
+    elseif ($t -match '^The game code is already generated and current') { $sp.End7 = $true; Step-End "skip" "Done" }
+    elseif ($t -match '^Building gt5\.exe') {
+        if (-not $sp.End7) { $sp.End7 = $true; Step-End "done" "Done" }
+        Step-Start 7 $sp.BuildHint
+        Set-Now "Building the game" $sp.BuildHint
+        $sp.InBuild = $true; $sp.Mk = Get-BuildMarks $sp
+        Set-Part 0 0 1 "Preparing"
+    }
+    # build.cmd: first CMake looks at the PC and the files.
+    elseif ($sp.InBuild -and -not $sp.Built -and $t -match '^Building with the (Visual Studio|portable)') { Set-Part $sp.Mk.V $sp.Mk.C $sp.Mk.CSec "Preparing" }
+    # One long step of the build, which says nothing until it is done: how much of it that is, in percent.
+    elseif ($t -match '^GT5_BUILD_AHEAD (\d+(?:\.\d+)?)$') { $sp.Ahead = [double]::Parse($Matches[1], [Globalization.CultureInfo]::InvariantCulture) / 100; return $true }
+    # The build by the time its files take (GT5\scripts\build_run.ps1): "GT5_BUILD <percent> compile|link".
+    elseif ($t -match '^GT5_BUILD (\d+(?:\.\d+)?) (\w+)$') {
+        $q = [double]::Parse($Matches[1], [Globalization.CultureInfo]::InvariantCulture) / 100; $sp.Timed = $true
+        if (-not $sp.InBuild) { return $true }
+        if ($Matches[2] -eq "link") { $at = $sp.Mk.C + ($sp.Mk.E - $sp.Mk.C) * $q; Set-Part $at $sp.Mk.E ($sp.Build * (1 - $q)) "Linking" }
+        else {
+            if ($script:LastWhat -ne "Compiling") { Set-Part $sp.Mk.C $sp.Mk.E $sp.Build "Compiling" }
+            $script:PartOf.Ahead = $sp.Ahead
+            Set-InPart $q $sp.Files
+        }
+        return $true
+    }
+    elseif ($sp.InBuild -and $t -match '^\[(\d+)/(\d+)\] (.*)$') {
+        $n = [int]$Matches[1]; $m = [int]$Matches[2]
+        if ($Matches[3] -like "Re-*") { return $false }
+        $sp.Files = Format-Count $n $m
+        if ($Matches[3] -like "Preparing the game code*") { $sp.Ahead = 0.0 }
+        # (Linking is the last step whatever its count: ninja's total can have a few that never come, "[260/263]".)
+        if ($Matches[3] -like "Linking *gt5.exe") { $sp.Built = $true; Set-Part $sp.Mk.E $sp.Mk.L (0.15 * $sp.Finish) "Launcher" }
+        elseif (-not $sp.Timed) {      # scripts of an older version: the count of files is all there is
+            if ($script:LastWhat -ne "Compiling") { Set-Part $sp.Mk.C $sp.Mk.E $sp.Build "Compiling" }
+            Set-InPart (0.9 * $n / [math]::Max(1, $m)) $sp.Files
+        }
+    }
+    elseif ($t -match '^The build stopped\. Trying again with (\d+)') {
+        Say "  The compiler stopped on a file (it happens on busy PCs): carrying on with $($Matches[1]) jobs at a time."
+        Set-Now "Building the game"; $sp.Files = ""; $sp.Ahead = 0.0
+    }
+    elseif ($sp.InBuild -and $t -match 'checking the processors first') { Set-What "Checking this PC" }
+    elseif ($t -match '^The build stopped\. Building once more') { $sp.Built = $false; Set-Now "Building the game" }
+    elseif ($t -match '^launcher: built') { Set-Now "Finishing up"; if ($sp.InBuild) { Set-Part $sp.Mk.L $sp.Mk.F (0.4 * $sp.Finish) "Finishing" } }
+    elseif ($sp.InBuild -and $t -match '^GT5_SHADERS (\d+) (\d+)$') {
+        if ($script:LastWhat -ne "Preparing shaders") { Set-Now "Finishing up"; Set-Part $sp.Mk.D 100 (0.08 * $sp.Finish) "Preparing shaders" }
+        Set-InPart ([double]$Matches[1] / [math]::Max(1, [double]$Matches[2])) (Format-Count $Matches[1] $Matches[2])
+        return $true
+    }
+    elseif ($t -match '^GT5_ADD (\w+) (\S+) ?(.*)$') {
+        # The parts setup.ps1 adds (Vulkan before the build, AMD FSR 3 and NVIDIA DLSS after it): their
+        # progress lines (GT5\scripts\addon_common.ps1), each inside its own share of the step.
+        $ph = $Matches[1]; $pc = $Matches[2]; $wd = $Matches[3]
+        if ($ph -eq "start") {
+            $sp.Part = $wd; Set-Now "Adding $wd" $script:LastHint
+            if ($sp.InBuild) {
+                if ($wd -match 'Vulkan') { Set-Part 0 $sp.Mk.V $sp.Mk.VSec "Adding $wd" }
+                elseif ($wd -match 'FSR') { Set-Part $sp.Mk.L $sp.Mk.F (0.4 * $sp.Finish) "Adding $wd" }
+                else { Set-Part $sp.Mk.F $sp.Mk.D (0.37 * $sp.Finish) "Adding $wd" }
+            }
+        }
+        elseif ($ph -eq "done" -or $ph -eq "skip" -or $ph -eq "fail") {
+            Say "  $($sp.Part): $(if ($ph -eq 'done') { 'ready' } else { "not added ($wd)" })"
+        }
+        elseif ($sp.InBuild -and $pc -match '^\d+$') { Set-InPart ([double]$pc / 100) }
+        return $true
+    }
+    return $false
+}
+
 # =====================================================================================================
 # The install itself
 # =====================================================================================================
@@ -1416,14 +1577,15 @@ function Invoke-Install {
     # install made from the PC's Python.
     $getPy = Join-Path $base "get-python.ps1"
     if (Test-Path -LiteralPath $getPy) {
-        Set-Now "Downloading build tools"; Set-Pct -1
+        Set-Now "Downloading build tools"
+        if ($needTc) { Set-Part 0 3 30 "Python" } else { Set-Part 0 50 20 "Python" }
         # get-python.ps1 unpacks into tools\python.tmp: its file count shows it isn't stuck (minutes on a slow USB drive).
         $pyw = @{ Dir = (Join-Path $tools "python.tmp"); T = 0 }
         [void](Invoke-Ps $getPy @() -Dir $base -OnTick {
             if (([Environment]::TickCount - $pyw.T) -lt 1500) { return }
             $pyw.T = [Environment]::TickCount
             $n = 0; try { $n = @([IO.Directory]::EnumerateFiles($pyw.Dir, "*", [IO.SearchOption]::AllDirectories)).Count } catch {}
-            if ($n -gt 1) { Set-Pct -1 "$n files unpacked" }
+            if ($n -gt 1) { Set-InPart ([math]::Min(0.95, $n / 1200.0)) "$n files" }
         })
         if (-not (Test-Path -LiteralPath (Join-Path $tools "python\python.exe"))) { Stop-Install "Python couldn't be downloaded." }
     } else { Say "  This copy of the code has no get-python.ps1 yet: setup.ps1 fetches Python." }
@@ -1433,7 +1595,8 @@ function Invoke-Install {
     $pcCheck = Join-Path $base "pc-check.ps1"
     $ownPy = Join-Path $tools "python\python.exe"
     if ((Test-Path -LiteralPath $pcCheck) -and (Test-Path -LiteralPath $ownPy)) {
-        Set-Now "Checking this PC"; Set-Pct -1
+        Set-Now "Checking this PC"
+        if ($needTc) { Set-Part 3 6 40 "Checking this PC" } else { Set-Part 50 100 40 "Checking this PC" }
         . $pcCheck
         $pcNote = Use-GoodProcessors -Base $base -Py $ownPy
         if ($pcNote) { Say "  $pcNote" }
@@ -1448,15 +1611,29 @@ function Invoke-Install {
             Set-Now "Downloading build tools (1.5 GB)" "10 to 30 minutes"
             # -AcceptLicence: the player accepted Microsoft's licence with the Install button, whose line named it
             # (or, in the console, by answering its one question).
+            # Its downloads' shares, by their size: LLVM 806 MB, CMake 44, Ninja 1, Microsoft's about 460. Microsoft's come
+            # without a count of all of them, so their time is taken from LLVM's.
+            $tcT = @{ T = Get-Date; Llvm = 400.0 }
+            Set-Part 6 7 10 ""
             $code = Invoke-Ps $getTc @("-Path", (Join-Path $tools "toolchain"), "-AcceptLicence") -Dir $base -OnLine {
                 param($l)
-                if ($l -match '^\s*#*\s*(\d{1,3}(?:\.\d)?)%\s*$') { Set-Pct ([double]::Parse($Matches[1], [Globalization.CultureInfo]::InvariantCulture)); return $true }
+                if ($l -match '^\s*#*\s*(\d{1,3}(?:\.\d)?)%\s*$') { Set-InPart ([double]::Parse($Matches[1], [Globalization.CultureInfo]::InvariantCulture) / 100); return $true }
                 if ($l -match '^\s*#[#\s]*$|^\s*$') { return $true }
-                if ($l -match 'downloading (.+?)\.\.\.$') { Set-Now "Downloading build tools" }
-                elseif ($l -match 'unpacking the parts of LLVM') { Set-Now "Setting up build tools"; Set-Pct -1 }
-                elseif ($l -match 'running portable-msvc\.py') { Set-Now "Downloading build tools" "5 to 15 minutes"; Set-Pct -1 }
-                elseif ($l -match '^(.+?) \.\.\. (\d+)%$') { Set-Pct -1 "$($Matches[1]) $($Matches[2])%"; return $true }
-                elseif ($l -match '^Unpacking msi files') { Set-Now "Setting up build tools"; Set-Pct -1 }
+                if ($l -match 'downloading ((\w[\w-]*).*?)\.\.\.$') {
+                    $dn = $Matches[1]; $dk = $Matches[2]
+                    Set-Now "Downloading build tools"
+                    if ($dk -eq "LLVM") { $tcT.T = Get-Date; Set-Part 7 48 400 $dn }
+                    elseif ($dk -eq "CMake") { Set-Part 55 57 20 $dn }
+                    elseif ($dk -eq "Ninja") { Set-Part 57 58 5 $dn }
+                    else { Set-Part 58 59 5 "Microsoft C++, Windows SDK" }
+                }
+                elseif ($l -match 'unpacking the parts of LLVM') {
+                    $tcT.Llvm = [math]::Max(20.0, ((Get-Date) - $tcT.T).TotalSeconds)
+                    Set-Now "Setting up build tools"; Set-Part 48 55 60 "Unpacking LLVM"
+                }
+                elseif ($l -match 'running portable-msvc\.py') { Set-Now "Downloading build tools" "5 to 15 minutes"; Set-Part 59 92 ($tcT.Llvm * 0.8 + 30) "Microsoft C++, Windows SDK" }
+                elseif ($l -match '^(.+?) \.\.\. (\d+)%$') { return $true }
+                elseif ($l -match '^Unpacking msi files') { Set-Now "Setting up build tools"; Set-Part 92 100 60 "Unpacking" }
                 $false
             }
             $tc = Find-Toolchain $base
@@ -1538,76 +1715,13 @@ function Invoke-Install {
 
     # ---- 6 and 7. Game code and build: setup.ps1 ----------------------------------------------------------
     Step-Start 6 "About 10 minutes."
-    Set-Now "Checking" "About 10 minutes"; Set-Pct -1
+    Set-Now "Checking" "About 10 minutes"
     Remove-GitLocks $base 10
-    # Code generation: relift.ps1's phases ("== name") and how much of the time each takes.
-    $sp = @{ Msg = ""; Missing = @(); Phase = ""; Built = $false; Gen = $false; Lost = @()
-             GenHint = "About 10 minutes."; BuildHint = "20 to 50 minutes the first time."
-             W = @{ version_addrs = 1; ppu_loader = 4; find_functions = 8; filter = 1; mods = 1; ppu_lifter = 50; setjmp_patch = 2
-                    spu_programs = 14; spu_jobs_find = 2; spu_jobs = 12; gen_hle_nids = 3; lift_stamp = 2 } }
-    $sp.Order = @("version_addrs", "ppu_loader", "find_functions", "filter", "mods", "ppu_lifter", "setjmp_patch", "spu_programs", "spu_jobs_find", "spu_jobs", "gen_hle_nids", "lift_stamp")
+    $sp = New-SetupState
+    # Before the game's code: the tools' own source, the Python packages, FFmpeg.
+    Set-Part 0 $sp.Gen0 60 "Checking"
     $setupArgs = @(); if ($env:GT5_INSTALL_NOBUILD) { $setupArgs += "-NoBuild" }
-    $code = Invoke-Ps (Join-Path $base "setup.ps1") $setupArgs -Dir $base -OnLine {
-        param($l)
-        $t = $l.Trim()
-        if ($t -match '^\[missing\]\s+(.*)$') { $sp.Missing += $Matches[1] }
-        elseif ($t -match '^setup stopped: (.*)$') { $sp.Msg = $Matches[1] }
-        elseif ($t -match '^downloading FFmpeg') { Set-Now "Downloading the video player (75 MB)" }
-        # An optional part that didn't come: the install goes on, the log says what is missing, and the next update gets it.
-        elseif ($t -match '^\[note\]\s+FFmpeg') { $sp.Lost += "The game's movies need the next update." }
-        # setup.ps1's estimate for this PC (GT5\scripts\update_estimate.py): "GT5_ESTIMATE total convert build finish",
-        # seconds. The two steps' hints say it instead of the general figures.
-        elseif ($t -match '^GT5_ESTIMATE \d+ (\d+) (\d+) (\d+)$') {
-            $sp.GenHint = Get-AboutHint ([int]$Matches[1]) "About 10 minutes."
-            $sp.BuildHint = Get-AboutHint ([int]$Matches[2] + [int]$Matches[3]) "20 to 50 minutes the first time."
-            return $true
-        }
-        elseif ($t -match '^Generating the game code') { $sp.Gen = $true; Set-Now "Converting the game" $sp.GenHint; Set-Pct 0 }
-        elseif ($t -match '^Trying once more from the start') {
-            Say "  The code generation stopped; it is being run once more from the start."
-            Set-Now "Converting the game" $sp.GenHint; Set-Pct 0
-        }
-        elseif ($sp.Gen -and $t -match '^== (\w+)$' -and $sp.W.ContainsKey($Matches[1])) {
-            $sp.Phase = $Matches[1]; $done = 0
-            foreach ($k in $sp.Order) { if ($k -eq $sp.Phase) { break }; $done += $sp.W[$k] }
-            $sp.Done = $done; Set-Pct $done
-        }
-        elseif ($sp.Phase -eq "ppu_lifter" -and $t -match 'lifted (\d+)/(\d+) functions') {
-            Set-Pct ($sp.Done + $sp.W.ppu_lifter * 0.55 * [double]$Matches[1] / [double]$Matches[2]) "$($Matches[1]) of $($Matches[2]) functions"; return $true
-        }
-        elseif ($sp.Phase -eq "ppu_lifter" -and $t -match 'emitting (\d+)/(\d+) functions') {
-            Set-Pct ($sp.Done + $sp.W.ppu_lifter * (0.6 + 0.4 * [double]$Matches[1] / [double]$Matches[2])) "writing C++"
-        }
-        elseif ($t -match '^The game code is already generated and current') { $sp.End7 = $true; Step-End "skip" "Done" }
-        elseif ($t -match '^Building gt5\.exe') {
-            if (-not $sp.End7) { $sp.End7 = $true; Step-End "done" "Done" }
-            Step-Start 7 $sp.BuildHint
-            Set-Now "Building the game" $sp.BuildHint; Set-Pct -1
-        }
-        elseif ($t -match '^\[(\d+)/(\d+)\]') {
-            if ([int]$Matches[2] -gt 0) { Set-Pct (100.0 * [int]$Matches[1] / [int]$Matches[2]) "file $($Matches[1]) of $($Matches[2])" }
-        }
-        elseif ($t -match '^The build stopped\. Trying again with (\d+)') {
-            Say "  The compiler stopped on a file (it happens on busy PCs): carrying on with $($Matches[1]) jobs at a time."
-            Set-Now "Building the game"
-        }
-        elseif ($t -match '^The build stopped\. Building once more') { Set-Now "Building the game"; Set-Pct -1 }
-        elseif ($t -match '^launcher: built') { Set-Now "Finishing up" }
-        elseif ($t -match '^GT5_ADD (\w+) (\S+) ?(.*)$') {
-            # The parts setup.ps1 adds (Vulkan before the build, AMD FSR 3 and NVIDIA DLSS after it): their
-            # progress lines (GT5\scripts\addon_common.ps1), shown inside the step that is running.
-            $ph = $Matches[1]; $pc = $Matches[2]; $wd = $Matches[3]
-            if ($ph -eq "start") { $sp.AddPrev = $script:LastNow; $sp.AddHint = $script:LastHint; $sp.Part = $wd; Set-Now "Adding $wd" $sp.AddHint; Set-Pct 0 }
-            elseif ($ph -eq "done" -or $ph -eq "skip" -or $ph -eq "fail") {
-                Say "  $($sp.Part): $(if ($ph -eq 'done') { 'ready' } else { "not added ($wd)" })"
-                if ($sp.AddPrev) { Set-Now $sp.AddPrev $sp.AddHint }
-                Set-Pct -1
-            }
-            elseif ($pc -match '^\d+$') { Set-Pct ([double]$pc) }
-            return $true
-        }
-        $false
-    }
+    $code = Invoke-Ps (Join-Path $base "setup.ps1") $setupArgs -Dir $base -OnLine { param($l) Read-SetupLine $sp $l }
     if ($code -ne 0) {
         # setup.ps1's stop is a few plain words already; what led to it is in the log.
         $why = if ($sp.Msg) { $sp.Msg } elseif ($sp.Missing.Count) { "these are still missing: $($sp.Missing -join '; ')." } else { "the setup didn't finish." }
@@ -1766,7 +1880,7 @@ function Show-Window {
     $U.Red = & $rgb 0xE1222B; $U.RedHot = & $rgb 0xF0353E; $U.Off = & $rgb 0x5C6270
     $U.Font = New-Object Drawing.Font("Segoe UI", (10.5 * $fk)); $U.Small = New-Object Drawing.Font("Segoe UI", (9 * $fk))
     $U.Bold = New-Object Drawing.Font("Segoe UI Semibold", (10.5 * $fk)); $U.Big = New-Object Drawing.Font("Segoe UI Semibold", (17 * $fk))
-    $U.Main = New-Object Drawing.Font("Segoe UI Semibold", (13 * $fk))
+    $U.Main = New-Object Drawing.Font("Segoe UI Semibold", (13 * $fk)); $U.Mono = New-Object Drawing.Font("Consolas", (8.5 * $fk))
     $U.St = @(); for ($i = 0; $i -lt $Total; $i++) { $U.St += "wait" }
     $U.Lines = New-Object Collections.Generic.List[string]
     $U.SnapDir = $env:GT5_INSTALL_SNAP; $U.SnapN = 0; $U.SnapDue = 0; $U.SnapName = ""
@@ -1981,8 +2095,16 @@ function Build-WorkPage($pg) {
         $U = $script:U; $e.Graphics.Clear($U.Hot)
         $w = [int]($s.ClientSize.Width * [math]::Max(0.0, [math]::Min(1.0, $U.Shown)))
         if ($w -gt 0) { $br = New-Object Drawing.SolidBrush($U.Red); $e.Graphics.FillRectangle($br, 0, 0, $w, $s.ClientSize.Height); $br.Dispose() } } catch {} })
-    $U.TimeL = New-Ctl "Label" $pg 440 164 242 24; $U.TimeL.ForeColor = $U.Dim; $U.TimeL.TextAlign = "TopRight"
+    # Under the bar: what runs now and for how long, and at the right the time left.
+    $U.DoL = New-Ctl "Label" $pg 38 164 500 24; $U.DoL.ForeColor = $U.Dim; $U.DoL.AutoEllipsis = $true; $U.DoL.UseMnemonic = $false
+    $U.TimeL = New-Ctl "Label" $pg 540 164 142 24; $U.TimeL.ForeColor = $U.Dim; $U.TimeL.TextAlign = "TopRight"
     $U.NoteL = New-Ctl "Label" $pg 40 150 640 80
+    # The last lines of what the tools print, behind a button.
+    $U.List = New-Ctl "Panel" $pg 40 118 640 138; $U.List.Visible = $false; $U.List.AccessibleName = "Details"
+    Set-DoubleBuffered $U.List
+    $U.List.Add_Paint({ param($s, $e) try { Draw-List $s $e.Graphics } catch {} })
+    $U.MoreBtn = New-Btn $pg "Details" 40 274 100 36
+    $U.MoreBtn.Add_Click({ try { Show-Details (-not $script:U.List.Visible) } catch { Write-UiLog "window: $($_.Exception.Message)" } })
     $U.CancelBtn = New-Btn $pg "Cancel" 580 274 100 36
     $U.CancelBtn.Add_Click({ try { [void](Request-Cancel -Ask) } catch {} })
     $U.Report = New-Btn $pg "Report" 390 274 100 36
@@ -1995,6 +2117,27 @@ function Build-WorkPage($pg) {
     $U.PlayBtn.Add_Click({ try { Start-Game } catch { Write-UiLog "window: $($_.Exception.Message)" } })
     $U.Shown = 0.0
     Set-WorkMode "run"
+}
+# With the lines shown, everything over them moves up.
+function Show-Details([bool]$on) {
+    $U = $script:U
+    $up = $(if ($on) { 82 } else { 0 })
+    $U.NowL.Top = S (96 - $up); $U.PctL.Top = S (96 - $up); $U.Bar.Top = S (150 - $up); $U.DoL.Top = S (164 - $up); $U.TimeL.Top = S (164 - $up)
+    $U.NoteL.Top = S (150 - $(if ($on) { 130 } else { 0 }))
+    $U.List.Visible = $on
+    $U.List.Invalidate()
+}
+function Draw-List($c, [Drawing.Graphics]$g) {
+    $U = $script:U
+    $g.SmoothingMode = "AntiAlias"; $g.Clear($U.Bg)
+    $p = Get-Round 0 0 ($c.ClientSize.Width - 1) ($c.ClientSize.Height - 1) (S 5)
+    $br = New-Object Drawing.SolidBrush($U.Card); $g.FillPath($br, $p); $br.Dispose(); $p.Dispose()
+    $h = $U.Mono.Height + (S 1); $n = [int][math]::Floor(($c.ClientSize.Height - (S 14)) / $h); $y = S 7
+    $from = [math]::Max(0, $U.Lines.Count - $n)
+    for ($i = $from; $i -lt $U.Lines.Count; $i++) {
+        [Windows.Forms.TextRenderer]::DrawText($g, $U.Lines[$i].Replace("`t", "  ").TrimEnd(), $U.Mono, (New-Object Drawing.Rectangle((S 10), $y, ($c.ClientSize.Width - (S 20)), $h)), $U.Dim, [Windows.Forms.TextFormatFlags]"Left, SingleLine, NoPrefix, EndEllipsis, NoPadding")
+        $y += $h
+    }
 }
 function Draw-Switch($c, [Drawing.Graphics]$g) {
     $U = $script:U
@@ -2014,7 +2157,9 @@ function Set-WorkMode([string]$mode) {
     $U.Mode = $mode
     $bad = $mode -eq "fail" -or $mode -eq "no"
     $U.NowL.Visible = -not $bad; $U.Bar.Visible = -not $bad; $U.NoteL.Visible = $bad
-    $U.PctL.Visible = ($mode -eq "run"); $U.TimeL.Visible = ($mode -eq "run"); $U.CancelBtn.Visible = ($mode -eq "run")
+    $U.PctL.Visible = ($mode -eq "run"); $U.TimeL.Visible = ($mode -eq "run"); $U.DoL.Visible = ($mode -eq "run"); $U.CancelBtn.Visible = ($mode -eq "run")
+    $U.MoreBtn.Visible = ($mode -eq "run" -or $mode -eq "fail" -or $mode -eq "stop")
+    if (-not $U.MoreBtn.Visible -and $U.List.Visible) { Show-Details $false }
     $U.Report.Visible = ($mode -eq "fail"); $U.RetryBtn.Visible = ($mode -eq "fail" -or $mode -eq "stop")
     $U.RetryBtn.Text = $(if ($mode -eq "stop") { "Continue" } else { "Try again" })
     $U.PlayBtn.Visible = ($mode -eq "done"); $U.LnkTick.Visible = ($mode -eq "done")
@@ -2030,7 +2175,7 @@ function Show-Blocked([string]$text) {
 # What the tools print: for a report.
 function Add-Detail([string]$l) {
     $U = $script:U
-    $U.Lines.Add($l)
+    $U.Lines.Add($l); $U.ListNew = $true
     if ($U.Lines.Count -gt 3000) { $U.Lines.RemoveRange(0, 500) }
 }
 function Copy-Details {
@@ -2052,14 +2197,18 @@ function Set-Shares {
     $upd = $U.Dest -and $U.Dest.Existing -and -not (Test-Mark $U.Dest.Full "started")
     $e = if ($script:EstSecs) { $script:EstSecs } else { @{ Lift = 600; Build = 1800 } }
     $tc = @($U.LicParts | Where-Object { $_.Id -eq "msvc" }).Count -gt 0
-    $U.Share = @(5, $(if ($upd) { 30 } else { 60 }), $(if ($tc) { 900 } else { 5 }), $(if ($U.Dest -and $U.Dest.HasGame) { 2 } else { 200 }), 10, [double]$e.Lift, [double]$e.Build)
+    $U.Share = @(5, $(if ($upd) { 30 } else { 60 }), $(if ($tc) { 900 } elseif ($upd) { 5 } else { 40 }), $(if ($U.Dest -and $U.Dest.HasGame) { 2 } else { 200 }), 10, [double]$e.Lift, [double]$e.Build)
     $U.Part = 0.0; $U.Shown = 0.0; $U.TimeT = 0
+    $U.Guess = $upd   # what an update has to build again is known with setup.ps1's estimate: no time before that
 }
 # How far the running step is (0 to 1). It never goes back: a step has several parts, each with its own figure.
 function Get-Part {
     $U = $script:U
     if ($U.Cur -lt 1) { return 0.0 }
-    $p = if ($U.Pct -ge 0) { 0.98 * $U.Pct / 100 } else { 0.9 * (1 - [math]::Exp(-((Get-Date) - $U.StepT0).TotalSeconds / [math]::Max(3.0, $U.Share[$U.Cur - 1]))) }
+    $q = $U.Pct
+    # Between two figures it goes on, by the time this part should take, towards what the engine named.
+    if ($q -ge 0 -and $U.PctTo -gt $q) { $q += ($U.PctTo - $q) * 0.95 * (1 - [math]::Exp(-((Get-Date) - $U.PctT).TotalSeconds / [math]::Max(1.0, $U.PctSec))) }
+    $p = if ($q -ge 0) { 0.98 * $q / 100 } else { 0.9 * (1 - [math]::Exp(-((Get-Date) - $U.StepT0).TotalSeconds / [math]::Max(3.0, $U.Share[$U.Cur - 1]))) }
     if ($p -gt $U.Part) { $U.Part = $p }
     return $U.Part
 }
@@ -2074,15 +2223,24 @@ function Update-Bar {
     if ($to -gt $U.Shown) { $U.Shown += ($to - $U.Shown) * 0.2; $U.Bar.Invalidate() }
     $t = "$([int][math]::Floor(100 * $U.Shown)) %"
     if ($U.PctL.Text -ne $t) { $U.PctL.Text = $t }
+    # What runs, its count, and its time.
+    $d = $U.What; if ($U.Count) { $d = "$d $($U.Count)".Trim() }
+    if ($d) { $el = ((Get-Date) - $U.WhatT).TotalSeconds; if ($el -ge 1) { $d += "   " + (Format-Span $el) } }
+    if ($U.DoL.Text -ne $d) { $U.DoL.Text = $d }
     # The time left, now and then: this step by its own figure once it has one, the later ones by their share.
     if ([Environment]::TickCount - $U.TimeT -gt 5000 -or $U.TimeT -eq 0) {
         $U.TimeT = [Environment]::TickCount
         $left = if ($U.Cur -ge 1) { $U.Share[$U.Cur - 1] * (1 - $part) } else { 0 }
         if ($U.EtaBase -and $U.Pct -gt $U.EtaBase.P + 1) {
             $el = ((Get-Date) - $U.EtaBase.T).TotalSeconds
-            if ($el -gt 15) { $left = $el * (100 - $U.Pct) / ($U.Pct - $U.EtaBase.P) }
+            # (the first few points say little: they count for more as they become more)
+            if ($el -gt 15) { $k = [math]::Min(1.0, ($U.Pct - $U.EtaBase.P) / 25); $left = (1 - $k) * $left + $k * $el * (100 - $U.Pct) / ($U.Pct - $U.EtaBase.P)
+                # A slow drive or connection: the step gets as much of the bar as it takes, once that doesn't hold the bar up.
+                $takes = ((Get-Date) - $U.StepT0).TotalSeconds + $left
+                if ($U.Cur -le 4 -and $part -gt $U.Shown -and $takes -gt $U.Share[$U.Cur - 1]) { $U.Share[$U.Cur - 1] = $takes }
+            }
         }
-        $U.TimeL.Text = Format-Minutes ($left + $later)
+        $U.TimeL.Text = $(if ($U.Guess -and $U.Cur -lt 7) { "" } else { Format-Minutes ($left + $later) })
     }
 }
 
@@ -2116,7 +2274,7 @@ function Start-Game {
 function Start-Engine {
     $U = $script:U
     for ($i = 0; $i -lt $Total; $i++) { $U.St[$i] = "wait" }
-    $U.Cur = 0; $U.Pct = -1
+    $U.Cur = 0; $U.Pct = -1; $U.PctTo = -1; $U.What = ""; $U.Count = ""; $U.WhatT = Get-Date
     $U.StopText = ""; $U.StopStep = 0; $U.StopKey = ""; $U.StopFix = ""; $U.Done = $null; $U.Mounted = $null; $U.EtaBase = $null
     $U.StepT0 = Get-Date; $U.RunT0 = Get-Date; $U.ExitSeen = 0; $U.LastSnapT = [Environment]::TickCount
     $U.NowL.Text = $StepTitles[0]
@@ -2208,7 +2366,7 @@ function On-EngineLine([string]$l) {
         "step" {
             $n = [int]$f[2]
             if ($U.Cur -ge 1 -and $U.St[$U.Cur - 1] -eq "run") { $U.St[$U.Cur - 1] = "done"; Write-UiLog "  ($(Format-Span ($now - $U.StepT0).TotalSeconds))" }
-            $U.Cur = $n; $U.St[$n - 1] = "run"; $U.StepT0 = $now; $U.Pct = -1; $U.EtaBase = $null; $U.Part = 0.0; $U.TimeT = 0
+            $U.Cur = $n; $U.St[$n - 1] = "run"; $U.StepT0 = $now; $U.Pct = -1; $U.PctTo = -1; $U.What = ""; $U.Count = ""; $U.WhatT = $now; $U.EtaBase = $null; $U.Part = 0.0; $U.TimeT = 0
             if ($f[3] -match '^About (\d+) minutes on this PC') { $U.Share[$n - 1] = 60.0 * [int]$Matches[1] }
             $U.NowL.Text = $StepTitles[$n - 1]
             $h = "[$n/$Total] $($StepTitles[$n - 1])"
@@ -2224,8 +2382,12 @@ function On-EngineLine([string]$l) {
         "pct" {
             $p = [double]::Parse($f[2], [Globalization.CultureInfo]::InvariantCulture)
             if ($p -ge 0 -and ($null -eq $U.EtaBase -or $p -lt $U.Pct)) { $U.EtaBase = @{ P = $p; T = $now } }
-            $U.Pct = $p
+            $U.Pct = $p; $U.PctT = $now; $U.PctTo = -1; $U.PctSec = 1
+            if ($f.Count -gt 5) { $U.PctTo = [double]::Parse($f[4], [Globalization.CultureInfo]::InvariantCulture); $U.PctSec = [double]::Parse($f[5], [Globalization.CultureInfo]::InvariantCulture) }
+            $U.Count = $(if ($f.Count -gt 3) { $f[3] } else { "" })
         }
+        "what" { $U.What = $f[2]; $U.Count = ""; $U.WhatT = $now }
+        "share" { $U.Share[[int]$f[2] - 1] = [double]$f[3]; $U.TimeT = 0; $U.Guess = $false }
         "note" { Add-Detail "  $($f[2])"; Write-UiLog "  Note: $($f[2])" }
         "stop" {
             $U.StopText = $f[2]; Add-Detail "Stopped: $($f[2])"; Write-UiLog ""; Write-UiLog "Stopped: $($f[2])"
@@ -2280,6 +2442,7 @@ function On-Tick {
         }
     }
     if ($U.Page -eq "work" -and $U.Mode -eq "run" -and $U.Proc) { Update-Bar }
+    if ($U.ListNew -and $U.List.Visible) { $U.ListNew = $false; $U.List.Invalidate() }
     if ($U.Page -eq "pick" -and $U.CheckAt -and [Environment]::TickCount -ge $U.CheckAt) { & $U.Check }
     # Test hooks.
     if ($U.SnapDue -and [Environment]::TickCount -ge $U.SnapDue) {

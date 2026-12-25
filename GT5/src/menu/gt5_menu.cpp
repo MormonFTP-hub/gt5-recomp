@@ -425,7 +425,7 @@ void refresh_settings()
         s.radar.x = x >= 0.0 ? (float)(x > 100.0 ? 100.0 : x) : 50.0f;
         s.radar.y = y >= 0.0 ? (float)(y > 100.0 ? 100.0 : y) : 50.0f;
         const double z = gt5_setting_float("GT5_HUD_RADAR_SIZE", 100.0);
-        s.radar.size = z == z ? (float)(z < 50.0 ? 50.0 : z > 200.0 ? 200.0 : z) / 100.0f : 1.0f;
+        s.radar.size = z == z ? (float)(z < 50.0 ? 50.0 : z > 400.0 ? 400.0 : z) / 100.0f : 1.0f;
         gt5_setting_str("GT5_HUD_RADAR_STYLE", b, sizeof b);
         s.radar.style = !_stricmp(b, "cross") ? 1 : !_stricmp(b, "minimal") ? 2 : 0;
     }   // [/radar]
