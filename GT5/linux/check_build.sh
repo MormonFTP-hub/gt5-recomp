@@ -124,6 +124,11 @@ if [ -f "$RC/libs/video/tests/test_rsx_write_watch.c" ]; then
     unit lockline -std=gnu17 -I include -I runtime/spu -I runtime/platform -I runtime runtime/spu/tests/test_lockline.c runtime/spu/spu_coherency.c
     grep "a second" "$T/lockline.txt" | sed 's/^/  /'
     if "$T/lockline" broken > /dev/null 2>&1; then fail "test lockline: the broken run passed"; fi
+    # A closed page of the guest's memory opens for whoever touches it, as often as a new thread's stack closes it again
+    VF=(-std=c++20 -I include -I runtime/memory runtime/ppu/tests/test_vm_fault.cpp -lstdc++)
+    unit vm_fault "${VF[@]}"; sed 's/^/  /' "$T/vm_fault.txt"
+    if timeout 120 "$T/vm_fault" broken > "$T/vm_fault_old.txt" 2>&1; then cat "$T/vm_fault_old.txt"; fail "test vm_fault: the rule from before passed"; fi
+    sed 's/^/  the rule from before: /' "$T/vm_fault_old.txt"
     # Short slices for the threads others wait for (Linux 6.12 and later)
     unit slices -I include -I runtime/platform runtime/platform/tests/test_thread_slice.c runtime/platform/win32_compat.c
     grep -v "ok;" "$T/slices.txt" | sed 's/^/  /'
