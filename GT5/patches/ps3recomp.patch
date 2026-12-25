@@ -110874,7 +110874,7 @@ index 6a12f6f0950eaf009e7af6b994ded9dfceb2ec2b..8f6982eda985a3af8959caa1caa964ba
      const rsx_vertex_remap* remap, u32 occurrence);
  
 diff --git a/runtime/ppu/tests/boot_main.cpp b/runtime/ppu/tests/boot_main.cpp
-index a55afb05276e6d03519c853af5136b2838213bfe..201a7b38fac78272851fa1f29e3cb028c923e2c6 100644
+index a55afb05276e6d03519c853af5136b2838213bfe..1d30c746daf44cca9c730a5dd9475dfe15f4ab2a 100644
 --- a/runtime/ppu/tests/boot_main.cpp
 +++ b/runtime/ppu/tests/boot_main.cpp
 @@ -29,6 +29,10 @@
@@ -110927,7 +110927,7 @@ index a55afb05276e6d03519c853af5136b2838213bfe..201a7b38fac78272851fa1f29e3cb028
  extern "C" {
  uint32_t ppu_load_elf(const char* path);
  void     ppu_recomp_register(void);
-@@ -70,10 +106,65 @@ void     ps3_load_prx_modules(void) {}
+@@ -70,10 +106,20 @@ void     ps3_load_prx_modules(void) {}
  #include <string.h>
  #include <stdlib.h>
  #include <signal.h>
@@ -110937,54 +110937,9 @@ index a55afb05276e6d03519c853af5136b2838213bfe..201a7b38fac78272851fa1f29e3cb028
 +#endif
 +
 +#if defined(__linux__)
-+/* The Windows build's vm_commit_veh, for Android: an access to a no-access page inside the guest's
-+ * 4 GB -- the guard page vm_stack_allocate() leaves below every guest thread's stack -- makes that
-+ * 64 KB block read-write and lets the access run again. On Windows the same handler commits the
-+ * block, so a title that runs a little past a small stack (GT5's 24 KB "MtiFn" thread, right after
-+ * the first dialog) never noticed; here it was a SIGSEGV that closed the app. Anything else goes
-+ * to the handler that was there before (Android's crash reporter). */
 +extern "C" uint8_t* vm_base;
-+static struct sigaction s_vm_prev_segv, s_vm_prev_bus;
 +static int text_guard_note(uint32_t ga, void* rip);        /* text_guard.inc */
-+static int text_guard_met(uint32_t ga);
-+static void vm_commit_sig(int sig, siginfo_t* si, void* uc)
-+{
-+    static uintptr_t last_page;
-+    const uintptr_t fault = (uintptr_t)si->si_addr, base = (uintptr_t)vm_base;
-+#if defined(__x86_64__) && !defined(__ANDROID__)
-+    void* const rip = (void*)((ucontext_t*)uc)->uc_mcontext.gregs[REG_RIP];
-+#elif defined(__aarch64__)
-+    void* const rip = (void*)(uintptr_t)((ucontext_t*)uc)->uc_mcontext.pc;
-+#else
-+    void* const rip = NULL;                                /* not known: [text] reports and never ends the game */
-+#endif
-+    if (vm_base && fault >= base && fault - base < 0x100000000ull && !(sig == SIGSEGV && text_guard_note((uint32_t)(fault - base), rip))) {
-+        const uintptr_t page = fault & ~(uintptr_t)0xFFFF;
-+        /* The same block again right after opening it: not a protection fault, so not ours. But in the title's code
-+         * two threads may meet at one block. */
-+        if ((page != __atomic_load_n(&last_page, __ATOMIC_RELAXED) || text_guard_met((uint32_t)(fault - base))) &&
-+            mprotect((void*)page, 0x10000, PROT_READ | PROT_WRITE) == 0) {
-+            __atomic_store_n(&last_page, page, __ATOMIC_RELAXED);
-+            return;
-+        }
-+    }
-+    const struct sigaction* prev = sig == SIGBUS ? &s_vm_prev_bus : &s_vm_prev_segv;
-+    if ((prev->sa_flags & SA_SIGINFO) && prev->sa_sigaction) { prev->sa_sigaction(sig, si, uc); return; }
-+    if (!(prev->sa_flags & SA_SIGINFO) && prev->sa_handler != SIG_DFL && prev->sa_handler != SIG_IGN &&
-+        prev->sa_handler) { prev->sa_handler(sig); return; }
-+    signal(sig, SIG_DFL);
-+    raise(sig);
-+}
-+static void vm_commit_sig_install(void)
-+{
-+    struct sigaction sa;
-+    memset(&sa, 0, sizeof sa);
-+    sa.sa_sigaction = vm_commit_sig;
-+    sa.sa_flags = SA_SIGINFO | SA_ONSTACK | SA_RESTART;
-+    sigemptyset(&sa.sa_mask);
-+    sigaction(SIGSEGV, &sa, &s_vm_prev_segv);
-+    sigaction(SIGBUS, &sa, &s_vm_prev_bus);
-+}
++#include "vm_fault.inc"
 +#endif
  
  #ifdef _WIN32
@@ -110994,7 +110949,7 @@ index a55afb05276e6d03519c853af5136b2838213bfe..201a7b38fac78272851fa1f29e3cb028
  /* timeBeginPeriod: windows.h is included with WIN32_LEAN_AND_MEAN, which
   * excludes the multimedia timer API, so it must be asked for by name -- and
   * AFTER windows.h, since timeapi.h uses UINT and friends. */
-@@ -118,28 +209,28 @@ char* __cdecl cached_getenv(const char* name)
+@@ -118,28 +164,28 @@ char* __cdecl cached_getenv(const char* name)
          const char* k = s_env[i].key;
          MemoryBarrier();
          if (!k) break;
@@ -111045,7 +111000,7 @@ index a55afb05276e6d03519c853af5136b2838213bfe..201a7b38fac78272851fa1f29e3cb028
      }
      AcquireSRWLockExclusive(&s_env_lock);
      const char* val = NULL; int found = 0;
-@@ -170,38 +261,142 @@ extern "C" uint32_t    g_last_hle_nid;    /* ppu_hle.cpp breadcrumb */
+@@ -170,38 +216,142 @@ extern "C" uint32_t    g_last_hle_nid;    /* ppu_hle.cpp breadcrumb */
  extern "C" const char* g_last_hle_name;
  
  extern "C" PPU_THREAD_LOCAL ppu_context* g_active_ctx;
@@ -111206,7 +111161,7 @@ index a55afb05276e6d03519c853af5136b2838213bfe..201a7b38fac78272851fa1f29e3cb028
      return EXCEPTION_EXECUTE_HANDLER;
  }
  #endif
-@@ -229,6 +424,10 @@ static void ydkj_abort_handler(int)
+@@ -229,6 +379,10 @@ static void ydkj_abort_handler(int)
                      (unsigned long long)((char*)frames[i] - (char*)m));
      }
      fflush(stderr);
@@ -111217,7 +111172,7 @@ index a55afb05276e6d03519c853af5136b2838213bfe..201a7b38fac78272851fa1f29e3cb028
      _exit(3);
  }
  #endif
-@@ -282,7 +481,17 @@ static void harness_guest_caller(uint32_t opd, uint64_t a0, uint64_t a1,
+@@ -282,7 +436,17 @@ static void harness_guest_caller(uint32_t opd, uint64_t a0, uint64_t a1,
   * backend's headless software path anywhere else -- the same selection
   * runtime/host/host_posix.c makes, so the ticker below is backend-agnostic
   * and a POSIX host gets a frame clock instead of no clock at all. */
@@ -111236,7 +111191,7 @@ index a55afb05276e6d03519c853af5136b2838213bfe..201a7b38fac78272851fa1f29e3cb028
  extern "C" int  rsx_d3d12_backend_init(uint32_t w, uint32_t h, const char* title);
  extern "C" void rsx_d3d12_backend_present(void);
  extern "C" int  rsx_d3d12_backend_pump_messages(void);
-@@ -307,6 +516,7 @@ extern "C" int  rsx_null_backend_pump_messages(void);
+@@ -307,6 +471,7 @@ extern "C" int  rsx_null_backend_pump_messages(void);
  extern "C" void cellGcm_rsx_process_fifo(void);   /* cellGcmSys.c: drain get->put */
  extern "C" void cellGcm_fifo_kick_wait(unsigned ms); /* idle wait, woken by a kick */
  extern "C" unsigned cellGcm_flip_request_count(void);
@@ -111244,7 +111199,7 @@ index a55afb05276e6d03519c853af5136b2838213bfe..201a7b38fac78272851fa1f29e3cb028
  extern "C" unsigned cellGcmGetCurrentDisplayBufferId(void);
  extern "C" int sys_event_queue_inject(unsigned int, unsigned long long, unsigned long long, unsigned long long, unsigned long long);
  
-@@ -321,12 +531,18 @@ extern "C" int   rsx_live_draw_init(void* hwnd, uint32_t w, uint32_t h,
+@@ -321,12 +486,18 @@ extern "C" int   rsx_live_draw_init(void* hwnd, uint32_t w, uint32_t h,
                                                                  uint32_t, uint32_t),
                                      void* user);
  extern "C" void  rsx_live_draw_present(uint32_t buffer_id);
@@ -111263,7 +111218,7 @@ index a55afb05276e6d03519c853af5136b2838213bfe..201a7b38fac78272851fa1f29e3cb028
  extern "C" uint32_t cellGcmResolveLocated(int local, uint32_t offset);
  extern "C" uint32_t cellGcmResolveIO(uint32_t offset);
  
-@@ -350,7 +566,16 @@ static const uint8_t* rsx_live_guest_ptr(void* user, uint32_t location,
+@@ -350,7 +521,16 @@ static const uint8_t* rsx_live_guest_ptr(void* user, uint32_t location,
          ea = cellGcmResolveLocated(1, offset);          /* RSX local VRAM */
      } else {
          ea = cellGcmResolveIO(offset);                  /* main, via the IO table */
@@ -111281,7 +111236,7 @@ index a55afb05276e6d03519c853af5136b2838213bfe..201a7b38fac78272851fa1f29e3cb028
      }
      if (!ea || ea == 0xFFFFFFFFu ||
          (uint64_t)ea + min_bytes > 0x100000000ull) return nullptr;
-@@ -358,8 +583,13 @@ static const uint8_t* rsx_live_guest_ptr(void* user, uint32_t location,
+@@ -358,8 +538,13 @@ static const uint8_t* rsx_live_guest_ptr(void* user, uint32_t location,
  }
  
  /* Present / pump through whichever backend is live. */
@@ -111295,7 +111250,7 @@ index a55afb05276e6d03519c853af5136b2838213bfe..201a7b38fac78272851fa1f29e3cb028
      /* Present the buffer the guest actually flipped to, not buffer 0.
       *
       * rsx_live_draw_present() looks up the surface registered for the display
-@@ -446,8 +676,169 @@ static DWORD WINAPI guest_prof_thread(LPVOID)
+@@ -446,8 +631,169 @@ static DWORD WINAPI guest_prof_thread(LPVOID)
  
  extern "C" const char* cellGame_get_title(void);   /* PARAM.SFO TITLE, for the caption */
  
@@ -111465,7 +111420,7 @@ index a55afb05276e6d03519c853af5136b2838213bfe..201a7b38fac78272851fa1f29e3cb028
      /* Window caption: $PS3_TITLE wins, else the TITLE field PARAM.SFO already
       * gave cellGame, else a neutral name. It used to fall back to a specific
       * other title, so every port announced itself as that game. */
-@@ -461,21 +852,43 @@ static DWORD WINAPI vblank_ticker(LPVOID)
+@@ -461,21 +807,43 @@ static DWORD WINAPI vblank_ticker(LPVOID)
       * backbuffer when its clip EQUALS the backend size, so a title that renders
       * into something other than 1280x720 must say so: RSX_W / RSX_H. */
      uint32_t rsx_w = 1280, rsx_h = 720;
@@ -111512,7 +111467,7 @@ index a55afb05276e6d03519c853af5136b2838213bfe..201a7b38fac78272851fa1f29e3cb028
          rsx_ok = (rsx_backend_init(rsx_w, rsx_h, _title) == 0);
      }
      fprintf(stderr, "[rsx] backend init %s\n", rsx_ok ? "OK -- window open" : "FAILED");
-@@ -485,18 +898,36 @@ static DWORD WINAPI vblank_ticker(LPVOID)
+@@ -485,18 +853,36 @@ static DWORD WINAPI vblank_ticker(LPVOID)
       * window DXGI Present throttles hard, which previously stalled these ticks and
       * paced the game's main loop to ~0.5fps. Drive the ticks off REAL elapsed time
       * and catch up in a bounded burst so present latency never slows the game. */
@@ -111553,7 +111508,7 @@ index a55afb05276e6d03519c853af5136b2838213bfe..201a7b38fac78272851fa1f29e3cb028
              cellGcmTickFlip();
              /* Present a pending flip BEFORE draining further: the flip fires
               * at a get==put frame boundary (guest thread), so the batch held
-@@ -505,8 +936,8 @@ static DWORD WINAPI vblank_ticker(LPVOID)
+@@ -505,8 +891,8 @@ static DWORD WINAPI vblank_ticker(LPVOID)
               * writes and showed empty or mixed batches. */
              {
                  if (rsx_ok && cellGcm_take_flip_pending()) {
@@ -111564,7 +111519,7 @@ index a55afb05276e6d03519c853af5136b2838213bfe..201a7b38fac78272851fa1f29e3cb028
                  }
              }
              /* Drain the game's GCM FIFO every tick -- this writes the RSX sync-fence
-@@ -514,32 +945,74 @@ static DWORD WINAPI vblank_ticker(LPVOID)
+@@ -514,32 +900,74 @@ static DWORD WINAPI vblank_ticker(LPVOID)
               * Doing it here (not after present) keeps those fences advancing at 60Hz
               * even when present() throttles on a hidden/occluded window. */
              if (rsx_ok) cellGcm_rsx_process_fifo();
@@ -111648,7 +111603,7 @@ index a55afb05276e6d03519c853af5136b2838213bfe..201a7b38fac78272851fa1f29e3cb028
                  static ULONGLONG s_win=0; static int s_pf=0, s_pres=0; static ULONGLONG s_presms=0;
                  s_pf += fired; s_pres++;
                  ULONGLONG t0=GetTickCount64(); rsx_present_frame(); ULONGLONG t1=GetTickCount64();
-@@ -557,9 +1030,15 @@ static DWORD WINAPI vblank_ticker(LPVOID)
+@@ -557,9 +985,15 @@ static DWORD WINAPI vblank_ticker(LPVOID)
                   * flash a partial frame (clear + a few draws). Before the
                   * first flip present freely so the window isn't stuck white
                   * during boot. */
@@ -111666,7 +111621,7 @@ index a55afb05276e6d03519c853af5136b2838213bfe..201a7b38fac78272851fa1f29e3cb028
                      last_flip = fc;
                  } else if (fc == 0) {
                      rsx_backend_present();
-@@ -601,8 +1080,13 @@ static __declspec(thread) size_t s_dbg_capn = 0;
+@@ -601,8 +1035,13 @@ static __declspec(thread) size_t s_dbg_capn = 0;
  
  extern "C" const char* g_hle_inflight[];   /* ppu_hle.cpp; 64 entries */
  extern "C" void ppu_report_guest_lrs(void); /* ppu_loader.cpp */
@@ -111681,7 +111636,7 @@ index a55afb05276e6d03519c853af5136b2838213bfe..201a7b38fac78272851fa1f29e3cb028
  {
      dbg_printf( "[WATCHDOG] %s; last HLE call = 0x%08X (%s)\n",
              label, g_last_hle_nid, g_last_hle_name ? g_last_hle_name : "");
-@@ -626,6 +1110,11 @@ static void dump_threads(const char* label, HMODULE self)
+@@ -626,6 +1065,11 @@ static void dump_threads(const char* label, HMODULE self)
        if (!any) dbg_printf("[WATCHDOG] no guest thread is inside an HLE\n"); }
      dbg_printf("[WATCHDOG] guest threads, by guest lr:\n");
      ppu_report_guest_lrs();
@@ -111693,7 +111648,7 @@ index a55afb05276e6d03519c853af5136b2838213bfe..201a7b38fac78272851fa1f29e3cb028
      DWORD me = GetCurrentThreadId(), pid = GetCurrentProcessId();
      HANDLE snap = CreateToolhelp32Snapshot(TH32CS_SNAPTHREAD, 0);
      THREADENTRY32 te; te.dwSize = sizeof te;
-@@ -934,45 +1423,45 @@ static DWORD WINAPI debug_console(LPVOID param)
+@@ -934,45 +1378,45 @@ static DWORD WINAPI debug_console(LPVOID param)
              dump_threads("console", self);
          } else if (!strcmp(verb, "find32") && sscanf(cmd, "%*s %x", &a) == 1) {
              /* find32 <hex>: every aligned big-endian u32 equal to <hex> in committed
@@ -111768,7 +111723,7 @@ index a55afb05276e6d03519c853af5136b2838213bfe..201a7b38fac78272851fa1f29e3cb028
          } else if (!strcmp(verb, "prof") && sscanf(cmd, "%*s %u %u", &a, &b) >= 1) {
              dbg_prof((DWORD)a, b ? b : 5);
          } else if (!strcmp(verb, "hle")) {
-@@ -1006,6 +1495,108 @@ static DWORD WINAPI debug_console(LPVOID param)
+@@ -1006,6 +1450,108 @@ static DWORD WINAPI debug_console(LPVOID param)
      return 0;
  }
  
@@ -111877,7 +111832,7 @@ index a55afb05276e6d03519c853af5136b2838213bfe..201a7b38fac78272851fa1f29e3cb028
  static DWORD WINAPI hang_watchdog(LPVOID)
  {
      HMODULE self = NULL;
-@@ -1016,27 +1607,111 @@ static DWORD WINAPI hang_watchdog(LPVOID)
+@@ -1016,27 +1562,111 @@ static DWORD WINAPI hang_watchdog(LPVOID)
       * minutes in (e.g. after a level load) needs them moved. WATCHDOG_AT="a,b"
       * gives the two sample times in seconds. */
      int t1 = 8, t2 = 15;
@@ -111994,7 +111949,7 @@ index a55afb05276e6d03519c853af5136b2838213bfe..201a7b38fac78272851fa1f29e3cb028
  #ifdef _WIN32
  /* Demand-paging for the flat VM: reserve the full 4 GB guest space up front (no
   * commit cost) and commit each 64 KB page on first access. This makes EVERY
-@@ -1064,33 +1739,107 @@ static LONG WINAPI guard_report_veh(EXCEPTION_POINTERS* ep)
+@@ -1064,33 +1694,107 @@ static LONG WINAPI guard_report_veh(EXCEPTION_POINTERS* ep)
              for (USHORT i = 0; i < n; i++)
                  fprintf(stderr, " %llX", (unsigned long long)((char*)fr[i] - mbase));
              fprintf(stderr, "\n"); fflush(stderr);
@@ -112103,7 +112058,7 @@ index a55afb05276e6d03519c853af5136b2838213bfe..201a7b38fac78272851fa1f29e3cb028
          const char** flag = !strncmp(a, "--username", 10) ? &username
                            : !strncmp(a, "--psnr", 6)      ? &psnr : NULL;
          if (!flag) { if (!elf) elf = a; continue; }
-@@ -1098,29 +1847,76 @@ int main(int argc, char** argv)
+@@ -1098,29 +1802,76 @@ int main(int argc, char** argv)
          if (eq) *flag = eq + 1;
          else if (i + 1 < argc) *flag = argv[++i];
      }
@@ -112182,7 +112137,7 @@ index a55afb05276e6d03519c853af5136b2838213bfe..201a7b38fac78272851fa1f29e3cb028
  #endif
  
      /* Flat VM: one host buffer, guest addr -> vm_base + addr. This maps the
-@@ -1136,17 +1932,71 @@ int main(int argc, char** argv)
+@@ -1136,17 +1887,71 @@ int main(int argc, char** argv)
      /* Reserve the full 4 GB guest space; pages commit on first touch via the VEH. */
      AddVectoredExceptionHandler(1, guard_report_veh);  /* diagnose 0x80000001 silent deaths */
      AddVectoredExceptionHandler(1, vm_commit_veh);
@@ -112255,7 +112210,7 @@ index a55afb05276e6d03519c853af5136b2838213bfe..201a7b38fac78272851fa1f29e3cb028
      derive_vfs_root(elf);
      printf("[boot] VFS root: %s\n", ppu_vfs_root);
  
-@@ -1211,6 +2061,7 @@ int main(int argc, char** argv)
+@@ -1211,6 +2016,7 @@ int main(int argc, char** argv)
      CreateThread(NULL, 4u * 1024 * 1024, vblank_ticker, NULL, 0, NULL);
      if (getenv("PS3_GUEST_PROF"))
          CreateThread(NULL, 0, guest_prof_thread, NULL, 0, NULL);
@@ -112263,7 +112218,7 @@ index a55afb05276e6d03519c853af5136b2838213bfe..201a7b38fac78272851fa1f29e3cb028
  #ifdef _WIN32
      CreateThread(NULL, 0, hang_watchdog, NULL, 0, NULL);
      /* PS3_DEBUG=<file>: ask a running title what it is doing. */
-@@ -1225,7 +2076,7 @@ int main(int argc, char** argv)
+@@ -1225,7 +2031,7 @@ int main(int argc, char** argv)
      { extern void ps3_sampler_start(void); ps3_sampler_start(); } /* PS3_SAMPLE=<ms> */
  #endif
      /* PS3_MAIN_STACK_LV2=1: give the main thread its stack where lv2 does, in
@@ -112272,7 +112227,7 @@ index a55afb05276e6d03519c853af5136b2838213bfe..201a7b38fac78272851fa1f29e3cb028
       * what sys_ppu_thread_get_stack_information already reports for it).
       * Guest code can tell: Tornado Outbreak's SPU memcpy (func_000D60E0) copies
       * on the PPU when the destination shares the stack's top nibble, then waits
-@@ -1242,6 +2093,7 @@ int main(int argc, char** argv)
+@@ -1242,6 +2048,7 @@ int main(int argc, char** argv)
  #ifdef _WIN32
      fprintf(stderr, "[boot] MAIN guest thread tid=%lu\n", (unsigned long)GetCurrentThreadId());
  #endif
@@ -164111,10 +164066,10 @@ index 0000000000000000000000000000000000000000..7ec1214d3392634f4ab0e55188d4753c
 +}
 diff --git a/libs/video/rsx_materials_engine.inc b/libs/video/rsx_materials_engine.inc
 new file mode 100644
-index 0000000000000000000000000000000000000000..167ecc87344016f6a7bbb0f870457ae9b81aba44
+index 0000000000000000000000000000000000000000..48201d6ab1c0b8ac509b43f81f119b5d9ab7d2b1
 --- /dev/null
 +++ b/libs/video/rsx_materials_engine.inc
-@@ -0,0 +1,142 @@
+@@ -0,0 +1,143 @@
 +/*
 + * [materials] Pipelines made while a car or a track loads, from the models themselves, for the shared engine (Vulkan, the Steam Deck). #included by
 + * rsx_draw_engine.c. What the models and the passes say: rsx_material_set.h; the threads: rsx_material_threads.inc. The texts are eng_pipeline_get's, in its
@@ -164148,12 +164103,13 @@ index 0000000000000000000000000000000000000000..167ecc87344016f6a7bbb0f870457ae9
 +    r->rt_fp16 = s->format == 0xBu; r->color_mask_mrt = s->more[1]; r->blend_mrt = s->more[2]; r->depth_bounds_test = s->more[3];
 +}
 +static u32 rsx_mth_most(void);
-+static int rsx_mth_page(u32 p) { return vm_page_there(p); }
++/* Not the threads' stacks: no model lies there, and each has a closed page below it that a read would open, with the 64 KB around it. */
++static int rsx_mth_page(u32 p) { return vm_page_there(p) && !VM_IN_STACKS(p << 16); }
 +static int rsx_mth_stretch(u8* a, u8** end, int* readable)
 +{
 +    u32 p = (u32)((u64)(a - vm_base) >> 16);
-+    const int there = vm_page_there(p);
-+    while (++p < 65536u && vm_page_there(p) == there) { }
++    const int there = rsx_mth_page(p);
++    while (++p < 65536u && rsx_mth_page(p) == there) { }
 +    *end = vm_base + ((u64)p << 16); *readable = there;
 +    return 1;
 +}
@@ -172626,10 +172582,10 @@ index 0000000000000000000000000000000000000000..4687ba1529e74b5bd464fa2a075ffb15
 +}
 diff --git a/runtime/ppu/tests/text_guard.inc b/runtime/ppu/tests/text_guard.inc
 new file mode 100644
-index 0000000000000000000000000000000000000000..761397658b509252dec0f8e703095c4b17178784
+index 0000000000000000000000000000000000000000..4705b13eeba28c8cf98a630e61441c81ba680843
 --- /dev/null
 +++ b/runtime/ppu/tests/text_guard.inc
-@@ -0,0 +1,90 @@
+@@ -0,0 +1,80 @@
 +/* text_guard.inc: [text] a write into the title's own code, part of boot_main.cpp (23 Dec 2026).
 + *
 + * On the console a program's code could not be written. Here it lies in ordinary memory, and since the translated program does not
@@ -172679,16 +172635,6 @@ index 0000000000000000000000000000000000000000..761397658b509252dec0f8e703095c4b
 +    s_page = page;
 +    return s_steps >= 4u && !s_text_never;
 +}
-+
-+#if defined(__linux__)
-+/* A block of the code faults again although it was opened a moment ago: another thread was on its way there too. Not without an
-+ * end, should it ever be something else. */
-+static int text_guard_met(uint32_t ga)
-+{
-+    static int times;
-+    return ga - 0x10000u < s_text_bytes && __atomic_fetch_add(&times, 1, __ATOMIC_RELAXED) < 1000;
-+}
-+#endif
 +
 +/* ga: where; rip: the instruction that wrote. From the fault handler, before it opens the page. 1: this one has to stop. */
 +static int text_guard_note(uint32_t ga, void* rip)
@@ -173158,3 +173104,247 @@ index 0000000000000000000000000000000000000000..2d4d0923a604b99e836389b0c04b6310
 +    return 1;
 +}
 +#endif
+diff --git a/runtime/ppu/tests/test_vm_fault.cpp b/runtime/ppu/tests/test_vm_fault.cpp
+new file mode 100644
+index 0000000000000000000000000000000000000000..349f1ff8f3bf8548a4ee2be0f7f9b56416281cf5
+--- /dev/null
++++ b/runtime/ppu/tests/test_vm_fault.cpp
+@@ -0,0 +1,169 @@
++/* test_vm_fault.cpp - vm_fault.inc: a closed page of the guest's memory opens for whoever touches it, as often as it is closed again.
++ *
++ * The case it was written for: [materials] reads all of the guest's memory again and again while the game starts threads. Each new
++ * thread's stack has a closed page below it (the real vm_stack_allocate() makes them here), and the stacks of small threads are so
++ * close together that it often lies in a block the reader has opened before.
++ * "broken" as an argument: the rule up to 24 Dec 2026, which has to fail.
++ *
++ * Linux: c++ -std=c++20 -D_GNU_SOURCE -I include -I runtime/memory runtime/ppu/tests/test_vm_fault.cpp -lpthread */
++#include <pthread.h>
++#include <signal.h>
++#include <stdint.h>
++#include <stdio.h>
++#include <stdlib.h>
++#include <string.h>
++#include <sys/mman.h>
++#include <sys/prctl.h>
++#include <sys/wait.h>
++#include <ucontext.h>
++#include <unistd.h>
++
++extern "C" uint8_t* vm_base;
++uint8_t* vm_base;
++extern "C" uint32_t ppu_vm_size;
++uint32_t ppu_vm_size;                                   /* 0: the whole 4 GB is there */
++extern "C" uint32_t ppu_hle_inject_base;
++uint32_t ppu_hle_inject_base = 0x20000000u;
++extern "C" { unsigned char g_vm_page_bitmap[65536 / 8]; volatile int g_vm_pages_exact; }
++#include "vm.h"
++static int text_guard_note(uint32_t, void*) { return 0; }
++#include "vm_fault.inc"
++
++static void old_rule(int sig, siginfo_t* si, void*)
++{
++    static uintptr_t last_page;
++    const uintptr_t page = (uintptr_t)si->si_addr & ~(uintptr_t)0xFFFF;
++    if ((uintptr_t)si->si_addr - (uintptr_t)vm_base < 0x100000000ull && page != __atomic_load_n(&last_page, __ATOMIC_RELAXED) &&
++        mprotect((void*)page, 0x10000, PROT_READ | PROT_WRITE) == 0) {
++        __atomic_store_n(&last_page, page, __ATOMIC_RELAXED);
++        return;
++    }
++    signal(sig, SIG_DFL);
++    raise(sig);
++}
++
++static int s_bad, s_old, s_start;                 /* s_start: the memory begins this many pages behind a multiple of 64 KB */
++static void check(const char* what, bool ok) { printf("%-86s %s\n", what, ok ? "ok" : "WRONG"); s_bad += !ok; }
++
++static void begin(void)
++{
++    uint8_t* p = (uint8_t*)mmap(NULL, 0x100000000ull + 0x40000u, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS | MAP_NORESERVE, -1, 0);
++    if (p == MAP_FAILED) _exit(90);
++    vm_base = (uint8_t*)(((uintptr_t)p + 0x1FFFFu) & ~(uintptr_t)0xFFFFu) + (size_t)s_start * 4096u;
++    if (!s_old) { vm_commit_sig_install(); return; }
++    struct sigaction sa;
++    memset(&sa, 0, sizeof sa);
++    sa.sa_sigaction = old_rule; sa.sa_flags = SA_SIGINFO;
++    sigaction(SIGSEGV, &sa, NULL);
++}
++/* Runs in a process of its own: what ended it, as waitpid() says it. An endless loop ends by the alarm. No core file: 4 GB each. */
++static int apart(void (*f)(void))
++{
++    fflush(stdout);
++    const pid_t c = fork();
++    if (!c) { prctl(PR_SET_DUMPABLE, 0); alarm(60); begin(); f(); _exit(0); }
++    int st = -1;
++    waitpid(c, &st, 0);
++    return st;
++}
++static bool lived(int st) { return WIFEXITED(st) && WEXITSTATUS(st) == 0; }
++static bool died(int st, int sig) { return WIFSIGNALED(st) && WTERMSIG(st) == sig; }
++
++/* What the scanner does with each page of 64 KB (rsx_mth_page_look): the last 64 bytes of every 4 KB. */
++static uint64_t look(uint32_t from, uint32_t to)
++{
++    uint64_t h = 0, q[8];
++    for (uint32_t a = from; a < to; a += 4096u) { memcpy(q, vm_base + a + 4032u, sizeof q); h = h * 31u + (q[0] ^ q[7]); }
++    return h;
++}
++static volatile uint64_t s_sink;
++static bool closed(uint32_t a)                    /* asked of the system, so without a fault */
++{
++    int p[2];
++    if (pipe(p)) _exit(91);
++    const bool no = write(p[1], vm_base + a, 1) < 0;
++    close(p[0]); close(p[1]);
++    return no;
++}
++
++static void threads_come(void)                    /* a look after each new thread */
++{
++    vm_stack_alloc sa; vm_stack_alloc_init(&sa);
++    uint32_t base[80], size[80];
++    for (int i = 0; i < 80; i++) {
++        size[i] = i ? i % 5 == 4 ? 0x8000u : 0x4000u : VM_PPU_STACK_SIZE;
++        base[i] = vm_stack_allocate(&sa, size[i]);
++        if (!base[i] || !closed(base[i] - 4096u)) _exit(2);              /* the page below a new stack is closed */
++        memset(vm_base + base[i], i + 1, size[i]);
++        errno = 77;
++        s_sink = s_sink + look(VM_STACK_BASE, sa.next_addr);
++        if (errno != 77) _exit(3);
++        s_sink = s_sink + look(VM_STACK_BASE, sa.next_addr);
++    }
++    for (int i = 0; i < 80; i++) for (uint32_t k = 0; k < size[i]; k += 64) if (vm_base[base[i] + k] != i + 1) _exit(4);
++}
++static void ten_times(void)                       /* the same place closed again at once */
++{
++    for (int i = 0; i < 10; i++) {
++        vm_protect(0x01230000u, 4096u, 0, 0, 0);
++        s_sink = s_sink + look(0x01230000u, 0x01231000u);
++    }
++}
++
++static pthread_barrier_t s_meet;
++static void* writer(void* n)
++{
++    for (uint32_t b = 0; b < 400u; b++) {
++        pthread_barrier_wait(&s_meet);
++        ((volatile uint8_t*)vm_base)[0x00100000u + (b << 16) + 64u * (uint32_t)(uintptr_t)n] = (uint8_t)(b + (uintptr_t)n);
++    }
++    return NULL;
++}
++static void threads_meet(void)                    /* eight threads write into the same closed block at the same moment, 400 times */
++{
++    vm_protect(0x00100000u, 400u << 16, 1, 0, 0);
++    pthread_t t[8];
++    pthread_barrier_init(&s_meet, NULL, 8);
++    for (uintptr_t i = 0; i < 8; i++) if (pthread_create(&t[i], NULL, writer, (void*)i)) _exit(92);
++    for (int i = 0; i < 8; i++) pthread_join(t[i], NULL);
++    for (uint32_t b = 0; b < 400u; b++) for (uint32_t i = 0; i < 8; i++) if (vm_base[0x00100000u + (b << 16) + 64u * i] != (uint8_t)(b + i)) _exit(5);
++}
++
++/* Faults that opening doesn't cure: they still end the program, with their own signal, and at once. */
++static void runs_memory(void) { ((void (*)(void))(uintptr_t)(vm_base + 0x01000000u))(); }
++static void file_too_short(void)
++{
++    FILE* const f = tmpfile();
++    if (!f || ftruncate(fileno(f), 0x10000)) _exit(93);
++    if (mmap(vm_base + 0x02000000u, 0x10000, PROT_READ | PROT_WRITE, MAP_SHARED | MAP_FIXED, fileno(f), 0) == MAP_FAILED) _exit(94);
++    if (ftruncate(fileno(f), 0)) _exit(95);
++    s_sink = vm_base[0x02000100u];
++}
++static void outside(void) { s_sink = *(volatile uint8_t*)(uintptr_t)16; }
++static void before_it(int) { _exit(42); }
++static void outside_with_one_before(void)
++{
++    s_vm_prev_segv.sa_handler = before_it; s_vm_prev_segv.sa_flags = 0;
++    outside();
++}
++
++int main(int argc, char** argv)
++{
++    s_old = argc > 1 && !strcmp(argv[1], "broken");
++    int ok = 0;
++    for (s_start = 0; s_start < 16; s_start++) ok += lived(apart(threads_come));
++    printf("(%d of 16 places the memory can begin at)\n", ok);
++    check("80 threads start while all of the stacks' memory is read again and again", ok == 16);
++    s_start = 5;
++    check("the same page closed and read ten times in a row", lived(apart(ten_times)));
++    check("eight threads write into one closed block at the same moment", lived(apart(threads_meet)));
++    if (!s_old) {
++        check("a jump into the guest's memory still ends the program", died(apart(runs_memory), SIGSEGV));
++        check("... and so does a fault that goes on after opening", died(apart(file_too_short), SIGBUS));
++        check("an address outside of the guest's memory ends it too", died(apart(outside), SIGSEGV));
++        const int st = apart(outside_with_one_before);
++        check("... or goes to the handler from before", WIFEXITED(st) && WEXITSTATUS(st) == 42);
++    }
++    printf("%s\n", s_bad ? "FAILED" : "all ok");
++    return s_bad != 0;
++}
+diff --git a/runtime/ppu/tests/vm_fault.inc b/runtime/ppu/tests/vm_fault.inc
+new file mode 100644
+index 0000000000000000000000000000000000000000..96326f0afd22db2539e0ef683a6344c68520a800
+--- /dev/null
++++ b/runtime/ppu/tests/vm_fault.inc
+@@ -0,0 +1,63 @@
++/* vm_fault.inc: an access to a closed page of the guest's 4 GB, part of boot_main.cpp (Linux and Android).
++ *
++ * vm_stack_allocate() leaves one closed page below every guest thread's stack, and text_guard.inc closes the title's code for
++ * writing. An access there makes the 64 KB block around it readable and writable and runs again, as the Windows build's handler
++ * commits the block: a title that runs a little past a small stack never notices on either. Anything else goes to the handler
++ * that was there before.
++ *
++ * An opened block may be closed again: small threads' stacks lie 20 KB apart, so a new thread's closed page is often in a block
++ * that was opened long ago. Until 25 Dec 2026 a second fault in the block opened last counted as "not ours" and ended the game.
++ * What tells a fault that opening can't cure is that the very same access faults again and again. */
++#include <errno.h>
++#include <time.h>
++static struct sigaction s_vm_prev_segv, s_vm_prev_bus;
++
++enum { VM_FAULT_TRIES = 16 };       /* the same access within a second: others may close the block again meanwhile */
++
++/* 1: opening the block may help. Per thread, so that threads that meet at one block don't count for each other. */
++static int vm_fault_curable(uintptr_t fault, uintptr_t rip)
++{
++    static __thread uintptr_t s_at, s_rip;
++    static __thread unsigned s_n;
++    static __thread long long s_since;
++    if (rip && rip == fault) return 0;                     /* it runs guest memory: that stays closed */
++    struct timespec t;
++    clock_gettime(CLOCK_MONOTONIC, &t);
++    const long long now = (long long)t.tv_sec * 1000000000ll + t.tv_nsec;
++    if (fault != s_at || rip != s_rip || now - s_since > 1000000000ll) { s_at = fault; s_rip = rip; s_n = 0; s_since = now; }
++    return ++s_n <= VM_FAULT_TRIES;
++}
++static void vm_commit_sig(int sig, siginfo_t* si, void* uc)
++{
++    const uintptr_t fault = (uintptr_t)si->si_addr, base = (uintptr_t)vm_base;
++#if defined(__x86_64__) && !defined(__ANDROID__)
++    void* const rip = (void*)((ucontext_t*)uc)->uc_mcontext.gregs[REG_RIP];
++#elif defined(__aarch64__)
++    void* const rip = (void*)(uintptr_t)((ucontext_t*)uc)->uc_mcontext.pc;
++#else
++    void* const rip = NULL;                                /* not known: [text] reports and never ends the game */
++#endif
++    if (vm_base && fault >= base && fault - base < 0x100000000ull && !(sig == SIGSEGV && text_guard_note((uint32_t)(fault - base), rip))) {
++        const int before = errno;                          /* the code that faulted may be about to read it */
++        const uintptr_t block = base + ((fault - base) & ~(uintptr_t)0xFFFF);      /* the guest's block: vm_base itself is on any page */
++        const int open = vm_fault_curable(fault, (uintptr_t)rip) && mprotect((void*)block, 0x10000, PROT_READ | PROT_WRITE) == 0;
++        errno = before;
++        if (open) return;
++    }
++    const struct sigaction* prev = sig == SIGBUS ? &s_vm_prev_bus : &s_vm_prev_segv;
++    if ((prev->sa_flags & SA_SIGINFO) && prev->sa_sigaction) { prev->sa_sigaction(sig, si, uc); return; }
++    if (!(prev->sa_flags & SA_SIGINFO) && prev->sa_handler != SIG_DFL && prev->sa_handler != SIG_IGN &&
++        prev->sa_handler) { prev->sa_handler(sig); return; }
++    signal(sig, SIG_DFL);
++    raise(sig);
++}
++static void vm_commit_sig_install(void)
++{
++    struct sigaction sa;
++    memset(&sa, 0, sizeof sa);
++    sa.sa_sigaction = vm_commit_sig;
++    sa.sa_flags = SA_SIGINFO | SA_ONSTACK | SA_RESTART;
++    sigemptyset(&sa.sa_mask);
++    sigaction(SIGSEGV, &sa, &s_vm_prev_segv);
++    sigaction(SIGBUS, &sa, &s_vm_prev_bus);
++}
