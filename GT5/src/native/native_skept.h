@@ -188,6 +188,7 @@ typedef struct {
     uint64_t envp;
 } skm_stage;
 static __thread struct {
+    uint32_t off;                                 /* where the commands end behind the last kept draw (skept_off) */
     int on, rec, mute, still;                     /* still: no matrix loaded since the kept part before, if DIRTY's bit 0 says so too */
     uint64_t key;                                 /* of the recording that is open */
     uint64_t env, thash;                     /* thash: textures that come with the values */
@@ -237,6 +238,9 @@ static __thread struct {
 #endif
 #ifndef SKEPT_NAMED
 #define SKEPT_NAMED(l, kind) ((void)0)       /* (the test: this label is that kind) */
+#endif
+#ifndef SKEPT_LACKS
+#define SKEPT_LACKS(shader) 0      /* (the test: a recording holds only what the game read; is something of this part missing there?) */
 #endif
 #ifndef SKEPT_MADE
 #define SKEPT_MADE(v) ((void)0)      /* (the test: are its matrix rows what their numbers say?) */
@@ -652,9 +656,13 @@ SG_FN void skept_drawn(spu_context* ctx, uint32_t fr, uint32_t bit)
     else { SK_BITS_NOW(st, bit); SKS(cm + SK_CM_DIRTY, SKL(cm + SK_CM_DIRTY) | 8u); }
     SKS(st + SK_ST_SHADER, SK_MARK);
     SKS(cm + SK_CM_DIRTY, SKL(cm + SK_CM_DIRTY) & ~1u);
-    sk.still = 1;
+    sk.still = 1; sk.off = SKL(cm + 8u);
     SKEPT_FORGOT();
 }
+/* The arrays of this mask are switched off next: 1: needn't be. A model ends with that for all 16, two words each, whether one is on or not. Behind a kept
+ * draw the walker does it, once for all that stand in a row (rsx_scene.c, sc_arrays_off); here it would stand between two models that can go out
+ * together. Only when not a word was written since that draw: anything else may have switched one on, a list that is called without a trace of it. */
+SG_FN int skept_off(spu_context* ctx, uint32_t mask) { return (mask & 0xFFFFu) == 0xFFFFu && sk.off && sk.off == SKL(SKEPT_CMD + 8u); }
 
 /* What a part's key is made from beside its values and the pass: its record, its material, state and textures. */
 #define SKM_EACH(p_, DO) do { \
@@ -730,10 +738,11 @@ SG_FN int skept_deep(const float* b)
  * model's list of them the one the level's entry names), and what the facing rule in a piece's draw is made of (nc_rule: the pass's cull state, a viewport
  * turned over). 0: not yet, not in this pose, not at this stage. -1: it touches a plane. -2: its pieces can't be read, however often it is drawn.
  * 2: as 1, but this car is looked at in this picture (rsx_kept.h, look): no list, no kept draw. */
+static __thread uint32_t skept_noted[8];          /* RSX_SCENE_NOTES: what skept_car went by, for the log */
 static __attribute__((noinline)) int skept_car(spu_context* ctx, uint32_t fr, const uint8_t* part, uint32_t level, uint32_t head, uint64_t* out, float box[6])
 {
 #if SKEPT_CAR
-    uint32_t (*const number)(uint32_t, uint32_t, int, float[6]) = __atomic_load_n(&g_rsx_kept_number, __ATOMIC_ACQUIRE);
+    uint32_t (*const number)(uint32_t, uint32_t, int, float[6], uint32_t*) = __atomic_load_n(&g_rsx_kept_number, __ATOMIC_ACQUIRE);
     const uint32_t cm = SKEPT_CMD, target = cm + 0x60u + (SKL(cm + 0x520u) & 63u) * 160u;
     skept_set s;
     if (!number) return 0;
@@ -746,14 +755,15 @@ static __attribute__((noinline)) int skept_car(spu_context* ctx, uint32_t fr, co
     h = sk_mix(h, (uint64_t)SKL(cm + SK_CM_CULL) << 32 | SKL(cm + SK_CM_CULL + 4));
     h = sk_mix(h, SKL(target + 0x20) >> 31 | SKL(target + 0x24) >> 31 << 1);
     for (uint32_t i = 0; i < s.n; i++) {
-        float b[6];
-        const uint32_t id = number(s.rec[i], s.table, (int)s.between, b);
+        float b[6]; uint32_t what = 0;                                       /* what: a number for what lies there, not where */
+        const uint32_t id = number(s.rec[i], s.table, (int)s.between, b, &what);
         if (!id) return 0;
 #ifdef RSX_KEPT_LOOK
         int (*const look)(uint32_t, uint32_t, int, uint32_t, uint32_t) = __atomic_load_n(&g_rsx_kept_look, __ATOMIC_ACQUIRE);
         if (look) looked |= look(s.rec[i], s.table, (int)s.between, id, SKL(SKEPT_BRANCH - 12u));
 #endif
-        h = sk_hash(sk_mix(h, (uint64_t)s.rec[i] << 32 | id), SKM(s.rec[i] - 32u), 112);
+        h = sk_hash(sk_mix(sk_mix(h, (uint64_t)s.rec[i] << 32 | id), what), SKM(s.rec[i] - 32u), 112);
+        if (!i) { const uint32_t v_[8] = { 1u, s.entry, s.rec[0], id, what, s.table, level, s.n }; memcpy(skept_noted, v_, 32); }
         for (int k = 0; k < 3; k++) { if (!i || b[k] < box[k]) box[k] = b[k]; if (!i || b[k + 3] > box[k + 3]) box[k + 3] = b[k + 3]; }
     }
     if (!sk.view || memcmp(sk.vm, SGC(SKL(cm + SK_CM_MODE + 8) & 0x3FFF0u), 64)) skm_view(ctx, fr);
@@ -821,6 +831,7 @@ static __attribute__((noinline)) int skept_part_(spu_context* ctx, uint32_t sp, 
     const uint32_t tex = SGL4(SGA(tab, 20));
     skept_env_now(ctx, pose);
     const skept_vals* const v = skept_values(ctx, fr, shader, pose, e1, SGL4(SGA(head, 76)), SGL4(SGA(head, 120)));
+    if (SKEPT_LACKS(shader)) return skept_never(ctx);
     if (v->what == SKV_UNSEEN) {                                   /* this pass has no shader for it: not drawn */
         if (pp) __atomic_store_n(&pp->state, SKP_NEVER, __ATOMIC_RELEASE);
         return 1;
@@ -880,6 +891,8 @@ static __attribute__((noinline)) int skept_part_(spu_context* ctx, uint32_t sp, 
             if ((p = skept_room(ctx, fr, 2u)) != NULL) { SGS4(p, 0x4142Cu); SGS4(p + 4, 0); }
             SGS1(SGC(target + 13u), 0);
         }
+        void (*const note)(uint64_t, const uint32_t*) = __atomic_load_n(&g_rsx_scene_note, __ATOMIC_ACQUIRE);
+        if (note) { const uint32_t v_[8] = { 0u, part, 0, pose, w.d1, matea, level, 0 }; note(h, car ? skept_noted : v_); }
         skept_forget(ctx, fr, thin ? 0u : v->bit ^ 1u);
         sk.rec = 1; sk.key = h; skept_plain(ctx);
         sk.c[SKN_RECORD]++; sk.c[SKN_HIDDEN] += (uint32_t)sk.force;
@@ -1988,7 +2001,7 @@ SG_FN void skept_begin(void)
         if (!sk.vt || !sk.lt || !sk.plan || !sk.stage) { free(sk.vt); free(sk.lt); free(sk.plan); free(sk.stage); sk.vt = NULL; sk.lt = NULL; sk.plan = NULL; sk.stage = NULL; sk.on = 0; return; }
     }
     sk.env = 0; sk.last = 0;
-    sk.still = sk.given = sk.force = sk.old = 0;
+    sk.still = sk.given = sk.force = sk.old = sk.off = 0;
     if (sk.pass_n) { sk.pass_n = 0; memset(sk.passe, 0, sizeof sk.passe); }
     sk.cur = NULL; sk.learn = NULL; sk.pp = NULL; sk.run = NULL; sk.pl = NULL; sk.skip = 0;
 }
@@ -2005,6 +2018,7 @@ SG_FN void skept_end(void)
 #define SKEPT_over(ctx, sp) do { if (SG_RARE(sk.rec)) skept_over((ctx), (sp)); } while (0)
 #define SKEPT_mute(ctx) SG_RARE(sk.mute)
 #define SKEPT_box(ctx) SG_RARE(sk.force)
+#define SKEPT_off(ctx, mask) (SG_RARE(sk.on) && skept_off((ctx), (mask)))
 #define SKEPT_label(ctx, entry) do { if (SG_RARE(sk.mute)) skept_label((ctx), (entry), 0); } while (0)
 #define SKEPT_pixel(ctx, entry) do { if (SG_RARE(sk.mute)) skept_label((ctx), (entry), 1); } while (0)
 #define SKEPT_fixed(ctx) do { if (SG_RARE(sk.mute)) skept_label((ctx), 0u, 0); } while (0)
@@ -2016,6 +2030,7 @@ SG_FN void skept_end(void)
 #define SKEPT_over(...) ((void)0)
 #define SKEPT_mute(...) 0
 #define SKEPT_box(...) 0
+#define SKEPT_off(...) 0
 #define SKEPT_label(...) ((void)0)
 #define SKEPT_pixel(...) ((void)0)
 #define SKEPT_fixed(...) ((void)0)
