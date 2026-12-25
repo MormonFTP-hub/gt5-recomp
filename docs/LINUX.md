@@ -138,7 +138,7 @@ The race is drawn for your screen's shape, also wider than 16:9, in the game's 1
 
 **Anti-aliasing:** SMAA, but not with the Steam Deck settings or weak graphics. It smooths the
 stair steps on edges of the 3D picture; menus and the race display stay sharp. All settings > Picture > Anti-aliasing changes
-it, and the log's `[smaa] a picture takes` line says what it costs. DLSS and FSR are for Windows only.
+it, and the log's `[smaa] a picture takes` line says what it costs. DLSS, FSR and XeSS are for Windows only.
 
 **Quality** goes by your graphics card. `export GT5_AUTO_DETAIL=1` in `GT5/settings.sh` lowers the detail one step at a time while
 the game can't keep up in a race and brings it back when it can. Not yet tried in a race on Linux.

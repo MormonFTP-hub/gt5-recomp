@@ -3,11 +3,12 @@
 #include "gt5_telemetry.h"
 #include "gt5_passcard.h"
 static int s_driving;              // [passcard] the test says when
+static int s_on_screen = 1;       // ... and whether the race display is there
 static Gt5PassCard s_card;
 static int s_pad_kind = 3;         // what was pressed last: 1 keys, 2 an Xbox controller, 3 a PlayStation one
 static int s_card_busy;            // the graphics card, percent; 0 = it doesn't say
 YES(gt5_autopilot_found) NO(gt5_autopilot_lan) NO(gt5_autopilot_on) YES(gt5_bspeclight_found) YES(gt5_car_detail_found)
-YES(gt5_car_shadow_rough_found) YES(gt5_carshadow_found) YES(gt5_chasecam_found) YES(gt5_cockpit_steady_found)
+YES(gt5_car_shadow_rough_found) YES(gt5_carshadow_found) YES(gt5_chasecam_found) YES(gt5_chaseswing_found) YES(gt5_headlamps_found) YES(gt5_stdcockpit_found) YES(gt5_cockpit_steady_found)
 YES(gt5_freecam_found) NO(gt5_freecam_on) NO(gt5_freecam_state) YES(gt5_governor_found) YES(gt5_idlerate_menu_found)
 YES(gt5_interior_found) YES(gt5_mirror_found) NO(gt5_music_on) YES(gt5_orbit_found) YES(gt5_outside_fov_found)
 NO(rsx_auto_res_now) YES(gt5_sunglare_found) YES(gt5_logos_found) YES(gt5_endurance_found) YES(gt5_units_found) YES(gt5_world_detail_found) NO(ps3_display_wide)
@@ -30,6 +31,7 @@ void gt5_music_prev_song(void) {}
 void gt5_spotter_try(int) {}
 int gt5_telemetry_found(void) { return 1; }
 int gt5_car_state_fresh(void) { return s_driving; }
+int gt5_hud_on_screen(void) { return s_on_screen; }
 int gt5_car_state_read(Gt5CarState*) { return 0; }
 void gt5_telemetry_steer_hint(float) {}
 void gt5_telemetry_frame(void) {}

@@ -200,6 +200,30 @@
 00523DFC hook:chase_mount elf:26:7c885ed3d27284388327ce38793a19fbca1c49b0   # Asia 1.00
 005B669C hook:chase_mount elf:26:7c885ed3d27284388327ce38793a19fbca1c49b0   # Asia 2.01
 
+# How closely the chase view turns with the car (src/gt5_chaseswing.cpp, PS3_CHASE_MOVE): one step of the chase view's
+# direction, ChaseViewCamera on 1.00 and Asia, ChaseViewCamera2 on 2.11 and 2.17 (both through the class's table only).
+# gt5_pre_chase_follow puts another spring in for this step, gt5_hook_chase_follow the game's back. NOT RUN YET.
+00524DB8 wrap:chase_follow elf:36:7cc8083e52d887013c2850ef6d3b133643331009   # Europe 1.00
+00524DBC wrap:chase_follow elf:36:7cc8083e52d887013c2850ef6d3b133643331009   # Asia 1.00
+005B7614 wrap:chase_follow elf:36:635ee19d4400918c2fb4c9fd8db915c3abf97a7f   # Asia 2.01
+004841F4 wrap:chase_follow elf:43:913f47b6527328f25575ea6de7e1d1c5262b099a   # Europe and North America 2.11
+00484C24 wrap:chase_follow elf:43:913f47b6527328f25575ea6de7e1d1c5262b099a   # Europe and North America 2.17
+
+# Standard cars with their premium relative's cockpit (src/gt5_stdcockpit.cpp, GT5_STD_COCKPIT): the function that hands out a
+# car's /car/info file in memory (nine words, no address in them). NOT RUN YET. Not 1.00 and Asia 1.00: no cockpit for
+# standard cars there, the option says so.
+002A7C20 hook:car_info elf:9:bde65360f1b97bdc44ebbde15396253aa9770598   # Europe and North America 2.11
+002A7D80 hook:car_info elf:9:bde65360f1b97bdc44ebbde15396253aa9770598   # Europe and North America 2.17
+0035B7CC hook:car_info elf:9:bde65360f1b97bdc44ebbde15396253aa9770598   # Asia 2.01
+
+# A car's headlights whatever the light on the track (src/gt5_headlamps.cpp, PS3_HEADLIGHTS): the live car's "which light
+# mode" (lwz r9,0x10(r3); lbz r3,D(r9); blr; reached through the class's table only). NOT RUN YET.
+0032F72C hook:car_light_mode elf:3:56a58b3a7244da9ac9b4424d702cd9637c94d98c   # Europe 1.00
+0032F730 hook:car_light_mode elf:3:56a58b3a7244da9ac9b4424d702cd9637c94d98c   # Asia 1.00
+00391E68 hook:car_light_mode elf:3:5a22bd33a52d5f3a6f6a1ac1d43875277d554b8f   # Asia 2.01
+002CF0A4 hook:car_light_mode elf:3:711ae80695d6e4eda4d5b35672e92df030f28f37   # Europe and North America 2.11
+002CF7A8 hook:car_light_mode elf:3:711ae80695d6e4eda4d5b35672e92df030f28f37   # Europe and North America 2.17
+
 # Impossible script list sizes (src/gt5_arrayguard.cpp, on unless GT5_ARRAY_GUARD=0; Arcade Time Trial abort on 2.11 +
 # Master Mod): the script VM's list resize (this r3, n r4). A growth the game could never make (Array(-1) and the
 # like) throws std::length_error, which the PS3's VM catches and the recompiled build cannot: gt5_pre_array_resize
@@ -533,6 +557,16 @@
 00AB33B4 wrap:tex_clean elf:40:f0da999568e1655e4b0d0dc160100d0d5c8805ed
 008C0494 wrap:tex_clean elf:40:b224760872d977cb9b579c5cfa653cc2aae28e66
 008C25D8 wrap:tex_clean elf:40:b224760872d977cb9b579c5cfa653cc2aae28e66
+# A texture that was read gets its place in the store (the same module): r3 the store; and the store's account of its graphics memory is made: r6 how
+# many entries. Both take what they need without a look at whether it is there. Europe and Asia 1.00; Asia 2.01; Europe and North America 2.11; 2.17.
+00940638 wrap:tex_note elf:40:25e314d72789dbfe72e6eb772f0087cbd3fcd85a
+00AB214C wrap:tex_note elf:40:25e314d72789dbfe72e6eb772f0087cbd3fcd85a
+008BF720 wrap:tex_note elf:40:f3cdce951ea20655a30743cadaefe7241b431d48
+008C1864 wrap:tex_note elf:40:f3cdce951ea20655a30743cadaefe7241b431d48
+00BE9554 wrap:tex_table elf:12:0bebb066299b2b473181f4e5ac1b11269b6e5df1
+00CD1BCC wrap:tex_table elf:12:0bebb066299b2b473181f4e5ac1b11269b6e5df1
+00A9E000 wrap:tex_table elf:12:0bebb066299b2b473181f4e5ac1b11269b6e5df1
+00AA0144 wrap:tex_table elf:12:0bebb066299b2b473181f4e5ac1b11269b6e5df1
 
 # The engine's set-up (src/gt5_carstats.cpp, [bigcurve]): r3 the engine it fills, r4 the car's data with the torque curve. For engines
 # stronger than the curve's 16 bits. Up to its first data address. Europe 1.00; Asia 1.00; Asia 2.01; Europe and North America 2.11; 2.17.
