@@ -11,7 +11,7 @@ at update 2.11 with the [Master Mod](GAME-VERSIONS.md#game-mods) (the same Maste
 garage: without one the game closes when you create a room.
 
 1. Launcher > **Online** > **LAN**: turn it on, and pick **This PC**: the network the other PCs are on. Your name is under
-   **Player**. Until the game is at 2.11 with the Master Mod, the page has its **Install** button instead. A Master Mod
+   **Settings** > **Game**. Until the game is at 2.11 with the Master Mod, the page has its **Install** button instead. A Master Mod
    you copied in by hand isn't recognised: that button replaces your copy; your save is backed up first and stays.
 2. **Play**. Windows may ask once whether the game may use the network: allow it.
 3. **To host:** **Online Race** > **LAN Battle** > **Create New**, set up the race, **OK**. When everyone is

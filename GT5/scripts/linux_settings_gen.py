@@ -73,8 +73,6 @@ MUSIC = {"id": "musicfolder", "key": "GT5_MUSIC_DIR", "kind": "text", "max": 240
 # (the launcher's words: share_docs/launcher/app/Texts.cs, on.*)
 LAN = {"id": "lan", "name": ["LAN", "局域网"], "rows": [
     {"id": "lan", "key": "GT5_LAN", "kind": "toggle", "name": ["LAN", "局域网"], "on": "1", "off": "", "when": ""},
-    {"id": "lanname", "key": "PS3_USER_NAME", "kind": "text", "max": 16, "when": "GT5_LAN=1",
-     "name": ["Name", "名称", "Nombre", "Nome", "Nom", "Nome"]},
     {"id": "lanip", "key": "GT5_LAN_IP", "kind": "choice", "source": "addresses", "when": "GT5_LAN=1",
      "name": ["This PC", "本机", "Este PC", "Este PC", "Ce PC", "Questo PC", "Dieser PC"]},
     {"id": "lanpeers", "key": "GT5_LAN_PEERS", "kind": "text", "max": 240, "when": "GT5_LAN=1",
@@ -212,6 +210,8 @@ def build(rt=None):
         elif s["kind"] == "number":
             for f in ("min", "max", "step", "shown"):
                 r[f] = s[f]
+        elif s["kind"] == "text":
+            r["max"], r["shown"] = s.get("max", 240), s.get("hint", "")
         elif s["kind"] == "choice":
             r["values"] = values(gen, reg, s, lambda k: says(k) != "no")
             if sum(1 for v in r["values"] if "hidden" not in v) < 2 and not s["source"]:

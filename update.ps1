@@ -90,6 +90,16 @@ function Invoke-VersionChange([string]$what) {
     return $LASTEXITCODE
 }
 function Warn([string]$m) { Write-Host $m -ForegroundColor Yellow }
+# No Git on this PC and none in this folder (installed on a PC that has its own, then copied to another): the portable
+# copy is fetched now, as setup.ps1 does. Without Git every step below failed by itself, nothing was updated, and the end
+# still said "Done: development build".
+function Test-Git { return [bool](Get-Command git -ErrorAction SilentlyContinue) }
+if (-not (Test-Git)) {
+    $getGit = Join-Path $base "get-git.ps1"
+    if (Test-Path -LiteralPath $getGit) { & powershell -NoProfile -ExecutionPolicy Bypass -File $getGit | ForEach-Object { Write-Host $_ } }
+    if (Test-Path -LiteralPath (Join-Path $ownGit "git.exe")) { $env:Path = "$ownGit;$env:Path" }
+    if (-not (Test-Git) -and -not $Here) { Fail "Git couldn't be downloaded. Check the internet connection, then update again. Nothing was changed." }
+}
 # This folder was moved or copied (to an SSD, another drive): its Python environment still names the Python it was
 # made from at the old place, and doesn't start there any more (or would use the other copy's). GT5\scripts\own_folder.ps1
 # puts that right, with the other files that name the old place. Where that isn't enough it is made again
@@ -117,11 +127,17 @@ function Describe {
         if (Get-LostVersions) { return (Get-FirstLine (Join-Path $state "version.txt")) }
         return "a downloaded copy (not a git clone)"
     }
-    $t = git -C $base describe --tags --exact-match HEAD 2>$null
-    if ($t) { return $t }
-    $d = git -C $base describe --tags 2>$null
-    if ($d) { return "development build $d" }
-    return "development build $(git -C $base rev-parse --short HEAD)"
+    if (Test-Git) {
+        $t = git -C $base describe --tags --exact-match HEAD 2>$null
+        if ($t) { return $t }
+        $d = git -C $base describe --tags 2>$null
+        if (-not $d) { $d = git -C $base rev-parse --short HEAD 2>$null }
+        if ($d) { return "development build $d" }
+    }
+    # Git can't say: the name it had.
+    $v = Get-FirstLine (Join-Path $state "version.txt")
+    if ($v) { return $v }
+    return "unknown version"
 }
 function Read-Base([string]$file) {
     if (Test-Path $file) { return (Get-Content $file -Raw).Trim() }
@@ -703,6 +719,7 @@ if (-not $Here -and -not $AfterSwitch) {
         if ($target) { $label = $target } else { $target = "origin/main"; $label = "the newest development build" }
     }
     $targetCommit = git -C $base rev-parse "$target^{commit}"
+    if (-not $targetCommit) { Fail "Git can't read this folder's versions (see above). Nothing was changed." }
     # Already on that version, but a game update was installed since the last build (the launcher's Help page, or
     # by hand): its executable is brought into GT5\input, and when the generated code no longer matches the
     # executable this run goes on to convert and build it instead of stopping at "Already on". Before, an

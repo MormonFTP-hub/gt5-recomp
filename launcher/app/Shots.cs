@@ -68,19 +68,23 @@ namespace Gt5Launcher
         static void Pages(Hub hub)
         {
             var s = New(hub);
-            s.Go("play"); Shot(s, "play");
+            s.Go("settings"); s.Go("play"); Shot(s, "play_here");                    // as this install would show it now
+            PagePlay.Started = false; s.Go("settings"); s.Go("play"); Shot(s, "play_first"); s.Do(NavKey.Up); s.Do(NavKey.Up); Shot(s, "play_first_keys"); s.MouseTakesOver();
+            PagePlay.Started = true; s.Go("settings"); s.Go("play"); Shot(s, "play");
             hub.Game.ShowTest(RunEnd.Crash); Shot(s, "play_crash"); hub.Game.Forget();
             hub.Game.ShowStaysTest(); Shot(s, "play_stays"); hub.Game.Forget();
             hub.Up.ShowAside(null, ""); Shot(s, "play_aside"); hub.Up.Aside = null; s.RefreshAll();
             PagePlay.Updates = 0.43; s.RefreshAll(); Shot(s, "play_update"); PagePlay.Updates = -1;
             var net = new UpdateSteps(DateTime.Now); net.Line("fatal: unable to access: Failed to connect to github.com port 443", DateTime.Now); net.Line("update: couldn't reach GitHub", DateTime.Now);
             hub.Up.Line = hub.Up.Stopped(hub.P, net); s.RefreshAll(); Shot(s, "play_stopped"); hub.Up.Line = null; s.RefreshAll();
+            Work(s);
             HelpMenu.Open(s); Shot(s, "help"); s.CloseAll();
             VersionPart.Open(hub); Shot(s, "version"); Find<Segments>(s.Over, 0).On(NavKey.Right); Shot(s, "version_ask"); s.CloseAll();
             s.Ask(string.Format(T.Get("move.to"), "F:\\Games\\GT5-PC"), string.Format(T.Get("move.gb"), 41), T.Get("b.move"), T.Get("b.cancel"), null, null); Shot(s, "move"); s.CloseAll();
             var set = (PageSettings)s.PageOf("settings");
             s.Go("settings");
             foreach (string p in new[] { "graphics", "controls", "game", "all" }) { set.Open(p); Shot(s, "settings_" + p); }
+            string mus = s.A.S.Get("GT5_MUSIC"); s.A.S.Set("GT5_MUSIC", "1"); set.Open("game"); s.MouseTakesOver(); for (int i = 0; i < 5; i++) s.Do(NavKey.Down); s.Do(NavKey.Left); Shot(s, "settings_music"); s.A.S.Set("GT5_MUSIC", mus); s.MouseTakesOver();
             set.Open("graphics");
             var d = Find<Drop>(set, 0); if (d != null) { d.Open(); Shot(s, "settings_list"); s.CloseAll(); }
             set.Open("graphics"); s.Do(NavKey.Down); s.Do(NavKey.Down); s.Do(NavKey.Down); s.Do(NavKey.Right); Shot(s, "settings_keys"); s.Do(NavKey.Undo); s.MouseTakesOver();
@@ -94,9 +98,26 @@ namespace Gt5Launcher
             s.Go("save");
             var save = (PageSave)s.PageOf("save");
             foreach (string p in new[] { "profiles", "backups", "import" }) { save.Open(p); Shot(s, "save_" + p); }
+            save.Open("backups"); Find<Btn>(save, 0).Press(); Shot(s, "save_backup"); s.CloseAll();
             save.Open("profiles");
             Edit(s);
             s.Go("online"); Online(s);
+        }
+        // Something long on its way, stopped with an error, and finished: on the Play page and on another one.
+        static void Work(Shell s)
+        {
+            var w = s.A.Work; var at = DateTime.Now; var v = new VersionSteps(at) { Last = 0.25 }; var b = new SetupSteps(at) { First = 0.3 };
+            foreach (string l in new[] { "== Downloading the game updates from Sony (4300 MB)", "1234 MB of 4300 MB" }) v.Line(l, at);
+            foreach (string l in new[] { "GT5_ESTIMATE 0 0 900 60", "Building gt5.exe (only what changed)", "[211/486] Building CXX object x.obj", "GT5_BUILD 43.0 compile" }) b.Line(l, at);
+            foreach (string p in new[] { "play", "mods" })
+            {
+                s.Go(p);
+                w.Pose(new HelperJob { TitleKey = "j.version", Bar = v }); Shot(s, p + "_version");
+                w.Pose(new HelperJob { TitleKey = "j.build", Bar = b }); Shot(s, p + "_building");
+                w.Pose(T.Get("fail.build")); if (p != "play") Shot(s, p + "_failed"); s.Unsay();
+                w.Pose(new HelperJob { TitleKey = "j.build" }); w.Pose((HelperJob)null); w.Ready = string.Format(T.Get("ver.in"), "GT5 Master Mod 2.0.1"); Shot(s, p + "_ready"); w.Ready = "";
+            }
+            s.Go("play");
         }
         // Online with made-up people: the list, a party as its host and as a guest, its windows, a pink slip at each step, LAN and the player.
         static Dictionary<string, object> D(string json) { return ModTools.Json(json); }

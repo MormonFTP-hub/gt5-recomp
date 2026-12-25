@@ -74,7 +74,7 @@ namespace Gt5Launcher
                         sg.Chosen = can.IndexOf(g.Installed);
                         int mins = A.Up.Minutes;
                         string text = (mb > 0 ? string.Format(T.Get("ver.mb"), mb.ToString("N0", CultureInfo.CurrentCulture)) : "") + (mb > 0 && mins > 0 ? "\n" : "") + (mins > 0 ? Updater.Span(mins) : "");
-                        s.Ask(string.Format(T.Get("vc.to"), GameVersions.Plain(to)), text == "" ? null : text, T.Get("b.change"), T.Get("b.cancel"), delegate { s.Close(l); A.Version.To(GameVersions.Plain(to), null); }, null);
+                        s.Ask(string.Format(T.Get("vc.to"), GameVersions.Plain(to)), text == "" ? null : text, T.Get("b.change"), T.Get("b.cancel"), delegate { s.Close(l); A.Version.To(GameVersions.Plain(to), null, null); }, null);
                     };
                 }
                 p.Add(T.Get("ver.row"), g.Region(), v);

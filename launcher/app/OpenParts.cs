@@ -11,7 +11,7 @@ namespace Gt5Launcher
                 case "keys": KeysPart.Open(A); break;
                 case "wheel": WheelPart.Open(A); break;
                 case "pad": PadPart.Open(A); break;
-                case "musicfolders": MusicPart.Open(A); break;
+                case "music": MusicPart.Open(A); break;
                 case "version": VersionPart.Open(A); break;
                 case "reset": Reset(A); break;
             }

@@ -350,7 +350,7 @@ Every answer in full: [Questions and answers](docs/FAQ.md). Where the longer ans
 - <a id="slow-pc"></a>**A slow PC or laptop:** what takes work off the processor ([more](docs/FAQ.md#slow-pc)).
 - <a id="move"></a>**Moving the game to another drive:** launcher > **?** > **Folders** > **Move the game** ([more](docs/FAQ.md#move)).
 - <a id="shaders"></a>**Shaders:** made ready before the first race, or as they come ([more](docs/FAQ.md#shaders)).
-- <a id="player-name"></a>**Player name:** launcher > **Online** > **Player** ([more](docs/FAQ.md#player-name)).
+- <a id="player-name"></a>**Player name:** launcher > **Settings** > **Game** ([more](docs/FAQ.md#player-name)).
 - <a id="trophies"></a>**Trophies:** kept on this PC ([more](docs/FAQ.md#trophies)).
 - <a id="saves"></a>**Saves, and saves from RPCS3** ([more](docs/FAQ.md#saves)).
 - <a id="processor-check"></a>**"Some processors gave wrong answers":** the PC calculates wrongly on them and the port keeps off them ([more](docs/FAQ.md#processor-check)).

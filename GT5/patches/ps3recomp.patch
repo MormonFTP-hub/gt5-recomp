@@ -15211,7 +15211,7 @@ new file mode 100644
 +
 +#endif /* SPU_WWS_IRQ_NATIVE_H */
 diff --git a/libs/video/rsx_draw_engine.c b/libs/video/rsx_draw_engine.c
-index 8dff60111014f70f55d3dffd3bfff093fa5ec1b8..ee3d48ea856f669e9091e825d8373dc41980d750 100644
+index 8dff60111014f70f55d3dffd3bfff093fa5ec1b8..95d919e8cf24bb2e44e5d9c7a8dfa908dc12ad33 100644
 --- a/libs/video/rsx_draw_engine.c
 +++ b/libs/video/rsx_draw_engine.c
 @@ -13,16 +13,44 @@
@@ -20412,7 +20412,20 @@ index 8dff60111014f70f55d3dffd3bfff093fa5ec1b8..ee3d48ea856f669e9091e825d8373dc4
      float* d = (float*)malloc((size_t)w * h * sizeof(float));
      u8* px = (u8*)malloc((size_t)w * h);
      FILE* f = (d && px) ? fopen(path, "wb") : NULL;
-@@ -3022,10 +6913,2636 @@ static void eng_log_rect_clear(const char* what, const u32 rc[4], u32 w, u32 h)
+@@ -2940,6 +6831,12 @@ static void pd_note(const u32* targets, u32 n_targets, u32 zslot,
+  * the presented surface. */
+ static void pd_present(u32 presented)
+ {
++    /* RSX_ENGINE_PRESENT_DUMP=<existing dir>, RSX_ENGINE_PRESENT_DUMP_EVERY=<n> (300): every n-th presented surface as
++     * <dir>/pNNNNNN.ppm, 60 at most, with everything drawn as it always is (the pass dump has to see every draw). */
++    { static const char* dir = (const char*)1; static u32 every, n;
++      if (dir == (const char*)1) { dir = getenv("RSX_ENGINE_PRESENT_DUMP"); const char* e = getenv("RSX_ENGINE_PRESENT_DUMP_EVERY"); every = e && atoi(e) > 0 ? (u32)atoi(e) : 300u; }
++      if (dir && *dir && n < 60u && presented < ENG_MAX_SURFACES && g.frames % every == 0u) {
++          char path[1024]; snprintf(path, sizeof path, "%s/p%06u.ppm", dir, g.frames); pd_write_surface(presented, path); n++; } }
+     if (s_pd.state == 0) pd_capturing();
+     if (s_pd.state == 1 && !s_pd.after_s && g.guest_draws >= s_pd.min_draws) {
+         if (pd_open_index())
+@@ -3022,10 +6919,2636 @@ static void eng_log_rect_clear(const char* what, const u32 rc[4], u32 w, u32 h)
                  what, rc[0], rc[1], rc[2], rc[3], w, h);
  }
  
@@ -23050,7 +23063,7 @@ index 8dff60111014f70f55d3dffd3bfff093fa5ec1b8..ee3d48ea856f669e9091e825d8373dc4
      /* Mixed geometry sources have no defined concatenation here. Reject the
       * whole group instead of drawing partial/misordered geometry. */
      if (dc.n_immediate && (dc.n_arr || dc.n_idx || dc.inl_bytes ||
-@@ -3050,13 +9567,32 @@ static void sink_end(void* user, const rsx_dispatch* r)
+@@ -3050,13 +9573,32 @@ static void sink_end(void* user, const rsx_dispatch* r)
      }
  
      rsx_vertex_layout_plan layout;
@@ -23085,7 +23098,7 @@ index 8dff60111014f70f55d3dffd3bfff093fa5ec1b8..ee3d48ea856f669e9091e825d8373dc4
          if (!eng_topology_rebuild(prim, dc.refs_remapped, &indexed)) return;
          n_draw = indexed
              ? rsx_draw_engine_topology_index_count(prim, dc.n_source_refs,
-@@ -3067,18 +9603,20 @@ static void sink_end(void* user, const rsx_dispatch* r)
+@@ -3067,18 +9609,20 @@ static void sink_end(void* user, const rsx_dispatch* r)
  
      rsx_be_render_state rs;
      rsx_draw_engine_decode_render_state(&g.rsx, &rs);
@@ -23117,7 +23130,7 @@ index 8dff60111014f70f55d3dffd3bfff093fa5ec1b8..ee3d48ea856f669e9091e825d8373dc4
  
      /* A guest program pair that will not translate has no fallback: the draw
       * is dropped, as the reference engine drops it. Substituting the built-in
-@@ -3087,12 +9625,41 @@ static void sink_end(void* user, const rsx_dispatch* r)
+@@ -3087,12 +9631,41 @@ static void sink_end(void* user, const rsx_dispatch* r)
      int pipeline_is_fixed = 1;
      u32 tex_used = 0;
      u64 fp_hash = 0;
@@ -23162,7 +23175,7 @@ index 8dff60111014f70f55d3dffd3bfff093fa5ec1b8..ee3d48ea856f669e9091e825d8373dc4
  
      /* Textures before any pipeline or target binding: a cache refresh can
       * replace a resource, and the backend is free to submit while doing it. */
-@@ -3107,10 +9674,52 @@ static void sink_end(void* user, const rsx_dispatch* r)
+@@ -3107,10 +9680,52 @@ static void sink_end(void* user, const rsx_dispatch* r)
      const u32 tex_mask = sink_bind_textures(targets, n_targets, zslot, tex_used,
                                              textures, samplers);
      if (tex_mask == ENG_INVALID) return;
@@ -23216,7 +23229,7 @@ index 8dff60111014f70f55d3dffd3bfff093fa5ec1b8..ee3d48ea856f669e9091e825d8373dc4
          if (!dc_reserve_indices(n_draw)) return;
          rsx_draw_engine_write_topology_indices(
              prim, dc.n_source_refs, dc.cuts, dc.n_cuts,
-@@ -3118,31 +9727,71 @@ static void sink_end(void* user, const rsx_dispatch* r)
+@@ -3118,31 +9733,71 @@ static void sink_end(void* user, const rsx_dispatch* r)
              g.indices);
      }
  
@@ -23306,7 +23319,7 @@ index 8dff60111014f70f55d3dffd3bfff093fa5ec1b8..ee3d48ea856f669e9091e825d8373dc4
      if (g.fp_cb_cap < fp_bytes) {
          u8* n = (u8*)realloc(g.fp_cb, fp_bytes);
          if (!n) return;
-@@ -3160,36 +9809,46 @@ static void sink_end(void* user, const rsx_dispatch* r)
+@@ -3160,36 +9815,46 @@ static void sink_end(void* user, const rsx_dispatch* r)
        const u32 win = rsx_dsp_reg(&g.rsx, 0x1D88);
        alpha[1] = ((win >> 12) & 0xFu) ? (float)(win & 0xFFFu) : 0.0f;
        alpha[2] = ((win >> 16) & 0xFu) ? -0.5f : 0.0f;
@@ -23375,7 +23388,7 @@ index 8dff60111014f70f55d3dffd3bfff093fa5ec1b8..ee3d48ea856f669e9091e825d8373dc4
      /* Dynamic, and deliberately outside the pipeline key. */
      g.be->set_stencil_ref(g.be->user,
                            rsx_dsp_reg(&g.rsx, M_STENCIL_FUNC_REF) & 0xFFu);
-@@ -3206,8 +9865,9 @@ static void sink_end(void* user, const rsx_dispatch* r)
+@@ -3206,8 +9871,9 @@ static void sink_end(void* user, const rsx_dispatch* r)
  
      /* Polygon offset: dynamic state, like the stencil reference. The
       * enable that applies is the one for what the primitive rasterises as. */
@@ -23386,7 +23399,7 @@ index 8dff60111014f70f55d3dffd3bfff093fa5ec1b8..ee3d48ea856f669e9091e825d8373dc4
          const u32 en = topology == RSX_TOPOLOGY_POINTS ? M_POLY_OFFSET_POINT
                       : (topology == RSX_TOPOLOGY_LINES || topology == RSX_TOPOLOGY_LINE_STRIP)
                         ? M_POLY_OFFSET_LINE : M_POLY_OFFSET_FILL;
-@@ -3219,45 +9879,190 @@ static void sink_end(void* user, const rsx_dispatch* r)
+@@ -3219,45 +9885,190 @@ static void sink_end(void* user, const rsx_dispatch* r)
              if (slope != slope) slope = 0.0f;   /* NaN */
              if (units != units) units = 0.0f;
          }
@@ -23592,7 +23605,7 @@ index 8dff60111014f70f55d3dffd3bfff093fa5ec1b8..ee3d48ea856f669e9091e825d8373dc4
          const u32 c = rsx_dsp_clear_color(&g.rsx);
          const float rgba[4] = {
              (float)((c >> 16) & 0xFF) / 255.0f,
-@@ -3277,6 +10082,13 @@ static void sink_clear(void* user, const rsx_dispatch* r, u32 mask)
+@@ -3277,6 +10088,13 @@ static void sink_clear(void* user, const rsx_dispatch* r, u32 mask)
              if (!part) continue;
              if (part == 2 && g.be->clear_color_rect) {
                  eng_log_rect_clear("colour", rc, s->w, s->h);
@@ -23606,7 +23619,7 @@ index 8dff60111014f70f55d3dffd3bfff093fa5ec1b8..ee3d48ea856f669e9091e825d8373dc4
                  g.be->clear_color_rect(g.be->user, s->handle, rgba,
                                         rc[0], rc[1], rc[2], rc[3]);
              } else
-@@ -3286,64 +10098,341 @@ static void sink_clear(void* user, const rsx_dispatch* r, u32 mask)
+@@ -3286,64 +10104,341 @@ static void sink_clear(void* user, const rsx_dispatch* r, u32 mask)
          if (wrote) eng_surfaces_wrote(targets, n_targets);
      }
      if (mask & (RSX_CLEAR_DEPTH | RSX_CLEAR_STENCIL)) {
@@ -24002,7 +24015,7 @@ index 8dff60111014f70f55d3dffd3bfff093fa5ec1b8..ee3d48ea856f669e9091e825d8373dc4
  /* Resolve a flip's buffer id to a REGISTERED surface rather than whatever is
   * currently bound: the live target at that instant is often an offscreen
   * shadow or post-process surface, and copying it presents black despite the
-@@ -3360,12 +10449,40 @@ static u32 eng_present_surface(u32 buffer_id)
+@@ -3360,12 +10455,40 @@ static u32 eng_present_surface(u32 buffer_id)
      return eng_current_surface();
  }
  
@@ -24043,7 +24056,7 @@ index 8dff60111014f70f55d3dffd3bfff093fa5ec1b8..ee3d48ea856f669e9091e825d8373dc4
      if (getenv("PS3RECOMP_METAL_FRAME_DUMP") && g.frames % 120 == 0) {
          u32 current = eng_current_surface();
          fprintf(stderr, "[rsx capture] frame=%u buffer=%u selected=%u current=%u draws=%u surfaces=%u\n",
-@@ -3375,9 +10492,38 @@ static void eng_present(u32 buffer_id)
+@@ -3375,9 +10498,38 @@ static void eng_present(u32 buffer_id)
                      i, g.surfaces[i].location, g.surfaces[i].offset,
                      g.surfaces[i].w, g.surfaces[i].h, g.surfaces[i].handle);
      }
@@ -24083,7 +24096,7 @@ index 8dff60111014f70f55d3dffd3bfff093fa5ec1b8..ee3d48ea856f669e9091e825d8373dc4
      g.frames++;
      g.last_guest_draws = g.guest_draws;
      g.guest_draws = 0;
-@@ -3424,13 +10570,14 @@ int rsx_draw_engine_enabled(void)
+@@ -3424,13 +10576,14 @@ int rsx_draw_engine_enabled(void)
  int rsx_draw_engine_init(u32 width, u32 height)
  {
      if (!g.be) return -1;
@@ -24099,7 +24112,7 @@ index 8dff60111014f70f55d3dffd3bfff093fa5ec1b8..ee3d48ea856f669e9091e825d8373dc4
      if (!g.vp_cb) return -1;
      if (g.be->init && g.be->init(g.be->user, g.width, g.height) != 0) {
          free(g.vp_cb); g.vp_cb = NULL;
-@@ -3447,7 +10594,16 @@ int rsx_draw_engine_init(u32 width, u32 height)
+@@ -3447,7 +10600,16 @@ int rsx_draw_engine_init(u32 width, u32 height)
      sink.immediate_vertex = sink_immediate_vertex;
      sink.flip             = sink_flip;
      rsx_dispatch_init(&g.rsx, &sink);
@@ -24116,7 +24129,7 @@ index 8dff60111014f70f55d3dffd3bfff093fa5ec1b8..ee3d48ea856f669e9091e825d8373dc4
      /* Display buffers the title registered before the backend came up. */
      cellGcm_replay_display_buffers_to_engine();
      fprintf(stderr, "[rsx engine] register-file draw engine up (%ux%u)\n",
-@@ -3458,21 +10614,57 @@ int rsx_draw_engine_init(u32 width, u32 height)
+@@ -3458,21 +10620,57 @@ int rsx_draw_engine_init(u32 width, u32 height)
  void rsx_draw_engine_shutdown(void)
  {
      if (!g.be) return;
@@ -24176,7 +24189,7 @@ index 8dff60111014f70f55d3dffd3bfff093fa5ec1b8..ee3d48ea856f669e9091e825d8373dc4
  
      rsx_draw_engine_set_guest_memory(NULL, NULL);
      free(dc.refs); free(dc.cuts); free(dc.verts); free(dc.immediate);
-@@ -3481,6 +10673,7 @@ void rsx_draw_engine_shutdown(void)
+@@ -3481,6 +10679,7 @@ void rsx_draw_engine_shutdown(void)
      free(g.tex_staging); free(g.vp_cb); free(g.fp_cb); free(g.indices);
      const rsx_draw_backend* be = g.be;
      memset(&g, 0, sizeof g);
@@ -24184,7 +24197,7 @@ index 8dff60111014f70f55d3dffd3bfff093fa5ec1b8..ee3d48ea856f669e9091e825d8373dc4
      g.be = be;
  }
  
-@@ -3497,9 +10690,33 @@ void rsx_draw_engine_method(u32 method, u32 arg)
+@@ -3497,9 +10696,33 @@ void rsx_draw_engine_method(u32 method, u32 arg)
      rsx_dispatch_method(&g.rsx, m, arg);
  }
  
@@ -24218,7 +24231,7 @@ index 8dff60111014f70f55d3dffd3bfff093fa5ec1b8..ee3d48ea856f669e9091e825d8373dc4
      if (buffer_id >= 8) return;
      eng_display_buffer* d = &g.display_buffers[buffer_id];
      d->location = location;
-@@ -3508,6 +10725,7 @@ void rsx_draw_engine_set_display_buffer(u32 buffer_id, u32 location, u32 offset,
+@@ -3508,6 +10731,7 @@ void rsx_draw_engine_set_display_buffer(u32 buffer_id, u32 location, u32 offset,
      d->width = width;
      d->height = height;
      d->valid = width && height;
@@ -24226,7 +24239,7 @@ index 8dff60111014f70f55d3dffd3bfff093fa5ec1b8..ee3d48ea856f669e9091e825d8373dc4
  }
  
  void rsx_draw_engine_flush(void)
-@@ -3524,7 +10742,9 @@ void rsx_draw_engine_present(void)
+@@ -3524,7 +10748,9 @@ void rsx_draw_engine_present(void)
       * re-present a double-buffered title's OTHER scanout. Presenting twice is
       * harmless either way -- the engine never clears the surface, so a second
       * present just blits the same image again. */
@@ -24236,7 +24249,7 @@ index 8dff60111014f70f55d3dffd3bfff093fa5ec1b8..ee3d48ea856f669e9091e825d8373dc4
  }
  
  void rsx_draw_engine_present_buffer(u32 buffer_id)
-@@ -3551,7 +10771,7 @@ u32 rsx_draw_engine_readback_center(void)
+@@ -3551,7 +10777,7 @@ u32 rsx_draw_engine_readback_center(void)
      const eng_surface* s = &g.surfaces[slot];
      if (!s->handle || s->fmt != RSX_BE_FMT_R8G8B8A8 || !s->w || !s->h) return 0;
      u8 px[4] = { 0, 0, 0, 0 };
@@ -38191,7 +38204,7 @@ index 905b35175e4193e4bbdcb1394b478054d8f82b94..363b016e054b641639b70dfea79c5780
       * the jobs it had claimed (GH3's once-per-~10-songs freeze): say how. */
      if (((uint32_t)ctx->pc & SPU_LS_MASK) != SPURS_PM_EXIT_TO_KERNEL_LS) {
 diff --git a/runtime/syscalls/sys_memory.c b/runtime/syscalls/sys_memory.c
-index 66eef25c7db2502bb235dbe8d1cbe0e390ed630d..407c0406c0c53cc981ba0879cfe397481a7fdda5 100644
+index 66eef25c7db2502bb235dbe8d1cbe0e390ed630d..b4ad6b5a8b7fa5babfe00c5fdd5cd921f8f32d9b 100644
 --- a/runtime/syscalls/sys_memory.c
 +++ b/runtime/syscalls/sys_memory.c
 @@ -4,6 +4,7 @@
@@ -38312,7 +38325,7 @@ index 66eef25c7db2502bb235dbe8d1cbe0e390ed630d..407c0406c0c53cc981ba0879cfe39748
 -        { VM_HLE_INJECT_BASE, (uint64_t)VM_HLE_INJECT_BASE + VM_HLE_INJECT_SIZE }
 +        { VM_STACK_BASE, (uint64_t)VM_STACK_BASE + VM_STACK_REGION },
 +        { VM_HLE_INJECT_BASE, (uint64_t)VM_HLE_INJECT_BASE + VM_HLE_INJECT_SIZE },
-+        { 0xB0000000ull, 0xB8000000ull },           /* the port's own: RSX_KEPT_EA, libs/video/rsx_kept.h */
++        { 0xA0000000ull, 0xB8000000ull },           /* the port's own: RSX_KEPT_EA, libs/video/rsx_kept.h */
 +        { VM_LAST_BASE, (uint64_t)VM_LAST_BASE + VM_LAST_REGION }      /* the same: a title's last memory (GT5's src/gt5_memwatch.cpp) */
      };
      for (;;) {
@@ -69178,7 +69191,7 @@ index 0000000000000000000000000000000000000000..f5baf2b33b4d1f9cbf80015eeed49a1f
 +#endif /* GT5_MENU_H */
 diff --git a/runtime/settings/gt5_settings_table.h b/runtime/settings/gt5_settings_table.h
 new file mode 100644
-index 0000000000000000000000000000000000000000..c39b89d1d3c8299355dd6c48a6f55130a772d75b
+index 0000000000000000000000000000000000000000..e6fbe78d18c45e6511f8e7764cd7a99495ddf083
 --- /dev/null
 +++ b/runtime/settings/gt5_settings_table.h
 @@ -0,0 +1,388 @@
@@ -69206,8 +69219,8 @@ index 0000000000000000000000000000000000000000..c39b89d1d3c8299355dd6c48a6f55130
 +static const gt5_choice k_c27[] = { { "1", 0 }, { "", 0 } };   /* GT5_HUD_OVERTAKE */
 +static const gt5_choice k_c28[] = { { "", 0 }, { "near", 0 }, { "1", 0 } };   /* GT5_HUD_RADAR */
 +static const gt5_choice k_c29[] = { { "", 0 }, { "right", 0 }, { "bottom", 0 }, { "top", 0 }, { "custom", 0 } };   /* GT5_HUD_RADAR_POS */
-+static const gt5_choice k_c30[] = { { "20", 0 }, { "50", 0 }, { "80", 0 } };   /* GT5_HUD_RADAR_RANGE */
-+static const gt5_choice k_c31[] = { { "75", 0 }, { "", 0 }, { "100", 0 }, { "140", 0 }, { "200", 0 } };   /* GT5_HUD_RADAR_SIZE */
++static const gt5_choice k_c30[] = { { "10", 0 }, { "15", 0 }, { "20", 0 }, { "", 0 }, { "30", 0 }, { "50", 0 }, { "80", 0 } };   /* GT5_HUD_RADAR_RANGE */
++static const gt5_choice k_c31[] = { { "75", 0 }, { "", 0 }, { "100", 0 }, { "140", 0 }, { "200", 0 }, { "300", 0 } };   /* GT5_HUD_RADAR_SIZE */
 +static const gt5_choice k_c32[] = { { "cross", 0 }, { "minimal", 0 } };   /* GT5_HUD_RADAR_STYLE */
 +static const gt5_choice k_c35[] = { { "1", 0 }, { "", 0 } };   /* GT5_HUD_SECTORS */
 +static const gt5_choice k_c36[] = { { "", 0 }, { "gt5", 0 }, { "clean", 0 }, { "photo", 0 }, { "corner", 0 }, { "widecentre", 0 } };   /* GT5_HUD_THEME */
@@ -69363,8 +69376,8 @@ index 0000000000000000000000000000000000000000..c39b89d1d3c8299355dd6c48a6f55130
 +    { "GT5_HUD_OVERTAKE", GT5_SET_BOOL, GT5_APPLY_LIVE, 0, "", "1", "", 0, 0, 0, 0, k_c27, 2 },
 +    { "GT5_HUD_RADAR", GT5_SET_CHOICE, GT5_APPLY_LIVE, 0, "", 0, 0, 0, 0, 0, 0, k_c28, 3 },
 +    { "GT5_HUD_RADAR_POS", GT5_SET_CHOICE, GT5_APPLY_LIVE, 0, "", 0, 0, 0, 0, 0, 0, k_c29, 5 },
-+    { "GT5_HUD_RADAR_RANGE", GT5_SET_CHOICE, GT5_APPLY_LIVE, 0, "", 0, 0, 0, 0, 0, 0, k_c30, 3 },
-+    { "GT5_HUD_RADAR_SIZE", GT5_SET_CHOICE, GT5_APPLY_LIVE, 0, "", 0, 0, 0, 0, 0, 0, k_c31, 5 },
++    { "GT5_HUD_RADAR_RANGE", GT5_SET_CHOICE, GT5_APPLY_LIVE, 0, "", 0, 0, 0, 0, 0, 0, k_c30, 7 },
++    { "GT5_HUD_RADAR_SIZE", GT5_SET_CHOICE, GT5_APPLY_LIVE, 0, "", 0, 0, 0, 0, 0, 0, k_c31, 6 },
 +    { "GT5_HUD_RADAR_STYLE", GT5_SET_CHOICE, GT5_APPLY_LIVE, 0, "", 0, 0, 0, 0, 0, 0, k_c32, 2 },
 +    { "GT5_HUD_RADAR_X", GT5_SET_INT, GT5_APPLY_LIVE, 0, "", 0, 0, 0, 100, 1, 50, 0, 0 },
 +    { "GT5_HUD_RADAR_Y", GT5_SET_INT, GT5_APPLY_LIVE, 0, "", 0, 0, 0, 100, 1, 50, 0, 0 },
@@ -111513,7 +111526,7 @@ index 6a12f6f0950eaf009e7af6b994ded9dfceb2ec2b..8f6982eda985a3af8959caa1caa964ba
      const rsx_vertex_remap* remap, u32 occurrence);
  
 diff --git a/runtime/ppu/tests/boot_main.cpp b/runtime/ppu/tests/boot_main.cpp
-index a55afb05276e6d03519c853af5136b2838213bfe..403e523c5e26ed9b118c307371be70e82582a648 100644
+index a55afb05276e6d03519c853af5136b2838213bfe..a47e51b6aaa45c16161cc49baf1f1cd652a43632 100644
 --- a/runtime/ppu/tests/boot_main.cpp
 +++ b/runtime/ppu/tests/boot_main.cpp
 @@ -29,6 +29,10 @@
@@ -112601,8 +112614,8 @@ index a55afb05276e6d03519c853af5136b2838213bfe..403e523c5e26ed9b118c307371be70e8
      return EXCEPTION_CONTINUE_SEARCH;
  }
 +/* [sweep] A game function that fills memory without an end (#183: one 56-byte record written from 0x622EB790 up through
-+ * the heap, the stacks, past 4 GB and round to the start) crosses 0xB0000000 on its way, which nothing here uses
-+ * (but GT5_CAR_KEEP: with it on, the first write past the pieces it has committed so far is the one named). The
++ * the heap, the stacks, past 4 GB and round to the start) crosses 0xA0000000 to 0xB8000000 on its way, which nothing here
++ * uses (but GT5_CAR_KEEP: with it on, the first write past the pieces it has committed so far is the one named). The
 + * first write there names the function and its callers; every fault after it is only a result. Memory is committed on
 + * first touch, so this runs once for each 64 KB and costs a normal run nothing. */
 +extern "C" uint32_t ppu_prof_resolve_host(void* ra);
@@ -112610,7 +112623,7 @@ index a55afb05276e6d03519c853af5136b2838213bfe..403e523c5e26ed9b118c307371be70e8
 +static void vm_sweep_note(EXCEPTION_POINTERS* ep, uint32_t ga)
 +{
 +    static LONG said;
-+    if (ga >> 27 != 0xB0000000u >> 27 || ep->ExceptionRecord->ExceptionInformation[0] != 1 || said >= 3) return;   /* from 0xB8000000 on: GT5's last memory (gt5_memwatch.cpp) */
++    if (ga - 0xA0000000u >= 0x18000000u || ep->ExceptionRecord->ExceptionInformation[0] != 1 || said >= 3) return;   /* from 0xB8000000 on: GT5's last memory (gt5_memwatch.cpp) */
 +    if (InterlockedIncrement(&said) > 3) return;
 +    fprintf(stderr, "[sweep] something fills memory without an end: it reached 0x%08X, written by guest-fn=0x%08X (gt5.exe+0x%llX)\n",
 +            ga, ppu_prof_resolve_host((void*)ep->ContextRecord->Rip),
@@ -114029,7 +114042,7 @@ index ed2bcf585619dfe21f5b519c7e8766f02513ecc4..9daa8b09d0937688ae9652dc5f08f29f
  #endif
 +unsigned long long spu_coh_unmarked_count(void) { return s_coh_unmarked; }
 diff --git a/libs/input/cellPad.c b/libs/input/cellPad.c
-index afdd93dea436efe8782e33bc7bcd34d26c9a66b9..33f7516b0c3a806623a76011caf5593616ff3752 100644
+index afdd93dea436efe8782e33bc7bcd34d26c9a66b9..a6a24b535f7f46e34231ad51c0aca91503b485e2 100644
 --- a/libs/input/cellPad.c
 +++ b/libs/input/cellPad.c
 @@ -20,6 +20,10 @@
@@ -117186,7 +117199,7 @@ index afdd93dea436efe8782e33bc7bcd34d26c9a66b9..33f7516b0c3a806623a76011caf55936
  #endif /* PAD_BACKEND_SDL2 */
  
  /* ---------------------------------------------------------------------------
-@@ -693,34 +3438,1049 @@ static unsigned long long pad_now_ms(void)
+@@ -693,34 +3438,1102 @@ static unsigned long long pad_now_ms(void)
  #endif
  }
  
@@ -117781,6 +117794,55 @@ index afdd93dea436efe8782e33bc7bcd34d26c9a66b9..33f7516b0c3a806623a76011caf55936
 +    return 1;
 +}
 +
++/* PAD_FILE2 (tests only, off unless set): a second controller on port 1, plugged in for the whole run,
++ * for two-player tests (GT5's Arcade split screen takes player 2 from port 1). The file takes
++ * "<buttons> <ms>" lines (PAD_SCRIPT's mask encoding): those buttons are held that long, then the
++ * controller rests again. The line is taken and the file emptied. Returns 0 when PAD_FILE2 is unset. */
++static int pad_file_pad2(unsigned long long now, PadHostState* out)
++{
++    static int on = -1;
++    static char path[512];
++    static unsigned long long until;
++    static u16 mask;
++    if (on < 0) {
++        const char* e = getenv("PAD_FILE2");
++        on = e && *e;
++        if (on) snprintf(path, sizeof path, "%s", e);
++    }
++    if (!on) return 0;
++    FILE* f = fopen(path, "rb");
++    if (f) {
++        char line[96] = "";
++        const int got = fgets(line, sizeof line, f) != NULL;
++        fclose(f);
++        char* rest;
++        const unsigned m = got ? (unsigned)strtoul(line, &rest, 0) & 0xFFFFu : 0;
++        int ms = 0;
++        if (got && m && sscanf(rest, "%d", &ms) >= 1 && ms > 0) {
++            mask = (u16)m;
++            until = now + (unsigned long long)ms;
++            fprintf(stderr, "[cellPad] PAD_FILE2 controller on port 1 for %d ms: buttons 0x%04X\n", ms, m);
++            FILE* w = fopen(path, "wb");
++            if (w) fclose(w);
++        }
++    }
++    pad_host_release(out);
++    out->connected = 1;
++    if (until && now < until) {
++        out->buttons = mask;
++        #define PAD_FULL2(bit, fld) out->fld = (out->buttons & (bit)) ? 255 : 0
++        PAD_FULL2(CELL_PAD_CTRL_UP, press_up); PAD_FULL2(CELL_PAD_CTRL_DOWN, press_down);
++        PAD_FULL2(CELL_PAD_CTRL_LEFT, press_left); PAD_FULL2(CELL_PAD_CTRL_RIGHT, press_right);
++        PAD_FULL2(CELL_PAD_CTRL_TRIANGLE, press_triangle); PAD_FULL2(CELL_PAD_CTRL_CIRCLE, press_circle);
++        PAD_FULL2(CELL_PAD_CTRL_CROSS, press_cross); PAD_FULL2(CELL_PAD_CTRL_SQUARE, press_square);
++        PAD_FULL2(CELL_PAD_CTRL_L1, press_l1); PAD_FULL2(CELL_PAD_CTRL_R1, press_r1);
++        #undef PAD_FULL2
++        if (mask & CELL_PAD_CTRL_L2) out->trigger_l2 = 255;
++        if (mask & CELL_PAD_CTRL_R2) out->trigger_r2 = 255;
++    }
++    return 1;
++}
++
 +/* ---------------------------------------------------------------------------
 + * [glyphs] Button symbols ("Button symbols" setting, GT5/src/gt5_glyphs.cpp): the device used last, the
 + * Xbox control that presses a PS3 button now, and the key that does. Any thread may ask.
@@ -118174,6 +118236,10 @@ index afdd93dea436efe8782e33bc7bcd34d26c9a66b9..33f7516b0c3a806623a76011caf55936
 +            ctl[0] = 1;
 +            kb_apart = 1;
 +        }
++        if (PAD_MAX_HOST_PORTS > 1 && pad_file_pad2(now, &fp)) {   /* PAD_FILE2: a test's port 1 */
++            s_host_state[1] = fp;
++            ctl[1] = 1;
++        }
 +    }
 +    /* The controllers as on a PS3 pad, for the in-game menu and the system dialogs. */
 +    PadHostState raw[PAD_MAX_HOST_PORTS];
@@ -118241,7 +118307,7 @@ index afdd93dea436efe8782e33bc7bcd34d26c9a66b9..33f7516b0c3a806623a76011caf55936
  s32 cellPadInit(u32 max_connect)
  {
      printf("[cellPad] Init(max_connect=%u)\n", max_connect);
-@@ -738,12 +4498,17 @@ s32 cellPadInit(u32 max_connect)
+@@ -738,12 +4551,17 @@ s32 cellPadInit(u32 max_connect)
      s_pad_initialized = 1;
      s_max_connect = max_connect > CELL_PAD_MAX_PORT_NUM ? CELL_PAD_MAX_PORT_NUM : max_connect;
      memset(s_port_setting, 0, sizeof(s_port_setting));
@@ -118262,7 +118328,7 @@ index afdd93dea436efe8782e33bc7bcd34d26c9a66b9..33f7516b0c3a806623a76011caf55936
  
      /* Do an initial poll to detect connected controllers */
      pad_poll_backend();
-@@ -766,6 +4531,7 @@ s32 cellPadEnd(void)
+@@ -766,6 +4584,7 @@ s32 cellPadEnd(void)
  
      pad_lock();
      pad_shutdown_backend();
@@ -118270,7 +118336,7 @@ index afdd93dea436efe8782e33bc7bcd34d26c9a66b9..33f7516b0c3a806623a76011caf55936
      pad_unlock();
  
      s_pad_initialized = 0;
-@@ -780,12 +4546,24 @@ void cellPad_poll(void)
+@@ -780,12 +4599,24 @@ void cellPad_poll(void)
      }
  }
  
@@ -118295,7 +118361,7 @@ index afdd93dea436efe8782e33bc7bcd34d26c9a66b9..33f7516b0c3a806623a76011caf55936
  s32 cellPadGetData(u32 port_no, CellPadData* data_guest)
  {
      { static int _once = 0;
-@@ -800,6 +4578,26 @@ s32 cellPadGetData(u32 port_no, CellPadData* data_guest)
+@@ -800,6 +4631,26 @@ s32 cellPadGetData(u32 port_no, CellPadData* data_guest)
      CellPadData _d; CellPadData* data = &_d;
      memset(data, 0, sizeof(CellPadData));
  
@@ -118322,7 +118388,7 @@ index afdd93dea436efe8782e33bc7bcd34d26c9a66b9..33f7516b0c3a806623a76011caf55936
      /* Poll fresh state */
      pad_poll_backend();
  
-@@ -854,7 +4652,15 @@ skip_inject: ;
+@@ -854,7 +4705,15 @@ skip_inject: ;
       * physical device, which yields no-buttons-pressed data below. */
  
      {
@@ -118338,7 +118404,7 @@ index afdd93dea436efe8782e33bc7bcd34d26c9a66b9..33f7516b0c3a806623a76011caf55936
      u32 setting = s_port_setting[port_no];
  
      /* Determine data length based on port settings */
-@@ -913,7 +4719,7 @@ skip_inject: ;
+@@ -913,7 +4772,7 @@ skip_inject: ;
       * LEFT 0x0080, RIGHT 0x0020, CROSS 0x4000, CIRCLE 0x2000, TRIANGLE 0x1000.
       * Legit input simulation on the same footing as PAD_AUTOPRESS/PAD_STICK. */
      { static int s_sc = -1;
@@ -118347,7 +118413,7 @@ index afdd93dea436efe8782e33bc7bcd34d26c9a66b9..33f7516b0c3a806623a76011caf55936
        static unsigned long long t0 = 0;   /* not ULONGLONG: this builds on POSIX too */
        if (s_sc < 0) {
            s_sc = 0;
-@@ -925,7 +4731,10 @@ skip_inject: ;
+@@ -925,7 +4784,10 @@ skip_inject: ;
                    double t = strtod(p, (char**)&p);
                    if (*p == ':') p++;
                    unsigned m = (unsigned)strtoul(p, (char**)&p, 0);
@@ -118359,7 +118425,7 @@ index afdd93dea436efe8782e33bc7bcd34d26c9a66b9..33f7516b0c3a806623a76011caf55936
                    while (*p == ',' || *p == ' ') p++;
                }
                printf("[cellPad] PAD_SCRIPT: %d event(s)%s\n", n_ev,
-@@ -941,8 +4750,11 @@ skip_inject: ;
+@@ -941,8 +4803,11 @@ skip_inject: ;
             * hold it for a fixed number of polls, which is what a real press
             * looks like regardless of poll rate. */
            static int fired[256], held[256];
@@ -118372,7 +118438,7 @@ index afdd93dea436efe8782e33bc7bcd34d26c9a66b9..33f7516b0c3a806623a76011caf55936
                if (held[i] > 0) {
                    held[i]--;
                    data->button[CELL_PAD_BTN_OFFSET_DIGITAL1] |= (u16)(ev[i].mask & 0xFF);
-@@ -966,22 +4778,33 @@ skip_inject: ;
+@@ -966,22 +4831,33 @@ skip_inject: ;
       *   echo 0x4000 > pad.txt    # CROSS
       *   echo 0x0040 4 > pad.txt  # DOWN for 4 reports (menus auto-repeat a
       *                            # long hold; the default is 40)
@@ -118409,7 +118475,7 @@ index afdd93dea436efe8782e33bc7bcd34d26c9a66b9..33f7516b0c3a806623a76011caf55936
                                 printf("[cellPad] PAD_FILE press 0x%04X\n", m); fflush(stdout); }
                    }
                    fclose(f);
-@@ -991,8 +4814,18 @@ skip_inject: ;
+@@ -991,8 +4867,18 @@ skip_inject: ;
            if (held_n > 0) {
                if (data->len > 0) held_n--;
                data->button[CELL_PAD_BTN_OFFSET_DIGITAL1] |= (u16)(held_mask & 0xFF);
@@ -118430,7 +118496,7 @@ index afdd93dea436efe8782e33bc7bcd34d26c9a66b9..33f7516b0c3a806623a76011caf55936
  
      /* Analog sticks */
      /* PAD_STICK="lx,ly,rx,ry" (0-255, 128 = centred): hold the analog sticks at
-@@ -1047,6 +4880,13 @@ skip_inject: ;
+@@ -1047,6 +4933,13 @@ skip_inject: ;
      data->button[CELL_PAD_BTN_OFFSET_ANALOG_LEFT_X]  = hs->analog_lx;
      data->button[CELL_PAD_BTN_OFFSET_ANALOG_LEFT_Y]  = hs->analog_ly;
  
@@ -118444,7 +118510,7 @@ index afdd93dea436efe8782e33bc7bcd34d26c9a66b9..33f7516b0c3a806623a76011caf55936
      /* Pressure-sensitive buttons (only meaningful if PRESS_ON) */
      if (setting & CELL_PAD_SETTING_PRESS_ON) {
          data->button[CELL_PAD_BTN_OFFSET_PRESS_RIGHT]    = hs->press_right;
-@@ -1080,7 +4920,9 @@ skip_inject: ;
+@@ -1080,7 +4973,9 @@ skip_inject: ;
              { CELL_PAD_BTN_OFFSET_DIGITAL2, 0x01, CELL_PAD_BTN_OFFSET_PRESS_L2 },
              { CELL_PAD_BTN_OFFSET_DIGITAL2, 0x02, CELL_PAD_BTN_OFFSET_PRESS_R2 } };
          for (unsigned k = 0; k < sizeof pm / sizeof pm[0]; k++)
@@ -118455,7 +118521,7 @@ index afdd93dea436efe8782e33bc7bcd34d26c9a66b9..33f7516b0c3a806623a76011caf55936
                  data->button[pm[k].off] = 255;
      }
  
-@@ -1095,6 +4937,17 @@ skip_inject: ;
+@@ -1095,6 +4990,17 @@ skip_inject: ;
      }  /* end connected block */
  
  emit:
@@ -118473,7 +118539,7 @@ index afdd93dea436efe8782e33bc7bcd34d26c9a66b9..33f7516b0c3a806623a76011caf55936
      /* A non-zero len means "here is a CHANGE packet" -- the constant is literally
       * named CELL_PAD_LEN_CHANGE_DEFAULT. Hardware reports len = 0 once the port
       * has nothing new, and titles DRAIN on that: The Simpsons Arcade Game's
-@@ -1120,6 +4973,24 @@ emit:
+@@ -1120,6 +5026,24 @@ emit:
       * attack firing once.
       *
       * PAD_ALWAYS_CHANGE=1 restores the old always-a-packet behaviour. */
@@ -118498,7 +118564,7 @@ index afdd93dea436efe8782e33bc7bcd34d26c9a66b9..33f7516b0c3a806623a76011caf55936
      {
          unsigned int ea = (unsigned int)(uintptr_t)data_guest;
          vm_write32((unsigned long long)ea + 0, (unsigned int)data->len);   /* len (s32) */
-@@ -1157,8 +5028,8 @@ s32 cellPadGetInfo(CellPadInfo2* info)
+@@ -1157,8 +5081,8 @@ s32 cellPadGetInfo(CellPadInfo2* info)
       * it ever finished booting. Both entry points describe the same hardware
       * and have to answer the same way. */
      u32 connected = 0;
@@ -118509,7 +118575,7 @@ index afdd93dea436efe8782e33bc7bcd34d26c9a66b9..33f7516b0c3a806623a76011caf55936
  
      vm_write32(gaddr + 0x00, s_max_connect);
      vm_write32(gaddr + 0x04, connected);
-@@ -1168,10 +5039,11 @@ s32 cellPadGetInfo(CellPadInfo2* info)
+@@ -1168,10 +5092,11 @@ s32 cellPadGetInfo(CellPadInfo2* info)
       * Packed for 7 ports, status landed at 0x28 and GH3 -- which reads
       * info+0x208+port -- saw port 0 disconnected and never polled the pad. */
      for (u32 i = 0; i < CELL_PAD_MAX_PORT_NUM; i++) {
@@ -118525,7 +118591,7 @@ index afdd93dea436efe8782e33bc7bcd34d26c9a66b9..33f7516b0c3a806623a76011caf55936
          vm_write8(gaddr + 0x208 + i, (u8)((on ? CELL_PAD_STATUS_CONNECTED : 0) | pad_status_take(i)));
      }
      return CELL_OK;
-@@ -1194,7 +5066,21 @@ s32 cellPadGetInfo2(CellPadInfo2* info_guest)
+@@ -1194,7 +5119,21 @@ s32 cellPadGetInfo2(CellPadInfo2* info_guest)
      info->max_connect = s_max_connect;
  
      u32 connected = 0;
@@ -118548,7 +118614,7 @@ index afdd93dea436efe8782e33bc7bcd34d26c9a66b9..33f7516b0c3a806623a76011caf55936
          /* Always present a virtual pad on port 0 (standard emulator behavior) so
           * boot flows that block until a controller is connected can proceed even
           * with no physical device attached. */
-@@ -1251,6 +5137,17 @@ s32 cellPadPeriphGetInfo(CellPadPeriphInfo* info_guest)
+@@ -1251,6 +5190,17 @@ s32 cellPadPeriphGetInfo(CellPadPeriphInfo* info_guest)
  
      u32 connected = 0;
      for (u32 i = 0; i < s_max_connect && i < CELL_PAD_MAX_PORT_NUM; i++) {
@@ -118566,7 +118632,7 @@ index afdd93dea436efe8782e33bc7bcd34d26c9a66b9..33f7516b0c3a806623a76011caf55936
          /* Same virtual-pad-on-port-0 rule as cellPadGetInfo2, so both views of
           * the ports agree (a game that cross-checks them must see one truth). */
          if ((i < PAD_MAX_HOST_PORTS && s_host_state[i].connected) || i == 0) {
-@@ -1385,6 +5282,111 @@ s32 cellPadGetCapabilityInfo(u32 port_no, CellPadCapabilityInfo* info)
+@@ -1385,6 +5335,111 @@ s32 cellPadGetCapabilityInfo(u32 port_no, CellPadCapabilityInfo* info)
      return CELL_OK;
  }
  
@@ -118678,7 +118744,7 @@ index afdd93dea436efe8782e33bc7bcd34d26c9a66b9..33f7516b0c3a806623a76011caf55936
  s32 cellPadSetActDirect(u32 port_no, CellPadActParam* param)
  {
      if (!s_pad_initialized)
-@@ -1395,23 +5397,26 @@ s32 cellPadSetActDirect(u32 port_no, CellPadActParam* param)
+@@ -1395,23 +5450,26 @@ s32 cellPadSetActDirect(u32 port_no, CellPadActParam* param)
  
      param = GUEST_PTR(param, CellPadActParam*);
  
@@ -118713,7 +118779,7 @@ index afdd93dea436efe8782e33bc7bcd34d26c9a66b9..33f7516b0c3a806623a76011caf55936
  #endif
  
  #if PAD_BACKEND_SDL2
-@@ -1434,3 +5439,97 @@ s32 cellPadClearBuf(u32 port_no)
+@@ -1434,3 +5492,97 @@ s32 cellPadClearBuf(u32 port_no)
      /* Nothing to clear in our implementation -- state is polled fresh */
      return CELL_OK;
  }
@@ -130614,7 +130680,7 @@ index f03f1dae89af9da96ff5918b7da9068443b10253..ce7dcc49cab62d924e2cb98966b3c0e5
  
 diff --git a/libs/video/tests/engine_test_host.c b/libs/video/tests/engine_test_host.c
 new file mode 100644
-index 0000000000000000000000000000000000000000..d4c99c1ed788c66567daeee39ca8b1ae08dcccd3
+index 0000000000000000000000000000000000000000..6207a5dbf12cfc5636b4e3ef17a9c3e8c8abd39f
 --- /dev/null
 +++ b/libs/video/tests/engine_test_host.c
 @@ -0,0 +1,38 @@
@@ -130650,7 +130716,7 @@ index 0000000000000000000000000000000000000000..d4c99c1ed788c66567daeee39ca8b1ae
 +void (*g_rsx_release_hook)(u32 ea, u32 value);
 +#ifndef _WIN32
 +/* rsx_scene.c without the kept memory (rsx_kept.c needs the guest's IO map): nothing is ever kept here. Windows' benches link the real one. */
-+void (*g_rsx_kept_touch)(u32 main_offset);
++int (*g_rsx_kept_touch)(uint32_t main_offset);
 +void (*g_rsx_kept_gone)(u32 main_offset, u32 size);
 +volatile int g_rsx_kept_whole;
 +u32 rsx_kept_pictures(void) { return 0; }
@@ -146140,13 +146206,15 @@ index 0000000000000000000000000000000000000000..5f1e6a58634bd892fba00d4f1519041f
 +}
 diff --git a/libs/video/rsx_kept.c b/libs/video/rsx_kept.c
 new file mode 100644
-index 0000000000000000000000000000000000000000..78304b02752b1b0bac739f1158287b0faf5bc2bc
+index 0000000000000000000000000000000000000000..4b7cbce67ffeac68125692e48e5e16a7965f7c8e
 --- /dev/null
 +++ b/libs/video/rsx_kept.c
-@@ -0,0 +1,41 @@
+@@ -0,0 +1,56 @@
 +/* rsx_kept.c -- see rsx_kept.h */
 +#include "rsx_kept.h"
++#include "rsx_mem.h"
 +#include "../../runtime/memory/vm.h"
++#include "../../runtime/syscalls/sys_vm.h"
 +#ifdef _WIN32
 +#  include <windows.h>
 +#endif
@@ -146157,12 +146225,13 @@ index 0000000000000000000000000000000000000000..78304b02752b1b0bac739f1158287b0f
 +uint32_t (*g_rsx_kept_pose)(uint32_t, uint32_t);
 +uint32_t (*g_rsx_kept_number)(uint32_t, uint32_t, uint32_t, float[6], uint32_t*);
 +int (*g_rsx_kept_look)(uint32_t, uint32_t, uint32_t, uint32_t, uint32_t);
-+void (*g_rsx_kept_touch)(uint32_t);
++int (*g_rsx_kept_touch)(uint32_t);
 +void (*g_rsx_kept_gone)(uint32_t, uint32_t);
 +volatile int g_rsx_kept_whole;
 +
 +int rsx_kept_open(const char** why)
 +{
++    if (!sys_vm_close()) { *why = "its addresses are in use"; return 0; }
 +#ifdef _WIN32
 +    /* the title's own memory there? (its reservations stay out of it, a direct write would have committed a page) */
 +    for (uint64_t a = RSX_KEPT_EA; a < (uint64_t)RSX_KEPT_EA + RSX_KEPT_SIZE; ) {
@@ -146184,13 +146253,25 @@ index 0000000000000000000000000000000000000000..78304b02752b1b0bac739f1158287b0f
 +    return vm_commit(RSX_KEPT_EA + at, size) == 0;
 +}
 +
++/* 96 MB is what there always was. A race with 16 cars wants more; it is given where it isn't missed */
++uint32_t rsx_kept_most(void) { return rsx_mem_little(1) ? 96u : 256u; }
++int rsx_kept_short(void)
++{
++    if (rsx_mem_level() > 0) return 1;
++#ifdef _WIN32
++    MEMORYSTATUSEX ms; ms.dwLength = sizeof ms;
++    if (GlobalMemoryStatusEx(&ms) && ms.ullAvailPhys < 1536ull << 20) return 1;
++#endif
++    return 0;
++}
++
 +uint32_t rsx_kept_pictures(void) { return __atomic_load_n(&g_gcm_pictures, __ATOMIC_ACQUIRE); }
 diff --git a/libs/video/rsx_kept.h b/libs/video/rsx_kept.h
 new file mode 100644
-index 0000000000000000000000000000000000000000..5b42ac1d94c18b86da6b9adb672b6ac42f7d295a
+index 0000000000000000000000000000000000000000..3a8b18c7099c4d7343b6910bdfb7752cdab77a2b
 --- /dev/null
 +++ b/libs/video/rsx_kept.h
-@@ -0,0 +1,89 @@
+@@ -0,0 +1,92 @@
 +/*
 + * rsx_kept.h -- guest memory of the port's own that the graphics side can read: a piece of the 4 GB guest space no
 + * title is given, mapped at IO offsets past the ones it maps itself. A geometry job can leave a finished batch in it
@@ -146215,9 +146296,9 @@ index 0000000000000000000000000000000000000000..5b42ac1d94c18b86da6b9adb672b6ac4
 +extern "C" {
 +#endif
 +
-+#define RSX_KEPT_EA   0xB0000000u     /* sys_memory.c keeps the title's reservations out of it */
++#define RSX_KEPT_EA   0xA0000000u     /* sys_memory.c keeps the title's reservations out of it; its first 256 MB are sys_vm.c's, which hands nothing out while this is open */
 +#define RSX_KEPT_IO   0x20000000u     /* past the 512 MB a title can map: GT5's heap reaches 0x1E800000 (offset = address - 0x60000000) */
-+#define RSX_KEPT_SIZE 0x08000000u     /* 128 MB, committed piece by piece */
++#define RSX_KEPT_SIZE 0x18000000u     /* 384 MB of addresses, committed piece by piece */
 +
 +/* RSX_KEPT_SIZE once the memory is open, 0 before (and always without it). In rsx_dispatch.c, beside what reads it. */
 +extern volatile uint32_t g_rsx_kept_bytes;
@@ -146237,6 +146318,9 @@ index 0000000000000000000000000000000000000000..5b42ac1d94c18b86da6b9adb672b6ac4
 +int rsx_kept_open(const char** why);
 +/* at, size: inside it. 1: that piece can be written now. */
 +int rsx_kept_commit(uint32_t at, uint32_t size);
++/* How many MB of it suit this PC for what stays, and whether its memory is short just now (don't take more). */
++uint32_t rsx_kept_most(void);
++int rsx_kept_short(void);
 +/* Set by the job program that keeps batches, for the program that would start such a job (two images, one table); NULL: nobody keeps anything.
 + * early: the job's block in local store and where it goes, the place in the drawing commands in local store, where it goes, its size, and what
 + * the maker's function for this part was called with (0: not known). 1: the draw stands in the place, the job isn't wanted.
@@ -146251,8 +146335,8 @@ index 0000000000000000000000000000000000000000..5b42ac1d94c18b86da6b9adb672b6ac4
 + * would forget it. 0: never drawn whole at this stage, or in none of its known poses. shape: twice the head's byte +2 (which of the shapes of this entry
 + * of its levels it is), 1 more if the part is on its way to the next level of detail (the head's +4 isn't 0): one with a second shape says 0 then. box: of its finished vertices, lowest x y z, highest x y z. what: a number for the
 + * mesh that lies there now, looked at again after every pause: it belongs into the key, too, as another part may lie at the same address after a load.
-+ * touch: a vertex or index offset in kept memory a record draws from, once a picture: it stays for the next 8. gone (the scene sets it): this
-+ * stretch of main offsets is about to be written anew, nothing may draw from it any more. */
++ * touch: a vertex or index offset in kept memory a record draws from, once a picture: it stays for the next 8; 0: too late, it was given away. gone (the
++ * scene sets it): this stretch of main offsets is about to be written anew, nothing may draw from it any more. Only for what touch has named before. */
 +extern int (*g_rsx_kept_ready)(uint32_t record_ea);
 +extern uint32_t (*g_rsx_kept_pose)(uint32_t record_ea, uint32_t table_ea);
 +extern uint32_t (*g_rsx_kept_number)(uint32_t record_ea, uint32_t table_ea, uint32_t shape, float box[6], uint32_t* what);
@@ -146261,7 +146345,7 @@ index 0000000000000000000000000000000000000000..5b42ac1d94c18b86da6b9adb672b6ac4
 + * matrices it gets with the pose that was answered. The answer comes from the model job, earlier than anybody read them before. */
 +#define RSX_KEPT_LOOK 1
 +extern int (*g_rsx_kept_look)(uint32_t record_ea, uint32_t table_ea, uint32_t shape, uint32_t number, uint32_t car);
-+extern void (*g_rsx_kept_touch)(uint32_t main_offset);
++extern int (*g_rsx_kept_touch)(uint32_t main_offset);
 +extern void (*g_rsx_kept_gone)(uint32_t main_offset, uint32_t size);
 +
 +/* Pictures the command stream has finished (a flip met), counted up. */
@@ -146820,14 +146904,14 @@ index 0000000000000000000000000000000000000000..27521c1f4c5558306c121fb4ec73ddcc
 +    return ldh_done(T);
 +}
 diff --git a/libs/video/tests/test_vertex_fetch_plan.c b/libs/video/tests/test_vertex_fetch_plan.c
-index ed04a52d825de973f092049c7d015c1efa937578..601f4b0b7e9f94948a5a0f159c27c42850b91bdd 100644
+index ed04a52d825de973f092049c7d015c1efa937578..7503277b04fd4b0b6041914e116f6577d9aa9865 100644
 --- a/libs/video/tests/test_vertex_fetch_plan.c
 +++ b/libs/video/tests/test_vertex_fetch_plan.c
 @@ -13,6 +13,10 @@
   * Also: VERTEX_DATA_BASE_OFFSET + an array's offset wraps at 28 bits, for
   * both the stable span and the per-element fetch.
   *
-+ * Also: the port's own memory for finished batches (rsx_kept.h) at main offsets 0x20000000-0x27FFFFFF. While it is
++ * Also: the port's own memory for finished batches (rsx_kept.h) at main offsets 0x20000000-0x37FFFFFF. While it is
 + * open an array there is read where it says, with any base offset; the offsets around it, the same ones in local
 + * memory, and all of them while it isn't open wrap as ever.
 + *
@@ -146886,7 +146970,7 @@ index ed04a52d825de973f092049c7d015c1efa937578..601f4b0b7e9f94948a5a0f159c27c428
 +{
 +    static const u32 bases[] = { 0, 0x100u, 0x0D9272C0u, 0x10000000u, 0xF0000000u, 0xFFFFFFFFu };
 +    static const u32 arrays[] = { 0, 0x01234000u, 0x0FFFFFFFu, 0x10000000u, 0x10000001u, 0x11234000u, 0x17FFFFFFu, 0x18000000u, 0x1F1D8D40u,
-+                                  0x1FFFFFFFu, 0x20000000u, 0x20000001u, 0x21234000u, 0x27FFFFFFu, 0x28000000u, 0x7FFFFFFFu };
++                                  0x1FFFFFFFu, 0x20000000u, 0x20000001u, 0x21234000u, 0x27FFFFFFu, 0x28000000u, 0x37FFFFFFu, 0x38000000u, 0x7FFFFFFFu };
 +    for (int m = 0; m < 4; m++) {
 +        const int open = m & 1;
 +        g_rsx_kept_bytes = open ? RSX_KEPT_SIZE : 0u;
@@ -146895,7 +146979,7 @@ index ed04a52d825de973f092049c7d015c1efa937578..601f4b0b7e9f94948a5a0f159c27c428
 +            for (u32 a = 0; a < sizeof arrays / sizeof *arrays; a++)
 +                for (u32 loc = 0; loc < 2; loc++) {
 +                    const u32 at = arrays[a], wrap = (bases[b] + at) & (m & 2 ? 0x1FFFFFFFu : 0x0FFFFFFFu);
-+                    const int is_kept = open && loc == RSX_LOCATION_MAIN && at >= 0x20000000u && at <= 0x27FFFFFFu;
++                    const int is_kept = open && loc == RSX_LOCATION_MAIN && at >= 0x20000000u && at <= 0x37FFFFFFu;
 +                    CHECK(resolves(bases[b], loc, at, is_kept ? at : wrap), "kept memory %s", open ? "open" : "closed");
 +                }
 +    }
@@ -147876,7 +147960,7 @@ index 59eeedfdfc0fc695cf14af1b20d5610fc94843c2..e32ba4083521f8d2d9f3c27dfaac574c
  uint8_t* vm_base;
 diff --git a/libs/video/rsx_frame_cap.h b/libs/video/rsx_frame_cap.h
 new file mode 100644
-index 0000000000000000000000000000000000000000..05a4b977338fc7f6e9d7eca3bf4a46f8506c5b90
+index 0000000000000000000000000000000000000000..a4a002f226183c55e44ee9231251e21dec9a162f
 --- /dev/null
 +++ b/libs/video/rsx_frame_cap.h
 @@ -0,0 +1,34 @@
@@ -147911,7 +147995,7 @@ index 0000000000000000000000000000000000000000..05a4b977338fc7f6e9d7eca3bf4a46f8
 +/* A PAGE's offset stays below these: 512 MB of graphics memory (cellGcmSetMemoryRoom's most), and of main memory the 512 MB a title
 + * can map with the port's own memory behind them (rsx_kept.h). Players take their sizes from here. */
 +#define RSX_CAP_LOCAL_ROOM 0x20000000u
-+#define RSX_CAP_MAIN_ROOM  0x28000000u
++#define RSX_CAP_MAIN_ROOM  0x38000000u
 +typedef struct rsx_cap_rec { uint32_t type, a, b, bytes; } rsx_cap_rec;
 +#endif
 diff --git a/libs/video/rsx_frame_cap.inc b/libs/video/rsx_frame_cap.inc
@@ -166165,10 +166249,10 @@ index 0000000000000000000000000000000000000000..55ad1ea8422eff91749bacaab862500a
 +#endif
 diff --git a/libs/video/rsx_scene.c b/libs/video/rsx_scene.c
 new file mode 100644
-index 0000000000000000000000000000000000000000..c23cce5a10dd431e38e11bb4486af6973c9ce34e
+index 0000000000000000000000000000000000000000..5b176bc581e07215a2b71d16ca3416714d32361b
 --- /dev/null
 +++ b/libs/video/rsx_scene.c
-@@ -0,0 +1,1444 @@
+@@ -0,0 +1,1564 @@
 +/* rsx_scene.c -- see rsx_scene_store.h. */
 +#include "rsx_kept.h"
 +#ifdef RSX_KEPT_SKIP
@@ -166186,6 +166270,7 @@ index 0000000000000000000000000000000000000000..c23cce5a10dd431e38e11bb4486af697
 +#ifdef _WIN32
 +#  include <windows.h>
 +#else
++#  include <sched.h>
 +#  include <sys/mman.h>
 +#  include <unistd.h>
 +#  include <time.h>
@@ -166235,7 +166320,13 @@ index 0000000000000000000000000000000000000000..c23cce5a10dd431e38e11bb4486af697
 +static volatile u32 s_given;       /* picture << 12 | recordings asked for in it */
 +static volatile u32 s_may = SC_RECORD_MAX;                   /* so many of them in one picture, by what they cost lately (sc_work_picture) */
 +static volatile int s_lock;
-+static void sc_lock(void) { while (__atomic_exchange_n(&s_lock, 1, __ATOMIC_ACQUIRE)) while (__atomic_load_n(&s_lock, __ATOMIC_RELAXED)) ; }
++#ifdef _WIN32
++#  define sc_yield() ((void)SwitchToThread())
++#else
++#  define sc_yield() ((void)sched_yield())
++#endif
++/* (who holds it may have been put aside in the middle of it, by one of these on a PC with few cores) */
++static void sc_lock(void) { for (u32 n = 0; __atomic_exchange_n(&s_lock, 1, __ATOMIC_ACQUIRE); ) while (__atomic_load_n(&s_lock, __ATOMIC_RELAXED)) if (!(++n & 1023u)) sc_yield(); }
 +static void sc_unlock(void) { __atomic_store_n(&s_lock, 0, __ATOMIC_RELEASE); }
 +
 +static struct {                    /* the walker's, for the line */
@@ -166244,6 +166335,10 @@ index 0000000000000000000000000000000000000000..c23cce5a10dd431e38e11bb4486af697
 +static volatile unsigned long long s_full;
 +enum { SCR_NEW, SCR_CLOCK, SCR_AWAY, SCR_BACK, SCR_N };      /* why it was to be recorded; BACK: it came back and wasn't */
 +static volatile unsigned long long s_ask[SCR_N];
++enum { SNO_MANY, SNO_SOON, SNO_NOT, SNO_AWAY, SNO_N };      /* why the ordinary way: enough recordings in this picture; its next one isn't due; it can't be kept; its look or its memory */
++static volatile unsigned long long s_no[SNO_N], s_no0[SNO_N];
++static int sc_no(int why) { __atomic_fetch_add(&s_no[why], 1ull, __ATOMIC_RELAXED); return RSX_SCENE_NO; }
++static int s_hurry = 4;            /* RSX_SCENE_HURRY: so many times as many recordings a picture while some have to wait for their turn (1: never more) */
 +#define SC_ASKED(k) ((void)__atomic_fetch_add(&s_ask[k], 1ull, __ATOMIC_RELAXED))
 +static volatile u32 s_used;        /* slots taken */
 +static u32 s_hold = RSX_SCENE_HOLD;                          /* the walker's: how long one that nobody wants stays */
@@ -166269,12 +166364,13 @@ index 0000000000000000000000000000000000000000..c23cce5a10dd431e38e11bb4486af697
 +
 +/* Memory of the port's own (rsx_kept.h) a model is drawn from: once a picture its maker is told that it is still wanted, and it
 + * names a stretch before writing it anew. That can come from any thread, so it is only put down; the walker looks for it before
-+ * a DRAW and at a picture's end, and until it has nothing is given out as kept. */
-+#define SC_GONE 256u
++ * a DRAW and at a picture's end. What was drawn within the last three pictures can't be among it, so that is given out without a look;
++ * what comes back after a pause is told first that it is wanted, and then looked for there (sc_wanted). */
++#define SC_GONE 8192u
 +static struct { u32 ea, size; } s_gone[SC_GONE];
 +static volatile u32 s_gone_put, s_gone_got, s_gone_all, s_gone_all_got;
-+static void (*s_touch)(uint32_t ea);
-+void rsx_scene_touch_with(void (*touch)(uint32_t ea)) { __atomic_store_n(&s_touch, touch, __ATOMIC_RELEASE); }
++static int (*s_touch)(uint32_t ea);
++void rsx_scene_touch_with(int (*touch)(uint32_t ea)) { __atomic_store_n(&s_touch, touch, __ATOMIC_RELEASE); }
 +void rsx_scene_gone(uint32_t ea, uint32_t size)            /* one caller at a time */
 +{
 +    if (!__atomic_load_n(&s_ever, __ATOMIC_RELAXED)) return;
@@ -166288,15 +166384,32 @@ index 0000000000000000000000000000000000000000..c23cce5a10dd431e38e11bb4486af697
 +    return __atomic_load_n(&s_gone_put, __ATOMIC_SEQ_CST) != __atomic_load_n(&s_gone_got, __ATOMIC_ACQUIRE) ||
 +           __atomic_load_n(&s_gone_all, __ATOMIC_SEQ_CST) != __atomic_load_n(&s_gone_all_got, __ATOMIC_ACQUIRE);
 +}
-+static void sc_touch(const rsx_scene_rec* r)
++/* 0: some of it was given away */
++static int sc_touch(const rsx_scene_rec* r)
 +{
-+    void (*const touch)(uint32_t) = __atomic_load_n(&s_touch, __ATOMIC_ACQUIRE);
-+    for (u32 k = 0; touch && r && k < r->n_ea; k++) if (r->ea[k] - RSX_KEPT_EA < RSX_KEPT_SIZE) touch(r->ea[k]);
++    int (*const touch)(uint32_t) = __atomic_load_n(&s_touch, __ATOMIC_ACQUIRE);
++    int ok = 1;
++    for (u32 k = 0, page = 0; touch && r && k < r->n_ea; k++) {      /* (a part's attributes lie side by side) */
++        if (r->ea[k] - RSX_KEPT_EA >= RSX_KEPT_SIZE || r->ea[k] >> 12 == page) continue;
++        page = r->ea[k] >> 12;
++        ok &= touch(r->ea[k]) != 0;
++    }
++    return ok;
++}
++/* Under the lock, for a producer: one that wasn't drawn for some pictures is wanted again. 0: too late, or that is only just being said */
++static int sc_wanted(const rsx_scene_rec* r)
++{
++    if (!r || !sc_touch(r)) return 0;
++    if (__atomic_load_n(&s_gone_all, __ATOMIC_SEQ_CST) != __atomic_load_n(&s_gone_all_got, __ATOMIC_ACQUIRE)) return 0;
++    const u32 put = __atomic_load_n(&s_gone_put, __ATOMIC_SEQ_CST);
++    for (u32 at = __atomic_load_n(&s_gone_got, __ATOMIC_ACQUIRE); at != put; at++)
++        for (u32 k = 0; k < r->n_ea; k++) if (r->ea[k] - s_gone[at % SC_GONE].ea < s_gone[at % SC_GONE].size) return 0;
++    return 1;
 +}
 +
 +/* ---- work that comes once (rsx_scene_store.h) */
 +static struct {
-+    long long left;                /* of this picture's share */
++    long long left, rec;           /* of this picture's share; of the half of it that recordings may use up (what they take beyond that they take on top, RSX_SCENE_HURRY) */
 +    unsigned long long t[RSX_SCW_N], n[RSX_SCW_N], later[RSX_SCW_N], at, last, one;      /* one: what a recording took lately */
 +    u32 here[RSX_SCW_N];
 +} s_wk, s_wk0;
@@ -166310,8 +166423,11 @@ index 0000000000000000000000000000000000000000..c23cce5a10dd431e38e11bb4486af697
 +void rsx_scene_worked(int what, unsigned long long t0)
 +{
 +    const unsigned long long t = rsx_scene_clock() - t0;
-+    s_wk.t[what] += t; s_wk.n[what]++; s_wk.here[what]++; s_wk.left -= (long long)t;
-+    if (what == RSX_SCW_RECORD) {            /* (one that was interrupted doesn't say much) */
++    s_wk.t[what] += t; s_wk.n[what]++; s_wk.here[what]++;
++    if (what != RSX_SCW_RECORD) s_wk.left -= (long long)t;
++    else {                                   /* (one that was interrupted doesn't say much) */
++        const long long c = (long long)t < s_wk.rec ? (long long)t : s_wk.rec;      /* the rest is for the notes and lists, however many draws wait for their recording */
++        s_wk.rec -= c; s_wk.left -= c;
 +        const unsigned long long q = s_wk.one && t > s_wk.one * 4u ? s_wk.one * 4u : t;
 +        s_wk.one = s_wk.one ? s_wk.one + q / 16u - s_wk.one / 16u : t;
 +    }
@@ -166320,10 +166436,18 @@ index 0000000000000000000000000000000000000000..c23cce5a10dd431e38e11bb4486af697
 +{
 +    const unsigned long long now = rsx_scene_clock(), t = s_wk.at ? now - s_wk.at : 0;
 +    const unsigned long long share = g_rsx_scene_share < 0 ? (unsigned long long)-(long long)g_rsx_scene_share : (t < s_wk.last ? t : s_wk.last) / (g_rsx_scene_share ? (unsigned)g_rsx_scene_share : 1u);     /* (a pause isn't time to fill) */
-+    s_wk.at = now; s_wk.last = t; s_wk.left = (long long)share;
++    s_wk.at = now; s_wk.last = t; s_wk.left = (long long)share; s_wk.rec = (long long)(share / 2u);
 +    memset(s_wk.here, 0, sizeof s_wk.here);
 +    u32 n = SC_RECORD_MAX;
-+    if (g_rsx_scene_share > 0 && s_wk.one) { const unsigned long long q = share / (s_wk.one * 2u); n = q < 4u ? 4u : q > SC_RECORD_MAX ? SC_RECORD_MAX : (u32)q; }
++    /* What waits for its recording is drawn the ordinary way meanwhile, 5 us more each time than a kept one; a recording takes 30 */
++    static unsigned long long many;
++    const unsigned long long m = __atomic_load_n(&s_no[SNO_MANY], __ATOMIC_RELAXED), wait = m - many; many = m;
++    if (g_rsx_scene_share > 0 && s_wk.one) {
++        unsigned long long q = share / (s_wk.one * 2u);
++        if (q < 4u) q = 4u;
++        if (wait && s_hurry > 1) q = q * (unsigned)s_hurry < q + wait ? q * (unsigned)s_hurry : q + wait;
++        n = q > SC_RECORD_MAX ? SC_RECORD_MAX : (u32)q;
++    }
 +    __atomic_store_n(&s_may, n, __ATOMIC_RELAXED);
 +}
 +
@@ -166373,7 +166497,7 @@ index 0000000000000000000000000000000000000000..c23cce5a10dd431e38e11bb4486af697
 +    const u32 now = rsx_kept_pictures();
 +    sc_slot* s = sc_find(key, kind);
 +    if (!s) {
-+        if (!sc_may_record(now)) return RSX_SCENE_NO;
++        if (!sc_may_record(now)) return sc_no(SNO_MANY);
 +        sc_lock();
 +        s = sc_find(key, kind);
 +        if (!s) {
@@ -166409,40 +166533,46 @@ index 0000000000000000000000000000000000000000..c23cce5a10dd431e38e11bb4486af697
 +    case ST_KEPT: {
 +        u32 due = __atomic_load_n(&s->until, __ATOMIC_RELAXED);
 +        const int away = sc_away(s, now) && !sc_back(s, now);
-+        if ((away || (int32_t)(now - due) >= 0) && sc_may_record(now) &&
++        int may = 1;
++        if ((away || (int32_t)(now - due) >= 0) && (may = sc_may_record(now)) != 0 &&
 +            __atomic_compare_exchange_n(&s->until, &due, now + SC_AGAIN, 0, __ATOMIC_RELAXED, __ATOMIC_RELAXED)) {
 +            if (away) {                  /* once is enough, the walker comes to it a picture or two later */
-+                sc_lock();
-+                if (s->mem && __atomic_load_n(&s->state, __ATOMIC_ACQUIRE) == ST_KEPT) sc_touch(s->rec);
-+                sc_unlock();
-+                __atomic_store_n(&s->drawn, now, __ATOMIC_RELAXED);
++                int ok = 1;
++                if (s->mem) {
++                    sc_lock();
++                    ok = __atomic_load_n(&s->state, __ATOMIC_ACQUIRE) == ST_KEPT && sc_wanted(s->rec);
++                    sc_unlock();
++                }
++                if (ok) __atomic_store_n(&s->drawn, now, __ATOMIC_RELAXED);
 +            }
 +            SC_ASKED(away ? SCR_AWAY : SCR_CLOCK);
 +            return RSX_SCENE_RECORD;
 +        }
-+        if (away) return RSX_SCENE_NO;
++        if (away) return sc_no(may ? SNO_AWAY : SNO_MANY);
 +        if (s->mem) {
 +            /* not drawn lately: its memory may be the next to go, so say it is wanted before the DRAW is written */
 +            if (now - __atomic_load_n(&s->drawn, __ATOMIC_RELAXED) > 3u) {
 +                sc_lock();
-+                if (__atomic_load_n(&s->state, __ATOMIC_ACQUIRE) == ST_KEPT) sc_touch(s->rec);
++                const int ok = __atomic_load_n(&s->state, __ATOMIC_ACQUIRE) == ST_KEPT && sc_wanted(s->rec);
 +                sc_unlock();
++                if (!ok) return sc_no(SNO_AWAY);
 +            }
-+            if (sc_gone_waits()) return RSX_SCENE_NO;
 +        }
 +        *slot = (u32)(s - s_slot);
 +        return RSX_SCENE_KEPT;
 +    }
 +    case ST_NEW: case ST_ONCE:
-+        if ((int32_t)(now - __atomic_load_n(&s->until, __ATOMIC_RELAXED)) < 0 || !sc_may_record(now)) return RSX_SCENE_NO;
++        if ((int32_t)(now - __atomic_load_n(&s->until, __ATOMIC_RELAXED)) < 0) return sc_no(SNO_SOON);
++        if (!sc_may_record(now)) return sc_no(SNO_MANY);
 +        SC_ASKED(SCR_NEW);
 +        return RSX_SCENE_RECORD;
 +    case ST_REFUSED:
-+        if ((int32_t)(now - __atomic_load_n(&s->until, __ATOMIC_RELAXED)) < 0 || !sc_may_record(now)) return RSX_SCENE_NO;
++        if ((int32_t)(now - __atomic_load_n(&s->until, __ATOMIC_RELAXED)) < 0) return sc_no(SNO_NOT);
++        if (!sc_may_record(now)) return sc_no(SNO_MANY);
 +        __atomic_compare_exchange_n(&s->state, &st, ST_NEW, 0, __ATOMIC_SEQ_CST, __ATOMIC_RELAXED);
 +        return RSX_SCENE_RECORD;
 +    default:
-+        return RSX_SCENE_NO;
++        return sc_no(SNO_NOT);
 +    }
 +}
 +
@@ -166748,7 +166878,15 @@ index 0000000000000000000000000000000000000000..c23cce5a10dd431e38e11bb4486af697
 +                 * part gets its own, that's what naming them is for. Only a car's parts have to find theirs: each car has its own programs. */
 +                if (bad && b.r.flags & (RSX_SCENE_KEPT_ONLY | RSX_SCENE_LOOK)) b_no("a value named for a place in a pixel program isn't there");
 +                else if (bad) s_n.others++;
-+                if (b.r.flags & RSX_SCENE_LOOK) { s_n.look++; s_n.look_bad += (u32)bad; }
++                if (b.r.flags & RSX_SCENE_LOOK) {
++                    s_n.look++; s_n.look_bad += (u32)bad;
++                    if (bad && s_n.look_bad <= 16u) {          /* which one, and by how much */
++                        float q[2][4];
++                        for (u32 l = 0; l < 4u; l++) { const u32 w = rsx_fp_read_word(p->copy + at[i] + 4u * l); memcpy(&q[0][l], &b.r.val[j][l], 4); memcpy(&q[1][l], &w, 4); }
++                        fprintf(stderr, "[scene-look] picture %u: a car's value isn't what the game wrote: pixel program %08X, place %u: here %.5g %.5g %.5g %.5g, there %.5g %.5g %.5g %.5g\n",
++                                rsx_kept_pictures(), v, (unsigned)at[i], q[0][0], q[0][1], q[0][2], q[0][3], q[1][0], q[1][1], q[1][2], q[1][3]);
++                    }
++                }
 +                p->con[i].fix = (u8)(1u + j);
 +                break;
 +            }
@@ -167112,6 +167250,47 @@ index 0000000000000000000000000000000000000000..c23cce5a10dd431e38e11bb4486af697
 +    }
 +}
 +
++/* What it was recorded from is gone: it is recorded anew when somebody asks for it, and at once. `until` was when its next look would have been due, for one that
++ * has agreed three times up to 57 s from now. */
++static void sc_new_again(sc_slot* s)
++{
++    u32 st = __atomic_load_n(&s->state, __ATOMIC_ACQUIRE);
++    while (st >= ST_ONCE) if (__atomic_compare_exchange_n(&s->state, &st, ST_NEW, 0, __ATOMIC_SEQ_CST, __ATOMIC_ACQUIRE)) { __atomic_store_n(&s->until, rsx_kept_pictures(), __ATOMIC_RELAXED); return; }
++}
++/* the walker: what this one is drawn from has another owner now */
++static void sc_away_now(sc_slot* s)
++{
++    sc_new_again(s);
++    if (s->mem) { s->mem = 2; s_change++; if (s->rec) sc_model_moved(s->rec); }
++}
++/* Which slots draw from a page of that memory, so that a part that is given away isn't looked for in all of them. A name stays until its page goes; whether the
++ * slot still draws from there is looked at then. */
++typedef struct { u32 slot, next; } sc_from;
++static sc_from* s_from; static u32 s_from_n, s_from_room, s_from_free, *s_from_of;      /* numbers + 1 */
++static int s_from_out;             /* no memory for it: all slots are looked at, as before */
++static void sc_draws_from(u32 slot, const rsx_scene_rec* r)
++{
++    if (!s_from_of && !(s_from_of = (u32*)calloc(RSX_KEPT_SIZE >> 12, sizeof *s_from_of))) s_from_out = 1;
++    for (u32 k = 0, page = ~0u; k < r->n_ea && !s_from_out; k++) {
++        const u32 p = (r->ea[k] - RSX_KEPT_EA) >> 12;
++        if (r->ea[k] - RSX_KEPT_EA >= RSX_KEPT_SIZE || p == page) continue;
++        page = p;
++        u32 i = s_from_of[p];
++        while (i && s_from[i - 1u].slot != slot) i = s_from[i - 1u].next;
++        if (i) continue;
++        if (!s_from_free) {
++            if (s_from_n == s_from_room) {
++                sc_from* const q = (sc_from*)realloc(s_from, (s_from_room + 16384u) * sizeof *q);
++                if (!q) { s_from_out = 1; return; }
++                s_from = q; s_from_room += 16384u;
++            }
++            s_from[s_from_n].next = 0; s_from_free = ++s_from_n;
++        }
++        i = s_from_free; s_from_free = s_from[i - 1u].next;
++        s_from[i - 1u].slot = slot; s_from[i - 1u].next = s_from_of[p]; s_from_of[p] = i;
++    }
++}
++
 +static void sc_end(const u32* w, u32 words)
 +{
 +    const int on = b.on;
@@ -167147,6 +167326,7 @@ index 0000000000000000000000000000000000000000..c23cce5a10dd431e38e11bb4486af697
 +        if (!why) {
 +            if (moved) sc_unmake(s->rec);
 +            sc_rec_free(n);
++            if (s->mem == 1u && !sc_touch(s->rec)) { sc_away_now(s); return; }
 +            s_n.agreed++; s->agreed++; s->tries = 0;
 +            /* after 4 pictures, 64, and then seldom: in two races 179,000 looks have found nothing new */
 +            __atomic_store_n(&s->until, now + (s->agreed < 3u ? 4u << (4u * (s->agreed - 1u)) : SC_AGAIN * 4u) + (u32)(sc_hash(b.r.key, 7) & (s->agreed < 3u ? 15u : 1023u)), __ATOMIC_RELAXED);
@@ -167177,6 +167357,7 @@ index 0000000000000000000000000000000000000000..c23cce5a10dd431e38e11bb4486af697
 +        u32 mem = 0;
 +        for (u32 k = 0; k < n->n_ea; k++) mem |= n->ea[k] - RSX_KEPT_EA < RSX_KEPT_SIZE;
 +        s->mem = mem;
++        if (mem) sc_draws_from((u32)(s - s_slot), n);
 +        sc_lock();
 +        rsx_scene_rec* const was = s->rec;
 +        s->rec = n;
@@ -167186,6 +167367,7 @@ index 0000000000000000000000000000000000000000..c23cce5a10dd431e38e11bb4486af697
 +    const u32 to = !n || s->changed >= 4u ? ST_REFUSED : ST_ONCE;
 +    if (to == ST_REFUSED) { s_n.refused++; s->changed = 0; __atomic_store_n(&s->until, now + (SC_TRY << s->tries), __ATOMIC_RELAXED); if (s->tries < 5u) s->tries++; }
 +    __atomic_store_n(&s->state, to, __ATOMIC_SEQ_CST);
++    if (n && s->mem && !sc_touch(n)) sc_away_now(s);
 +}
 +
 +/* ---- playing ------------------------------------------------------------------------------------------------------------------ */
@@ -167356,7 +167538,7 @@ index 0000000000000000000000000000000000000000..c23cce5a10dd431e38e11bb4486af697
 +    const u32 now = rsx_kept_pictures();
 +    if (__builtin_expect(s->mem == 2u, 0)) { sc_pay(); s_n.gone++; return; }       /* what it was drawn from is another thing's now */
 +    if (s->drawn != now) {
-+        if (s->mem) sc_touch(r);
++        if (s->mem && !sc_touch(r)) { sc_away_now(s); sc_pay(); s_n.gone++; return; }
 +        if (((((u32)(s - s_slot) + now) & 7u) == 0 || (int32_t)(s_alarm - now) > 0) && !sc_stands(r)) sc_look(s, now);
 +        __atomic_store_n(&s->drawn, now, __ATOMIC_RELAXED);
 +    }
@@ -167472,6 +167654,7 @@ index 0000000000000000000000000000000000000000..c23cce5a10dd431e38e11bb4486af697
 +{
 +    const char* const e = getenv("RSX_FRAME_CAP");         /* a picture written to a file has the ordinary commands */
 +    s_mode = e && *e ? 0 : gt5_setting_int("RSX_SCENE", 1);
++    s_hurry = gt5_setting_int("RSX_SCENE_HURRY", 4);
 +    const char* const q = getenv("RSX_SCENE_NOTES");
 +    if (q && *q == '1' && !s_notes && (s_notes = (sc_note*)calloc(SC_NOTES, sizeof *s_notes)) != NULL) g_rsx_scene_note = sc_note_put;
 +}
@@ -167481,7 +167664,7 @@ index 0000000000000000000000000000000000000000..c23cce5a10dd431e38e11bb4486af697
 +    return s_mode;
 +}
 +#ifdef SC_KEPT_HOOKS
-+static void sc_kept_touch(uint32_t ea);
++static int sc_kept_touch(uint32_t ea);
 +static void sc_kept_gone(uint32_t main_offset, uint32_t size);
 +#endif
 +/* On or off as the switch and the renderer say. Off: nothing is asked for or recorded any more; what already stands in the stream is still drawn. */
@@ -167511,13 +167694,30 @@ index 0000000000000000000000000000000000000000..c23cce5a10dd431e38e11bb4486af697
 +{
 +    for (u32 i = 0; i < SC_SLOTS; i++) {
 +        sc_slot* const s = &s_slot[i];
-+        u32 st = __atomic_load_n(&s->state, __ATOMIC_ACQUIRE);
-+        if (st < ST_NEW) continue;
++        if (__atomic_load_n(&s->state, __ATOMIC_ACQUIRE) < ST_NEW) continue;
 +        int hit = !size || !s->rec;
 +        for (u32 k = 0; !hit && k < s->rec->n_ea; k++) hit = s->rec->ea[k] - ea < size;
 +        if (!hit) continue;
-+        while (st >= ST_ONCE && !__atomic_compare_exchange_n(&s->state, &st, ST_NEW, 0, __ATOMIC_SEQ_CST, __ATOMIC_ACQUIRE)) ;
++        sc_new_again(s);
 +        if (gone && s->mem) { s->mem = 2; s_change++; if (s->rec) sc_model_moved(s->rec); }
++    }
++}
++/* the same for a stretch of the memory whose drawers are known by page */
++static void sc_forget_pages(uint32_t ea, uint32_t size)
++{
++    if (s_from_out || ea - RSX_KEPT_EA >= RSX_KEPT_SIZE || size > RSX_KEPT_SIZE - (ea - RSX_KEPT_EA)) { sc_forget(ea, size, 1); return; }
++    const u32 end = (ea - RSX_KEPT_EA + size + 4095u) >> 12;
++    for (u32 p = (ea - RSX_KEPT_EA) >> 12; s_from_of && p < end; p++) {
++        if (!s_from_of[p]) continue;
++        u32 last = 0;
++        for (u32 i = s_from_of[p]; i; last = i, i = s_from[i - 1u].next) {
++            sc_slot* const s = &s_slot[s_from[i - 1u].slot];
++            if (s->mem != 1u || !s->rec || __atomic_load_n(&s->state, __ATOMIC_ACQUIRE) < ST_NEW) continue;
++            int hit = 0;
++            for (u32 k = 0; !hit && k < s->rec->n_ea; k++) hit = s->rec->ea[k] - ea < size;
++            if (hit) sc_away_now(s);
++        }
++        s_from[last - 1u].next = s_from_free; s_from_free = s_from_of[p]; s_from_of[p] = 0;
 +    }
 +}
 +void rsx_scene_forget(uint32_t ea, uint32_t size)
@@ -167533,15 +167733,15 @@ index 0000000000000000000000000000000000000000..c23cce5a10dd431e38e11bb4486af697
 +    if (all != s_gone_all_got) { sc_forget(0u, 0u, 1); __atomic_store_n(&s_gone_all_got, all, __ATOMIC_RELEASE); }
 +    const u32 put = __atomic_load_n(&s_gone_put, __ATOMIC_ACQUIRE);
 +    for (u32 at = s_gone_got; at != put; at++) {
-+        sc_forget(s_gone[at % SC_GONE].ea, s_gone[at % SC_GONE].size, 1);
++        sc_forget_pages(s_gone[at % SC_GONE].ea, s_gone[at % SC_GONE].size);
 +        __atomic_store_n(&s_gone_got, at + 1u, __ATOMIC_RELEASE);
 +    }
 +}
 +#ifdef SC_KEPT_HOOKS
-+static void sc_kept_touch(uint32_t ea)
++static int sc_kept_touch(uint32_t ea)
 +{
-+    void (*const touch)(uint32_t) = __atomic_load_n(&g_rsx_kept_touch, __ATOMIC_ACQUIRE);
-+    if (touch) touch(ea - RSX_KEPT_EA + RSX_KEPT_IO);
++    int (*const touch)(uint32_t) = __atomic_load_n(&g_rsx_kept_touch, __ATOMIC_ACQUIRE);
++    return !touch || touch(ea - RSX_KEPT_EA + RSX_KEPT_IO);
 +}
 +static void sc_kept_gone(uint32_t main_offset, uint32_t size) { rsx_scene_gone(main_offset - RSX_KEPT_IO + RSX_KEPT_EA, size); }
 +#endif
@@ -167571,6 +167771,10 @@ index 0000000000000000000000000000000000000000..c23cce5a10dd431e38e11bb4486af697
 +                (double)(s_wk.n[0] - s_wk0.n[0]) * per, (double)(s_wk.t[0] - s_wk0.t[0]) * per * us / 1000.0, (double)(s_wk.n[1] - s_wk0.n[1]) * per, (double)(s_wk.t[1] - s_wk0.t[1]) * per * us / 1000.0,
 +                (double)(s_wk.n[2] - s_wk0.n[2]) * per, (double)(s_wk.t[2] - s_wk0.t[2]) * per * us / 1000.0, (double)(s_wk.later[1] - s_wk0.later[1]) * per, (double)(s_wk.later[2] - s_wk0.later[2]) * per, s_may);
 +        s_wk0 = s_wk;
++        unsigned long long q[SNO_N];
++        for (int i = 0; i < SNO_N; i++) { const unsigned long long v = __atomic_load_n(&s_no[i], __ATOMIC_RELAXED); q[i] = v - s_no0[i]; s_no0[i] = v; }
++        fprintf(stderr, "[scene-work] asked for and drawn the ordinary way, a picture: %.1f had to wait (enough recordings in one picture), %.1f between two recordings, %.1f can't be kept, %.1f not looked at or their memory was gone\n",
++                (double)q[SNO_MANY] * per, (double)q[SNO_SOON] * per, (double)q[SNO_NOT] * per, (double)q[SNO_AWAY] * per);
 +        fflush(stderr);
 +        cm_line(per, us);
 +    }
@@ -167859,7 +168063,7 @@ index 0000000000000000000000000000000000000000..96752f79707929733d0fe20aad7b1c34
 +#endif
 diff --git a/libs/video/rsx_scene_model.inc b/libs/video/rsx_scene_model.inc
 new file mode 100644
-index 0000000000000000000000000000000000000000..d3ff384ac19d128afa56987626dff8defdd91cf6
+index 0000000000000000000000000000000000000000..34441164cd6eba321c52902b886543e2c78690fc
 --- /dev/null
 +++ b/libs/video/rsx_scene_model.inc
 @@ -0,0 +1,366 @@
@@ -167915,7 +168119,7 @@ index 0000000000000000000000000000000000000000..d3ff384ac19d128afa56987626dff8de
 +        }
 +        if (__atomic_load_n(&s->state, __ATOMIC_ACQUIRE) != ST_KEPT || (int32_t)(now - __atomic_load_n(&s->until, __ATOMIC_RELAXED)) >= 0) return RSX_SCENE_NO;
 +        if (sc_away(s, now) && !sc_back(s, now)) return RSX_SCENE_NO;       /* another thing may lie where it was: once part by part, and recorded again */
-+        if (s->mem && (now - __atomic_load_n(&s->drawn, __ATOMIC_RELAXED) > 3u || sc_gone_waits())) return RSX_SCENE_NO;   /* rsx_scene_ask says it is wanted */
++        if (s->mem && now - __atomic_load_n(&s->drawn, __ATOMIC_RELAXED) > 3u) return RSX_SCENE_NO;       /* rsx_scene_ask says it is wanted */
 +    }
 +    *number = (u32)(m - s_cm);
 +    return RSX_SCENE_KEPT;
@@ -168109,7 +168313,7 @@ index 0000000000000000000000000000000000000000..d3ff384ac19d128afa56987626dff8de
 +        const u32 at = __atomic_load_n(&p->slot, __ATOMIC_RELAXED);
 +        const rsx_scene_rec* const r = at < SC_SLOTS && s_slot[at].key == p->key ? s_slot[at].rec : NULL;
 +        if (rsx_scene_hidden(e, i)) {             /* its model is there, so what it is made from is, too */
-+            if (r && s_slot[at].drawn != now) { if (s_slot[at].mem) sc_touch(r); __atomic_store_n(&s_slot[at].drawn, now, __ATOMIC_RELAXED); }
++            if (r && s_slot[at].drawn != now) { if (s_slot[at].mem && !sc_touch(r)) sc_away_now(&s_slot[at]); else __atomic_store_n(&s_slot[at].drawn, now, __ATOMIC_RELAXED); }
 +            s_cn.hidden++;
 +            continue;
 +        }
@@ -168143,7 +168347,7 @@ index 0000000000000000000000000000000000000000..d3ff384ac19d128afa56987626dff8de
 +                m->stamped = now;
 +                for (u32 k = 0; k < m->n; k++) {
 +                    sc_slot* const s = &s_slot[m->part[k].slot];
-+                    if (s->mem && s->drawn != now) sc_touch(s->rec);
++                    if (s->mem && s->drawn != now && !sc_touch(s->rec)) { sc_away_now(s); s_n.gone++; continue; }
 +                    __atomic_store_n(&s->drawn, now, __ATOMIC_RELAXED);
 +                }
 +            }
@@ -168420,7 +168624,7 @@ index 0000000000000000000000000000000000000000..4ce752d9c3e0588c792be054dff040e9
 +#endif
 diff --git a/libs/video/rsx_scene_store.h b/libs/video/rsx_scene_store.h
 new file mode 100644
-index 0000000000000000000000000000000000000000..f6abfa816846948abfd54e8b73b56f53b034301e
+index 0000000000000000000000000000000000000000..1f3b314d9117b135da02529b64abd7bcd12d6714
 --- /dev/null
 +++ b/libs/video/rsx_scene_store.h
 @@ -0,0 +1,246 @@
@@ -168634,9 +168838,9 @@ index 0000000000000000000000000000000000000000..f6abfa816846948abfd54e8b73b56f53
 +/* The renderer in use names itself (NULL: it is gone, and all it noted). */
 +void rsx_scene_renderer(const rsx_scene_ops* ops);
 +/* Memory with a maker that gives it away again: gone(ea, size) before it is written anew (any thread, one caller at a time), and
-+ * who is told once a picture what is still drawn from. */
++ * who is told once a picture what is still drawn from (0: too late, it was given away). */
 +void rsx_scene_gone(uint32_t ea, uint32_t size);
-+void rsx_scene_touch_with(void (*touch)(uint32_t ea));
++void rsx_scene_touch_with(int (*touch)(uint32_t ea));
 +void rsx_scene_forget_made(void);                 /* the device is another one: nothing noted holds */
 +
 +#ifndef RSX_KEPT_SKIP
@@ -172573,7 +172777,7 @@ index 0000000000000000000000000000000000000000..16d502577941d695562f3f696728633b
 +}
 diff --git a/libs/video/tests/test_scene_look.c b/libs/video/tests/test_scene_look.c
 new file mode 100644
-index 0000000000000000000000000000000000000000..8f9f5d3aeaddc1d3f481eabd4ab7086620618eba
+index 0000000000000000000000000000000000000000..b1eeb136009f79384f09b2a2e5b34eca61f061c3
 --- /dev/null
 +++ b/libs/video/tests/test_scene_look.c
 @@ -0,0 +1,142 @@
@@ -172591,7 +172795,7 @@ index 0000000000000000000000000000000000000000..8f9f5d3aeaddc1d3f481eabd4ab70866
 +uint32_t rsx_kept_pictures(void) { return s_pic; }
 +unsigned long long ps3_ms_now(void) { return s_pic * 16ull; }
 +int gt5_setting_int(const char* name, int def) { return strcmp(name, "RSX_SCENE") ? def : 1; }
-+void (*g_rsx_kept_touch)(uint32_t main_offset);
++int (*g_rsx_kept_touch)(uint32_t main_offset);
 +void (*g_rsx_kept_gone)(uint32_t main_offset, uint32_t size);
 +volatile int g_rsx_kept_whole;
 +volatile unsigned g_gt5_settings_gen;
@@ -172721,7 +172925,7 @@ index 0000000000000000000000000000000000000000..8f9f5d3aeaddc1d3f481eabd4ab70866
 +}
 diff --git a/libs/video/tests/test_scene_model.c b/libs/video/tests/test_scene_model.c
 new file mode 100644
-index 0000000000000000000000000000000000000000..8d692a6239510314cec220a05e972780d21e5db9
+index 0000000000000000000000000000000000000000..cc8a2625b866c6b08c59c4458f470beef0bb2e58
 --- /dev/null
 +++ b/libs/video/tests/test_scene_model.c
 @@ -0,0 +1,232 @@
@@ -172741,7 +172945,7 @@ index 0000000000000000000000000000000000000000..8d692a6239510314cec220a05e972780
 +uint32_t rsx_kept_pictures(void) { return s_pic; }
 +unsigned long long ps3_ms_now(void) { return s_pic * 16ull; }
 +int gt5_setting_int(const char* name, int def) { return strcmp(name, "RSX_SCENE") ? def : 1; }
-+void (*g_rsx_kept_touch)(uint32_t main_offset);
++int (*g_rsx_kept_touch)(uint32_t main_offset);
 +void (*g_rsx_kept_gone)(uint32_t main_offset, uint32_t size);
 +volatile int g_rsx_kept_whole;
 +volatile unsigned g_gt5_settings_gen;
@@ -179496,3 +179700,48 @@ index 0000000000000000000000000000000000000000..bc10e3db34e699f4843559dc0e9bece2
 +    CloseHandle(t);
 +    g_sys_mmapper_lazy = vm_lazy_area;
 +}
+diff --git a/runtime/syscalls/sys_vm.c b/runtime/syscalls/sys_vm.c
+index 9168e6d3872b08fac5f473a844f4152ed192a5fe..8d6f923abf804d0700c0754e4f25d86dfdf77616 100644
+--- a/runtime/syscalls/sys_vm.c
++++ b/runtime/syscalls/sys_vm.c
+@@ -34,6 +34,13 @@ sys_vm_map_info g_sys_vm_maps[SYS_VM_MAX];
+ 
+ /* Bump pointer inside the sys_vm window (mappings are never reused) */
+ static uint32_t s_vm_bump_ptr = SYS_VM_REGION_BASE;
++static volatile int s_vm_closed;
++int sys_vm_close(void)
++{
++    if (s_vm_bump_ptr != SYS_VM_REGION_BASE) return 0;
++    s_vm_closed = 1;
++    return 1;
++}
+ 
+ static void write_be32(uint32_t addr, uint32_t val)
+ {
+@@ -72,7 +79,7 @@ int64_t sys_vm_memory_map(ppu_context* ctx)
+         vsize > (SYS_VM_REGION_END - SYS_VM_REGION_BASE))
+         return (int64_t)(int32_t)CELL_EINVAL;
+ 
+-    if (s_vm_bump_ptr + vsize > SYS_VM_REGION_END)
++    if (s_vm_closed || s_vm_bump_ptr + vsize > SYS_VM_REGION_END)
+         return (int64_t)(int32_t)CELL_ENOMEM;
+ 
+     int slot = -1;
+diff --git a/runtime/syscalls/sys_vm.h b/runtime/syscalls/sys_vm.h
+index 46205b169c2dbc3cb1f92de1c20919fa69a7d97b..5c18e02b3c7847d130f6db0b9e65b1ad279d6625 100644
+--- a/runtime/syscalls/sys_vm.h
++++ b/runtime/syscalls/sys_vm.h
+@@ -46,6 +46,13 @@ extern "C" {
+ /* Maximum tracked mappings */
+ #define SYS_VM_MAX  8
+ 
++/* The window is somebody else's from now on (the port's own memory, libs/video/rsx_kept.h): nothing is handed out of it any more. 0: a title has some
++ * of it already, it stays as it is. */
++#ifdef __cplusplus
++extern "C"
++#endif
++int sys_vm_close(void);
++
+ /* Mapping record */
+ typedef struct sys_vm_map_info {
+     int      active;

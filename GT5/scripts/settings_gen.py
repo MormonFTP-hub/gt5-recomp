@@ -28,7 +28,8 @@ KINDS = ("toggle", "choice", "number", "text", "action")
 SOURCES = ("quality", "resolutions", "rates", "monitors", "languages", "controllers", "looks", "hud")
 WORDS = ("dx12", "vulkan", "fg3", "fg4", "rtx", "fsr", "xess", "smaa", "hdr", "monitors2", "wide", "wheel", "sony", "windows")
 FIELDS = {"key", "id", "place", "group", "name", "kind", "apply", "default", "when", "only", "found", "source", "values", "on", "off",
-          "min", "max", "step", "shown", "unit", "old", "note", "host", "launcher"}
+          "min", "max", "step", "shown", "unit", "old", "note", "host", "launcher",
+          "opens", "hint"}
 RATES = ("30", "60", "120", "144", "165", "240", "display", "max")     # what GT5_SPEED takes (rsx_frame_rate.c)
 KEY_RE = re.compile(r"^[A-Z][A-Z0-9]*_[A-Z0-9_]*[A-Z0-9]$")
 # values that read the same everywhere: numbers with a unit, shapes, apertures, country codes
@@ -118,6 +119,9 @@ def load(path=REGISTRY, texts=TEXTS):
         in_menu = s["place"] != "none"
         if in_menu:
             text(s["name"], where)
+            if s.get("opens"):
+                need(s["kind"] == "toggle", "%s: opens is for a toggle" % where)
+                text(s["opens"], where)
             need((s["place"] == "all") == bool(s["group"]), "%s: a group is for place = all" % where)
             need(not s["group"] or s["group"] in reg["groups"], "%s: no group %s" % (where, s["group"]))
             need(not s["note"], "%s: a row in a menu needs no note" % where)
@@ -212,6 +216,10 @@ def launcher_table(reg):
             f += ["On = " + lit(s["on"]), "Off = " + lit(s["off"])]
         if s["kind"] == "number":
             f += ["%s = %s" % (n, num(s[k])) for n, k in (("Min", "min"), ("Max", "max"), ("Step", "step"), ("Shown", "shown"))]
+        if s["kind"] == "text":
+            f += ["Max = " + num(s.get("max", 240)), "Hint = " + lit(s.get("hint", ""))]
+        if s.get("opens"):
+            f.append("Opens = " + names(s["opens"]))
         if s["unit"]:
             f.append("Unit = " + lit(s["unit"].strip()))
         L.append("            new SetRow { " + ", ".join(f) + ",")

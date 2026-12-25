@@ -1,4 +1,4 @@
-# Gets Git for the port's scripts when the PC has none, into tools\git of this folder. setup.ps1 runs it;
+# Gets Git for the port's scripts when the PC has none, into tools\git of this folder. setup.ps1, update.ps1 and the add_*.ps1 scripts run it;
 # GT5-Installer.bat does the same before the code is downloaded. Nothing has to be installed by hand.
 #   powershell -ExecutionPolicy Bypass -File get-git.ps1
 #
