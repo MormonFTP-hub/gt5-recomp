@@ -89,6 +89,7 @@ namespace Gt5Launcher
             { "j.files", new[] { "Game files", "游戏文件", "Archivos del juego", "Arquivos do jogo", "Fichiers du jeu", "File del gioco", "Spieldateien", "Файлы игры" } },
             { "j.mod", new[] { "Mod", "模组", "Mod", "Mod", "Mod", "Mod", "Mod", "Мод" } },
             { "j.dlss", new[] { "NVIDIA DLSS", "NVIDIA DLSS", "NVIDIA DLSS", "NVIDIA DLSS", "NVIDIA DLSS", "NVIDIA DLSS", "NVIDIA DLSS", "NVIDIA DLSS" } },
+            { "j.xess", new[] { "Intel XeSS", "Intel XeSS", "Intel XeSS", "Intel XeSS", "Intel XeSS", "Intel XeSS", "Intel XeSS", "Intel XeSS" } },
             { "j.fsr", new[] { "AMD FSR", "AMD FSR", "AMD FSR", "AMD FSR", "AMD FSR", "AMD FSR", "AMD FSR", "AMD FSR" } },
             { "j.pkg", new[] { "Packages", "安装包", "Paquetes", "Pacotes", "Paquets", "Pacchetti", "Pakete", "Пакеты" } },
             { "j.version", new[] { "Game version", "游戏版本", "Versión del juego", "Versão do jogo", "Version du jeu", "Versione del gioco", "Spielversion", "Версия игры" } },
