@@ -1,0 +1,47 @@
+# A window under GNOME on Wayland, with the released renderer and no game: does it answer, does its picture change?
+# Only for the check/w branches; nothing is published.
+name: Window under GNOME
+on:
+  push:
+    branches: ['check/w*']
+permissions:
+  contents: read
+concurrency:
+  group: w216-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  look:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    container:
+      image: archlinux:latest
+      options: --privileged
+    strategy:
+      fail-fast: false
+      matrix:
+        comp: [shell, mutter]
+    steps:
+      - name: Packages
+        run: |
+          pacman -Syu --noconfirm --needed git clang gcc pkgconf python python-gobject dbus gnome-shell mutter sdl2-compat sdl3 libdecor gtk3 \
+            vulkan-swrast vulkan-icd-loader vulkan-headers glslang spirv-tools gdk-pixbuf2 ttf-dejavu > /tmp/pacman.txt 2>&1 || { tail -30 /tmp/pacman.txt; exit 1; }
+          pacman -Q mutter gnome-shell sdl2-compat sdl3 libdecor wayland mesa vulkan-swrast gtk3
+      - uses: actions/checkout@v4
+        with: { path: t }
+      - uses: actions/checkout@v4
+        with: { ref: v1.1.0, path: new, sparse-checkout: GT5/patches }
+      - uses: actions/checkout@v4
+        with: { ref: v0.1.272, path: old, sparse-checkout: GT5/patches }
+      - name: Programs
+        run: |
+          bash t/w216/build.sh new b/new & bash t/w216/build.sh old b/old; r=$?; wait $! && exit $r
+      - name: Look
+        run: bash t/w216/all.sh ${{ matrix.comp }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: w216-${{ matrix.comp }}
+          path: |
+            out/*/*.txt
+            out/*/*.png
+          if-no-files-found: ignore
