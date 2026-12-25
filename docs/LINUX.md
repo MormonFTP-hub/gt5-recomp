@@ -119,6 +119,12 @@ as on Windows.
 Nobody has tried it with a real wheel on Linux yet. If a pedal is another one than it should be or a force pushes the wrong
 way (`export PS3_WHEEL_FFB_INVERT=1`), please report it with `GT5/logs/play.err`.
 
+<a id="psp"></a>
+**A PSP for the PSP Garage** ([what that is](MODS-AND-SAVES.md#psp-garage)): Linux gives a PSP to the administrator only. Put
+this line into `/etc/udev/rules.d/70-psp.rules` (as root), then plug the PSP in again:
+`SUBSYSTEM=="usb", ATTR{idVendor}=="054c", ATTR{idProduct}=="01cb", TAG+="uaccess"`
+The game's notice "PSP found, but this user can't open it" means that this line is missing. Not yet tried on Linux.
+
 **Steering with a controller's stick or by tilting it** (`export PS3_PAD_STEER=1`, `export PS3_TILT_STEER=1`, or F1 >
 Controls) works as on [Windows](CONTROLS.md#stick-steering). Tilting takes a controller whose motion sensors SDL can read, such
 as a DualSense or DualShock 4. Not yet tried on Linux.
@@ -138,7 +144,7 @@ The race is drawn for your screen's shape, also wider than 16:9, in the game's 1
 
 **Anti-aliasing:** SMAA, but not with the Steam Deck settings or weak graphics. It smooths the
 stair steps on edges of the 3D picture; menus and the race display stay sharp. All settings > Picture > Anti-aliasing changes
-it, and the log's `[smaa] a picture takes` line says what it costs. DLSS and FSR are for Windows only.
+it, and the log's `[smaa] a picture takes` line says what it costs. DLSS, FSR and XeSS are for Windows only.
 
 **Quality** goes by your graphics card. `export GT5_AUTO_DETAIL=1` in `GT5/settings.sh` lowers the detail one step at a time while
 the game can't keep up in a race and brings it back when it can. Not yet tried in a race on Linux.
