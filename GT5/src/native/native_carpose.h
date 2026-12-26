@@ -18,6 +18,7 @@
 #define CK_POSE_N 8u                              /* poses a part: several cars of one model at once, each with its own */
 #endif
 #define CK_HAIR 1e-4f
+static float g_ck_hair = CK_HAIR;                 /* 0 with GT5_CAR_KEEP=2: there a kept part and its job have to come to the same bytes */
 typedef struct { uint32_t id, seen, ready; uint8_t* m; } ck_pose;      /* id 0: none; m: its matrices as they lay in the table */
 typedef struct {
     volatile long lock;
@@ -33,7 +34,7 @@ static int ck_pose_open(void) { g_ck_p = (ck_posed*)calloc(CK_POSES, sizeof(ck_p
 static inline void ck_snap(uint8_t* out, const uint8_t* m, uint32_t bytes)
 {
     const __m128i sw = _mm_set_epi8(12, 13, 14, 15, 8, 9, 10, 11, 4, 5, 6, 7, 0, 1, 2, 3);
-    const __m128 sign = _mm_set1_ps(-0.0f), one = _mm_set1_ps(1.0f), hair = _mm_set1_ps(CK_HAIR);
+    const __m128 sign = _mm_set1_ps(-0.0f), one = _mm_set1_ps(1.0f), hair = _mm_set1_ps(g_ck_hair);
     for (uint32_t i = 0; i < bytes; i += 16u) {
         const __m128 x = _mm_castsi128_ps(_mm_shuffle_epi8(_mm_loadu_si128((const __m128i*)(m + i)), sw)), a = _mm_andnot_ps(sign, x);
         const __m128 none = _mm_cmplt_ps(a, hair), full = _mm_cmplt_ps(_mm_andnot_ps(sign, _mm_sub_ps(a, one)), hair);
@@ -45,7 +46,7 @@ static inline void ck_snap(uint8_t* out, const uint8_t* m, uint32_t bytes)
 static inline int ck_same_pose(const uint8_t* a, const uint8_t* b, uint32_t bytes)
 {
     const __m128i sw = _mm_set_epi8(12, 13, 14, 15, 8, 9, 10, 11, 4, 5, 6, 7, 0, 1, 2, 3);
-    const __m128 sign = _mm_set1_ps(-0.0f), hair = _mm_set1_ps(CK_HAIR);
+    const __m128 sign = _mm_set1_ps(-0.0f), hair = _mm_set1_ps(g_ck_hair);
     for (uint32_t i = 0; i < bytes; i += 16u) {
         const __m128i u = _mm_loadu_si128((const __m128i*)(a + i)), v = _mm_loadu_si128((const __m128i*)(b + i));
         if (_mm_movemask_epi8(_mm_cmpeq_epi32(u, v)) == 0xFFFF) continue;
