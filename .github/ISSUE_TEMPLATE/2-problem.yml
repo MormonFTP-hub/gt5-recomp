@@ -9,6 +9,7 @@ body:
         Sorry it broke! The more exact, the faster it gets fixed. Known problems are listed in
         [STATUS.md](https://github.com/MormonFTP-hub/gt5-recomp/blob/main/STATUS.md#known-problems).
         Please don't attach or link game files, builds (`gt5.exe`) or the generated code.
+        If a comment tells you to paste a command into PowerShell, don't: it is [malware](https://github.com/MormonFTP-hub/gt5-recomp/blob/main/docs/SAFETY.md#commands).
   - type: dropdown
     id: release
     attributes:

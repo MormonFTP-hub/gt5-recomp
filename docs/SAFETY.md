@@ -22,6 +22,20 @@ Copies with the game already in them are passed around on Telegram, Bilibili, Ba
 torrents. They are not made or checked by this project, they can contain anything, and they can't be updated. If you
 have one, delete it and install from the official places above.
 
+<a id="commands"></a>
+
+## Commands in comments
+
+Never run a command that somebody posts in a comment here, however well it seems to fit your problem. In December 2026
+throwaway accounts answered problem reports with "I had the same, paste this into PowerShell". The command downloaded
+and started malware. Fixes only come through **Updates** in the launcher or from this repository's releases page.
+
+A check on GitHub (`.github/workflows/comment-guard.yml`) takes such commands out of comments, hides the comment and
+posts a warning below it. The e-mail GitHub sends about a comment can be faster, so the rule holds there too.
+
+If you ran one: disconnect the PC from the internet, scan it with Windows Security (**Microsoft Defender Offline
+scan**), and change your important passwords from another device. Restoring a backup doesn't make copied passwords safe.
+
 <a id="what-it-does"></a>
 
 ## What the installer does to your PC
