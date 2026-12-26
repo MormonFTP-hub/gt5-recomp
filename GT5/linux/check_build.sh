@@ -355,6 +355,11 @@ if [ -f "$RC/libs/video/tests/test_rsx_write_watch.c" ]; then
     # The layers of the sun's shadow map on a fixed grid, with made-up cameras
     unit shadowgrid -std=c++17 -O2 -I "$GT5/src" "$GT5/linux/test_shadowgrid.cpp" -lstdc++ -lm
     unit steadyview -std=c++17 -O2 -I "$GT5/src" "$GT5/linux/test_steadyview.cpp" -lstdc++ -lm
+    unit stdmirrors -std=c++17 -O2 -I runtime/ppu -I include "$GT5/linux/test_stdmirrors.cpp" -lstdc++ -lm   # the door mirrors of standard cars with a borrowed cockpit
+    # The menus out to the edges of a wide picture, with made-up pages
+    unit menufill -std=c++20 -O2 -pthread -I runtime/ppu -I include -I "$GT5/src" "$GT5/linux/test_menufill.cpp" "$GT5/src/gt5_menufill.cpp" "$GT5/src/gt5_find.cpp" -lstdc++ -lm
+    # A picture the game puts on the screen in several draws: which one is the last
+    unit picture_steps -std=gnu17 -I include -I libs/video libs/video/tests/test_picture_steps.c libs/video/rsx_dispatch.c -lm
     # Steam Deck: the graphics clock while the game runs, against a stand-in for SteamOS' command
     bash "$GT5/linux/test_deck_gpu.sh" > "$T/deck_gpu.txt" 2>&1 || { cat "$T/deck_gpu.txt"; fail "test deck_gpu"; }
     tail -n 1 "$T/deck_gpu.txt" | sed 's/^/  deck_gpu: /'
