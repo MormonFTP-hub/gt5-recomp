@@ -125,8 +125,10 @@ with them, *Quality* is the sharpest.
 <a id="widescreen"></a>
 **Q: Widescreen and ultrawide?**
 
-GT5 is a 16:9 game. On wider screens the port draws a wider 3D view (more of the track, nothing stretched) and keeps the
-menus as a 16:9 block in the middle. **HUD width** (Settings > All settings > HUD) moves the race display to the sides.
+GT5 is a 16:9 game. On wider screens the port draws a wider 3D view (more of the track, nothing stretched). The menus' bars
+and pictures reach the screen's edges, and what stands at their sides moves there; lists and dialogs stay in the middle.
+**Menu width** (`GT5_MENU_FILL`, Settings > All settings > HUD) on **16:9** (`0`) keeps the menus as a 16:9 block.
+**HUD width**, in the same place, moves the race display to the sides.
 `PS3_ASPECT` in `settings.bat` picks another shape:
 
 | Setting | Result |
