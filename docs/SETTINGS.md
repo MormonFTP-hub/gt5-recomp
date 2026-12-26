@@ -110,6 +110,7 @@ A setting that isn't in the file is chosen for this PC.
 |---|---|---|
 | Speedometer | `GT5_HUD_METER` | empty Original, `dials` Round, `digital` Digital |
 | HUD width | `GT5_HUD_WIDE` | empty 16:9, `half` Between, `1` Screen |
+| Menu width | `GT5_MENU_FILL` | `0` 16:9, empty Screen |
 | Pedals and steering | `GT5_HUD_INPUTS` | `1` On, empty Off |
 | Lap time difference | `GT5_HUD_DELTA` | `1` On, empty Off |
 | Sector times | `GT5_HUD_SECTORS` | `1` On, empty Off |
@@ -164,6 +165,7 @@ A setting that isn't in the file is chosen for this PC.
 
 | | `settings.bat` | |
 |---|---|---|
+| Long vibration | `GT5_VIBRATION_STEADY` | empty Fades, `1` Stays strong |
 | Direct stick steering | `PS3_PAD_STEER` | `1` On, empty Off |
 | Stick steering lock | `PS3_PAD_STEER_LOCK` | `10` to `100` % |
 | Trigger resistance | `PAD_DS_TRIGGERS` | empty Off, `light` Light, `strong` Strong |

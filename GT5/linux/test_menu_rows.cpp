@@ -23,9 +23,9 @@ static void check(const char* what, bool ok, const std::string& got = "")
 
 #define FOUND(name) extern "C" int name(void) { return s_found; }
 FOUND(gt5_autopilot_found) FOUND(gt5_car_detail_found) FOUND(gt5_car_passes_found) FOUND(gt5_chasecam_found) FOUND(gt5_chaseswing_found) FOUND(gt5_headlamps_found) FOUND(gt5_stdcockpit_found) FOUND(gt5_cockpit_steady_found)
-FOUND(gt5_endurance_found) FOUND(gt5_envshadow_found) FOUND(gt5_freecam_found) FOUND(gt5_hud_found) FOUND(gt5_mirror_found) FOUND(gt5_orbit_found)
+FOUND(gt5_endurance_found) FOUND(gt5_envshadow_found) FOUND(gt5_freecam_found) FOUND(gt5_hud_found) FOUND(gt5_menufill_found) FOUND(gt5_mirror_found) FOUND(gt5_orbit_found)
 FOUND(gt5_outside_fov_found) FOUND(gt5_passcard_found) FOUND(gt5_radar_found) FOUND(gt5_skip_found) FOUND(gt5_sunglare_found)
-FOUND(gt5_telemetry_found) FOUND(gt5_units_found) FOUND(gt5_world_detail_found) FOUND(gt5_world_shadow_found) FOUND(ps3_display_wide)
+FOUND(gt5_telemetry_found) FOUND(gt5_units_found) FOUND(gt5_vibration_found) FOUND(gt5_world_detail_found) FOUND(gt5_world_shadow_found) FOUND(ps3_display_wide)
 
 static RowFacts s_f;
 namespace gt5m {
@@ -159,8 +159,8 @@ int main(int argc, char** argv)
     check("the game's Options say miles", says("units") == "mph, PS" && row("units").picks.size() == 5, list("units"));
     s_f.units = "mph, hp";
     check("no name twice", says("units") == "mph, hp" && row("units").picks.size() == 4 && !row("units").changed, list("units"));
-    put("PS3_LANG", "ru"); s_f.lang = 7; s_f.units = "км/ч, л. с.";           // as gt5_menu.cpp writes it
-    check("nor in Russian", says("units") == "км/ч, л. с." && row("units").picks.size() == 4 && !row("units").changed, list("units"));
+    put("PS3_LANG", "ru"); s_f.lang = 7; s_f.units = "км/ч, PS";           // as gt5_menu.cpp writes it
+    check("nor in Russian", says("units") == "км/ч, PS" && row("units").picks.size() == 4 && !row("units").changed, list("units"));
     put("GT5_UNIT_SPEED", "kmh"); put("GT5_UNIT_POWER", "hp"); put("GT5_UNIT_TORQUE", "ftlb");
     check("kilometres with hp", says("units") == "км/ч, hp" && row("units").changed, list("units"));
     row_reset(row("units"));

@@ -209,8 +209,11 @@ class RowsTest(Scratch):
         self.assertNotIn("musicfolder", self.ids("game"))
         self.m.step(self.m.rows["music"], 1)
         self.assertEqual(self.says("musicfolder"), "music")
-        self.assertNotIn("gt5_hud_wide", self.ids("all"))
-        self.assertIn("gt5_hud_wide", self.ids("all", self.reload(screen=(3440, 1440))))
+        wide = self.reload(screen=(3440, 1440))
+        for id in ("gt5_hud_wide", "gt5_menu_fill"):
+            self.assertNotIn(id, self.ids("all"))
+            self.assertIn(id, self.ids("all", wide))
+        self.assertEqual(self.says("gt5_menu_fill", wide), "Screen")
         self.assertEqual(self.ids("lan"), ["lan"])
         self.m.step(self.m.rows["lan"], 1)
         self.assertEqual(self.ids("lan"), ["lan", "lanpeers", "lanpassword"])        # one address: nothing to choose

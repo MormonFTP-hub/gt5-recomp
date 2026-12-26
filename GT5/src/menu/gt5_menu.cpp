@@ -1591,7 +1591,7 @@ void row_facts(RowFacts* f)
         gt5_setting_stored("PS3_LANG", lang, sizeof lang);
         const char* const l = lang[0] ? lang : system_language();
         const bool ru = !strcmp(l, "ru");                  // its names as settings_text.txt has them
-        const char* const ps = !strcmp(l, "fr") ? "ch" : !strcmp(l, "es") || !strcmp(l, "it") || !strncmp(l, "pt", 2) ? "CV" : ru ? "л. с." : "PS";
+        const char* const ps = !strcmp(l, "fr") ? "ch" : !strcmp(l, "es") || !strcmp(l, "it") || !strncmp(l, "pt", 2) ? "CV" : "PS";
         f->units = std::string(mph ? (ru ? "миль/ч, " : "mph, ") : ru ? "км/ч, " : "km/h, ") + (power == 1 ? "hp" : power == 2 ? (ru ? "кВт" : "kW") : ps);
     }
     f->freecam = gt5_freecam_on() != 0;
