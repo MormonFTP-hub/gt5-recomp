@@ -28,13 +28,14 @@ END = "<!-- end of downloads table -->"
 
 # What each script's downloads are for, and when they come. In the order the table lists them.
 SOURCES = [
-    ("get-git.ps1", "root", "Git, only on a PC without it", "install"),
+    ("get-git.ps1", "root", "Git, only on a PC without it", "install or update"),
     ("get-python.ps1", "root", "Python, for the build scripts", "install"),
     ("get-toolchain.ps1", "root", "Compiler tools, only on a PC without Visual Studio", "install"),
     ("get-ffmpeg.ps1", "root", "FFmpeg, for the game's movies", "install"),
     ("add_vulkan.ps1", "scripts", "The Vulkan renderer's parts", "install"),
     ("add_fsr.ps1", "scripts", "AMD FSR (anti-aliasing, upscaling)", "install"),
     ("add_dlss.ps1", "scripts", "NVIDIA DLSS, only on an NVIDIA RTX card", "install"),
+    ("add_xess.ps1", "scripts", "Intel XeSS (upscaling)", "when you use it"),
     ("add_esrgan.ps1", "scripts", "Real-ESRGAN, for the HD pack maker", "when you use it"),
 ]
 

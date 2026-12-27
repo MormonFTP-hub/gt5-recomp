@@ -1,0 +1,57 @@
+# Malware in comments: throwaway accounts answer problem reports with a disguised "paste this into PowerShell" command
+# (issues 211, 214, 217 and 229 in December 2026). .github/scripts/comment_guard.py takes the command out, hides the
+# comment and writes a warning below it. The post's text is only read, as data: nothing in it is run, and no code from a
+# pull request is checked out.
+name: Comment guard
+
+on:
+  issue_comment:
+    types: [created, edited]
+  issues:
+    types: [opened, edited]
+  discussion:
+    types: [created, edited]
+  discussion_comment:
+    types: [created, edited]
+  # What GitHub gives no writing rights for at once (pull requests from forks and the comments in their code), and
+  # whatever was missed
+  schedule:
+    - cron: "17 */6 * * *"
+  workflow_dispatch:
+    inputs:
+      comment:
+        description: "An issue comment's number, to try it on that one whoever wrote it. Empty: everything of the last week"
+        required: false
+        default: ""
+
+permissions:
+  contents: read
+  issues: write
+  pull-requests: write
+  discussions: write
+
+jobs:
+  guard:
+    # the project's own posts need no look
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || github.actor != github.repository_owner
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          sparse-checkout: .github/scripts
+          persist-credentials: false
+
+      - name: Look at it
+        env:
+          GH_TOKEN: ${{ github.token }}
+          WHAT: ${{ github.event_name }}
+          COMMENT: ${{ inputs.comment }}
+        run: |
+          case "$WHAT" in
+            schedule) python3 .github/scripts/comment_guard.py sweep 7 ;;
+            workflow_dispatch) if [ -n "$COMMENT" ]; then python3 .github/scripts/comment_guard.py comment "$COMMENT" --force
+                               else python3 .github/scripts/comment_guard.py sweep 168; fi ;;
+            *) python3 .github/scripts/comment_guard.py event ;;
+          esac

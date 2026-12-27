@@ -13,7 +13,7 @@
 // every file it would copy to the hard disk is read from the volume instead, and the reader reads every carrier
 // file at full speed, prints "GT5_FILES <done> <total>" on stdout and ends the process (exit code 0). It runs
 // again only when the game's files changed: <prep dir>\collected.txt holds what they were (files_line: the
-// executable, the disc's volume, each game folder's mod marker; GT5Launcher.cs computes the same line) and the
+// executable, the disc's volume, each game folder's mod marker) and the
 // reading rules; the same again = the pass ends at once. A cut-off pass carries on next time: a file goes to the
 // done-list only after its programs are in found.bin.
 // In play the reader does nothing (one line); GT5_VOLREAD=1 reads during play as v0.1.109-0.1.113 did (tests).
@@ -770,7 +770,7 @@ bool file_stat(const char* p, unsigned long long* len, unsigned long long* ft)
 }
 // "files <EBOOT.elf size> <its time> <GT.VOL size> <its time> <mods>", in the GT5 folder (the current one): mods =
 // "<game folder>:<size>:<time>" of each hdd0\game\<id>\USRDIR\mod_installed.txt (install_mod.ps1), ordinal order,
-// joined by ","; "-" when none. Times are FILETIME (UTC, 100 ns). GT5Launcher.cs CollectLine() makes the same.
+// joined by ","; "-" when none. Times are FILETIME (UTC, 100 ns).
 std::string files_line()
 {
     unsigned long long el, et, vl, vt;
@@ -1115,8 +1115,7 @@ DWORD WINAPI starter(LPVOID)
 // install, as above; buffers of 4 MB (the biggest file is under 1 MB); once a session.
 void (*s_db_got)(const char*, const unsigned char*, unsigned);
 HANDLE s_db_done;
-// [stdcockpit] GT5_STD_COCKPIT (gt5_carstats.cpp asks for it): also the database's string file (UnistrDB.sdb: the cars'
-// model codes) and the names in /car/interior and /car/meter, handed over as "/car/interior/<name>" with no bytes.
+// [carcolours] GT5_CAR_LIST=1 (gt5_carstats.cpp asks for it): also the database's string file (UnistrDB.sdb).
 bool s_db_more;
 
 bool db_load(const std::string& path, const Ent& e, uint32_t cap, uint32_t* data, uint32_t* size)
@@ -1190,13 +1189,6 @@ void specdb_thread(ppu_context* ctx)
             }
         }
     }
-    if (!why && s_db_more)
-        for (const char* dir : {"/car/interior", "/car/meter"}) {
-            std::vector<Ent> es;
-            if (list_dir(dir, es) != 0) continue;
-            for (const Ent& e : es)
-                if (e.type == 1) s_db_got((std::string(dir) + "/" + e.name).c_str(), (const unsigned char*)"", 0);
-        }
     if (why) fprintf(stderr, "[carstats] the car database was not read: %s\n", why);
     else
         fprintf(stderr, "[carstats] the car database: %d files read from %d folder(s) (%.0f KB), %d not read, %.0f ms\n",

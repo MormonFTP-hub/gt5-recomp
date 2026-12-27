@@ -25,7 +25,8 @@
 // A look stops a thread for some millionths of a second. Only while a "ppu" thread uses 85 % of a core, or half of one
 // while the whole processor is three quarters busy, or the picture is slow (under 57 a second) with nearly half the
 // processor busy; twice in a row, not in the first minute, 25 s apart, 22 times a run, one kind of look each time.
-// PS3_BUSY=0 turns it off, PS3_BUSY=<n> sets how many times a run.
+// PS3_BUSY=0 turns it off, PS3_BUSY=<n> sets how many times a run. PS3_BUSY_RACE=<s>: a look every s seconds of a race,
+// whatever the load is (a measurement; the threads' period is 5 s, so no more often than that).
 
 #if defined(_WIN32) || (defined(__linux__) && !defined(__ANDROID__))
 
@@ -45,6 +46,7 @@
 #include <ucontext.h>
 #include <unistd.h>
 #endif
+#include <atomic>
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -59,6 +61,8 @@
 extern "C" uint8_t* vm_base;
 extern "C" uint32_t ppu_prof_resolve_host(void* host);        // ppu_loader.cpp: the last converted function at or before it
 extern "C" uint32_t cellGcm_flip_present_count(void);
+extern "C" long long (*g_rsx_race_view_age)(void);             // rsx_slow_frame.c; negative: not known
+extern "C" unsigned long long spurs_run_nojob(void);          // cellSpurs.c: requested runs that found every job taken
 extern "C" void spurs_run_totals(unsigned long long out[6]);   // cellSpurs.c: runs, sleeps, wakes, passes, direct passes, probes
 extern "C" void spu_wwsprof_window(int on);                   // spu_drain.c: note which job runs on a thread
 extern "C" uint32_t spu_wwsprof_job_of(unsigned long tid);    // ... and which one that is: its program's address, 0 = none
@@ -721,11 +725,12 @@ void put_places(char* line, size_t size, unsigned looks)
 const int kThreads = 32;
 
 // What the SPU threads waited for in s seconds, counted by the runtime: each sleep and wake is work for the system.
-struct Waits { unsigned long long run[6]; uint64_t at[SPU_WAITS_N]; };
+struct Waits { unsigned long long run[6], nojob; uint64_t at[SPU_WAITS_N]; };
 Waits waits_now()
 {
     Waits w;
     spurs_run_totals(w.run);
+    w.nojob = spurs_run_nojob();
     for (int i = 0; i < SPU_WAITS_N; i++) w.at[i] = __atomic_load_n(&g_spu_waits[i], __ATOMIC_RELAXED);
     return w;
 }
@@ -734,9 +739,9 @@ void say_waits(const Waits& a, double s)
     const Waits b = waits_now();
     auto r = [&](int i) { return (double)(b.run[i] - a.run[i]) / s; };
     auto n = [&](int i) { return (double)(b.at[i] - a.at[i]) / s; };
-    fprintf(stderr, "[busy] spu jobs, a second: %.0f runs (%.0f unasked), workers asleep %.0f times and woken %.0f, scheduler passes %.0f (direct %.0f); polls %.0f"
+    fprintf(stderr, "[busy] spu jobs, a second: %.0f runs (%.0f unasked, %.0f found every job taken), workers asleep %.0f times and woken %.0f, scheduler passes %.0f (direct %.0f); polls %.0f"
                     " (yields %.0f, naps %.0f, sleeps %.0f), loops let through %.0f; a taken line lock: yields %.0f, sleeps %.0f; empty channel %.0f\n",
-            r(0), r(5), r(1), r(2), r(3) + r(4), r(4), n(SPU_WAITS_POLLS), n(SPU_WAITS_POLL_YIELD), n(SPU_WAITS_POLL_NAP), n(SPU_WAITS_POLL_SLEEP),
+            r(0), r(5), (double)(b.nojob - a.nojob) / s, r(1), r(2), r(3) + r(4), r(4), n(SPU_WAITS_POLLS), n(SPU_WAITS_POLL_YIELD), n(SPU_WAITS_POLL_NAP), n(SPU_WAITS_POLL_SLEEP),
             n(SPU_WAITS_LOOPS) > n(SPU_WAITS_POLLS) ? n(SPU_WAITS_LOOPS) - n(SPU_WAITS_POLLS) : 0.0, n(SPU_WAITS_LOCK_YIELD), n(SPU_WAITS_LOCK_SLEEP), n(SPU_WAITS_CHANNEL));
 }
 
@@ -830,17 +835,66 @@ void look(const char* what, const unsigned long* tid, int n, double used, const 
     fprintf(stderr, "%s\n", line);
 }
 
+std::atomic<bool> s_at_it{false};       // one look at a time: its tables are shared
+
+#ifdef _WIN32
+// While a race loads one thread of the game does most of the work (reading, unpacking, putting the data in place) and
+// nothing else is at its limit, so gt5_busy_period doesn't look. This finds that thread and does.
+DWORD WINAPI load_look(LPVOID)
+{
+    static unsigned long long before[PPU_THREAD_MAX];
+    memset(before, 0, sizeof before);
+    const auto used = [](int i) {
+        const DWORD tid = g_ppu_threads[i].state != PPU_THREAD_STATE_FREE ? g_ppu_threads[i].host_tid : 0;
+        const HANDLE h = tid ? OpenThread(THREAD_QUERY_LIMITED_INFORMATION, FALSE, tid) : NULL;
+        FILETIME a, b, k = {}, u = {};
+        if (h) { GetThreadTimes(h, &a, &b, &k, &u); CloseHandle(h); }
+        return ((unsigned long long)k.dwHighDateTime << 32 | k.dwLowDateTime) + ((unsigned long long)u.dwHighDateTime << 32 | u.dwLowDateTime);
+    };
+    for (int i = 0; i < PPU_THREAD_MAX; i++) before[i] = used(i);
+    const double t0 = now_s();
+    Sleep(300);                         // its threads are being made
+    int top = -1;
+    unsigned long long most = 0;
+    for (int i = 0; i < PPU_THREAD_MAX; i++) { const unsigned long long n = used(i); if (n > before[i] && n - before[i] > most) { most = n - before[i]; top = i; } }
+    const double share = (double)most * 1e-5 / (now_s() - t0);     // 100 ns -> % of a core
+    if (top >= 0 && share >= 20.0) {
+        char what[80];
+        snprintf(what, sizeof what, "ppu %.63s", top ? g_ppu_threads[top].name : "main");
+        const unsigned long tid = g_ppu_threads[top].host_tid;
+        fprintf(stderr, "[busy] a race loads; the thread that works most:\n");
+        look(what, &tid, 1, share, &g_ppu_threads[top]);
+    }
+    s_at_it = false;
+    return 0;
+}
+#endif
+
 }  // namespace
+
+void gt5_busy_load(void)
+{
+#ifdef _WIN32
+    static int left = -1;
+    if (left < 0) { const char* e = getenv("PS3_BUSY"); left = e && *e && atoi(e) <= 0 ? 0 : 3; }
+    if (!left || !vm_base || s_at_it.exchange(true)) return;
+    left--;
+    const HANDLE h = CreateThread(NULL, 0, load_look, NULL, 0, NULL);
+    if (h) CloseHandle(h); else s_at_it = false;
+#endif
+}
 
 void gt5_busy_period(const gt5_busy_thread* th, int n, double whole, unsigned long cores, double up_s)
 {
     static int left = -1, row = 0, kind = 3, timelines = 4;
-    static double next = 60.0, last_s = 0.0;
+    static double next = 60.0, last_s = 0.0, every = 0.0;
     static uint32_t last_flips = 0;
     if (left < 0) {
         const char* e = getenv("PS3_BUSY");
         left = e && *e ? atoi(e) : 22;
         if (left < 0) left = 0;
+        const char* const f = getenv("PS3_BUSY_RACE");
+        if (f && *f && atof(f) > 0.0) { every = atof(f); left = timelines = 1000; }
     }
     if (!left || !vm_base) return;
     const uint32_t flips = cellGcm_flip_present_count();
@@ -852,16 +906,21 @@ void gt5_busy_period(const gt5_busy_thread* th, int n, double whole, unsigned lo
     for (int i = 0; i < n; i++)
         if (strncmp(th[i].name, "ppu ", 4) == 0 && (top < 0 || th[i].used > th[top].used)) top = i;
     const double used = top < 0 ? 0.0 : th[top].used;
-    const bool full = used >= 85.0 || (used >= 50.0 && whole >= 0.75 * all) || (fps >= 3.0 && fps < 57.0 && whole >= 0.45 * all);
+    const long long age = every > 0.0 && g_rsx_race_view_age ? g_rsx_race_view_age() : -1;
+    const bool asked = age >= 0 && age < 1000;
+    if (every > 0.0 && !asked) { row = 0; return; }
+    if (asked && row < 1) { row = 1; next = 0.0; }
+    const bool full = asked || used >= 85.0 || (used >= 50.0 && whole >= 0.75 * all) || (fps >= 3.0 && fps < 57.0 && whole >= 0.45 * all);
     if (!full) { row = 0; return; }
-    if (++row < 2 || up_s < next) return;
-    next = up_s + 25.0;
+    if (++row < 2 || up_s < next || s_at_it.exchange(true)) return;
+    struct Over { ~Over() { s_at_it = false; } } over;
+    next = up_s + (asked ? every - 0.5 : 25.0);
     left--;
     for (int tries = 0; tries < 4; tries++) {   // one kind each time; one that does little is passed over
         const int k = kind;
         kind = (kind + 1) % 4;
         if (k == 3) {
-            if (!timelines || fps >= 57.5) continue;
+            if (!timelines || (fps >= 57.5 && !asked)) continue;
             timelines--;
             const ppu_thread_info* const t = top < 0 ? NULL : find_thread(th[top].name);
             if (gt5_timeline(t ? (unsigned)t->ctx.thread_id : 0u, fps, stderr)) return;
@@ -890,4 +949,5 @@ void gt5_busy_period(const gt5_busy_thread* th, int n, double whole, unsigned lo
 #else
 #include "gt5_busy.h"
 void gt5_busy_period(const gt5_busy_thread*, int, double, unsigned long, double) {}
+void gt5_busy_load(void) {}
 #endif

@@ -78,7 +78,7 @@ deck_first() {
     case "$(cat "${GT5_DECK_DMI:-/sys/devices/virtual/dmi/id/product_name}" 2> /dev/null)" in Jupiter|Galileo) ;; *) return 0 ;; esac
     if [ ! -f "$STATE/deck-asked" ] && ! deck_line; then
         deck_write on || return 0
-        echo "${G}Steam Deck settings: on${N} (1280x800, Detail: Very light). Off: bash setup.sh --deck off"
+        echo "${G}Steam Deck settings: on${N}. Off: bash setup.sh --deck off"
     fi
 }
 if [ -n "$DECK" ]; then
@@ -93,9 +93,9 @@ if [ -n "$DECK" ]; then
         echo "Steam Deck settings: off"
         exit 0
     fi
-    echo "${G}Steam Deck settings: on${N} (1280x800, Detail: Very light)"
+    echo "${G}Steam Deck settings: on${N}"
     grep -qs '^GT5_LINUX_DETAIL:[A-Z]*=ON' "$GT5/build-linux/CMakeCache.txt" ||
-        echo "Detail settings need another build: bash setup.sh"
+        echo "Some of them need another build: bash setup.sh"
     echo "On the Deck: 60 Hz, frame limit off (OLED: 60 or 90 Hz). More: LINUX.md, Steam Deck"
     echo "Off: bash setup.sh --deck off"
     exit 0
@@ -334,6 +334,8 @@ if ! "$PY" scripts/lift_stamp.py --check > /dev/null 2>&1 || [ ! -f generated/pp
         echo
     fi
     echo "Converting the game (10 to 20 minutes)..."
+    # No record while it runs: one that is stopped half-way must not count as done, whichever version comes next.
+    rm -f analysis/lift_stamp.txt
     bash scripts/relift.sh ||
         stop "the game couldn't be converted. Report it with the output above: https://github.com/MormonFTP-hub/gt5-recomp/issues/new?template=2-problem.yml"
 else
@@ -366,6 +368,7 @@ if [ ! -f "$BUILD/build.ninja" ] || [ "$cached_cpu" != "$CPU_LEVEL" ] || [ "${ca
           -DGT5_LINUX_DETAIL="$FULL" -DGT5_PPU_NATIVE="$FULL" ||
         stop "configuring the build failed (see above)."
 fi
+NEW=""; [ -x "$BUILD/gt5" ] || NEW=1      # nothing was ever built here: a new install
 echo "Building with $JOBS jobs (first time: 20 to 60 minutes)..."
 built=1
 for try in 1 2 3 4; do
@@ -381,18 +384,10 @@ echo
 echo "${G}Done. Play: bash GT5/play.sh${N}"
 echo "Settings: bash GT5/play.sh settings"
 deck_first
+# How many lines the graphics card starts with, on a new install also what suits weak graphics (settings_menu.py, first_start).
+bash "$GT5/play.sh" settings --first ${NEW:+new} || true
 if [ -n "${CONTAINER_ID:-}" ]; then
     # In a distrobox (the Steam Deck route): how to start it from Steam, where the Deck's controls work.
     echo "Steam: Add a Non-Steam Game > /usr/bin/distrobox-enter, launch options:"
     echo "  -n $CONTAINER_ID -- bash \"$GT5/play.sh\""
-    # The game asks the host to run its busiest threads at a raised priority, the way it does on Windows
-    # (SetThreadPriority, mapped to nice on Linux). An unprivileged distrobox is capped below what that
-    # needs (SteamOS's own nice ceiling is -8, not the -10/-20 some threads ask for), and Feral GameMode
-    # can't reach a process across the container boundary to lift it further, so every such call quietly
-    # does nothing and every thread stays at its inherited priority. One command, run once outside the
-    # container after a build (the capability is lost when the file is replaced, so re-run it after an
-    # update too), lets those calls succeed instead:
-    if ! command -v getcap > /dev/null 2>&1 || [ -z "$(getcap "$BUILD/gt5" 2> /dev/null)" ]; then
-        echo "${Y}For thread priorities in this container:${N}  sudo setcap cap_sys_nice+ep \"$BUILD/gt5\""
-    fi
 fi

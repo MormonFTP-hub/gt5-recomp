@@ -986,6 +986,17 @@ def install_package(pkg_path, game_root, keys, aes, info_only=False, log=print, 
         p.close()
 
 
+def same_file(path, data):
+    """The file is there and holds just this."""
+    try:
+        if os.path.getsize(path) != len(data):
+            return False
+        with open(path, "rb") as f:
+            return f.read() == data
+    except OSError:
+        return False
+
+
 def main(argv):
     args, keys_dir, offline, info_only = [], os.environ.get("PS3_UNLOCK_KEYS") or os.path.join(
         os.path.dirname(os.path.abspath(__file__)), "ps3_keys"), False, False
@@ -1029,9 +1040,10 @@ def main(argv):
             elf = self_to_elf(data, keys, aes)
             try:
                 os.makedirs(os.path.dirname(os.path.abspath(dst)), exist_ok=True)
-                with open(dst + ".part", "wb") as f:
-                    f.write(elf)
-                os.replace(dst + ".part", dst)
+                if not same_file(dst, elf):                # (a new date alone would have the build prepare the game's code again)
+                    with open(dst + ".part", "wb") as f:
+                        f.write(elf)
+                    os.replace(dst + ".part", dst)
             except OSError as e:
                 try:
                     os.remove(dst + ".part")

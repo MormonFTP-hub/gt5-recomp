@@ -61,6 +61,9 @@ extern "C" int gt5_widescreen_found(void);
 extern "C" int gt5_cockpit_steady_found(void);
 extern "C" int gt5_outside_fov_found(void);
 extern "C" int gt5_chasecam_found(void);
+extern "C" int gt5_stdcockpit_found(void);
+extern "C" int gt5_headlamps_found(void);
+extern "C" int gt5_chaseswing_found(void);
 extern "C" int gt5_orbit_found(void);
 extern "C" int gt5_freecam_found(void);
 extern "C" int gt5_autopilot_found(void);
@@ -68,9 +71,10 @@ extern "C" int gt5_telemetry_found(void);
 extern "C" int gt5_hud_found(void);
 extern "C" int gt5_units_found(void);
 extern "C" int gt5_radar_found(void);
+extern "C" int gt5_passcard_found(void);
 extern "C" int gt5_mirror_found(void);
 extern "C" int gt5_interior_found(void);
-#ifdef _WIN32   // not in the Linux build (ship.ps1 $notOnLinux)
+#if defined(_WIN32) || defined(GT5_HAVE_GOVERNOR)   // on Linux with the Detail settings only (GT5_LINUX_DETAIL)
 extern "C" int gt5_car_detail_found(void);
 extern "C" int gt5_car_passes_found(void);
 extern "C" int gt5_car_shadow_rough_found(void);
@@ -82,8 +86,8 @@ extern "C" int gt5_envshadow_found(void);
 extern "C" int gt5_governor_found(void);
 extern "C" int gt5_heavy_found(void);   // gt5_governor.cpp [heavy]
 extern "C" int gt5_bspeclight_found(void);   // [bspec-light]
-extern "C" int gt5_idlerate_menu_found(void);   // [idle] gt5_idlerate.cpp
 #endif
+extern "C" int gt5_idlerate_menu_found(void);   // [idle] gt5_idlerate.cpp
 
 namespace {
 
@@ -114,12 +118,18 @@ const Feat kFeat[] = {
     {"ultrawide", "Ultrawide (wider than 16:9)", "player", "PS3_ASPECT",
      [](const char** w) { return pull_found(gt5_widescreen_found(), w); }},
     {"cockpit_view", "Cockpit view: field of view, seat, height, level, head", "player",
-     "PS3_COCKPIT_FOV,PS3_COCKPIT_SEAT,PS3_COCKPIT_HEIGHT,PS3_COCKPIT_LEVEL,PS3_COCKPIT_HEAD",
+     "PS3_COCKPIT_FOV,PS3_COCKPIT_SEAT,PS3_COCKPIT_HEIGHT,PS3_COCKPIT_LEVEL,PS3_COCKPIT_STEADY,PS3_COCKPIT_HEAD",
      [](const char** w) { return pull_found(gt5_cockpit_steady_found(), w); }},
     {"outside_fov", "Outside views' field of view", "player", "PS3_OUTSIDE_FOV",
      [](const char** w) { return pull_found(gt5_outside_fov_found(), w); }},
     {"chase_view", "Chase view distance and height", "player", "PS3_CHASE_DIST,PS3_CHASE_HEIGHT",
      [](const char** w) { return pull_hook(gt5_chasecam_found() != 0, w); }},
+    {"chase_move", "Chase view movement", "player", "PS3_CHASE_MOVE,PS3_CHASE_LAG,PS3_CHASE_ANGLE",
+     [](const char** w) { return pull_hook(gt5_chaseswing_found() != 0, w); }},
+    {"std_cockpit", "Standard cars with a cockpit", "player", "GT5_STD_COCKPIT",
+     [](const char** w) { return pull_hook(gt5_stdcockpit_found() != 0, w); }},
+    {"headlights", "Headlights on any track", "player", "PS3_HEADLIGHTS",
+     [](const char** w) { return pull_hook(gt5_headlamps_found() != 0, w); }},
     {"orbit_camera", "Orbit camera", "player", "GT5_ORBIT_CAM",
      [](const char** w) { return pull_found(gt5_orbit_found(), w); }},
     {"free_camera", "Free camera", "always", "",
@@ -130,7 +140,7 @@ const Feat kFeat[] = {
      [](const char** w) { return pull_found(gt5_hud_found() & 1, w); }},
     {"hud_wide", "Race display on a wide screen", "player", "GT5_HUD_WIDE",
      [](const char** w) { return pull_found((gt5_hud_found() & 2) ? 1 : 0, w); }},
-    {"units", "Units for power and torque", "player", "GT5_UNIT_POWER,GT5_UNIT_TORQUE",
+    {"units", "Units for speed, power and torque", "player", "GT5_UNIT_SPEED,GT5_UNIT_POWER,GT5_UNIT_TORQUE",
      [](const char** w) { return pull_found(gt5_units_found(), w); }},
     {"car_hud", "Car display: pedals and time difference", "player", "GT5_HUD_INPUTS,GT5_HUD_DELTA",
      [](const char** w) { return pull_found(gt5_telemetry_found(), w); }},
@@ -142,9 +152,11 @@ const Feat kFeat[] = {
      [](const char** w) { return pull_found(gt5_telemetry_found(), w); }},
     {"spotter", "Spotter: car left, car right", "player", "GT5_SPOTTER",
      [](const char** w) { return pull_found(gt5_radar_found(), w); }},
+    {"overtake_card", "Overtaken cars named", "player", "GT5_HUD_OVERTAKE",
+     [](const char** w) { return pull_found(gt5_passcard_found(), w); }},
     {"telemetry", "Car data for other programs", "player", "GT5_TELEMETRY",
      [](const char** w) { return pull_found(gt5_telemetry_found(), w); }},
-#ifdef _WIN32
+#if defined(_WIN32) || defined(GT5_HAVE_GOVERNOR)
     {"car_detail", "Car detail", "player", "PS3_CAR_DETAIL",
      [](const char** w) { return pull_found(gt5_car_detail_found(), w); }},
     {"world_detail", "World detail", "player", "PS3_WORLD_DETAIL",
@@ -179,12 +191,12 @@ const Feat kFeat[] = {
      [](const char** w) { return pull_found(gt5_heavy_found(), w); }},
     {"bspec_light", "Watching B-Spec", "player", "GT5_BSPEC_LIGHT",
      [](const char** w) { return pull_found(gt5_bspeclight_found(), w); }},
+#endif
     // [idle] gt5_idlerate.cpp: menus need the 30 fps switch; the background only watch mode (any build)
     {"menu_fps", "Menus and the pause screen at 30 fps", "player", "GT5_MENU_FPS",
      [](const char** w) { *w = gt5_idlerate_menu_found() ? "" : "this build has no 30 fps switch"; return gt5_idlerate_menu_found(); }},
     {"background", "Lighter in the background", "player", "GT5_BACKGROUND",
      [](const char** w) { *w = kNothingToFind; return 1; }},
-#endif
     // [cool] Run cooler: the runtime's own waits, nothing in the game's code to look for
     {"run_cooler", "Run cooler", "player", "GT5_COOL",
      [](const char** w) { *w = kNothingToFind; return 1; }},
@@ -194,6 +206,10 @@ const Feat kFeat[] = {
      [](const char** w) { return pull_hook(gt5_interior_found() && hooks({"race_enter"}), w); }},
     {"race_size", "Fewer cars in a race", "player", "PS3_RACE_CARS",
      [](const char** w) { return pull_hook(hooks({"race_course_max", "modfile_load"}), w); }},
+    {"race_laps", "Laps in A-Spec and B-Spec", "player", "GT5_RACE_LAPS",
+     [](const char** w) { return pull_hook(hooks({"modfile_load"}), w); }},
+    {"endurance", "Shorter endurance races", "player", "GT5_ENDURANCE",
+     [](const char** w) { return pull_hook(hooks({"modfile_load"}), w); }},
     {"mod_files", "Mods: game files and event changes", "always", "",
      [](const char** w) { return pull_hook(hooks({"modfile_load", "modfile_stat"}), w); }},
     {"mod_car_stats", "Mods: car stats", "always", "",

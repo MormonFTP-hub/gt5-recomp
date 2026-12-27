@@ -4,6 +4,8 @@
 // second) and hands it over at the start of the next pass; a picture shows a place between two of them:
 //     places = older * (1 - a) + newer * a
 //   Slots     when the next picture starts: the chosen distance after the one before, whatever drawing it took
+//   Even      which moment it shows, when the PC doesn't reach the chosen distance
+//   Behind    whether the race still keeps real time beside all that drawing
 //   Track     when each state was handed over, on the beat's own time
 //   fraction  a, for a picture's start time
 //   Jumps     two states that don't belong to one movement (a car put back on the track, a camera that looks back):
@@ -37,6 +39,53 @@ struct Slots {
         if (at < last) at = last;  // time doesn't go back
         last = at;
         return at;
+    }
+};
+
+// Pictures that begin as soon as the PC can come 7, 10, 8, 11 ms apart, and each is on the screen only once it is drawn: one that
+// shows the moment it began is off by the difference between its own drawing time and the last one's, now this way, now that.
+// So the moment shown follows the beginnings slowly: never ahead of one, about 1 ms behind them, 8 at most after a long picture.
+// Beginnings that are evenly spaced are shown as they are.
+struct Even {
+    double at = 0.0, shows = 0.0, step = 0.0;
+    void reset() { at = 0.0; }
+    double next(double start)
+    {
+        const double d = start - at;
+        const bool first = at <= 0.0;
+        at = start;
+        if (first || d > 100000.0) { step = 0.0; return shows = start; }
+        step = step > 0.0 ? step + (d - step) * 0.1 : d;
+        const double to = shows + step;
+        shows = to < start ? to + (start - to) * 0.2 : start;
+        if (shows < start - 8000.0) shows = start - 8000.0;
+        return shows;
+    }
+};
+
+// The race makes one step a beat and never catches up: steps that come late are a race in slow motion, which is worse than 60
+// pictures a second. Half a second at a time: 30 steps that took 6 % longer than they should, twice in a row. A single long gap
+// (a hitch, a load, a pause) isn't slowness, and the first seconds of a race are the start's own.
+struct Behind {
+    double last = 0.0, since = 0.0, from = 0.0;
+    int n = 0, slow = 0;
+    double speed = 1.0;            // of the half second before, 1 = real time
+    // A step at `now`. high: more than 60 pictures a second are drawn. true: the race has fallen behind.
+    bool step(double now, double period, bool high)
+    {
+        const double gap = now - last;
+        last = now;
+        if (!high) from = 0.0;
+        else if (from <= 0.0) from = now;
+        if (!high || now - from < 3000000.0 || gap > 100000.0 || gap < 0.0) { since = now; n = slow = 0; return false; }
+        if (++n < 30) return false;
+        speed = 30.0 * period / (now - since);
+        since = now;
+        n = 0;
+        slow = speed < 1.0 / 1.06 ? slow + 1 : 0;
+        if (slow < 2) return false;
+        slow = 0;
+        return true;
     }
 };
 
@@ -80,6 +129,28 @@ inline double fraction(const Track::Pass& p, double at, double period)
 }
 
 struct Pose { float q[4], p[3]; };
+
+// Where a thing is between two states: a line, and the shorter way round. t: 0 = a, 1 = b, a little below 0 = before a.
+inline Pose between(const Pose& a, const Pose& b, double t)
+{
+    Pose r;
+    double dot = 0.0, n = 0.0;
+    for (int i = 0; i < 4; i++) dot += (double)a.q[i] * b.q[i];
+    const double sign = dot < 0.0 ? -1.0 : 1.0;
+    dot = fabs(dot);
+    double x = 1.0 - t, y = t;
+    if (dot < 0.9999) {
+        const double th = acos(dot), s = sin(th);
+        x = sin((1.0 - t) * th) / s;
+        y = sin(t * th) / s;
+    }
+    double q[4];
+    for (int i = 0; i < 4; i++) { q[i] = x * a.q[i] + sign * y * b.q[i]; n += q[i] * q[i]; }
+    n = n > 0.0 ? 1.0 / sqrt(n) : 0.0;
+    for (int i = 0; i < 4; i++) r.q[i] = (float)(q[i] * n);
+    for (int i = 0; i < 3; i++) r.p[i] = (float)((1.0 - t) * a.p[i] + t * b.p[i]);
+    return r;
+}
 
 class Jumps {
 public:
@@ -132,7 +203,7 @@ private:
         bool cut = false;
         uint64_t used = 0;
     };
-    E e_[48];                      // 16 cars, ghosts, the cameras of two players
+    E e_[80];                      // 16 cars and their drivers, ghosts, the cameras of two players
     uint64_t clock_ = 0;
 };
 

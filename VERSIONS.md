@@ -1,11 +1,19 @@
 # 🗂️ Version history
 
 Every release of the port, newest first. The details of each are on the
-[Releases page](https://github.com/MormonFTP-hub/gt5-recomp/releases) and in [CHANGELOG.md](CHANGELOG.md);
-the launcher's Updates page shows the newest one's notes.
+[Releases page](https://github.com/MormonFTP-hub/gt5-recomp/releases) and in [CHANGELOG.md](CHANGELOG.md).
 
 | Version | Date | What changed |
 |---|---|---|
+| [v1.4.1](https://github.com/MormonFTP-hub/gt5-recomp/releases/tag/v1.4.1) | 26 Dec 2026 | Keyboard steering, no long stop as a race loads, a check for black pictures |
+| [v1.4.0](https://github.com/MormonFTP-hub/gt5-recomp/releases/tag/v1.4.0) | 26 Dec 2026 | Menus on wide screens, long vibration, crowded races, far wires |
+| [v1.3.0](https://github.com/MormonFTP-hub/gt5-recomp/releases/tag/v1.3.0) | 25 Dec 2026 | Steering wheels in standard cars, faster races with many cars |
+| [v1.2.2](https://github.com/MormonFTP-hub/gt5-recomp/releases/tag/v1.2.2) | 25 Dec 2026 | The game closing by itself, black standard cars |
+| [v1.2.1](https://github.com/MormonFTP-hub/gt5-recomp/releases/tag/v1.2.1) | 25 Dec 2026 | Updating a moved install |
+| [v1.2.0](https://github.com/MormonFTP-hub/gt5-recomp/releases/tag/v1.2.0) | 25 Dec 2026 | Fast drawing, Intel XeSS, Steady view, cabins for standard cars, cars from a PSP |
+| [v1.1.1](https://github.com/MormonFTP-hub/gt5-recomp/releases/tag/v1.1.1) | 24 Dec 2026 | Races at Madrid no longer freeze |
+| [v1.1.0](https://github.com/MormonFTP-hub/gt5-recomp/releases/tag/v1.1.0) | 24 Dec 2026 | A new launcher and F1 menu, more speed, shorter waits, safer saves |
+| [v1.0.3](https://github.com/MormonFTP-hub/gt5-recomp/releases/tag/v1.0.3) | 24 Dec 2026 | frame rate of your screen, freeze with many cars fixed, replays play to the end |
 | [v1.0.2](https://github.com/MormonFTP-hub/gt5-recomp/releases/tag/v1.0.2) | 23 Dec 2026 | v1.0.2: no more freezes from sleeping cores, the screen before a race at 60 |
 | [v1.0.1](https://github.com/MormonFTP-hub/gt5-recomp/releases/tag/v1.0.1) | 23 Dec 2026 | Menus and the screen before a race run at 60 fps |
 | [v1.0.0](https://github.com/MormonFTP-hub/gt5-recomp/releases/tag/v1.0.0) | 22 Dec 2026 | Races run faster, the Steam Deck near 60, one order in all menus |
@@ -284,4 +292,4 @@ the launcher's Updates page shows the newest one's notes.
 | [v0.1.0](https://github.com/MormonFTP-hub/gt5-recomp/releases/tag/v0.1.0) | 10 Nov 2026 | Numbered versions and one-command updates (`update.ps1`) |
 | (before) | 1-9 Nov 2026 | From first boot to playable: see [CHANGELOG.md](CHANGELOG.md) |
 
-To update: the launcher's **Updates** page, or double-click `Update.bat` in your install folder (see [Updating](README.md#updating)). To go back to one of these: `update.ps1 -Version <version>`.
+To update: the launcher's **Update** button, or double-click `Update.bat` in your install folder (see [Updating](README.md#updating)). To go back to one of these: `update.ps1 -Version <version>`.

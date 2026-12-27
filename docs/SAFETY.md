@@ -22,6 +22,20 @@ Copies with the game already in them are passed around on Telegram, Bilibili, Ba
 torrents. They are not made or checked by this project, they can contain anything, and they can't be updated. If you
 have one, delete it and install from the official places above.
 
+<a id="commands"></a>
+
+## Commands in comments
+
+Never run a command that somebody posts in a comment here, however well it seems to fit your problem. In December 2026
+throwaway accounts answered problem reports with "I had the same, paste this into PowerShell". The command downloaded
+and started malware. Fixes only come through **Updates** in the launcher or from this repository's releases page.
+
+A check on GitHub (`.github/workflows/comment-guard.yml`) takes such commands out of comments, hides the comment and
+posts a warning below it. The e-mail GitHub sends about a comment can be faster, so the rule holds there too.
+
+If you ran one: disconnect the PC from the internet, scan it with Windows Security (**Microsoft Defender Offline
+scan**), and change your important passwords from another device. Restoring a backup doesn't make copied passwords safe.
+
 <a id="what-it-does"></a>
 
 ## What the installer does to your PC
@@ -53,15 +67,15 @@ What is fetched when:
 - **At install**: the port's code, Git (only without one), Python and its packages, the compiler tools (only without
   Visual Studio; you accept Microsoft's licence first), FFmpeg, the Vulkan parts, AMD FSR, and NVIDIA DLSS on a PC
   with an NVIDIA RTX card (its licence is named by the **Install** button). Updates fetch only what changed.
-- **Only when you ask for it**: game updates (launcher > Help > **Game version**), the GT5 Master Mod (launcher >
-  Help > **GT5 Master Mod**), Real-ESRGAN (the HD pack maker), RPCS3's patch list (Mods page).
+- **Only when you ask for it**: game updates (launcher > ? > **Game version**), the GT5 Master Mod (launcher >
+  Mods > **Browse**), Real-ESRGAN (the HD pack maker), Intel XeSS (Settings > **Upscaling**), RPCS3's patches (Mods > **Browse**).
 
 <!-- downloads table: made by GT5/scripts/downloads_table.py --write; do not edit by hand -->
 
 | Part | What for | From | Size | Checked by | Pinned in |
 |---|---|---|---|---|---|
 | GT5 Recomp (this repository) | The port's own code | github.com/MormonFTP-hub/gt5-recomp |  | git, at the release you install | [GT5-Installer.bat line 103](../GT5-Installer.bat#L103) |
-| Git 2.56.1 | Git, only on a PC without it | github.com/git-for-windows/git | 38 MB | SHA-256 of the download, and the program's signature (Johannes Schindelin) | [get-git.ps1 line 16](../get-git.ps1#L16) |
+| Git 2.56.1 | Git, only on a PC without it (install or update) | github.com/git-for-windows/git | 38 MB | SHA-256 of the download, and the program's signature (Johannes Schindelin) | [get-git.ps1 line 16](../get-git.ps1#L16) |
 | Python 3.11.9 | Python, for the build scripts | www.nuget.org | 17 MB | SHA-256 of the download, and python.exe's signature (Python Software Foundation) | [get-python.ps1 line 19](../get-python.ps1#L19) |
 | LLVM 19.1.5 | Compiler tools, only on a PC without Visual Studio | github.com/llvm/llvm-project | 806 MB | SHA-256 of the download | [get-toolchain.ps1 line 32](../get-toolchain.ps1#L32) |
 | CMake 3.31.6 | Compiler tools, only on a PC without Visual Studio | github.com/Kitware/CMake | 44 MB | SHA-256 of the download | [get-toolchain.ps1 line 35](../get-toolchain.ps1#L35) |
@@ -78,11 +92,13 @@ What is fetched when:
 | AMD FSR SDK 2.4.0: amd_fidelityfx_loader_vk.dll | AMD FSR (anti-aliasing, upscaling) | github.com/GPUOpen-LibrariesAndSDKs/FidelityFX-SDK |  | SHA-256 of the file | [GT5/scripts/add_fsr.ps1 line 53](../GT5/scripts/add_fsr.ps1#L53) |
 | AMD FSR SDK 2.4.0: amd_fidelityfx_framegeneration_vk.dll | AMD FSR (anti-aliasing, upscaling) | github.com/GPUOpen-LibrariesAndSDKs/FidelityFX-SDK |  | SHA-256 of the file | [GT5/scripts/add_fsr.ps1 line 54](../GT5/scripts/add_fsr.ps1#L54) |
 | NVIDIA DLSS SDK 310.9.16 | NVIDIA DLSS, only on an NVIDIA RTX card | github.com/NVIDIA/DLSS |  | git: the release tag v310.9.16 must be the commit written in the script | [GT5/scripts/add_dlss.ps1 line 49](../GT5/scripts/add_dlss.ps1#L49) |
+| Intel XeSS SDK 3.0.2 | Intel XeSS (upscaling) (when you use it) | github.com/intel/xess |  | git: the release tag v3.0.2 must be the commit written in the script | [GT5/scripts/add_xess.ps1 line 40](../GT5/scripts/add_xess.ps1#L40) |
+| Intel XeSS SDK 3.0.2: libxess.dll | Intel XeSS (upscaling) (when you use it) | github.com/intel/xess |  | SHA-256 of the file | [GT5/scripts/add_xess.ps1 line 42](../GT5/scripts/add_xess.ps1#L42) |
 | Real-ESRGAN ncnn Vulkan v0.2.5.0 (20220424) | Real-ESRGAN, for the HD pack maker (when you use it) | github.com/xinntao/Real-ESRGAN | 45 MB | SHA-256 of the download | [GT5/scripts/add_esrgan.ps1 line 37](../GT5/scripts/add_esrgan.ps1#L37) |
 | RPCS3's rpcs3/Crypto/key_vault.cpp | Sony's key tables, read to unlock your EBOOT.BIN at install (RPCS3 v0.0.37-18154) | raw.githubusercontent.com/RPCS3/rpcs3 |  | SHA-256 of the file, at one fixed commit ([GT5/scripts/ps3_unlock.py line 61](../GT5/scripts/ps3_unlock.py#L61)) | [GT5/scripts/ps3_unlock.py line 64](../GT5/scripts/ps3_unlock.py#L64) |
 | RPCS3's rpcs3/Crypto/key_vault.h | Sony's key tables, read to unlock your EBOOT.BIN at install (RPCS3 v0.0.37-18154) | raw.githubusercontent.com/RPCS3/rpcs3 |  | SHA-256 of the file, at one fixed commit ([GT5/scripts/ps3_unlock.py line 61](../GT5/scripts/ps3_unlock.py#L61)) | [GT5/scripts/ps3_unlock.py line 65](../GT5/scripts/ps3_unlock.py#L65) |
-| Python packages: capstone==5.0.9, construct==2.10.70, pycryptodome==4.2.0, tabulate==0.10.0, tqdm==4.70.1 | Python, for the build scripts | pypi.org |  | pinned by version only | [setup.ps1 line 270](../setup.ps1#L270) |
-| ps3recomp (the runtime the port builds on), with this version's patch | The port's own code | github.com/sp00nznet/ps3recomp |  | git, at the commit GT5/patches/ps3recomp-base.txt names | [update.ps1 line 712](../update.ps1#L712) |
+| Python packages: capstone==5.0.9, construct==2.10.70, pycryptodome==4.2.0, tabulate==0.10.0, tqdm==4.70.1 | Python, for the build scripts | pypi.org |  | pinned by version only | [setup.ps1 line 272](../setup.ps1#L272) |
+| ps3recomp (the runtime the port builds on), with this version's patch | The port's own code | github.com/sp00nznet/ps3recomp |  | git, at the commit GT5/patches/ps3recomp-base.txt names | [update.ps1 line 863](../update.ps1#L863) |
 | GT5's official game updates (108 packages) | Game updates, only when you pick a game version | b0.ww.np.dl.playstation.net (Sony's update server) |  | size and SHA-1 of each package | [GT5/scripts/gt5_updates.txt line 1](../GT5/scripts/gt5_updates.txt#L1) |
 
 <!-- end of downloads table -->
@@ -99,16 +115,16 @@ Not pinned by a checksum, because they change by design:
 
 ## What the launcher and the game contact
 
-- **GitHub** (`api.github.com`, `raw.githubusercontent.com`): the list of releases for the **Updates** page, the
+- **GitHub** (`api.github.com`, `raw.githubusercontent.com`): the list of releases, the
   update channels and the list of mods. Nothing about you is sent beyond what any web request carries.
 - **Only when you use them**: online parties (a small lobby run for this project on Cloudflare), shared ghost laps
   and car codes (the same), posting a lap to the Workshop Discord, Discord Rich Presence (your own Discord app on
-  your own PC). What each of these sends is in [LAN play, online parties and ghost laps](LAN.md); none of them sends
-  your name, files or anything about your PC.
+  your own PC). What each of these sends is in [LAN play, online parties and ghost laps](LAN.md): the player name you chose
+  and, in rooms, your country's flag (you can pick another). None of them sends your Windows user name, your files or anything about your PC.
 - **The game itself** is told it has no internet connection, as a PS3 without one, so it takes its offline path and
   doesn't look for Sony's or Polyphony's servers (they are shut down anyway). LAN play and online parties talk only
   to the PCs in your race.
-- **Log reports**: launcher > Help > **Save report** makes a `.zip` on your desktop. Your Windows user
+- **Log reports**: launcher > ? > **Save report** makes a `.zip` on your desktop. Your Windows user
   name, PC name and folders are taken out of it first. It is never sent by itself: you choose where to post it.
 
 <a id="antivirus"></a>
@@ -122,10 +138,10 @@ Not pinned by a checksum, because they change by design:
   to a scanner, like what harmful scripts do. One player's antivirus has flagged it. The file is the same plain
   text you can read in this repository.
 - **An antivirus may stop the build or the game**, because `gt5.exe` is built on your PC: no other PC has that exact
-  file, so the antivirus has never seen it. The installer then says that the antivirus took a file away. Allow the
+  file, so the antivirus has never seen it. The installer then says that the antivirus blocked a file. Allow the
   install folder in your antivirus (not the whole drive), then press **Try again**. Don't turn your antivirus off.
 - **Windows' ransomware protection** (Controlled folder access) blocks unknown programs from Documents, Pictures,
   Desktop and the like, so the installer asks for a folder outside those, such as `C:\Games\GT5-PC`.
 
-If a warning names something not on this page, ask on the [Discord](https://discord.gg/9cVPS7r5Ha) or open an
+If a warning names something not on this page, ask on the [Discord](https://discord.gg/xvhGcuD7Kk) or open an
 [issue](https://github.com/MormonFTP-hub/gt5-recomp/issues) before you allow it.

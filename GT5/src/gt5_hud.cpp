@@ -60,11 +60,13 @@
 
 #include <algorithm>
 #include <atomic>
+#include <chrono>
 #include <initializer_list>
 #include <iterator>
 
 #include "gt5_find.h"
 #include "gt5_hud_layout.h"
+#include "gt5_menufill.h"
 #include "ppu_context.h"
 
 extern "C" unsigned char* vm_base;
@@ -77,6 +79,7 @@ extern "C" int gt5_setting_is(const char* key, const char* value);
 extern "C" void gt5_settings_on_change(const char* key,
                                        void (*fn)(const char* key, const char* old_value, const char* new_value, void* user),
                                        void* user);
+extern "C" void gt5_stepblend_hud(uint32_t state);     // gt5_stepblend.cpp: the needles between two steps, above 60
 extern "C" void gt5_hudlay_listen(void (*fn)(void));   // gt5_hud_layout.cpp: called after what is in force changed
 
 // The lifted function table (generated/ppu_recomp_table.cpp): guest address -> lifted function.
@@ -554,19 +557,21 @@ bool still_moved()
     return t.moved && ptr_ok(t.widget) && (rdf(t.widget + s_x_at) == t.out_x || rdf(t.widget + s_x_at + 4) == t.out_y);
 }
 
+std::atomic<int64_t> s_face_ms{0};       // when the race display was last brought up to date
+int64_t now_ms() { return std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now().time_since_epoch()).count(); }
+
 // A page's drawing (mRootWindow's virtual function: self, render context). With the top bit of its flags set, what it
 // holds is cut to its own box, 1920 wide: the race display's page, while its pieces are moved, is drawn without that.
+// Other pages: gt5_menufill.cpp, the menus out to the edges of a wide picture.
 void page_draw(ppu_context* ctx)
 {
     const uint32_t self = (uint32_t)ctx->gpr[3];
-    if (still_moved() && ptr_ok(self) && std::find(std::begin(s_above), std::end(s_above), self) != std::end(s_above) &&
-        (vm_base[self + s_page_flags] & 0x80)) {
-        vm_base[self + s_page_flags] &= 0x7F;
-        run(ctx, s_page_draw);
-        vm_base[self + s_page_flags] |= 0x80;
-        return;
-    }
-    run(ctx, s_page_draw);
+    const bool above = ptr_ok(self) && std::find(std::begin(s_above), std::end(s_above), self) != std::end(s_above);
+    const bool moved = above && still_moved(), uncut = moved && (vm_base[self + s_page_flags] & 0x80);
+    if (uncut) vm_base[self + s_page_flags] &= 0x7F;
+    // (some time after the race its page's memory may be another page's)
+    if (!gt5_menufill_draw(ctx, moved || (above && now_ms() - s_face_ms.load(std::memory_order_relaxed) < 1000))) run(ctx, s_page_draw);
+    if (uncut) vm_base[self + s_page_flags] |= 0x80;
 }
 
 void place_pieces(ppu_context* ctx, uint32_t self)
@@ -628,7 +633,10 @@ void place_pieces(ppu_context* ctx, uint32_t self)
 
 void face_update(ppu_context* ctx)
 {
+    s_face_ms.store(now_ms(), std::memory_order_relaxed);
     const uint32_t self = (uint32_t)ctx->gpr[3];
+    const uint32_t impl = ptr_ok(self) ? rd32(self + s_impl_at) : 0, shared = ptr_ok(impl) ? rd32(impl + kImplDisplay) : 0;
+    if (ptr_ok(shared)) gt5_stepblend_hud(rd32(shared));
     run(ctx, s_face_update);
     if (!s_wide.load(std::memory_order_relaxed) && !s_lay_any.load(std::memory_order_relaxed) && !s_active) return;
     const uint64_t r2 = ctx->gpr[2], r3 = ctx->gpr[3], lr = ctx->lr;
@@ -773,6 +781,7 @@ bool find_places()
 const char* find_wide()
 {
     if (!find_update()) return "the race display's update";
+    ppu_register_function(s_face_opd, face_update);
     if (!find_places()) return "the race display's widgets";
     if (!find_page_draw()) return "the drawing of a page";
     make_targets();
@@ -786,19 +795,32 @@ const char* find_wide()
     s_reach = 0;
     for (int i = 0; i < s_nt; i++)
         if (s_t[i].piece >= 0 && s_t[i].piece < 32 && (!s_t[i].child || s_t[i].name_ea)) s_reach |= 1u << s_t[i].piece;
-    ppu_register_function(s_face_opd, face_update);
     ppu_register_function(s_page_opd, page_draw);
     return nullptr;
 }
 
 const char* s_wide_missing;   // what was not found, nullptr = everything was
 
+void wrap_page() { wr32(s_page_opd, s_page_opd); }
+
 void wrap_face()
 {
     if (s_face_wrapped) return;
     wr32(s_face_opd, s_face_opd);
-    wr32(s_page_opd, s_page_opd);
+    wrap_page();
     s_face_wrapped = true;
+}
+
+// The menus out to the edges of a wide picture: gt5_menufill.cpp draws the pages with what was found here.
+void menus_start()
+{
+    if (!s_f) {
+        gt5_menufill_start(nullptr, nullptr, nullptr, s_wide_missing);
+        return;
+    }
+    const Gt5MenuFillWidget w = {s_f->opacity, s_f->center, s_f->scale, s_f->vis_word, s_f->vis_bit, s_f->dirty_word, s_f->dirty_bit,
+                                 s_f->vchg_word, s_f->vchg_bit, s_page_flags};
+    gt5_menufill_start(&w, s_page_draw, wrap_page, s_wide_missing);
 }
 
 void wide_refresh()
@@ -840,6 +862,24 @@ void wide_changed(const char*, const char*, const char*, void*) { wide_refresh()
 
 }  // namespace
 
+// Pictures above 60: the race display's update goes through face_update from now on (gt5_stepblend.cpp).
+// Before or after gt5_hud_start, whichever file starts first.
+extern "C" void gt5_hud_each_picture(void)
+{
+    if (s_face_opd && s_face_update && s_ui_toc) wr32(s_face_opd, s_face_opd);
+}
+
+// Is the game's race display on the screen? The menus before and after a race have the cars driving behind them (the player's too, by
+// itself): the port's own displays (pedals, radar, the car just overtaken) stay away there. 1 also when it can't be known.
+extern "C" int gt5_hud_on_screen(void)
+{
+    if (!s_face_opd || !s_face_update || !s_ui_toc) return 1;
+    const int on = now_ms() - s_face_ms.load(std::memory_order_relaxed) < 400;
+    static std::atomic<int> was{-1}, said{0};             // the menu's thread asks, and the spotter's
+    if (was.exchange(on) != on && said.fetch_add(1) < 40) fprintf(stderr, "[hud] a car drives, the race display is %s\n", on ? "there" : "not there: no pedals, radar, cards or spotter");
+    return on;
+}
+
 // What was found (gt5_features.cpp, the F1 menu): bit 0 = the speedometer, bit 1 = the pieces at the edges, bit 2 =
 // [hudlay] the pieces can be moved, bit 3 = ... and sized, faded and hidden.
 extern "C" int gt5_hud_found(void)
@@ -862,10 +902,12 @@ extern "C" void gt5_hud_start(void)
     gt5_hudlay_start();
     find_meter();
     s_wide_missing = find_wide();
+    gt5_hud_each_picture();                  // always: gt5_hud_on_screen
     if (!s_wide_missing) find_fields();
     meter_refresh();
     wide_refresh();
     layout_refresh();
+    menus_start();
     gt5_settings_on_change("GT5_HUD_METER", meter_changed, nullptr);
     gt5_settings_on_change("GT5_HUD_WIDE", wide_changed, nullptr);
     gt5_hudlay_listen(layout_refresh);

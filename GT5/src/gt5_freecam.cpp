@@ -1,7 +1,7 @@
 // Free camera: in a race or a replay, the view leaves the game's camera and flies where the player steers it
 // (asked for on 24 Nov 2026: GT5's Photo Mode isn't offered in Arcade).
 //
-// Off until the player switches it on (GT5_FREECAM_KEY, F6 unless set; or the in-game menu's Camera page), and
+// Off until the player switches it on (GT5_FREECAM_KEY, F6 unless set; or the F1 menu's All > Camera), and
 // until then nothing here touches the game. Switched on, it starts exactly where the game's camera is, and the
 // game gets no input while it is on (gt5_menu.cpp holds the controller at rest, as for the menu), so the car
 // doesn't drive off. It works while GT5 is paused too, so a race or a replay can be paused and looked around.
@@ -57,9 +57,12 @@ extern "C" void ps3_on_loaded(void (*fn)(void));
 extern "C" void ppu_register_function(uint64_t addr, void (*fn)(ppu_context*));
 extern "C" PPU_THREAD_LOCAL void (*g_trampoline_fn)(void*);
 extern "C" void gt5_highfps_camera(uint32_t status);   // gt5_highfps.cpp: this camera is about to be blended [highfps]
+extern "C" int gt5_paused_view_due(void);               // gt5_cockpit.cpp [pausedview]
+extern "C" int gt5_paused_view_apply(int is_view, float m[16]);
 extern "C" unsigned gt5_highfps_serial(void);          // ... the picture's number while more than 60 a second are drawn, else 0
 extern "C" long long gt5_race_view_age_ms(void);
 extern "C" long long (*g_rsx_race_view_age)(void);      // libs/video/rsx_slow_frame.c [hitch]
+extern "C" void ps3_fs_race_thread(int drawn);   // ppu_fs.cpp: a race is being drawn, and this thread never waits for a held file
 extern "C" int cellPad_race_pause_state(void);   // cellPad.c: 1 paused, 0 running, -1 not known (the probe's lines)
 
 // The lifted function table (generated/ppu_recomp_table.cpp): guest address -> lifted function.
@@ -568,11 +571,19 @@ void wrapper(ppu_context* ctx)
         g_trampoline_fn = nullptr;
         tf(ctx);
     }
-    if (SLOT == VIEW || SLOT == VIEW_OUT) s_race_view_us.store((int64_t)(now_s() * 1e6), std::memory_order_relaxed);
+    if (SLOT == VIEW || SLOT == VIEW_OUT) {
+        s_race_view_us.store((int64_t)(now_s() * 1e6), std::memory_order_relaxed);
+        ps3_fs_race_thread(1);
+    }
     const int state = s_state.load(std::memory_order_acquire);
+    const bool view = SLOT == VIEW || SLOT == VIEW_OUT;
+    if (state == OFF && gt5_paused_view_due() && guest_ok(out, 64)) {   // [pausedview] changed in the menu, and the race stands still
+        float m[16];
+        rd_mat(out, m);
+        if (gt5_paused_view_apply(view, m)) wr_mat(out, m);
+    }
     if (state == OFF && !s_probe) return;          // the game's own, untouched
     if (!guest_ok(out, 64)) return;
-    const bool view = SLOT == VIEW || SLOT == VIEW_OUT;
     const double now = now_s();
     Lock lock;
     Adapter* a = adapter_of(self);

@@ -1,10 +1,10 @@
-# Gets Git for the port's scripts when the PC has none, into tools\git of this folder. setup.ps1 runs it;
+# Gets Git for the port's scripts when the PC has none, into tools\git of this folder. setup.ps1, update.ps1 and the add_*.ps1 scripts run it;
 # GT5-Installer.bat does the same before the code is downloaded. Nothing has to be installed by hand.
 #   powershell -ExecutionPolicy Bypass -File get-git.ps1
 #
 # What it fetches: MinGit, the official portable build of Git for Windows (github.com/git-for-windows, about
 # 40 MB, 90 MB unpacked). It isn't installed: nothing goes in Windows, no administrator rights, PATH is left
-# alone. setup.ps1, update.ps1 (and so the launcher's Updates page), add_vulkan.ps1 and add_dlss.ps1 use
+# alone. setup.ps1, update.ps1 (and so the launcher's Update button), add_vulkan.ps1 and add_dlss.ps1 use
 # tools\git\cmd\git.exe when the PC has no Git of its own; delete tools\git to remove it.
 # The download is checked against the SHA-256 below, and git.exe must carry the signature of Git for
 # Windows' maintainer. The same pin is in GT5-Installer.bat ($GitPin).

@@ -26,7 +26,7 @@ param(
 $ErrorActionPreference = 'Continue'
 . (Join-Path $PSScriptRoot 'addon_common.ps1')
 $gt5 = Split-Path -Parent $PSScriptRoot
-Initialize-AddOn $gt5 ([bool]$NoPause)
+Initialize-AddOn $gt5 ([bool]$NoPause) $false
 $dir = Join-Path $gt5 'deps\esrgan'
 
 # The release: the authors' Windows build of Real-ESRGAN ncnn Vulkan v0.2.5.0, from their release page on GitHub.

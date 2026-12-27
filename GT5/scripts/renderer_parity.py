@@ -37,7 +37,6 @@ import settings_inventory as inv  # noqa: E402
 
 # Read in a file both renderers compile, but only one renderer draws the effect (key: (dx12, vulkan)).
 SHARED_FACTS = {
-    # settings_inventory.RENDERER_FACTS: the look pass is DirectX 12's (gt5_look_dx12.cpp)
     **{k: (True, False) for k, v in inv.RENDERER_FACTS.items() if v == "dx12 only"},
 }
 # Keys whose F1 row the Vulkan menu enables itself (rsx_vulkan_backend.c vk_menu_start: gt5_setting_enable). Found
@@ -46,14 +45,23 @@ SHARED_FACTS = {
 # Read by a file the Linux build compiles, but what the player sees comes from code it does not have (checked by
 # hand, 10 Dec 2026). Value: (the Linux verdict, why).
 LINUX_FACTS = {
-    # gt5_telemetry.cpp gathers the numbers; the F1 overlay (menu/gt5_menu_ui.cpp) draws them, and Linux has no overlay
-    "GT5_HUD_DELTA": ("NO EFFECT", "computed in gt5_telemetry.cpp, drawn only by the F1 overlay (menu/gt5_menu_ui.cpp)"),
-    "GT5_HUD_INPUTS": ("NO EFFECT", "computed in gt5_telemetry.cpp, drawn only by the F1 overlay (menu/gt5_menu_ui.cpp)"),
-    "GT5_HUD_RADAR": ("NO EFFECT", "computed in gt5_telemetry.cpp, drawn only by the F1 overlay (menu/gt5_menu_ui.cpp)"),
-    # gt5_telemetry.cpp only reports it; the work is gt5_governor.cpp's, which is Windows-only (ship.ps1 $notOnLinux)
-    "GT5_AUTO_DETAIL": ("NO EFFECT", "only gt5_governor.cpp acts on it, and it is Windows-only"),
+    # gt5_telemetry.cpp gathers the numbers; the F1 overlay (menu/gt5_menu_ui.cpp) draws them
+    "GT5_HUD_DELTA": ("build option GT5_LINUX_DETAIL", "computed in gt5_telemetry.cpp, drawn by the F1 overlay (menu/gt5_menu_ui.cpp)"),
+    "GT5_HUD_INPUTS": ("build option GT5_LINUX_DETAIL", "computed in gt5_telemetry.cpp, drawn by the F1 overlay (menu/gt5_menu_ui.cpp)"),
+    "GT5_HUD_RADAR": ("build option GT5_LINUX_DETAIL", "computed in gt5_telemetry.cpp, drawn by the F1 overlay (menu/gt5_menu_ui.cpp)"),
+    # gt5_telemetry.cpp only reports it; the work is gt5_governor.cpp's
+    "GT5_AUTO_DETAIL": ("build option GT5_LINUX_DETAIL", "gt5_governor.cpp acts on it, with gt5_carlod.cpp's caps"),
+    # the paths come through hook:modfile_alias (gt5_modfiles.cpp)
+    "GT5_HEAVY_TRACKS": ("build option GT5_PPU_NATIVE", "the track is known by hook:modfile_alias (gt5_modfiles.cpp)"),
+    "GT5_BSPEC_LIGHT": ("build option GT5_LINUX_DETAIL", "gt5_bspeclight.cpp acts on it"),
+    # gt5_governor.cpp reads them too, for its own steps; the pass is held back by gt5_envshadow.cpp's hooks
+    "PS3_SHADOW_RATE": ("build option GT5_PPU_NATIVE", "wrap in gt5_envshadow.cpp"),
+    "PS3_SHADOW_FAR_RATE": ("build option GT5_PPU_NATIVE", "hook in gt5_envshadow.cpp"),
     # gt5_cockpit.cpp [chasecam]: the scaling runs in gt5_hook_chase_mount, a build-time hook (hook:chase_mount)
     "PS3_CHASE_DIST": ("build option GT5_PPU_NATIVE", "scaled in gt5_hook_chase_mount (hook:chase_mount, gt5_cockpit.cpp)"),
+    "GT5_STD_COCKPIT": ("build option GT5_PPU_NATIVE", "gt5_hook_car_info (hook:car_info, gt5_stdcockpit.cpp)"),
+    "PS3_HEADLIGHTS": ("build option GT5_PPU_NATIVE", "gt5_hook_car_light_mode (hook:car_light_mode, gt5_headlamps.cpp)"),
+    "PS3_CHASE_MOVE": ("build option GT5_PPU_NATIVE", "the spring changed in gt5_pre_chase_follow (wrap:chase_follow, gt5_chaseswing.cpp)"),
     "PS3_CHASE_HEIGHT": ("build option GT5_PPU_NATIVE", "scaled in gt5_hook_chase_mount (hook:chase_mount, gt5_cockpit.cpp)"),
 }
 # Read in a runtime file every build has, but it acts only through a switch that a GT5/src file hands over: without
@@ -68,6 +76,7 @@ NEEDS_SRC = {
 PLAT = ("win", "linux")
 # Known macros per platform (win = clang-cl x64 with the Vulkan renderer built in; linux = clang x86-64, Vulkan).
 KNOWN = {
+    "WHEEL_EVDEV": (0, 1), "PAD_DESKTOP": (1, 1),      # dinput_evdev.h; cellPad.c
     "_WIN32": (1, 0), "_WIN64": (1, 0), "_MSC_VER": (1, 0), "WIN32": (1, 0), "_M_X64": (1, 0), "_M_AMD64": (1, 0),
     "__linux__": (0, 1), "__linux": (0, 1), "linux": (0, 1), "__unix__": (0, 1), "__unix": (0, 1), "__gnu_linux__": (0, 1),
     "__APPLE__": (0, 0), "__MACH__": (0, 0), "__ANDROID__": (0, 0), "ANDROID": (0, 0), "__OBJC__": (0, 0),
@@ -239,7 +248,7 @@ def compiled_in(at, lists, rt):
             return (True, True)
         sub = rel[len("src/"):]
         if sub.startswith("upscale/"):
-            return (True, False)           # the DLSS / FSR plug-ins: DLLs the Windows add-ons build
+            return (True, False)           # the DLSS / FSR / XeSS plug-ins: DLLs the Windows add-ons build
         # Linux: True, False, or the build option (off unless asked) that brings the file in
         return (sub in lists["win"], lists["linux_optin"].get(sub) or sub in lists["linux"])
     if path.startswith("dev/share_docs/launcher/"):

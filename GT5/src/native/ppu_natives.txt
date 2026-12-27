@@ -200,6 +200,40 @@
 00523DFC hook:chase_mount elf:26:7c885ed3d27284388327ce38793a19fbca1c49b0   # Asia 1.00
 005B669C hook:chase_mount elf:26:7c885ed3d27284388327ce38793a19fbca1c49b0   # Asia 2.01
 
+# How closely the chase view turns with the car (src/gt5_chaseswing.cpp, PS3_CHASE_MOVE): one step of the chase view's
+# direction, ChaseViewCamera on 1.00 and Asia, ChaseViewCamera2 on 2.11 and 2.17 (both through the class's table only).
+# gt5_pre_chase_follow puts another spring in for this step, gt5_hook_chase_follow the game's back. NOT RUN YET.
+00524DB8 wrap:chase_follow elf:36:7cc8083e52d887013c2850ef6d3b133643331009   # Europe 1.00
+00524DBC wrap:chase_follow elf:36:7cc8083e52d887013c2850ef6d3b133643331009   # Asia 1.00
+005B7614 wrap:chase_follow elf:36:635ee19d4400918c2fb4c9fd8db915c3abf97a7f   # Asia 2.01
+004841F4 wrap:chase_follow elf:43:913f47b6527328f25575ea6de7e1d1c5262b099a   # Europe and North America 2.11
+00484C24 wrap:chase_follow elf:43:913f47b6527328f25575ea6de7e1d1c5262b099a   # Europe and North America 2.17
+
+# Standard cars with their premium relative's cockpit (src/gt5_stdcockpit.cpp, GT5_STD_COCKPIT): the function that hands out a
+# car's /car/info file in memory (nine words, no address in them). NOT RUN YET. Not 1.00 and Asia 1.00: no cockpit for
+# standard cars there, the option says so.
+002A7C20 hook:car_info elf:9:bde65360f1b97bdc44ebbde15396253aa9770598   # Europe and North America 2.11
+002A7D80 hook:car_info elf:9:bde65360f1b97bdc44ebbde15396253aa9770598   # Europe and North America 2.17
+0035B7CC hook:car_info elf:9:bde65360f1b97bdc44ebbde15396253aa9770598   # Asia 2.01
+# The same option's steering wheel: the function that works out a model's joint matrices for a car (its first twelve words, up to its
+# first branch; they stand at one place in each of these releases and in no other release).
+002BA06C wrap:cabin_joints elf:12:5c90fef600af90e579fef79551a8f5ade031ca27   # Europe and North America 2.11
+002BA778 wrap:cabin_joints elf:12:5c90fef600af90e579fef79551a8f5ade031ca27   # Europe and North America 2.17
+00371A84 wrap:cabin_joints elf:12:5c90fef600af90e579fef79551a8f5ade031ca27   # Asia 2.01
+# The same option's door mirrors: the function that draws one model of a model file (r3 the file, r4 the model's number). For the
+# cockpit view's call for the body's model 6 gt5_pre_model_draw puts another number in. NOT RUN YET. Asia 2.01 has other words.
+008CBF4C wrap:model_draw elf:27:8cbcfb3b524b46c60b2c52497e2274c3d4091724   # Europe and North America 2.11
+008CE090 wrap:model_draw elf:27:8cbcfb3b524b46c60b2c52497e2274c3d4091724   # Europe and North America 2.17
+00AC133C wrap:model_draw elf:27:8ec5f0886d821bf0d679612023531e6508d20876   # Asia 2.01
+
+# A car's headlights whatever the light on the track (src/gt5_headlamps.cpp, PS3_HEADLIGHTS): the captured car's "which light
+# mode" (lwz r9,0x14(r3); ld r3,D(r9); rldicl; blr; reached through the class's table only): races and replays are drawn from it.
+00316418 hook:car_light_mode elf:4:5ce69500c3e3ab587f4254f9feb8a150e910d947   # Europe 1.00
+0031641C hook:car_light_mode elf:4:5ce69500c3e3ab587f4254f9feb8a150e910d947   # Asia 1.00
+0035A1E4 hook:car_light_mode elf:4:fd1a079521e8ae64d9d814b396073e94ea6f236b   # Asia 2.01
+002A5DF0 hook:car_light_mode elf:4:fd1a079521e8ae64d9d814b396073e94ea6f236b   # Europe and North America 2.11
+002A5F50 hook:car_light_mode elf:4:fd1a079521e8ae64d9d814b396073e94ea6f236b   # Europe and North America 2.17
+
 # Impossible script list sizes (src/gt5_arrayguard.cpp, on unless GT5_ARRAY_GUARD=0; Arcade Time Trial abort on 2.11 +
 # Master Mod): the script VM's list resize (this r3, n r4). A growth the game could never make (Array(-1) and the
 # like) throws std::length_error, which the PS3's VM catches and the recompiled build cannot: gt5_pre_array_resize
@@ -307,6 +341,17 @@
 # Europe 2.17:
 008E3BC0 wrap:shadow_layer elf:13:b2b439ede60d11b21442e770dc244452a6527bff
 
+# The fit of all layers of the sun's shadow map (src/gt5_envshadow.cpp [grid] PS3_SHADOW_STEADY): shadow object r3; its only caller is
+# PassShadow::render, which reads the layers' matrices right behind it. gt5_hook_shadow_fit then moves the layers onto a fixed grid. Pinned
+# by the game's code up to its first branch (deck1221\gpu\fitpin.py). Europe 1.00 and Asia 1.00:
+009669F8 hook:shadow_fit elf:42:843ca6280c908e57dda8b7fbc4f14874168cc420
+# Asia 2.01:
+00ADCCA0 hook:shadow_fit elf:47:1ac690b0c1de05c353cde696145c2eb561b044c6
+# Europe 2.11 and North America 2.11:
+008E540C hook:shadow_fit elf:10:49b0f55d23a2d5420e0bcb7a1c6366f0d9b9961d
+# Europe 2.17:
+008E7550 hook:shadow_fit elf:10:49b0f55d23a2d5420e0bcb7a1c6366f0d9b9961d
+
 # [script-error] The script error helper, which formats a fatal script error and throws it: gt5_pre_script_error
 # (src/gt5_ehcatch.cpp) writes the error's text to the log first. 32 words, no data address in them.
 # Europe and North America 2.11, Europe 2.17:
@@ -337,6 +382,48 @@
 00BCD4AC wrap:guest_memcpy elf:369:8fa802297cb02fbcb5f0f6774ba31a88b845becb
 00BCF5EC wrap:guest_memcpy elf:369:8fa802297cb02fbcb5f0f6774ba31a88b845becb
 
+# "Start this pool of drawing-command memory anew" (src/gt5_poolmarks.cpp, on unless GT5_POOL_MARKS=0): the game's drawing
+# thread, once a picture; r3 the memory, r4 its size. gt5_pre_pool_start takes the reservation marks off its lines. The
+# whole function. Europe and Asia 1.00; Asia 2.01; Europe and North America 2.11; Europe and North America 2.17:
+00CE8818 wrap:pool_start elf:19:693b25f1207afc8f65231ea48879576f3aa4f6ae
+00DDD188 wrap:pool_start elf:19:348cce10086ff714d411ec9a9eec2ada3fce966b
+00BAF7C4 wrap:pool_start elf:25:e30b615d83787e0166c26afad94286fbc9351370
+00BB1904 wrap:pool_start elf:25:e30b615d83787e0166c26afad94286fbc9351370
+
+# "Move the water on the windows" (src/gt5_dryglass.cpp, on unless GT5_DRY_GLASS=0): once a picture for the player's car; r3 ->
+# the windows' object, f1 the time passed. gt5_pre_window_water lets it run ten times a second while the windows are dry. The
+# whole function. Europe and Asia 1.00; Asia 2.01; Europe and North America 2.11; Europe and North America 2.17:
+00436DCC wrap:window_water elf:134:38a3c18135e19a2424d6caaf587d6d40803d343a
+00436DD0 wrap:window_water elf:134:9ff8399f45709e581751d35005aab2184d3eceec
+004BA2F4 wrap:window_water elf:134:f9ade95588ec288d53348a3e58cb73709f0148ff
+003D2FB4 wrap:window_water elf:125:17e9c0cb6836da24470baef80c9064dbbe704356
+003D39E4 wrap:window_water elf:125:cd1d162ff4ec6fdd531ee25819553a38d401593e
+
+# "Draw the spectators' sheet" (src/gt5_crowdsheet.cpp, on unless GT5_CROWD_SHEET=0): GTCourse::AudienceManager's 15 people into
+# a texture of 512x128, once a picture; r3 -> the manager. gt5_pre_crowd_sheet lets it run about thirty times a second. The whole
+# function; of 2.11 and 2.17 the part before its first read-only address, which is another in North America. Europe and Asia 1.00; Asia 2.01; Europe and North America 2.11; Europe and North America 2.17:
+00477CE0 wrap:crowd_sheet elf:649:e294d0d06cdfbab4ae02d8bef2a0bebd4c1d7114
+00477CE4 wrap:crowd_sheet elf:649:9fc114e302a6a620199918a103ffe86287bb2d35
+00513C94 wrap:crowd_sheet elf:640:ed5a1b0a1f6d02df2350b134ef5c72e01f3d40b8
+00414EF0 wrap:crowd_sheet elf:70:65ab1a3c50b1f464322872b36d0b13adf203ba62
+00415920 wrap:crowd_sheet elf:70:65ab1a3c50b1f464322872b36d0b13adf203ba62
+
+# "The driver's pose for this picture" and "the place of a person that is about to be drawn" (src/gt5_drivers.cpp, on unless
+# GT5_DRIVER_SKIP=0): GTRender::CarDriverRenderObj, once a picture for every car (r3 -> it, r4, r5 what its two people do), and
+# GTPilot::SkinModel, once for every pass that draws one (r3 -> it, r7's low half: its 65 matrices). gt5_pre_driver_pose leaves
+# the pose out for a driver nobody has seen for two seconds, ten a second excepted; gt5_pre_driver_place moves such an old
+# pose to where the car is now. The whole functions. Europe and Asia 1.00; Asia 2.01; Europe and North America 2.11; 2.17:
+002C52E0 wrap:driver_pose elf:240:58bec4d216f15691e42173d25c1a76edb64c5b3f
+002C52E4 wrap:driver_pose elf:240:8331932a48dcadc6391026d5c140bbb83ddd3c19
+0031E1FC wrap:driver_pose elf:232:49f1ba1363e716a7000d69b9b208e76b74ff5a65
+00276E94 wrap:driver_pose elf:208:c06859461484a68f102b7110ca810a977cc82a2f
+00276FF4 wrap:driver_pose elf:208:bf545a4df28fec1e9a4837f95324a5ff7763217a
+002EEE94 wrap:driver_place elf:14:c1988a684e33150c66f7b13acaa8d8164654b11b
+002EEE98 wrap:driver_place elf:14:c1988a684e33150c66f7b13acaa8d8164654b11b
+0034B708 wrap:driver_place elf:14:c6c7b8cd86847e02724c4790e85fbd5aac3d7ecb
+0029B484 wrap:driver_place elf:14:9f7c584a190ccfe480c9ae087a61a93b7a397d49
+0029B5E4 wrap:driver_place elf:14:9f7c584a190ccfe480c9ae087a61a93b7a397d49
+
 # A method of an object that is only half there (src/gt5_purecall.cpp, on unless GT5_PURE_CALL=0): the C++ library's "pure
 # virtual method called", which ends the game. gt5_pre_pure_call notes it in the log and goes on. The first 5 words, one
 # relative call among them. Europe and Asia 1.00; Asia 2.01; Europe and North America 2.11; Europe and North America 2.17:
@@ -344,3 +431,176 @@
 00E14C38 wrap:pure_call elf:5:ad9f9011e14b313590d24dfc7467856b10f5da03
 00BE7238 wrap:pure_call elf:5:f11a27a7420d7b219b8efaa54b5d67f36f2ed456
 00BE9378 wrap:pure_call elf:5:1c40fc767c86020ef1e6c3dff18794678906e63c
+
+# "The race display's numbers of this step are ready" (src/gt5_stepblend.cpp, on unless GT5_STEP_BLEND=0): GTRaceDisplay::RaceDisplay hands
+# its state over (r3 -> it), once a step of the race. gt5_pre_hud_publish keeps the needles' values, so that pictures above 60 a
+# second can show them between two steps. The whole function. Europe and Asia 1.00; Asia 2.01; Europe and North America 2.11; 2.17:
+0028FB88 wrap:hud_publish elf:54:e3f4da7ff00bbf898a5a4b15552927700bc9a9ea
+0028FB8C wrap:hud_publish elf:54:cd031059cbe40fba3444fbc31bfc4b164160e52c
+002CAE54 wrap:hud_publish elf:54:d922995081bb3945ecc8eb0d13d82c9bb50e0f10
+002385D0 wrap:hud_publish elf:53:c9ff8d9993ae873e6a8435ed58889670edab5661
+00238730 wrap:hud_publish elf:53:a654ad3ae1eba1f0fcf085e83b7e476693b2f956
+
+# The game's allocators (src/gt5_memwatch.cpp, on unless GT5_MEMORY_WATCH=0): how full its memories are, and a net under them.
+# Each is known by its first 16 to 40 words, up to the first return. All for Europe and Asia 1.00; Asia 2.01; Europe and
+# North America 2.11; Europe and North America 2.17.
+# The main heap: r3 its manager, r4 alignment, r5 size -> r3 the piece, or 0:
+00C091B8 hook:mem_main elf:40:d5cc3221eea62e0f8c2465ab2abfce6757965c6c
+00CF44EC hook:mem_main elf:40:b522cf9d2138f88b42c889d7360ea849a51d03a7
+00ABEA64 hook:mem_main elf:40:b522cf9d2138f88b42c889d7360ea849a51d03a7
+00AC0BA8 hook:mem_main elf:40:b522cf9d2138f88b42c889d7360ea849a51d03a7
+# A scene's own heap (PDISTD::GenericAllocator): r3 it, r4 size, r5 alignment -> r3; r3 it, r4 the piece that is given back; its end:
+00BEA324 hook:mem_scene elf:40:a42b29f5a4d3efd67d22967adfd6201340663d9b
+00CD299C hook:mem_scene elf:40:d2a537ae9ddde7386e7c4c86a9b7af003c8a55cf
+00A9EDB8 hook:mem_scene elf:40:341682a5b2309b5cb5505b87549be949fefa75ee
+00AA0EFC hook:mem_scene elf:40:341682a5b2309b5cb5505b87549be949fefa75ee
+00BEA974 wrap:mem_scene_free elf:40:9e23082c1a5c415db84cc5b2616cd2452698660e
+00CD2FEC wrap:mem_scene_free elf:40:e41f03208f3cd35e995a893e68b75c893c879336
+00A9F3CC wrap:mem_scene_free elf:40:4a2cd6902527e613aeadf330b90d6f2140661d49
+00AA1510 wrap:mem_scene_free elf:40:4a2cd6902527e613aeadf330b90d6f2140661d49
+00BEA214 wrap:mem_scene_end elf:26:537834deafafc402203b533aac0cc21529a30a05
+00CD288C wrap:mem_scene_end elf:26:a7dff23fd089898b33f8e786e06ba8b65e5cf39b
+00A9ECA0 wrap:mem_scene_end elf:26:390c2b9a7ce0c868d3e0bed73a426a651ff29e2f
+00AA0DE4 wrap:mem_scene_end elf:26:390c2b9a7ce0c868d3e0bed73a426a651ff29e2f
+# The same three for a scene's graphics memory:
+00F5A5BC hook:mem_gfx elf:37:649eca2f58e9c0a35e67c9707aac3d5deb593368
+0106DC0C hook:mem_gfx elf:37:99e6f83e81b416b103876d0e87f8728629dc541c
+00DDBF7C hook:mem_gfx elf:34:6ad430c1f966edc4932d99070be7a98303ad1236
+00DDE094 hook:mem_gfx elf:34:7d80da311c513c12616e534ec209190363e59036
+00F5A908 wrap:mem_gfx_free elf:40:e2b1751dfddb09c658a69acb80dbd65579f91850
+0106DB50 wrap:mem_gfx_free elf:40:e12dd1f0a991f276cee5d93cd2b63a9d8ae6ddb6
+00DDBECC wrap:mem_gfx_free elf:40:020dfe1371d4ac1e8be1dc841e2fc32d71868ebb
+00DDDFE4 wrap:mem_gfx_free elf:40:0443b57113b394425c62130c629cc1158015f122
+00F5ABD8 wrap:mem_gfx_end elf:26:be6dea801d9da772934f8add7022696fb391aa9a
+0106DCA0 wrap:mem_gfx_end elf:26:12f448f34d296a5b51826edc4bddaf71f9eab19c
+00DDC004 wrap:mem_gfx_end elf:22:7ce9aff0a12a4f0d59909c7a1dd7470f2d8a3e51
+00DDE11C wrap:mem_gfx_end elf:22:a117975739c3a220c0cce3337949080e71dc72f6
+# A piece out of one of the graphics side's lists of addresses (r3), and graphics memory itself: r3 size, r4 alignment -> r3:
+00CE9448 hook:mem_list elf:40:9e0172fcb7c23e3f7bc8d1a9f770b1f410121d1c
+00DDDEA8 hook:mem_list elf:40:9e0172fcb7c23e3f7bc8d1a9f770b1f410121d1c
+00BB04D4 hook:mem_list elf:40:b192871e85640b1c4917aa0e3a97c479f5a7944a
+00BB2614 hook:mem_list elf:40:b192871e85640b1c4917aa0e3a97c479f5a7944a
+00CE9D74 hook:mem_graphics elf:33:8af70bfabccb5ca8394e8e40e73a92ae68e62f11
+00DDE7C8 hook:mem_graphics elf:33:b82e174f45bd916517a399207181f3dea53b38a8
+00BB0DD8 hook:mem_graphics elf:32:705869a98b241e983d0a77cce5aaf2c63964db30
+00BB2F18 hook:mem_graphics elf:32:705869a98b241e983d0a77cce5aaf2c63964db30
+# The game's graphics start-up: notes what the system says of graphics memory, and a fixed 256 MB (src/gt5_memroom.cpp):
+00CF2720 hook:mem_config elf:40:ea62bbefe7152061b958a8f1712ad7f75bacb98f
+00DE7140 hook:mem_config elf:40:bbc619e7fbaa18e039418ea75ad01b14d195387e
+00BB9710 hook:mem_config elf:40:f0852dda0d06c95803ee53358c269a4b03ee542e
+00BBB850 hook:mem_config elf:40:b66a6d971a3833cd40bfcc4fe7cd8e94e7b17057
+# "Wait here" jumps where an SPU job is to write commands: r3 the writer, r4 words, r5 the first one's offset (src/gt5_memroom.cpp):
+00CF1DE0 wrap:mem_jumps elf:40:25faff33f881195fa69b0d05cac20afc7d1b23b3
+00DE6800 wrap:mem_jumps elf:40:f657b00dbef2da3aa33effe7447d094aa7fd2046
+00BB8DD0 wrap:mem_jumps elf:40:17df2a42bd265259c6e0ab99e0aa4f81d1357d76
+00BBAF10 wrap:mem_jumps elf:40:17df2a42bd265259c6e0ab99e0aa4f81d1357d76
+# A scene is made: r3 the place for it, r4 its two sizes (main memory above, graphics memory below), r5 1: in the page file:
+0058F780 wrap:mem_pair elf:40:a294372aea0c5dc4e1fb782268d782fa3e20edf4
+0058F784 wrap:mem_pair elf:40:8044c43184fde2b6caaaf758b84433c7cbe32ced
+006267E4 wrap:mem_pair elf:40:e9f4186d12288808cad7fda114f8524dab2d4ffe
+004EEEB8 wrap:mem_pair elf:40:aaeb158851cf45f3f23eac9a3496b531ba17ca05
+004F0A8C wrap:mem_pair elf:40:db263ec60a2f9fe48b10849867517d8fed22291a
+# A race's share of the memory (src/gt5_raceroom.cpp, on unless GT5_RACE_ROOM=0). The race's memory is shared out: r4 cars, r5 the
+# amount for all of it (0: the plan's own), r6 a car's; and when it is made again: r4 the amount, r5 a car's. Europe 1.00, Asia 1.00;
+# Asia 2.01; Europe and North America 2.11; Europe and North America 2.17:
+00171400 wrap:race_plan elf:40:b203d04a50f9d748dc96225c1f4796c9c68518a7
+00171404 wrap:race_plan elf:40:0fa11474e7b06ffcc9483b717cfdde8694e24994
+00197E34 wrap:race_plan elf:40:9c8a3373fe0e57c1870517dafa2c6e35ed4ce9cb
+00179440 wrap:race_plan elf:40:0dfcef12f339ac0706deaa81ee41ada4fd6314e8
+001789E0 wrap:race_plan elf:40:0dfcef12f339ac0706deaa81ee41ada4fd6314e8
+0017121C wrap:race_plan_again elf:40:17a6fbf0e91e0f223c30f2f76d901749a096850d
+00171220 wrap:race_plan_again elf:40:17a6fbf0e91e0f223c30f2f76d901749a096850d
+00197B64 wrap:race_plan_again elf:40:d8a48402dcf25d3be60c165a74b0f47f4cf327d1
+00179198 wrap:race_plan_again elf:40:cf26aeb1ffff32e7e22543ad68f3f73b411b5a2c
+00178738 wrap:race_plan_again elf:40:e927091b85f86c3b3609ab33bddd05c1a93f0578
+# "The largest free piece" of a scene's heap, and of its graphics heap: r3 -> r3. Europe and Asia 1.00; Asia 2.01; 2.11; 2.17:
+00BEA8A4 hook:mem_largest elf:40:a23f991f198ae0617c4866ef4b93a3047a350e09
+00CD2F1C hook:mem_largest elf:40:b5b59c7bf94c79470d266988e274ae9bde1e163e
+00A9F308 hook:mem_largest elf:40:feca10c11981ae969d9e13dfda73dd4fd2715497
+00AA144C hook:mem_largest elf:40:feca10c11981ae969d9e13dfda73dd4fd2715497
+00EACD44 hook:mem_gfx_largest elf:40:19596f9bc5807cf7aacd830a360693a1cf7d96db
+0100F8D0 hook:mem_gfx_largest elf:40:919479a62dc7a200336b36a86ada6ab222267485
+00D7FB74 hook:mem_gfx_largest elf:40:feca863a41cd4e4059a69deac11737a9f4d5028d
+00D81C8C hook:mem_gfx_largest elf:40:00670785587f8cf5bddc90f5c91b9d78080afedb
+# Packed files and textures (src/gt5_unpack.cpp, on unless GT5_UNPACK=0): the call that has an SPU unpack one piece, r3 the job (made
+# differently in 2.11 and 2.17), r4 where to, r5 the room, r6 the packed bytes, r7 how many, r8 1: with the header; and the main
+# processor's own routine: r3 its notes, r4 where to, r5 the packed bytes, r6 as r8 there. Found by the job's word 0xFFFDFAAC, and by
+# what every place calls that tests the files' mark.
+# Europe and Asia 1.00; Asia 2.01; 2.11; 2.17:
+00C034BC wrap:unpack_start elf:41:9bb615d010391e1e667377883b1366b70b180371
+00CEE91C wrap:unpack_start elf:50:a19614c76024be2c41de1fc31145c0fb420e8d36
+00AB99C0 wrap:unpack_start_2 elf:41:fd3d0cd8aaae2664ea4c977c497ecf8f83d64d98
+00ABBB04 wrap:unpack_start_2 elf:41:fd3d0cd8aaae2664ea4c977c497ecf8f83d64d98
+00BE27A4 wrap:unpack_file elf:52:155e717647f1aa99352c53aebe770bff345e3db0
+00CCACF0 wrap:unpack_file elf:52:3788d939ef1ef51892703ad8823a1f6b8b14ef22
+00A97A80 wrap:unpack_file elf:52:8e11f2b4e467b46b14bc42c8b5ab6596a4e8d6bc
+00A99BC4 wrap:unpack_file elf:52:25b849a8a3a0180c163f02732521757373561542
+# "The course to show, asked once a picture" (src/gt5_courseroom.cpp): r3 the renderer of a track, r5 the course, 0 = none.
+# gt5_pre_course_update makes it none as long as the pictures under way still hold the track before, so that a new one is not begun
+# beside it. Europe and Asia 1.00; the later releases do that themselves:
+0046FFF8 wrap:course_update elf:100:6ed754500e9b3d0cb0e2d97ff3c29925ffb8e99a
+0046FFFC wrap:course_update elf:100:2722185efc6f988817564b8ca622e8367aeae517
+
+# "Put a track together from its files" and "its pieces' memory" (src/gt5_courseroom.cpp), the net under it: the first on the
+# thread that read the files, r3 -> the track's object (1.00: -> a pointer to it); gt5_pre_course_build waits until the track before
+# has left the memory. The second r3 its account, r5 the memory, r6 its size: gt5_pre_course_pieces makes a size of nothing where
+# there is no memory. Pinned like the spectators' sheet above. Europe and Asia 1.00; Asia 2.01; Europe and North America 2.11; Europe and North America 2.17:
+0046AD88 wrap:course_build elf:1511:7fb2c7a24fd85bf3c5a183f4957cde2bc70dc045
+0046AD8C wrap:course_build elf:1511:f08a9b887aa1dab3c046ebb472d6e4e26fe06a04
+004FA810 wrap:course_build elf:1072:84d739161a729f2b41b103a568df7c8fd4287d02
+00D83D38 wrap:course_build elf:465:02fcc2c8fb6db9f1efb1a147a24190b98694ffbe
+00D85E50 wrap:course_build elf:465:68e9fba5812b68671971f9108ad65cb146173b3a
+0093CFF4 wrap:course_pieces elf:10:a5917d74869395b0632db40d5c93e326a31b9c9a
+00AAE478 wrap:course_pieces elf:10:65cdd3afb29d8c9311cefdea6e5b913d0d9f133e
+008BD134 wrap:course_pieces elf:10:c53e3bfb825a0264e9ba97b9c62afb1091f288ca
+008BF278 wrap:course_pieces elf:10:c53e3bfb825a0264e9ba97b9c62afb1091f288ca
+
+# The loader of the models along a track (src/gt5_scenery.cpp, on unless GT5_SCENERY=0): its round, once a picture; r3 its object.
+# Europe and Asia 1.00; Asia 2.01; Europe and North America 2.11; 2.17.
+0093C38C wrap:scenery elf:40:dd3dc9bdaf12cdb1fd26980c87016e4b980c860c
+00AACB4C wrap:scenery elf:40:54472255fcc7acf666acc1c6916cc60e354ba91e
+008BC7CC wrap:scenery elf:40:fdd0791cb9217c3b22ba342b3c083749132ab9b6
+008BE910 wrap:scenery elf:40:d5d74f1b76526c48a46db0cc695569059144796b
+# The clean-up of the textures' store when one finds no room (the same module): r3 the store, r4 what it draws from, r5 "unused for so many
+# pictures", r6 how many at most, -1: all.
+00941D64 wrap:tex_clean elf:40:f0da999568e1655e4b0d0dc160100d0d5c8805ed
+00AB33B4 wrap:tex_clean elf:40:f0da999568e1655e4b0d0dc160100d0d5c8805ed
+008C0494 wrap:tex_clean elf:40:b224760872d977cb9b579c5cfa653cc2aae28e66
+008C25D8 wrap:tex_clean elf:40:b224760872d977cb9b579c5cfa653cc2aae28e66
+# A texture that was read gets its place in the store (the same module): r3 the store; and the store's account of its graphics memory is made: r6 how
+# many entries. Both take what they need without a look at whether it is there. Europe and Asia 1.00; Asia 2.01; Europe and North America 2.11; 2.17.
+00940638 wrap:tex_note elf:40:25e314d72789dbfe72e6eb772f0087cbd3fcd85a
+00AB214C wrap:tex_note elf:40:25e314d72789dbfe72e6eb772f0087cbd3fcd85a
+008BF720 wrap:tex_note elf:40:f3cdce951ea20655a30743cadaefe7241b431d48
+008C1864 wrap:tex_note elf:40:f3cdce951ea20655a30743cadaefe7241b431d48
+00BE9554 wrap:tex_table elf:12:0bebb066299b2b473181f4e5ac1b11269b6e5df1
+00CD1BCC wrap:tex_table elf:12:0bebb066299b2b473181f4e5ac1b11269b6e5df1
+00A9E000 wrap:tex_table elf:12:0bebb066299b2b473181f4e5ac1b11269b6e5df1
+00AA0144 wrap:tex_table elf:12:0bebb066299b2b473181f4e5ac1b11269b6e5df1
+
+# The engine's set-up (src/gt5_carstats.cpp, [bigcurve]): r3 the engine it fills, r4 the car's data with the torque curve. For engines
+# stronger than the curve's 16 bits. Up to its first data address. Europe 1.00; Asia 1.00; Asia 2.01; Europe and North America 2.11; 2.17.
+0055EA40 wrap:engine_setup elf:103:58ffd31183d5e01a06cfcc1eb0fc67465eae1c85
+0055EA44 wrap:engine_setup elf:103:58ffd31183d5e01a06cfcc1eb0fc67465eae1c85
+005F275C wrap:engine_setup elf:109:a6b7f254d56a2e90422f28be5c5fd99c475cfaa0
+004BE604 wrap:engine_setup elf:106:4e7a21f76a02d021e7bb9e2039d94d68b1981ead
+004C01D8 wrap:engine_setup elf:106:4e7a21f76a02d021e7bb9e2039d94d68b1981ead
+
+# A replay's step (src/gt5_replayend.cpp): r3 the race's recorder, r4 the state of the race -> the state from now on. A recording that
+# can't be read any further gives none, and the game went on with that. Europe and Asia 1.00; Asia 2.01; 2.11; 2.17:
+0028B448 wrap:replay_step elf:40:e22c04994f60d2de829363c2401a32d8437cc6b7
+0028B44C wrap:replay_step elf:40:21108b42dda2cf147a779e0ea0b51e49cf658fa3
+002C62C8 wrap:replay_step elf:40:b0820f7a6deb583c23e93b3249b77e921f78fcf0
+0023634C wrap:replay_step elf:40:d6761db33475d42839319927e1447d04dd963a77
+002364AC wrap:replay_step elf:40:69f19cd2eb5c3d13927979ad71e10416dd3024fa
+
+# "Cut what may take the focus to this box" (src/gt5_menufill.cpp; only in a picture wider than 16:9 with the menus out at
+# its edges): the menus' search for the next button, on a direction key, once for each holder of a button that cuts its
+# content; r3 the search, r4 -> the box. Where the holder is: at gt5_pre_menu_nav_cut, which makes the page's box as wide
+# as the picture. The whole function. Europe 1.00; Asia 1.00; Asia 2.01; Europe and North America 2.11; Europe and North
+# America 2.17:
+00749A00 wrap:menu_nav_cut elf:104:94285740a8de319af39082af4e308f6307116a1a
+00749A04 wrap:menu_nav_cut elf:104:9acdf91c444485a201b6cafd3248e8b5c28cf25b
+007EE5AC wrap:menu_nav_cut elf:104:f2396ee6ae3e1e84f945b21d85d6dc849bb73733
+0068E10C wrap:menu_nav_cut elf:84:ab3b88df8953ae15c760e0ebb4548fe53b9a8d0b
+0068FCE0 wrap:menu_nav_cut elf:84:63b06182d9987e385838b2a974f1de179a4aa14f

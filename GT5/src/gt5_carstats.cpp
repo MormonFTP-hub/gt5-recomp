@@ -13,6 +13,7 @@
 //                    the curve is what drives: 24 points of u16 kgfm x 100 from +34 (byte +87 says how many are
 //                    used), at rpm / 100 in the bytes from +88 (power = torque x rpm / 716.2, which is what +28
 //                    holds). Some race cars have 0 at +28: their figure is taken from the curve and +28 stays 0.
+//                    A curve too strong for those 16 bits: see [bigcurve]. At most 65,535 PS, +28's own limit.
 //   torque  kgfm     ENGINE: +30 (x 100) the figure; scales the same curve (0 in some race cars, as above)
 //   rev_limit  rpm   ENGINE: +84 (/ 100), kept at or under +85 (the curve's last rpm); +112 (a second rpm, most
 //                    likely the shift point, the same as +84 in most cars) follows it down, and up where it was equal
@@ -68,13 +69,21 @@
 // added after the mods' (a mod that changes the same compound comes first), and applied only while gt5_grip_now()
 // says so (the race last entered is not a time or drift trial).
 //
+// [bigcurve] A point of the curve is 16 bits: at most 655.34 kgfm, about 5,900 PS at 6,500 rpm (65535 is the game's
+// "no value": the engine's set-up reads it as -0.01 kgfm, so a curve clamped there gave 0 PS and a car that doesn't
+// move). The set-up (Europe 1.00 0x0055EA40, 2.11 0x004BE604) is the only reader of the curve in the car's data
+// (24 points at +0xD8), and works in floats from there: point x 0.01 x the car's power ratio (+0x108, permille) x its
+// tuning parts x 9.8. So a stronger curve is written divided by one factor, which keeps its shape, and the set-up's
+// wrap (wrap:engine_setup) puts that factor on the power ratio while the set-up runs: the car drives with, and the
+// tuning screens show, the full numbers. The car's data is known by its curve's 24 points, wherever the game copied it.
+// Without the wrap in the build the curve is held to 655.34 kgfm at its strongest point, its shape kept.
+//
 // GT5_CARSTATS_LOG=1: every row the game reads, once ("[carstats] row CHASSIS len 68 id 0xB38: ..."), to work out
 // columns. Windows only for now (the database is read by gt5_volread.cpp).
 // GT5_CAR_LIST=1 [carlist]: the database is read with no mod on, only to write mods\car_codes.txt (each car's label
 // and number) for the launcher's Car collection window; it is written whenever car_labels.txt is. Both it and
 // mods\car_colours.txt end with a line that says which game files they were made from; while both carry this
 // start's line the database is not read again for them (see carlist_current).
-// GT5_STD_COCKPIT=1 (experimental, not a mod): standard cars with a premium car's cockpit; see [stdcockpit] below.
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -112,7 +121,7 @@ extern "C" int gt5_grip_now(void);
 // not matter.
 namespace {
 struct HookNote { const char* name; unsigned addr; int how; };
-HookNote g_hook_notes[64];
+HookNote g_hook_notes[256];
 int g_hook_n;
 }  // namespace
 
@@ -517,70 +526,8 @@ bool take_donor(const Change& c, const std::string& table)
     return true;
 }
 
-// ---- [stdcockpit] GT5_STD_COCKPIT=1 (experimental): standard cars with a premium car's cockpit ---------------------
-// What is known from the game's code (Europe 1.00; 2.11 has the same function): the script native isStandardModel
-// (1.00 0x00539F04, 2.11 0x004976E0, the same 12 words) answers "standard" when bit 0x4 of the word at +12 of the car's
-// GENERIC_CAR row is clear (the row as 0x00537920 reads it through the row-by-ID function hooked here); 236 of the
-// 238 cars with the bit have a /car/interior/<model> file in the game's volume, 18 cars without it have one too. A
-// car's model code (the <model> of /car/race/<model>, /car/interior/<model>) is the database's string (UnistrDB.sdb)
-// numbered by the first word of the car's VARIATION row (getCarModelCode, 1.00 0x0053D944 -> 0x0053D63C). The model
-// files are asked for by 0x00317A68 ("/car/<kind>/%s"); the interior (kind 3, from 0x0030A5A8) only when the car
-// model's own flag says so (a virtual call at 0x0030A560 whose class is not tied by reading: see wcars notes).
-// What this does, with the setting on: each standard car that gets a cockpit is read with that bit set, so the game
-// takes it as a car with an interior wherever it asks the database; and when the game asks for its interior (or its
-// dials, /car/meter), the path lookup (gt5_modfiles.cpp's alias hook) is answered with a premium car's: the car's
-// own interior file where the volume has one, else the closest in size (length, height, wheelbase from CHASSIS) of
-// the same maker's premium cars (GENERIC_CAR+39; a road car's for a road car where the maker has one: +12 bit 0x20 is
-// set in most road cars and clear in most race cars), else one generic interior (the premium road car closest to the
-// middle size of all cars). Only interiors the volume lists are used, so no path is answered with a file that isn't
-// there. The side of the steering wheel is not in the database as far as read, so it is not matched.
-// NOT known (no game was run): whether the game then asks for the interior at all (the model's own flag), what the
-// cockpit view shows, whether a standard body and another car's interior hold together in a race, replays and photos.
-// The log answers the first: "[std-cockpit] the game asks for the cockpit of ..." (or never says it).
-// Needs the row hooks and the path lookup hook in this build (Europe 1.00, Europe and North America 2.11); else off.
-// mods\std_cockpit.txt lists each standard car and the cockpit it gets.
-struct StdCar { std::string label, code, from_label, from_code, meter_code, how; };
-std::atomic<bool> g_stdc{false};          // the setting is on and this build has the hooks
 bool g_list;                              // [carcolours] GT5_CAR_LIST=1: VARIATION and the strings are kept too
-std::atomic<bool> g_stdc_ready{false};    // the table below is made (then fixed)
 std::vector<uint8_t> g_strs;              // UnistrDB.sdb
-std::unordered_map<std::string, bool> g_int_files, g_meter_files;   // names in /car/interior, /car/meter
-std::unordered_map<uint32_t, StdCar> g_std_by_id;                   // GENERIC_CAR row ID -> its cockpit
-std::unordered_map<std::string, const StdCar*> g_std_by_code;       // its model code -> the same
-std::mutex g_stdc_say_mu;
-std::unordered_map<std::string, bool> g_stdc_said;
-int g_stdc_lines[3];
-
-// One line per key; at most 20 "read as" lines (0), 40 "asks for" lines (1) and 20 "opens" lines (2) in a session.
-template <typename... A>
-void stdc_say(int kind, const std::string& key, const char* fmt, A... a)
-{
-    static const int kMax[3] = {20, 40, 20};
-    std::lock_guard<std::mutex> lk(g_stdc_say_mu);
-    if (g_stdc_said[key] || g_stdc_lines[kind] >= kMax[kind]) return;
-    g_stdc_said[key] = true;
-    g_stdc_lines[kind]++;
-    fprintf(stderr, fmt, a...);
-}
-
-// String n of UnistrDB.sdb ("GTST", count at +4, offsets from +0x10, each string: u16 length, bytes). "" none.
-std::string db_string(uint32_t n)
-{
-    const std::vector<uint8_t>& b = g_strs;
-    if (b.size() < 16 || be32(b.data()) != 0x47545354u) return "";   // "GTST"
-    const uint32_t count = be32(b.data() + 4);
-    const uint64_t base = 16ull + 4ull * count;
-    if (n >= count || base > b.size()) return "";
-    const uint64_t at = base + be32(b.data() + 16 + 4 * n);
-    if (at + 2 > b.size()) return "";
-    const uint32_t l = (uint32_t)(b[at] << 8 | b[at + 1]);
-    if (at + 2 + l > b.size()) return "";
-    std::string s((const char*)b.data() + at + 2, l);
-    while (!s.empty() && s.back() == 0) s.pop_back();
-    for (char c : s)
-        if (!((c >= '0' && c <= '9') || (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || c == '_')) return "";
-    return s;
-}
 
 // [carcolours] Any string n of UnistrDB.sdb (the colours' names have spaces): tabs and new lines made spaces. "" none.
 std::string db_text(uint32_t n)
@@ -646,113 +593,6 @@ void write_colours()
     }
 }
 
-void write_std_list()
-{
-    std::vector<std::string> lines;
-    for (const auto& kv : g_std_by_id) {
-        const StdCar& c = kv.second;
-        lines.push_back(c.label + "\t" + c.code + "\t" + c.from_label + "\t" + c.from_code + "\t" +
-                        (c.meter_code.empty() ? "-" : c.meter_code) + "\t" + c.how);
-    }
-    std::sort(lines.begin(), lines.end());
-    std::string s = "# GT5_STD_COCKPIT (experimental): the standard cars and the cockpit each gets (written by the game).\n"
-                    "# Tab-separated: car label, its model, the car whose interior it gets, that model, the dials' model\n"
-                    "# (- none), why (its own: the game's volume has an interior for it; maker: the same maker's closest\n"
-                    "# in size; generic: one interior for the cars whose maker has no premium car).\n";
-    for (const auto& l : lines) s += l + "\n";
-    std::string old;
-    if (gt5mod::read_file("mods/std_cockpit.txt", &old) && old == s) return;
-    if (FILE* f = fopen("mods/std_cockpit.txt", "wb")) {
-        fwrite(s.data(), 1, s.size(), f);
-        fclose(f);
-    }
-}
-
-// The table, from the database's files and the volume's lists (under the write lock, in finish()).
-void build_std_cockpits()
-{
-    auto cars = g_db.find("GENERIC_CAR");
-    auto gc = g_src.find("GENERIC_CAR"), va = g_src.find("VARIATION");
-    const char* why = cars == g_db.end() || cars->second.ids.empty() || gc == g_src.end() ? "the car list was not read"
-                      : va == g_src.end() ? "the VARIATION table was not read"
-                      : g_strs.empty() ? "the database's strings (UnistrDB.sdb) were not read"
-                      : g_int_files.empty() ? "the game's volume listed no /car/interior files" : nullptr;
-    if (why) {
-        fprintf(stderr, "[std-cockpit] off: %s\n", why);
-        return;
-    }
-    struct Car { std::string label, code; uint32_t id; bool premium, road; uint8_t maker; double len, high, wb; };
-    std::vector<Car> all;
-    std::vector<uint8_t> r, v, ch;
-    for (const auto& kv : cars->second.ids) {
-        if (!gc->second.row(kv.second, &r) || r.size() < 40) continue;
-        const int64_t i = va->second.index_of(kv.second);
-        if (i < 0 || !va->second.row_at((uint64_t)i, &v) || v.size() < 4) continue;
-        Car c;
-        c.label = kv.first; c.id = kv.second;
-        c.code = db_string(be32(v.data()));
-        if (c.code.empty()) continue;
-        c.premium = (be32(r.data() + 12) & 4) != 0;
-        c.road = (be32(r.data() + 12) & 0x20) != 0;   // clear in most race cars (107 of the 151 labelled so)
-        c.maker = r[39];
-        const bool dims = car_row("CHASSIS", kv.first, &ch) && ch.size() >= 6;
-        c.len = dims ? u16_at(ch, 0) : 0; c.high = dims ? u16_at(ch, 2) : 0; c.wb = dims ? u16_at(ch, 4) : 0;
-        all.push_back(c);
-    }
-    auto sized = [](const Car& c) { return c.len > 0 && c.high > 0 && c.wb > 0; };
-    auto dist = [](const Car& a, double l, double h, double w) {
-        return fabs(a.len - l) / l + 2.0 * fabs(a.high - h) / h + fabs(a.wb - w) / w;   // height: the body's kind
-    };
-    std::vector<const Car*> donors;
-    std::vector<double> ls, hs, ws;
-    for (const Car& c : all) {
-        if (sized(c)) { ls.push_back(c.len); hs.push_back(c.high); ws.push_back(c.wb); }
-        if (c.premium && g_int_files.count(c.code) && sized(c)) donors.push_back(&c);
-    }
-    if (donors.empty() || ls.empty()) {
-        fprintf(stderr, "[std-cockpit] off: no premium car with an interior file and a size was found\n");
-        return;
-    }
-    auto mid = [](std::vector<double> x) { std::sort(x.begin(), x.end()); return x[x.size() / 2]; };
-    const double ml = mid(ls), mh = mid(hs), mw = mid(ws);
-    const Car* generic = nullptr;   // a road car's: the premium road car closest to the middle size
-    for (const Car* d : donors)
-        if (d->road && (!generic || dist(*d, ml, mh, mw) < dist(*generic, ml, mh, mw))) generic = d;
-    if (!generic) generic = donors.front();
-    size_t own = 0, maker = 0, gen = 0;
-    for (const Car& c : all) {
-        if (c.premium) continue;
-        StdCar s;
-        s.label = c.label; s.code = c.code;
-        const Car* from = nullptr;
-        if (g_int_files.count(c.code)) {
-            from = &c;
-            s.how = "its own";
-            own++;
-        } else {
-            // the same maker's closest in size, a road car's for a road car and a race car's for a race car where
-            // the maker has one of that kind
-            for (int pass = 0; pass < 2 && !from && sized(c); pass++)
-                for (const Car* d : donors)
-                    if (d->maker == c.maker && (pass || d->road == c.road) &&
-                        (!from || dist(*d, c.len, c.high, c.wb) < dist(*from, c.len, c.high, c.wb)))
-                        from = d;
-            if (from) { s.how = "maker"; maker++; }
-            else { from = generic; s.how = "generic"; gen++; }
-        }
-        s.from_label = from->label; s.from_code = from->code;
-        if (g_meter_files.count(c.code)) s.meter_code = c.code;
-        else if (from != &c && g_meter_files.count(from->code)) s.meter_code = from->code;
-        g_std_by_id[c.id] = s;
-    }
-    for (const auto& kv : g_std_by_id) g_std_by_code[kv.second.code] = &kv.second;
-    fprintf(stderr, "[std-cockpit] on (experimental): %zu standard cars get a cockpit (%zu their own interior, %zu one "
-                    "of the same maker's, %zu the generic one: %s %s); the volume lists %zu interiors, %zu dials; list in "
-                    "mods\\std_cockpit.txt\n", g_std_by_id.size(), own, maker, gen, generic->label.c_str(),
-            generic->code.c_str(), g_int_files.size(), g_meter_files.size());
-    write_std_list();
-    g_stdc_ready.store(true, std::memory_order_release);
-}
 
 // Every file read: tie the changes to rows (under the write lock).
 void finish()
@@ -873,7 +713,6 @@ void finish()
     write_codes();   // [carlist]
     write_colours();   // [carcolours]
     write_specs();
-    if (g_stdc) build_std_cockpits();
 }
 
 void got_file(const char* path, const unsigned char* p, unsigned size)
@@ -884,13 +723,8 @@ void got_file(const char* path, const unsigned char* p, unsigned size)
         g_done = true;
         return;
     }
-    if (g_stdc || g_list) {   // [stdcockpit] the volume's lists, the database's strings, two more tables decoded here
+    if (g_list) {   // [carcolours] the database's strings
         const std::string pa = path;
-        if (pa.compare(0, 5, "/car/") == 0) {   // [carcolours] names only; kept for the cockpits alone
-            if (g_stdc && pa.compare(0, 14, "/car/interior/") == 0) g_int_files[pa.substr(14)] = true;
-            else if (g_stdc && pa.compare(0, 11, "/car/meter/") == 0) g_meter_files[pa.substr(11)] = true;
-            return;
-        }
         if (pa.size() > 12 && pa.compare(pa.size() - 12, 12, "UnistrDB.sdb") == 0) { g_strs.assign(p, p + size); return; }
     }
     std::string file = path;
@@ -906,7 +740,6 @@ void got_file(const char* path, const unsigned char* p, unsigned size)
         t.key = table_key(p, size);
         if (!t.key) return;
         if (name == "ENGINE" || name == "CHASSIS" || name == "DRIVETRAIN" ||   // rows decoded here (engine swaps)
-            (g_stdc && (name == "GENERIC_CAR" || name == "VARIATION")) ||    // [stdcockpit]
             (g_list && name == "VARIATION")) {                               // [carcolours]
             gt5specdb::Dbt d;
             if (d.open(p, size)) g_src[name] = std::move(d);
@@ -927,7 +760,7 @@ void read_db()
 #ifdef _WIN32
         fprintf(stderr, "[carstats] the game reads its first car database row: the database is read now (at most "
                         "15 s)\n");
-        gt5_volread_specdb_more(g_stdc || g_list ? 1 : 0);   // [stdcockpit] [carcolours] the strings
+        gt5_volread_specdb_more(g_list ? 1 : 0);   // [carcolours] the strings
         if (gt5_volread_specdb(got_file, 15000) < 0) g_done = true;   // not read: the cars stay as they are
 #else
         fprintf(stderr, "[carstats] car stats work in the Windows build only for now: the cars are as they were\n");
@@ -1013,6 +846,117 @@ double one(const Change& c, uint32_t out, uint32_t off, Type t, double* was_out)
     return one_as(c, out, off, t, [&](double cur) { return apply_op(c, cur); }, was_out);
 }
 
+// ---- [bigcurve] engines stronger than the curve's 16 bits (the header says how) ---------------------------------------
+const double kPointMax = 65534;    // a point of the curve; 65535 is the game's "no value"
+const double kOverMax = 25;        // the car's own power ratio is at most 2,550 permille: both stay in +0x108's 16 bits
+struct EngineRow {                 // one engine row while the changes are applied to it
+    int over = 1000;               // the curve's points are the real ones divided by over / 1000
+    double torque = 0;             // the figure of +30 where it doesn't fit there, else 0
+};
+struct BigCurve { uint8_t points[48]; int over; };
+std::vector<BigCurve> g_big;                     // the curves written divided
+std::mutex g_big_mu;
+std::atomic<bool> g_big_any{false};
+std::mutex g_setup_mu;                           // held while a set-up runs with the raised power ratio
+struct Raised { uint32_t car = 0; int was = 0, now = 0; };
+thread_local Raised t_raised;
+
+bool setup_wrapped()
+{
+    static const bool in = gt5_ppu_hook_in_build("engine_setup", nullptr, nullptr) != 0;
+    return in;
+}
+
+int curve_points(uint32_t out) { const int n = vm_base[out + 87]; return n < 1 || n > 24 ? 24 : n; }
+
+// The curve times f, every point; where the strongest is too much for its 16 bits, all are written divided.
+void scale_curve(uint32_t out, double f, EngineRow* e)
+{
+    const int n = curve_points(out);
+    const double real = e->over / 1000.0;
+    double top = 0;
+    for (int i = 0; i < n; i++) {
+        const double v = get(out + 34 + 2 * i, U16);
+        if (v <= kPointMax) top = std::max(top, v * real * f);
+    }
+    const int over = top < kPointMax + 0.5 ? 1000 : (int)ceil(top / kPointMax * 1000.0);
+    for (int i = 0; i < 24; i++) {
+        const double v = get(out + 34 + 2 * i, U16);
+        if (v > kPointMax) continue;   // "no value" stays that
+        put(out + 34 + 2 * i, U16, std::min(kPointMax, v * real * f * 1000.0 / over));
+    }
+    e->over = over;
+}
+
+// The most f can be for this row: its strongest point, and the PS figure (+28) where the row has one.
+double most_f(uint32_t out, const EngineRow& e)
+{
+    double top = 0;
+    for (int i = 0, n = curve_points(out); i < n; i++) {
+        const double v = get(out + 34 + 2 * i, U16);
+        if (v <= kPointMax) top = std::max(top, v * e.over / 1000.0);
+    }
+    double f = top > 0 ? kPointMax * (setup_wrapped() ? kOverMax : 1.0) / top : 1e9;
+    const double ps = get(out + 28, U16);
+    if (ps > 0) f = std::min(f, 65535.0 / ps);
+    return f;
+}
+
+// The divided curve is remembered with its factor. Two engines whose points came out alike but not their factors: this
+// one is divided a little more, until its points are its own.
+void remember_curve(uint32_t out, EngineRow* e)
+{
+    std::lock_guard<std::mutex> lk(g_big_mu);
+    for (int tries = 0; tries < 200; tries++) {
+        const BigCurve* same = nullptr;
+        for (const BigCurve& b : g_big) if (memcmp(b.points, vm_base + out + 34, 48) == 0) { same = &b; break; }
+        if (same && same->over == e->over) return;
+        if (!same) {
+            BigCurve b;
+            memcpy(b.points, vm_base + out + 34, 48);
+            b.over = e->over;
+            g_big.push_back(b);
+            g_big_any.store(true, std::memory_order_release);
+            return;
+        }
+        const int over = e->over + 1 + e->over / 1000;
+        for (int i = 0; i < 24; i++) {
+            const double v = get(out + 34 + 2 * i, U16);
+            if (v <= kPointMax) put(out + 34 + 2 * i, U16, v * e->over / over);
+        }
+        e->over = over;
+    }
+}
+
+// The factor of a car's data (its curve at +0xD8, how many points at +0xBF): 0 when it is none of ours. The set-up
+// itself fills a last point that is 0 with the one before it, in the car's data.
+int curve_over(uint32_t car)
+{
+    const uint8_t* p = vm_base + car + 0xD8;
+    const int last = vm_base[car + 0xBF] - 1;
+    std::lock_guard<std::mutex> lk(g_big_mu);
+    for (const BigCurve& b : g_big) {
+        bool same = true;
+        for (int i = 0; i < 24 && same; i++) {
+            same = memcmp(b.points + 2 * i, p + 2 * i, 2) == 0;
+            if (!same && i == last && i > 0) same = !b.points[2 * i] && !b.points[2 * i + 1] && memcmp(p + 2 * i, p + 2 * i - 2, 2) == 0;
+        }
+        if (same) return b.over;
+    }
+    return 0;
+}
+
+// What the game was last given in a buffer, for the engine rows: the second hook of one look-up finds the row as the
+// first left it, and changes nothing again.
+struct Given { uint32_t id; std::vector<uint8_t> row; };
+std::unordered_map<uint32_t, Given> g_given;     // under g_wm
+bool given_already(uint32_t out, uint32_t len, uint32_t id)
+{
+    std::lock_guard<std::mutex> lk(g_wm);
+    auto g = g_given.find(out);
+    return g != g_given.end() && g->second.id == id && g->second.row.size() == len && memcmp(g->second.row.data(), vm_base + out, len) == 0;
+}
+
 // The engine's figure from its torque curve: the most torque (kgfm), or the most torque x rpm / 716.2 (PS).
 double curve_figure(uint32_t out, bool power)
 {
@@ -1027,13 +971,22 @@ double curve_figure(uint32_t out, bool power)
     return best;
 }
 
-void apply(const Change& c, uint32_t out, uint32_t len)
+// e: the engine row this is part of (ENGINE rows of the layout the named fields know), else nullptr.
+void apply(const Change& c, uint32_t out, uint32_t len, EngineRow* e)
 {
     double was = 0, now = 0;
+    bool held = false;        // [bigcurve] stopped at the most an engine can have
     switch (c.kind) {
     case Raw:
         if (c.off + type_size(c.type) > len) return;
+        if (e && c.type == U16 && c.off >= 34 && c.off < 82) {   // a point of the curve, perhaps written divided
+            const double real = e->over / 1000.0;
+            now = one_as(c, out, c.off, U16, [&](double cur) { return std::min(kPointMax, apply_op(c, cur * real) / real); }, &was) * real;
+            was *= real;
+            break;
+        }
         now = one(c, out, c.off, c.type, &was);
+        if (e && c.off == 30) e->torque = 0;
         break;
     case Weight: {
         now = one(c, out, 6, U16, &was);
@@ -1045,28 +998,24 @@ void apply(const Change& c, uint32_t out, uint32_t len)
     case Torque: {
         // The game drives by the curve alone (it copies all 24 points and their rpm bytes); +28 and +30 are what it
         // shows. A figure that is 0 (some race cars) is taken from the curve instead, and stays 0.
-        const uint32_t anchor = c.kind == Power ? 28 : 30;
-        const double scale = c.kind == Power ? 1.0 : 100.0;
-        const bool shown = get(out + anchor, U16) != 0;
-        const double cur = shown ? get(out + anchor, U16) / scale : curve_figure(out, c.kind == Power);
+        if (!e) return;
+        const bool power = c.kind == Power;
+        const double ps = get(out + 28, U16), kgfm100 = e->torque > 0 ? e->torque : get(out + 30, U16);
+        const bool shown = (power ? ps : kgfm100) != 0;
+        const double cur = !shown ? curve_figure(out, power) * e->over / 1000.0 : power ? ps : kgfm100 / 100.0;
         if (cur <= 0) return;
-        std::lock_guard<std::mutex> lk(g_wm);
-        auto& w = g_wrote[{&c, out, anchor}];
-        if (w.first != w.second && cur == w.second) { was = w.first; now = cur; break; }   // already written
         double target = apply_op(c, cur);
         if (target < 0) target = 0;
-        const double f = target / cur;
-        for (uint32_t i = 0; i < 24; i++) put(out + 34 + 2 * i, U16, get(out + 34 + 2 * i, U16) * f);
-        if (c.kind == Power) {
-            put(out + 30, U16, get(out + 30, U16) * f);
-            if (shown) put(out + 28, U16, target);
-        } else {
-            put(out + 28, U16, get(out + 28, U16) * f);
-            if (shown) put(out + 30, U16, target * 100.0);
-        }
+        double f = target / cur;
+        const double most = most_f(out, *e);
+        if (f > most) { f = most; target = cur * f; held = true; }
+        scale_curve(out, f, e);
+        const double t2 = !power && shown ? target * 100.0 : kgfm100 * f;
+        put(out + 28, U16, power && shown ? target : ps * f);
+        put(out + 30, U16, t2);
+        e->torque = t2 > 65535 ? t2 : 0;
         was = cur;
-        now = shown ? get(out + anchor, U16) / scale : curve_figure(out, c.kind == Power);
-        w = {was, now};
+        now = !shown ? curve_figure(out, power) * e->over / 1000.0 : power ? get(out + 28, U16) : t2 > 65535 ? t2 / 100.0 : get(out + 30, U16) / 100.0;
         break;
     }
     case RevLimit: {
@@ -1187,7 +1136,9 @@ void apply(const Change& c, uint32_t out, uint32_t len)
         told[&c] = true;
     }
     if (first && c.kind != Engine)   // an engine swap said more above
-        fprintf(stderr, "[carstats] %s: %s %s %g -> %g\n", c.mod.c_str(), c.car.c_str(), c.field.c_str(), was, now);
+        fprintf(stderr, "[carstats] %s: %s %s %g -> %g%s\n", c.mod.c_str(), c.car.c_str(), c.field.c_str(), was, now,
+                !held ? "" : setup_wrapped() ? " (the most an engine can have in the game)" :
+                " (the most this build can give it: the hook for stronger engines is not in it)");
 }
 
 void row_hook(ppu_context* ctx, uint32_t table, uint32_t key, uint32_t out, bool by_index)
@@ -1221,24 +1172,22 @@ void row_hook(ppu_context* ctx, uint32_t table, uint32_t key, uint32_t out, bool
             g_logged++;
         }
     }
-    if (g_stdc_ready.load(std::memory_order_acquire) && len >= 16 && name == "GENERIC_CAR") {   // [stdcockpit]
-        auto sc = g_std_by_id.find(id);
-        if (sc != g_std_by_id.end()) {
-            vm_base[out + 15] |= 4;   // +12 u32 big-endian: bit 0x4, "not a standard model"
-            const StdCar& c = sc->second;
-            stdc_say(0, "row:" + c.code, "[std-cockpit] %s (%s) read as a car with a cockpit (%s: %s %s)\n", c.label.c_str(),
-                     c.code.c_str(), c.how.c_str(), c.from_label.c_str(), c.from_code.c_str());
-        }
-    }
     if (!g_any || name.empty()) return;
     std::shared_lock<std::shared_mutex> lk(g_mu);
     auto it = g_rows.find(name + ":" + std::to_string(id));
     if (it == g_rows.end()) return;
+    const bool engine = name == "ENGINE" && len == 116;
+    if (engine && given_already(out, len, id)) return;
+    EngineRow e;
     for (const Change* c : it->second) {
         if (c->need_len && c->need_len != len) continue;
         if (is_grip(*c) && !gt5_grip_now()) continue;   // [grip] a time or drift trial, or no race entered yet
-        apply(*c, out, len);
+        apply(*c, out, len, engine ? &e : nullptr);
     }
+    if (!engine) return;
+    if (e.over != 1000) remember_curve(out, &e);
+    std::lock_guard<std::mutex> wl(g_wm);
+    g_given[out] = {id, std::vector<uint8_t>(vm_base + out, vm_base + out + len)};
 }
 
 // In LAN play (and online parties, which play over it) a player whose cars have changed stats shows it: the PS3 user
@@ -1277,35 +1226,12 @@ void hooks_said()
     const bool ix = gt5_ppu_hook_in_build("specdb_row_index", &a_ix, &how_ix) != 0;
     if (id && ix)
         fprintf(stderr, "[carstats] the car database hooks are in this build (rows by ID 0x%08X, by index 0x%08X; "
-                        "pinned by %s)\n", a_id, a_ix, how_id || how_ix ? "the game's code" : "the lifted text");
+                        "pinned by %s), the one for engines above 655 kgfm %s\n", a_id, a_ix,
+                how_id || how_ix ? "the game's code" : "the lifted text", setup_wrapped() ? "too" : "is not");
     else
         fprintf(stderr, "[carstats] the car database hooks are %s in this build for this copy of the game: car-stats "
                         "mods change nothing and mods\\car_labels.txt is not written (the build log's \"[ppu-native]\" "
                         "lines say why)\n", id || ix ? "only partly" : "not");
-#endif
-}
-
-// [stdcockpit] At load: on only where the three hooks it needs are in this build.
-void stdc_loaded()
-{
-    const char* v = getenv("GT5_STD_COCKPIT");
-    if (!(v && atoi(v) != 0)) return;
-#ifdef _WIN32
-    const bool id = gt5_ppu_hook_in_build("specdb_row_id", nullptr, nullptr) != 0;
-    const bool ix = gt5_ppu_hook_in_build("specdb_row_index", nullptr, nullptr) != 0;
-    const bool al = gt5_ppu_hook_in_build("modfile_alias", nullptr, nullptr) != 0;
-    if (!(id && ix && al)) {
-        fprintf(stderr, "[std-cockpit] GT5_STD_COCKPIT is not available for this copy of the game (the car database "
-                        "and file hooks are not all in this build): standard cars keep the game's own view\n");
-        return;
-    }
-    g_stdc = true;
-    g_want = true;   // the database is read the first time the game reads a row
-    fprintf(stderr, "[std-cockpit] GT5_STD_COCKPIT=1 (experimental): standard cars get a premium car's cockpit once "
-                    "the car database is read\n");
-#else
-    fprintf(stderr, "[std-cockpit] GT5_STD_COCKPIT works in the Windows build only for now: standard cars keep the "
-                    "game's own view\n");
 #endif
 }
 
@@ -1353,7 +1279,6 @@ void carstats_loaded()
     for (const Change& c : g_changes)   // [lapfile] before the grip rows join them
         if (c.kind != Price && c.kind != EngineSound) g_drive_mod = true;
     grip_add();   // [grip]
-    stdc_loaded();
     // [carlist] GT5_CAR_LIST=1 (the launcher's Car collection window): the car database is read, as for a car-stats
     // mod, only to write mods\car_codes.txt (and car_labels.txt). Nothing about the cars changes. The box stays
     // ticked, so a start whose two lists are already this game's (carlist_current) reads nothing for them: the
@@ -1380,7 +1305,7 @@ void carstats_loaded()
 #endif
     }
     if (g_want || g_log) hooks_said();
-    if (g_any || g_stdc || gt5_modfiles_count() > 0) tag_name();   // gt5_modfiles.cpp: a mod's files replace the game's own
+    if (g_any || gt5_modfiles_count() > 0) tag_name();   // gt5_modfiles.cpp: a mod's files replace the game's own
 }
 
 const int s_registered = (ps3_on_loaded(carstats_loaded), 0);
@@ -1399,51 +1324,37 @@ extern "C" void gt5_hook_specdb_row_index(ppu_context* ctx, uint64_t r3, uint64_
     row_hook(ctx, (uint32_t)r3, (uint32_t)r4, (uint32_t)r5, true);
 }
 
+// [bigcurve] The engine's set-up (r3 the engine it fills, r4 the car's data): a car whose curve was written divided has
+// the factor on its power ratio (+0x108, permille, 0 = 1000) while the set-up runs, and not after.
+extern "C" int gt5_pre_engine_setup(ppu_context* ctx)
+{
+    if (!g_big_any.load(std::memory_order_acquire)) return 0;
+    const uint32_t car = (uint32_t)ctx->gpr[4];
+    if (!vm_base || car < 0x10000) return 0;
+    const int over = curve_over(car);
+    if (!over) return 0;
+    g_setup_mu.lock();   // until the hook below: two set-ups of one car's data at a time would raise it twice
+    const int was = (int)get(car + 0x108, U16);
+    put(car + 0x108, U16, (was ? was : 1000) * (double)over / 1000.0);
+    t_raised = {car, was, (int)get(car + 0x108, U16)};
+    return 0;
+}
+
+extern "C" void gt5_hook_engine_setup(ppu_context*, uint64_t r3, uint64_t, uint64_t, uint64_t)
+{
+    const Raised r = t_raised;
+    if (!r.car) return;
+    t_raised = Raised();
+    put(r.car + 0x108, U16, r.was);
+    // 2.01 and later keep the ratio in the engine too (+0x108, a float, 1 without one), for how the gearbox behaves in a
+    // car whose power an event has changed: that stays the car's own.
+    const uint32_t at = (uint32_t)r3 + 0x108;
+    if ((float)get(at, F32) == (float)r.now * 0.001f) put(at, F32, r.was ? (float)r.was * 0.001f : 1.0f);
+    g_setup_mu.unlock();
+}
+
 // [lapfile] For gt5_telemetry.cpp's lap file: 1 when a mod that is on changes the cars beyond a price or an engine's
 // sound (an engine swap, power, weight, any table field), on whichever car. A lap driven in this run is then marked,
 // and the launcher's Laps to Discord doesn't post it to a time trial. The tyre grip settings are not counted here:
 // gt5_grip_now() says whether the race being driven takes them.
 extern "C" int gt5_cars_mod_changes(void) { return g_drive_mod ? 1 : 0; }
-
-// [stdcockpit] For gt5_modfiles.cpp's path lookup hook (the game holds its device list's lock there: a look-up here,
-// no file work): whether anything can be answered, and the answer for a path (normalised: "car/interior/00030002").
-extern "C" int gt5_stdcockpit_on(void) { return g_stdc_ready.load(std::memory_order_acquire) ? 1 : 0; }
-
-extern "C" int gt5_stdcockpit_alias(const char* key, char* out, size_t cap)
-{
-    if (!g_stdc_ready.load(std::memory_order_acquire) || !key || strncmp(key, "car/", 4) != 0) return 0;
-    const char* kind = key + 4;
-    const char* sl = strchr(kind, '/');
-    if (!sl || strchr(sl + 1, '/')) return 0;
-    const std::string k(kind, sl - kind), code(sl + 1);
-    auto it = g_std_by_code.find(code);
-    if (it == g_std_by_code.end()) return 0;
-    const StdCar& c = *it->second;
-    std::string to;
-    if (k == "interior") {
-        if (c.from_code == c.code) {
-            stdc_say(1, std::string("ask:") + key, "[std-cockpit] the game asks for the cockpit of %s (%s): its own interior\n",
-                     c.label.c_str(), c.code.c_str());
-            return 0;
-        }
-        to = c.from_code;
-        stdc_say(1, "ask:" + std::string(key), "[std-cockpit] the game asks for the cockpit of %s (%s): sent to %s's (%s)\n",
-                 c.label.c_str(), c.code.c_str(), c.from_label.c_str(), c.from_code.c_str());
-    } else if (k == "meter") {
-        if (c.meter_code.empty() || c.meter_code == c.code) {
-            stdc_say(1, "ask:" + std::string(key), "[std-cockpit] the game asks for the dials of %s (%s): %s\n", c.label.c_str(),
-                     c.code.c_str(), c.meter_code.empty() ? "none in the volume, left to the game" : "its own");
-            return 0;
-        }
-        to = c.meter_code;
-        stdc_say(1, "ask:" + std::string(key), "[std-cockpit] the game asks for the dials of %s (%s): sent to %s\n",
-                 c.label.c_str(), c.code.c_str(), c.meter_code.c_str());
-    } else {
-        stdc_say(2, "open:" + std::string(key), "[std-cockpit] the game opens %s (%s)\n", key, c.label.c_str());
-        return 0;
-    }
-    const std::string path = "/car/" + k + "/" + to;
-    if (path.size() + 1 > cap) return 0;
-    memcpy(out, path.c_str(), path.size() + 1);
-    return 1;
-}

@@ -6,6 +6,7 @@
 // PS3_COCKPIT_HEAD    percent of the driver's head movement kept (braking, cornering, bumps): 100 = the
 //                     game's, 0 = none; unset = 100
 // PS3_COCKPIT_LEVEL   1 = the horizon stays level: the view keeps its direction but never tilts sideways
+// PS3_COCKPIT_STEADY  1 low, 2 medium, 3 high: bumps, kerbs and hits move the car around the eye (gt5_steadyview.h); 0 / unset = off
 // PS3_COCKPIT_LOOK    degrees the view turns toward the steering at full lock (look into turns): the
 //                     steering of a wheel or mouse steering (wheel_host_read), else the controller's left
 //                     stick (gt5_pad_steer); 0 / unset = off
@@ -16,7 +17,7 @@
 // smoothing it over a few frames changed nothing measurable, so it is left as the game has it.
 // PS3_HEADTRACK       head tracking (gt5_headtrack.cpp): the player's own head, from OpenTrack's UDP output,
 //                     turns and moves the eye after everything above
-// All are unset by default (play.bat, the launcher's Camera page, the in-game menu), and then nothing here
+// All are unset by default (play.bat, the launcher's and the F1 menu's All settings > Camera), and then nothing here
 // touches the game: the wrapper is only put in the camera's way once one of them is set. They follow
 // the settings registry, so the menu changes them while a race runs.
 // GT5_COCKPIT_PROBE=1 wraps from the start and logs, every 300 frames of the cockpit view, how much the
@@ -77,6 +78,8 @@
 #include <string.h>
 
 #include "gt5_find.h"
+#include "gt5_paused_view.h"
+#include "gt5_steadyview.h"
 #include "ppu_context.h"
 
 extern "C" unsigned char* vm_base;
@@ -118,6 +121,7 @@ float s_seat_fwd;     // metres
 float s_seat_up;      // metres
 float s_head = 1.0f;  // the share of the game's head movement kept
 bool s_level;         // keep the horizon level
+int s_steady;         // PS3_COCKPIT_STEADY, 0 = off
 float s_look;         // radians the view turns at full steering, 0 = off
 
 // The player's steering, -1 (full left) .. +1 (full right). ps3recomp libs/hardware/wheel.h's WheelInput, the
@@ -382,9 +386,10 @@ void incar_apply(ppu_context* ctx)
     const uint32_t st = (uint32_t)ctx->gpr[4];     // the camera state
     const float head = s_head;                     // the menu can change these on another thread
     const bool level = s_level, probe = s_probe, track = s_track;
+    const int calm = s_steady;
     const float look = s_look;
     Eye pre;
-    const bool steady = st && (head < 1.0f || level || probe || look != 0.0f || track);
+    const bool steady = st && (head < 1.0f || level || calm || probe || look != 0.0f || track);
     if (steady) eye_read(st, pre);
     s_apply(ctx);
     while (g_trampoline_fn) {
@@ -413,6 +418,21 @@ void incar_apply(ppu_context* ctx)
                 // The same direction, with "right" level: right = world up x back (y up).
                 float right[3] = {b[2], 0.0f, -b[0]};
                 if (norm3(right) && dot3(right, l.r[0]) > 0.0f && eye_square(l, right)) { e = l; changed = true; }
+            }
+            if (calm) {
+                // One state per camera: a split screen has two.
+                static struct { uint32_t of; double at; SteadyView v; } s_calm[4];
+                int k = 0;
+                while (k < 4 && s_calm[k].of != self) k++;
+                if (k == 4) {                    // a new camera: a free place, or the one not used for longest
+                    k = 0;
+                    for (int i = 1; i < 4; i++) if (s_calm[i].at < s_calm[k].at) k = i;
+                }
+                if (s_calm[k].of != self) { s_calm[k].of = self; s_calm[k].at = 0.0; s_calm[k].v = SteadyView(); }
+                const double now = std::chrono::duration<double>(std::chrono::steady_clock::now().time_since_epoch()).count();
+                const double dt = now - s_calm[k].at;
+                s_calm[k].at = now;
+                if (steady_step(s_calm[k].v, e.r, dt < 1.0 ? (float)dt : 1.0f, steady_amount(calm))) changed = true;
             }
             // Look into turns: the head turns about the view's own "up" toward the steering, smoothed over a few
             // frames. A positive angle looks left: right' = right cos - back sin, back' = back cos + right sin.
@@ -514,9 +534,10 @@ void cockpit_refresh()
     if (!(head_pc == head_pc)) head_pc = 100.0;
     const float head = (float)(head_pc < 0.0 ? 0.0 : head_pc > 100.0 ? 100.0 : head_pc) / 100.0f;
     const bool level = gt5_setting_float("PS3_COCKPIT_LEVEL", 0.0) != 0.0;
+    const int calm = (int)setting_number("PS3_COCKPIT_STEADY", 0.0f, 3.0f);
     const float look = setting_number("PS3_COCKPIT_LOOK", 0.0f, 90.0f) * 0.01745329f;
     const bool track = gt5_headtrack_on() != 0;
-    const bool steady = head < 1.0f || level || s_probe || look != 0.0f || track;
+    const bool steady = head < 1.0f || level || calm || s_probe || look != 0.0f || track;
     static bool said_none, said_fov;
     if (fov == 0.0f && fwd == 0.0f && up == 0.0f && !steady && !s_wrapped) return;   // the game as it is
     if (!s_opd || !s_apply) {
@@ -541,8 +562,8 @@ void cockpit_refresh()
         if (fwd == 0.0f && up == 0.0f && !steady && !s_wrapped) return;
     }
     const bool changed = fov != s_fov_extra || fwd != s_seat_fwd || up != s_seat_up || head != s_head ||
-                         level != s_level || look != s_look || track != s_track;
-    s_fov_extra = fov; s_seat_fwd = fwd; s_seat_up = up; s_head = head; s_level = level; s_look = look;
+                         level != s_level || calm != s_steady || look != s_look || track != s_track;
+    s_fov_extra = fov; s_seat_fwd = fwd; s_seat_up = up; s_head = head; s_level = level; s_steady = calm; s_look = look;
     s_track = track;
     if (!s_wrapped) {
         // The descriptor's own address stands in for the function: the vtable call lands here.
@@ -551,9 +572,9 @@ void cockpit_refresh()
     }
     if (changed)
         fprintf(stderr, "[cockpit] field of view %+.0f degrees, seat %+.0f cm forward, %+.0f cm up, head movement"
-                        " %.0f %%, horizon %s, look into turns %.0f degrees, head tracking %s (in-car camera"
+                        " %.0f %%, horizon %s, steady view %d, look into turns %.0f degrees, head tracking %s (in-car camera"
                         " 0x%08X)\n", s_fov_extra,
-                s_seat_fwd * 100.0f, s_seat_up * 100.0f, s_head * 100.0f, s_level ? "level" : "as in the game",
+                s_seat_fwd * 100.0f, s_seat_up * 100.0f, s_head * 100.0f, s_level ? "level" : "as in the game", s_steady,
                 s_look * 57.29578f, s_track ? "on" : "off", s_code);
 }
 
@@ -768,7 +789,6 @@ const uint32_t kStateCar = 0x40;          // a camera state: the point its onboa
 
 // [orbit-math] The turn itself, apart from the game (orbit\test\orbit_test.cpp checks it on its own).
 const double kOrbitPi = 3.14159265358979323846;
-const double kOrbitAround = kOrbitPi;                  // radians: the car's front (the stick pulled back, [orbit2])
 const double kOrbitSide = kOrbitPi / 2.0;              // radians at full stick across: the view looks to that side
                                                        // (v0.1.205; v0.1.195-204 swung on to the car's front)
 const double kOrbitRise = 30.0 * kOrbitPi / 180.0;     // up to this much higher (the stick pulled down) ...
@@ -794,6 +814,21 @@ double orbit_follow(double now, double want, double dt)
     if (!(dt > 0.0)) return now;
     const double a = now + (want - now) * (1.0 - exp(-dt / kOrbitTau));
     return want == 0.0 && fabs(a) < 0.002 ? 0.0 : a;
+}
+
+// An angle within half a turn: views a whole turn apart are the same view.
+double orbit_wrap(double a) { return a - 2.0 * kOrbitPi * floor(a / (2.0 * kOrbitPi) + 0.5); }
+
+// [orbit3] The turn for a stick that points to ang (0 ahead, + right, half a turn = pulled back), pushed s (0..1) of its way, from the turn
+// now: the view looks where the stick points once it is half pushed, below that a share of it. Always the short way there, so the stick can
+// go round and round and the view with it. Barely pushed and straight back, left and right are two different views: the nearer one is kept.
+double orbit_want(double ang, double s, double now)
+{
+    const double reach = s >= 0.5 ? 1.0 : s / 0.5;
+    const double other = ang > 0.0 ? ang - 2.0 * kOrbitPi : ang + 2.0 * kOrbitPi;
+    double want = -ang * reach;
+    if (fabs(other) <= 1.1 * kOrbitPi && fabs(orbit_wrap(-other * reach - now)) < fabs(orbit_wrap(want - now))) want = -other * reach;
+    return now + orbit_wrap(want - now);
 }
 
 // v turned by ang radians about the unit axis k (right hand).
@@ -924,17 +959,14 @@ void orbit_step()
             const double m = hypot((double)sx, (double)sy);
             if (m > kOrbitDead) {
                 const double s = m >= 1.0 ? 1.0 : (m - kOrbitDead) / (1.0 - kOrbitDead);
-                double ang = atan2((double)sx, -(double)sy);   // 0 ahead, +pi/2 right, +-pi behind (y > 0: pulled back)
-                // Straight back is +pi or -pi: stay on the side the view already turned to, so it doesn't swing round.
-                if (fabs(ang) > 0.9 * kOrbitPi && s_orb_yaw != 0.0 && ((ang > 0.0) != (s_orb_yaw < 0.0))) ang = -ang;
-                want_yaw = -ang * s * (kOrbitAround / kOrbitPi);
+                want_yaw = orbit_want(atan2((double)sx, -(double)sy), s, s_orb_yaw);   // 0 ahead, +pi/2 right, +-pi behind (y > 0: pulled back)
             }
         } else {
             if (across) want_yaw = -x * kOrbitSide;                            // right: the view looks right
             if (updown) want_pitch = y > 0.0 ? y * kOrbitRise : y * kOrbitDrop;   // pulled down: from higher up
         }
     }
-    s_orb_yaw = orbit_follow(s_orb_yaw, want_yaw, dt);
+    s_orb_yaw = orbit_wrap(orbit_follow(s_orb_yaw, want_yaw, dt));
     s_orb_pitch = orbit_follow(s_orb_pitch, want_pitch, dt);
 }
 
@@ -1246,6 +1278,7 @@ void gt5_cockpit_apply()
     gt5_settings_on_change("PS3_COCKPIT_HEIGHT", cockpit_setting_changed, nullptr);
     gt5_settings_on_change("PS3_COCKPIT_HEAD", cockpit_setting_changed, nullptr);
     gt5_settings_on_change("PS3_COCKPIT_LEVEL", cockpit_setting_changed, nullptr);
+    gt5_settings_on_change("PS3_COCKPIT_STEADY", cockpit_setting_changed, nullptr);
     gt5_settings_on_change("PS3_COCKPIT_LOOK", cockpit_setting_changed, nullptr);
 
     outside_find();
@@ -1291,11 +1324,67 @@ extern "C" int gt5_cockpit_nomirror_wrap(void)
 // For the in-game menu: whether the cockpit view's head movement and level horizon can be set.
 extern "C" int gt5_cockpit_steady_found(void) { return s_opd && s_apply ? 1 : 0; }
 
+// [pausedview] (gt5_paused_view.h) What each race camera had in its last step: written by the race's own thread, read by the scene's
+// only while the race is paused.
+extern "C" int cellPad_race_pause_state(void);   // libs/input/cellPad.c: 1 paused, 0 running, -1 not known
+namespace {
+struct CameraStep {
+    uint32_t self;            // the CameraOnboard, 0 = none yet
+    unsigned gen;             // the settings it was made with
+    float cockpit, outside;   // the player's extra degrees for either kind of view
+    float back, up;           // the car's own numbers for the chase view
+    float share_back, share_up;
+} s_step[4];
+volatile unsigned s_step_gen;   // the settings of the last step of any
+
+void step_note(uint32_t self, uint32_t st, int32_t mount)     // before chase_fix: the car's own numbers are still there
+{
+    static int next;
+    CameraStep* c = nullptr;
+    for (CameraStep& x : s_step) if (x.self == self) c = &x;
+    if (!c) { c = &s_step[next]; next = (next + 1) & 3; *c = CameraStep(); c->self = self; }
+    if (mount == kChaseMount && st) { c->up = rdf(st + kStateMountUp); c->back = rdf(st + kStateMountBack); }
+    s_step_gen = c->gen = g_gt5_settings_gen;
+    c->cockpit = s_wrapped ? s_fov_extra : 0.0f;
+    c->outside = s_ob_wrapped ? s_out_extra : 0.0f;
+    chase_read();
+    c->share_back = s_chase_back;
+    c->share_up = s_chase_up;
+}
+}  // namespace
+// Whether the player changed a setting since the race was paused: asked for each view the scene wants, so no more than two loads
+// while driving.
+extern "C" int gt5_paused_view_due(void)
+{
+    return s_step_gen && s_step_gen != g_gt5_settings_gen && s_ob_opd && cellPad_race_pause_state() == 1;
+}
+// Then for a view (is_view) or a projection the scene got: 1 = changed.
+extern "C" int gt5_paused_view_apply(int is_view, float m[16])
+{
+    for (const CameraStep& c : s_step) {
+        if (!c.self || c.gen != s_step_gen) continue;                  // (a race before this one)
+        const uint32_t st = c.self + s_ob_out[0];
+        const int32_t mount = (int32_t)rd32(st + kStateMount);
+        const int kind = mount_kind(mount);
+        if (kind < 0) continue;
+        gt5_paused_view v;
+        for (int i = 0; i < 3; i++) { v.behind[i] = rdf(st + 0x20 + 4 * i); v.eye[i] = rdf(st + 0x30 + 4 * i); }
+        v.fovy = rdf(st + kStateFovy);
+        v.extra = kind == kKindInCar ? c.cockpit : c.outside;
+        v.chase = mount == kChaseMount;
+        v.back = c.back; v.up = c.up; v.share_back = c.share_back; v.share_up = c.share_up;
+        if (is_view ? v.view(m, chase_share("PS3_CHASE_DIST"), chase_share("PS3_CHASE_HEIGHT"))
+                    : v.projection(m, kind == kKindInCar ? s_fov_extra : s_out_extra)) return 1;
+    }
+    return 0;
+}
+
 // [chasecam] The build-time hook (src/native/ppu_natives.txt, hook:chase_mount): runs after the game's function that
 // copies a car's numbers for one view into a camera state (r3 the CameraOnboard, r4 the state, r5 the mount; the
 // values they had on entry).
-extern "C" void gt5_hook_chase_mount(ppu_context*, uint64_t, uint64_t r4, uint64_t r5, uint64_t)
+extern "C" void gt5_hook_chase_mount(ppu_context*, uint64_t r3, uint64_t r4, uint64_t r5, uint64_t)
 {
+    if (r3) step_note((uint32_t)r3, (uint32_t)r4, (int32_t)(uint32_t)r5);
     chase_fix((uint32_t)r4, (int32_t)(uint32_t)r5);
 }
 

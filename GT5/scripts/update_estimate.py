@@ -12,6 +12,9 @@ long it did take, so the next estimate is this PC's own.
     python update_estimate.py record-build <build dir> <seconds>
         the build's wall time, right after it; the compile time of each step comes from .ninja_log (the steps
         whose output is newer than the build's start)
+    python update_estimate.py plan [--cores N --threads N --jobs N]
+        ninja's dry run on standard input: each step of the build to come with its share of the time, one line each:
+        "<seconds>TAB<ninja's words for it>" (build_run.ps1 makes its GT5_BUILD lines from it)
     python update_estimate.py bench                                  the quick processor figure (seconds)
 
 How: what an update rebuilds follows from the files it changes (git diff --name-only REV..REV): GT5's own sources,
@@ -42,10 +45,13 @@ REPO = BASE              # estimate --repo DIR: the versions of another clone (t
 # Reference compile seconds per file, per group (ninja's times on the development PC, full build at -j6). The
 # native copies were measured only under load (72-127 s): 50 is a guess for an idle PC.
 REF = {"ppu": 44.1, "ppu_native": 50.0, "spu_patched": 10.9, "spu_any": 7.8, "spu_program": 5.5,
-       "runtime": 1.14, "game": 1.7, "natives": 1.7, "menu": 2.7, "custom": 1.7, "other": 1.5}
+       "runtime": 1.14, "game": 1.7, "natives": 1.7, "menu": 2.7, "custom": 1.7, "other": 1.5,
+       # ppu_opt.py, one step for all of the game's code: its processes' seconds together (132-147 s with 8 of them).
+       "prepare": 750.0}
+PREPARE = "Preparing the game code"      # what ninja calls it (cmake/ppu_fast.cmake)
 # A full build: how many of each.
 FULL = {"ppu": 48, "spu_patched": 43, "spu_any": 43, "spu_program": 8,
-        "runtime": 162, "game": 35, "natives": 15, "menu": 13, "custom": 92}
+        "runtime": 162, "game": 35, "natives": 15, "menu": 13, "custom": 92, "prepare": 1}
 REF_LINK = 80.0          # lld-link of gt5.exe, unloaded (s)
 REF_CONFIGURE = 20.0     # CMake's check and a configure when it runs (s)
 REF_RELIFT = 250.0       # relift.ps1 on the development PC: 192 s and about 5 minutes measured
@@ -94,7 +100,7 @@ def group(path):
     if p.endswith(".exe") or p.endswith(".lib") or p.endswith(".dll"):
         return "link"
     if not p.endswith(".obj"):
-        return "custom"
+        return "prepare" if "ppu_fast/" in p else "custom"
     if "ppu_native/" in p:                      # with -DGT5_PPU_FAST=OFF
         return "ppu_native"
     if "ppu_fast/" in p or "/generated/ppu_recomp_" in p:
@@ -180,6 +186,7 @@ def work(changed, a, b, relift):
         for k in ("ppu", "spu_patched", "spu_any", "spu_program"):
             add(k, FULL[k])
         add("custom", FULL["custom"])
+        add("prepare", 1)
         what.append("the game's code translated again")
     if changed is None:
         if not relift:
@@ -219,6 +226,8 @@ def work(changed, a, b, relift):
         if m:
             add(k, m)
             add("custom", FULL[k])                  # every copy's step runs; most write nothing
+            if k == "ppu":
+                add("prepare", 1)
             what.append("native code")
     src = [c for c in gt5 if c.startswith("GT5/src/") and c.endswith((".c", ".cpp"))]
     for c in src:
@@ -394,6 +403,29 @@ def big(args):
     return 0
 
 
+def plan(args, lines):
+    """What each step of a build takes, linking gt5.exe beside files compiled many at a time: seconds of the whole
+    build's time on the development PC, or by the last build here when there was one. Only their shares count."""
+    own = own_speed(load())
+    if own:
+        rate, link = own
+    else:
+        if args.get("cores") and args.get("threads") and args.get("jobs"):
+            cores, threads, jobs = int(args["cores"]), int(args["threads"]), int(args["jobs"])
+        else:
+            cores, threads, jobs = pc_facts()
+            jobs = int(args.get("jobs") or jobs)
+        rate, link = max(1.0, min(jobs, cores + 0.3 * max(0, threads - cores)) * EFFICIENCY), None
+    for l in lines:
+        m = re.match(r"\[\d+/\d+\] (.+)$", l.strip())
+        if not m:
+            continue
+        g = "prepare" if m.group(1).startswith(PREPARE) else group("/" + m.group(1).split()[-1])
+        secs = (link or REF_LINK) if g == "link" and m.group(1).endswith("gt5.exe") else REF.get(g, 1.5) / rate
+        print("%.3f\t%s" % (secs, m.group(1)))
+    return 0
+
+
 def record(stage, secs):
     st = load()
     v = st.setdefault("stages", {}).setdefault(stage, [])
@@ -433,9 +465,14 @@ def record_build(bdir, secs):
             continue
     ref = own = link = 0.0
     steps = 0
+    once = False
     for out, dt in last.items():
         p = [None, None, None, out]
         g = group(p[3])
+        if g == "prepare":                                 # one step with many files
+            if once:
+                continue
+            once = True
         steps += 1
         if g == "link":
             if p[3].endswith("gt5.exe"):
@@ -464,7 +501,7 @@ def main():
             return record(a[1], a[2])
         if a and a[0] == "record-build" and len(a) >= 3:
             return record_build(a[1], a[2])
-        if a and a[0] in ("estimate", "big"):
+        if a and a[0] in ("estimate", "big", "plan"):
             args, i = {}, 1
             while i < len(a):
                 if a[i].startswith("--") and i + 1 < len(a):
@@ -472,7 +509,7 @@ def main():
                     i += 2
                 else:
                     i += 1
-            return estimate(args) if a[0] == "estimate" else big(args)
+            return plan(args, sys.stdin) if a[0] == "plan" else estimate(args) if a[0] == "estimate" else big(args)
     except Exception as e:                    # an estimate never stops an update
         print(f"update_estimate: {e}")
         return 0
