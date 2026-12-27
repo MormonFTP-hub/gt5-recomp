@@ -7,6 +7,13 @@ release on the tested rig in [STATUS.md](STATUS.md) unless a day says otherwise.
 > or repeated frames (fixed on 4 Nov and 9 Nov), so treat them as rough before-and-after comparisons.
 > From 9 Nov on, numbers are the game's own frames.
 
+## 27 Dec 2026
+
+🔍 **Two small things from #44** (by AlexWooz, community pull request)
+- `SPU_IB_HIST=1`: every 5 s, which indirect-branch targets reach the full SPU resolver most often. Off by default.
+- `ppu_lifter.py` rewrites an existing output file that isn't valid text (an interrupted lift) instead of stopping.
+  The next update translates the game's code again once; its output is the same.
+
 ## 26 Dec 2026
 
 🏷️ Released as **v1.4.1**
