@@ -33,10 +33,12 @@ void gt5_freecam_keys(unsigned) {}
 void gt5_freecam_mouse(int, int) {}
 void gt5_freecam_wheel(int) {}
 void gt5_freecam_reset(void) {}
+int gt5_freecam_follow(int) { return 0; }
 void gt5_freecam_pad(int, unsigned, int, int, int, int, int, int) {}
 int gt5_music_next_song(void) { return 0; }
 int gt5_music_prev_song(void) { return 0; }
 int music_host_song(char*, int, char*, int, unsigned*) { return 0; }      // [song] no music of the player's own
+unsigned gt5_race_course(void) { return 0; }
 int music_host_nonstop(void) { return 0; }
 int music_host_nonstop_live(void) { return 0; }
 int music_host_levels(float*, int) { return 0; }
@@ -44,7 +46,8 @@ int gt5_menu_status_row(float*, float*) { return 0; }
 int gt5_menu_loading(float*) { return 0; }
 int gt5_replay_panel(float*, float*) { return 0; }
 float gt5_race_gauges(void) { return 1.0f; }
-void gt5_spotter_try(int) {}
+int gt5_spotter_light(float*, float*) { return 0; }
+int gt5_engineer_card(char*, size_t, float*, float*, int*) { return 0; }
 int gt5_telemetry_found(void) { return 1; }
 int gt5_telemetry_race_found(void) { return 1; }
 int gt5_car_state_fresh(void) { return s_driving; }
@@ -73,6 +76,7 @@ int cellPad_race_pause_state(void) { return -1; }
 int rsx_replay_on(void) { return 0; }
 long long s_view_age = -1;
 long long gt5_race_view_age_ms(void) { return s_view_age; }
+volatile int g_pad_intercept;                                            // cellPad.c: no system dialog
 volatile long g_rsx_cover, g_rsx_cover_steps;                            // rsx_cover.h
 volatile long long g_rsx_steps_ms;
 unsigned long long cellPad_now_ms(void) { return 0; }
