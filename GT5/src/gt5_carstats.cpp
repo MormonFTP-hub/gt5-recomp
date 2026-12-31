@@ -624,7 +624,8 @@ void write_colours()
 // it, its maker, year and level, what it costs, its figures, what its engine is and the engine's torque curve. A tab
 // between: label, number (car_code), name with the maker, name without, maker, year (0: none), level, price (Cr.),
 // power PS, torque kgfm, rev limit rpm, weight kg, drive, engine sound number, displacement, cylinders, valves,
-// aspiration, curve ("rpm:kgfm x 100" with a space between), the number of its model (its files' name: car/hq/00030021).
+// aspiration, curve ("rpm:kgfm x 100" with a space between), the number of its model (its files' name: car/hq/00030021), how much of its weight is
+// on the front wheels in percent (CHASSIS +34; empty: not known).
 // GENERIC_CAR (47 bytes): +8 price, +16 level, +32 year. CAR_NAME_ALPHABET (12 bytes): strings of UnistrDB.sdb, +0 the
 // name with the maker, +8 without it. ENGINE (116 bytes): strings +4 displacement, +8 cylinders, +12 valves, +16
 // aspiration. Seen on Europe 1.00 (1088 cars); where a table is laid out otherwise its figures stay empty.
@@ -638,7 +639,7 @@ void write_facts()
     std::sort(l.begin(), l.end());
     std::string s = "# The cars of this game, written by the game from the player's own disc for the launcher's windows.\n"
                     "# label, number, name, name without maker, maker, year, level, price, PS, kgfm, rev limit, kg, drive,\n"
-                    "# sound, displacement, cylinders, valves, aspiration, curve (rpm:kgfm x 100), model\n";
+                    "# sound, displacement, cylinders, valves, aspiration, curve (rpm:kgfm x 100), model, front weight (%)\n";
     size_t named = 0;
     std::vector<uint8_t> g, n, en, ch, dt;
     auto one = [](std::string t) {   // spaces together, "-" is the game's "nothing"
@@ -702,7 +703,7 @@ void write_facts()
         const int64_t v1 = va == g_src.end() ? -1 : va->second.index_of(c.second);
         if (v1 >= 0 && va->second.row_at((uint64_t)v1, &n) && n.size() >= 16) model = db_text(be32(n.data()));
         if (model.size() != 8 || model.find_first_not_of("0123456789") != std::string::npos) model.clear();
-        s += "\t" + model + "\n";
+        s += "\t" + model + "\t" + (k && ch[34] ? std::to_string(ch[34]) : std::string()) + "\n";
     }
     s += g_from;
     std::string old;
@@ -1430,6 +1431,7 @@ bool carlist_current(const char** why)
             *why = "a list was made from other game files (another version, a game mod, or before this check)";
             return false;
         }
+        if (p[8 + 1] == 'f' && s.find("front weight") == std::string::npos) { *why = "the list of cars is an older one"; return false; }
     }
     char b[640];
     if (!gt5_volread_pictures_there(!g_from.empty() && gt5_volread_files_line(b, sizeof b) ? b : "")) {

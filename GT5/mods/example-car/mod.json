@@ -1,0 +1,6 @@
+{
+  "name": "example-car",
+  "title": "Wobbleton 42 (example)",
+  "description": "An example of a car of your own: an invented small coupe with its own model, made with GT5\\scripts\\car_example.py. How to make yours: docs/OWN-CAR.md.",
+  "default": false
+}

@@ -64,6 +64,9 @@
 #include <atomic>
 #include <chrono>
 #include <filesystem>
+#include <fstream>
+#include <functional>
+#include <map>
 #include <mutex>
 #include <string>
 #include <thread>
@@ -86,12 +89,17 @@ struct gt5_func_entry {
 };
 extern "C" int gt5_modevents_apply(const char* key, unsigned char* buf, uint64_t size);   // gt5_modevents.cpp
 extern "C" int gt5_modevents_count(void);
+#ifdef _WIN32
+extern "C" size_t gt5_volread_files_line(char* out, size_t cap);                       // gt5_volread.cpp
+#endif
 extern "C" int gt5_modevents_wanted(void);
 extern "C" int race_cars_events_apply(const char* key, unsigned char* buf, uint64_t size);   // gt5_racecars.cpp
 extern "C" int race_cars_wanted(void);
 extern "C" int gt5_career_there(void);                    // gt5_career.cpp: 1 = career\events.txt is there
 extern "C" int gt5_hardcore_wanted(void);                  // gt5_hardcore.cpp [hardcore]
 extern "C" void gt5_hardcore_apply(const char* key, unsigned char* buf, uint64_t size);
+std::string gt5_league_room_file();                       // gt5_league.cpp [league]: the settings of a league race's room, "" without one
+extern "C" int gt5_league_wanted(void);
 std::string gt5_hard_prizes(std::string races);           // gt5_modevents.cpp: the prizes with harder opponents [hard]
 std::string gt5_career_races();                          // gt5_career.cpp: the races to put behind an event's own [career]
 extern "C" uint64_t gt5_endurance_events(const char* key, const unsigned char* buf, uint64_t size);   // gt5_endurance.cpp
@@ -114,6 +122,17 @@ extern "C" void gt5_texcars_path_seen(const char* path);
 extern "C" int gt5_splitbots_wanted(void);                  // gt5_splitbots.cpp [split]: GT5_SPLIT_BOTS
 bool gt5_splitbots_script(const unsigned char* d, uint64_t size, std::vector<uint8_t>* out);
 void gt5_splitbots_ready();
+bool gt5_owncar_on();                                       // gt5_owncar.cpp [owncar]: cars of the player's own
+std::map<std::string, std::vector<uint8_t>> gt5_owncar_make(const std::string& dir, const std::function<bool(const std::string&, std::vector<uint8_t>*)>& load, std::map<std::string, std::filesystem::path>* theirs,
+                                                            const std::function<uint32_t(uint32_t)>& room);
+void gt5_owncar_ready();
+std::string gt5_owncar_path(const std::string& path);
+bool gt5_owncar_texts_wanted();
+std::vector<uint8_t> gt5_owncar_texts(const unsigned char* d, uint64_t size);
+bool gt5_openroof_on();                                     // gt5_openroof.cpp [openroof]: convertibles race with their roof open
+void gt5_openroof_make(const std::string& release, const std::function<bool(const std::string&, std::vector<uint8_t>*)>& load,
+                       const std::function<bool(const std::string&)>& taken, std::map<std::string, std::filesystem::path>* theirs);
+void gt5_openroof_ready();
 extern "C" int gt5_stdcockpit_on(void);                     // gt5_stdcockpit.cpp: GT5_STD_COCKPIT=1
 extern "C" int gt5_stdcockpit_alias(const char* key, char* out, size_t cap);
 extern "C" const gt5_func_entry function_table[];
@@ -129,6 +148,7 @@ namespace {
 using gt5mod::JVal;
 
 const uint64_t kMaxFile = 256ull << 20;
+const char kLeague[] = "(league)", kLeagueRoom[] = "textdata/demo/online_battle_86gp_final.xml";   // [league] a room's settings of our own (gt5_league.cpp)
 const char kSongList[] = "sound_gt/library/bgm.lib";   // [shops3] the songs and the groups they play in
 const uint32_t kLo = 0x00010000, kHi = 0xE0000000;   // guest addresses a pointer of the game's can have
 
@@ -165,9 +185,17 @@ bool pin_ok(const Pin& p)
     return h == p.fnv;
 }
 
-struct File { std::filesystem::path host; uint64_t size; std::string mod; };
+struct File { std::filesystem::path host; uint64_t size; std::string mod; std::string bytes; };   // bytes: it is in memory, not on the disk
 
 std::unordered_map<std::string, File> g_files;   // normalised path -> the mod's file (fixed once read)
+// [owncar] Cars of the player's own (gt5_owncar.cpp): the game's car tables with them in it, made at each start from what the game
+// and the mods have, set out in gt5own and used before a mod's file. Written once, before g_own_ready.
+std::unordered_map<std::string, File> g_own;
+std::atomic<bool> g_own_ready;
+thread_local bool t_making;                      // this thread is making them: it gets the files as they were
+const char kOwn[] = "(own cars)";
+std::mutex g_text_mu;
+std::unordered_map<std::string, File> g_texts;   // the pages' texts with the own cars' in them (own_texts()); size 0: nothing of ours in it
 std::once_flag g_once;
 bool g_log, g_dump;
 bool g_paths;      // GT5_MODS_LOG=2: every path the game's file layer looks up, once each
@@ -184,7 +212,9 @@ thread_local const File* t_own;
 // [sndorig] the original engine sounds (sound_originals() below)
 std::vector<uint32_t> g_snd_keep;              // Sound mod off: the sound numbers whose files are kept this start
 std::atomic<bool> g_snd_kept;                  // keep_originals() has run
-std::unordered_set<std::string> g_snd_keys;    // Sound mod on: the kept files served (streamed without GT5_MODS_STREAM)
+std::unordered_set<std::string> g_snd_keys;    // Sound mod on: the kept files served (streamed without GT5_MODS_STREAM); liveries_on's too
+const char kLivery[] = "(liveries)";
+size_t g_painted;                              // [livery] files of g_files that only show a livery: no mod
 // [swapsound] the engine sounds other cars got (sounds_there() below)
 std::mutex g_swap_mu;
 std::vector<uint32_t> g_swap_ask;                       // sound numbers whose files are still to be looked for
@@ -372,7 +402,7 @@ void mirror()
     const std::filesystem::path games = std::filesystem::path(hr && *hr ? hr : "hdd0") / "game";
     size_t made = 0, failed = 0, roots = 0;
     for (std::filesystem::directory_iterator it(games, ec), end; !ec && it != end; it.increment(ec)) {
-        if (!it->is_directory(ec) || !std::filesystem::is_directory(it->path() / "USRDIR" / "PDIPFS", ec)) continue;
+        if (!it->is_directory(ec) || !std::filesystem::is_directory(it->path() / "USRDIR", ec)) continue;      // 1.00 without copied data has no PDIPFS
         const auto root = it->path() / "USRDIR" / "gt5mods";
         if (g_files.empty()) {
             if (std::filesystem::exists(root, ec)) std::filesystem::remove_all(root, ec);
@@ -383,7 +413,7 @@ void mirror()
         ec.clear();
         roots++;
         for (const auto& kv : g_files) {
-            if (!g_stream && !g_snd_keys.count(kv.first)) continue;   // [sndorig] streamed files off: only those
+            if (!g_stream && !g_snd_keys.count(kv.first)) continue;   // [sndorig] [livery] streamed files off: only those
             const auto to = root / std::filesystem::path(kv.first);
             std::filesystem::create_directories(to.parent_path(), ec);
             std::filesystem::create_hard_link(kv.second.host, to, ec);
@@ -397,7 +427,7 @@ void mirror()
     if (g_files.empty()) return;
     g_mirrored = roots > 0 && made > 0 && failed == 0;
     if (roots == 0)
-        fprintf(stderr, "[modfiles] streamed files: the game's data folder (hdd0\\game\\<title>\\USRDIR\\PDIPFS) is not "
+        fprintf(stderr, "[modfiles] streamed files: the game's data folder (hdd0\\game\\<title>\\USRDIR) is not "
                         "there yet: a mod's files are used where the game loads them whole\n");
     else
         fprintf(stderr, "[modfiles] streamed files: %zu file(s) set out for the game's own reader in %zu data folder(s)"
@@ -533,6 +563,63 @@ void sound_originals(bool alias)
                         "again (the launcher's Mods page)\n", none.c_str());
 }
 
+// [livery] The cars that wear a livery made in the launcher. liveries\.cars\worn.txt: the line of the game's files these came from
+// (gt5_volread_files_line), then a car's number a line. The car's own model, made able to show a livery (GT5\scripts\livery_car.py),
+// lies in liveries\.cars\<number>\model; the game gets it for the car on the road and for the car in the garage, whose own model has no
+// place for a picture on its paint (GT5_LIVERY_GARAGE=0: only on the road). The picture itself is one more file of the texture packs
+// (textures\replace). Streamed even without GT5_MODS_STREAM=1, only these files. A mod's file of the same path wins. Nothing of how a car
+// drives changes: not counted as a mod.
+void liveries_on(bool alias)
+{
+    std::ifstream f("liveries/.cars/worn.txt");
+    std::string l;
+    if (!f || !std::getline(f, l)) return;
+    if (!alias) {
+        fprintf(stderr, "[livery] the game's path lookup is not hooked in this build: no car wears its livery\n");
+        return;
+    }
+    while (!l.empty() && (l.back() == '\r' || l.back() == ' ')) l.pop_back();
+#ifdef _WIN32
+    char now[640];
+    if (gt5_volread_files_line(now, sizeof now) && l != now) {
+        fprintf(stderr, "[livery] the cars in liveries\\.cars are of other game files: no car wears its livery until the launcher has made them again\n");
+        return;
+    }
+#endif
+    const char* g = getenv("GT5_LIVERY_GARAGE");
+    const bool garage = !(g && *g && atoi(g) == 0);
+    size_t cars = 0;
+    for (int i = 0; i < 2000 && std::getline(f, l); i++) {
+        while (!l.empty() && (l.back() == '\r' || l.back() == ' ')) l.pop_back();
+        if (l.size() != 8 || l.find_first_not_of("0123456789") != std::string::npos) continue;
+        const std::filesystem::path host = std::filesystem::path("liveries") / ".cars" / l / "model";
+        std::error_code ec;
+        const uint64_t size = (uint64_t)std::filesystem::file_size(host, ec);
+        unsigned char head[4] = {0, 0, 0, 0};
+        FILE* fp = ec || size < 64 || size > (16u << 20) ? nullptr : open_rb(host);
+        const bool good = fp && fread(head, 1, 4, fp) == 4 && memcmp(head, "MDL3", 4) == 0;
+        if (fp) fclose(fp);
+        if (!good) {
+            fprintf(stderr, "[livery] car %s: its model is not there or can't be read\n", l.c_str());
+            continue;
+        }
+        bool any = false;
+        for (const char* where : {"car/race/", "car/hq/"}) {
+            if (!garage && where[4] == 'h') continue;
+            const std::string key = where + l;
+            if (!g_files.emplace(key, File{host, size, kLivery}).second) {
+                fprintf(stderr, "[livery] %s stays a mod's\n", key.c_str());
+                continue;
+            }
+            g_snd_keys.insert(key);
+            g_painted++;
+            any = true;
+        }
+        cars += any;
+    }
+    fprintf(stderr, "[livery] %zu car(s) wear a livery (%zu files)\n", cars, g_painted);
+}
+
 void collect()
 {
     const char* l = getenv("GT5_MODS_LOG");
@@ -559,6 +646,7 @@ void collect()
     for (const auto& f : gt5mod::mod_folders()) {   // in the mods' order: the first mod with a path keeps it
         const auto root = f / "files";
         if (!std::filesystem::is_directory(root, ec)) continue;
+        if (std::filesystem::is_regular_file(f / "car.txt", ec)) continue;       // [owncar] that car's files, not the game's in other clothes
         const auto mj = f / "mod.json";
         JVal doc;
         if (!std::filesystem::is_regular_file(mj, ec) || !gt5mod::read_json(mj, &doc)) {
@@ -611,9 +699,15 @@ void collect()
         fprintf(stderr, "[modfiles] %s on: %zu file(s) (%s)\n", name.c_str(), n, env.c_str());
         if (n) mods++;
     }
+    liveries_on(alias);       // [livery] after the mods too
     sound_originals(alias);   // [sndorig] after the mods: a mod's file of the same path wins
-    if (!g_files.empty() || refused)
-        fprintf(stderr, "[modfiles] %zu file(s) from %zu mod(s) ready to replace the game's own (%zu left out)\n", g_files.size(),
+    if (const std::string rf = gt5_league_room_file(); !rf.empty()) {   // [league] the page that makes an online room looks for this one
+        const uint64_t size = (uint64_t)std::filesystem::file_size(rf, ec);
+        if (!ec && size) g_files[kLeagueRoom] = File{rf, size, kLeague};
+        ec.clear();
+    }
+    if (g_files.size() > g_painted || refused)
+        fprintf(stderr, "[modfiles] %zu file(s) from %zu mod(s) ready to replace the game's own (%zu left out)\n", g_files.size() - g_painted,
                 mods, refused);
     if (g_dump) fprintf(stderr, "[modfiles] GT5_MODS_DUMP=1: the files the game loads are written to mods_dump\n");
     if (g_list) {
@@ -623,7 +717,7 @@ void collect()
     if (!g_files.empty()) {
         if (stream_off)
             fprintf(stderr, "[modfiles] streamed files: off (GT5_MODS_STREAM=1 turns them on): a mod's files are used where the game "
-                            "loads them whole%s\n", g_snd_keys.empty() ? "" : " (the original sounds' are streamed)");
+                            "loads them whole%s\n", g_snd_keys.empty() ? "" : " (the original sounds' and the liveries' are streamed)");
         else if (!alias)
             fprintf(stderr, "[modfiles] streamed files: the game's path lookup is not hooked in this build: a mod's files "
                             "are used where the game loads them whole\n");
@@ -634,14 +728,22 @@ void collect()
     if (g_stream || !g_snd_keys.empty()) mirror();   // with no files mod on: only a gt5mods folder left from an earlier start goes
 }
 
+bool is_texts(const std::string& key) { return key.size() > 4 && key.compare(key.size() - 4, 4, ".rt2") == 0; }
 const File* find(uint64_t path_ea, std::string* key)
 {
     std::call_once(g_once, collect);
-    if (g_files.empty() || !g_whole) return nullptr;
+    const bool own = g_own_ready.load(std::memory_order_acquire) && !t_making;
+    if ((g_files.empty() && !own) || !g_whole) return nullptr;
     *key = guest_path(path_ea);
     if (key->empty()) return nullptr;
+    if (own) if (auto it = g_own.find(*key); it != g_own.end()) return &it->second;   // [owncar]
+    if (own && is_texts(*key)) {
+        std::lock_guard<std::mutex> lk(g_text_mu);
+        if (auto it = g_texts.find(*key); it != g_texts.end() && it->second.size) return &it->second;       // it stays there
+    }
     auto it = g_files.find(*key);
-    return it == g_files.end() ? nullptr : &it->second;
+    if (it == g_files.end() || (it->second.mod == kLeague && !gt5_league_wanted())) return nullptr;   // [league] its race is over
+    return &it->second;
 }
 
 void (*lifted(uint32_t code))(ppu_context*)
@@ -677,6 +779,7 @@ uint64_t call(const ppu_context* from, void (*fn)(ppu_context*), uint32_t code, 
 
 bool read_into(const File& f, uint32_t ea)
 {
+    if (!f.bytes.empty()) { vm_pages_ready(vm_base, ea, f.size); memcpy(vm_base + ea, f.bytes.data(), f.bytes.size()); return true; }
     FILE* fp = open_rb(f.host);
     if (!fp) return false;
     vm_pages_ready(vm_base, ea, f.size);
@@ -686,17 +789,15 @@ bool read_into(const File& f, uint32_t ea)
     return got == f.size && !more;
 }
 
-// [career] The first A-Spec event with the career races behind its own (gt5_career.cpp). The text gets longer, so this is only for
-// a load whose memory the game's allocator gave: the result gets a new piece of it, the old one is freed as the caller would.
-void career_races(const ppu_context* ctx, const Release* rel, const std::string& key, uint32_t result)
+// A loaded file with more in it: only for a load whose memory the game's allocator gave. The result gets a new piece of it, the old
+// one is freed as the caller would. with: the whole new file, "" to leave it.
+void longer(const ppu_context* ctx, const Release* rel, uint32_t result, const std::function<std::string(const char*, size_t)>& with)
 {
-    if (!rel || key != "textdata/gt5/aspec_race/r101.xml") return;
+    if (!rel) return;
     const uint32_t old = rd32(result + 0x20);
     const uint64_t size = (uint64_t)rd32(result + 0x10) << 32 | rd32(result + 0x14);
     if (rd32(result) != 0 || old < kLo || old >= kHi || !size || size > kMaxFile || old + size > kHi) return;
-    const std::string more = gt5_hard_prizes(gt5_career_races());
-    if (more.empty()) return;
-    const std::string all = career::with((const char*)vm_base + old, (size_t)size, more);
+    const std::string all = with((const char*)vm_base + old, (size_t)size);
     static void (*const alloc_fn)(ppu_context*) = lifted(rel->alloc.addr);
     static void (*const free_fn)(ppu_context*) = lifted(rel->free_.addr);
     if (all.empty() || !alloc_fn || !free_fn) return;
@@ -709,6 +810,62 @@ void career_races(const ppu_context* ctx, const Release* rel, const std::string&
     wr64(result + 0x18, all.size());
     wr32(result + 0x20, buf);
     call(ctx, free_fn, rel->free_.addr, rel->toc, old, 0);
+}
+// [career] The first A-Spec event with the career races behind its own (gt5_career.cpp).
+void career_races(const ppu_context* ctx, const Release* rel, const std::string& key, uint32_t result)
+{
+    if (key != "textdata/gt5/aspec_race/r101.xml") return;
+    longer(ctx, rel, result, [](const char* d, size_t n) {
+        const std::string more = gt5_hard_prizes(gt5_career_races());
+        return more.empty() ? more : career::with(d, n, more);
+    });
+}
+// A whole file as the game has it now, with the game's own load, on this thread. mem: 0x400 bytes of the game's, laid out as in fetch_all.
+bool load_whole(const ppu_context* ctx, const Release* rel, uint32_t mem, const std::string& path, std::string* o)
+{
+    static void (*const load_fn)(ppu_context*) = lifted(rel->load.addr);
+    static void (*const free_fn)(ppu_context*) = lifted(rel->free_.addr);
+    if (!load_fn || !free_fn || path.size() > 0x2F0) return false;
+    memset(vm_base + mem, 0, 0x400);
+    vm_base[mem + 0x80] = '/';
+    memcpy(vm_base + mem + 0x81, path.c_str(), path.size() + 1);
+    call(ctx, load_fn, rel->load.addr, rel->toc, mem, mem + 0x80, 0, mem + 0x40, mem + 0x50, 1);
+    const uint32_t buf = rd32(mem + 0x20);
+    const uint64_t size = (uint64_t)rd32(mem + 0x10) << 32 | rd32(mem + 0x14);
+    if (rd32(mem) != 0 || buf < kLo || buf >= kHi) return false;
+    const bool ok = size && size <= 64u << 20 && buf + size <= kHi;
+    if (ok) o->assign((const char*)vm_base + buf, (size_t)size);
+    call(ctx, free_fn, rel->free_.addr, rel->toc, buf, 0);
+    return ok;
+}
+// [owncar] A page's texts, with the makers and the descriptions of the player's own cars. The game asks for the size of such a file, makes
+// room for that much and loads it there: so the longer file is made at the first of the two, once, and find() has it from then on.
+void own_texts(const ppu_context* ctx, uint64_t path_ea)
+{
+    if (t_making || !g_own_ready.load(std::memory_order_acquire) || !gt5_owncar_texts_wanted() || !g_rel) return;
+    const std::string key = guest_path(path_ea);
+    if (!is_texts(key)) return;
+    {
+        std::lock_guard<std::mutex> lk(g_text_mu);
+        if (!g_texts.try_emplace(key).second) return;             // made, or another thread is at it: that one load has the game's own
+    }
+    static void (*const alloc_fn)(ppu_context*) = lifted(g_rel->alloc.addr);
+    static void (*const free_fn)(ppu_context*) = lifted(g_rel->free_.addr);
+    const uint32_t mem = alloc_fn && free_fn ? (uint32_t)call(ctx, alloc_fn, g_rel->alloc.addr, g_rel->toc, 0x400, 1) : 0;
+    if (mem < kLo || mem >= kHi) return;
+    std::string was;
+    t_making = true;
+    const bool ok = load_whole(ctx, g_rel, mem, guest_path(path_ea, false), &was);
+    t_making = false;
+    call(ctx, free_fn, g_rel->free_.addr, g_rel->toc, mem, 0);
+    const std::vector<uint8_t> now = ok ? gt5_owncar_texts((const unsigned char*)was.data(), was.size()) : std::vector<uint8_t>();
+    if (now.empty() || now.size() > kMaxFile) return;             // not there, or none of the pages that have such texts
+    fprintf(stderr, "[owncar] %s: your makers and descriptions are in it (%zu -> %zu bytes)\n", key.c_str(), was.size(), now.size());
+    std::lock_guard<std::mutex> lk(g_text_mu);
+    File& f = g_texts[key];
+    f.mod = kOwn;
+    f.bytes.assign(now.begin(), now.end());
+    f.size = now.size();
 }
 
 // [hardcore] The file whose load ended with this result: its bytes as they are now.
@@ -945,7 +1102,7 @@ template <class F> void own_folders(F f)   // gt5own in every data folder of the
     const std::filesystem::path games = std::filesystem::path(hr && *hr ? hr : "hdd0") / "game";
     for (std::filesystem::directory_iterator it(games, ec), end; !ec && it != end; it.increment(ec)) {
         std::error_code e;
-        if (it->is_directory(e) && std::filesystem::is_directory(it->path() / "USRDIR" / "PDIPFS", e)) f(it->path() / "USRDIR" / "gt5own");
+        if (it->is_directory(e) && std::filesystem::is_directory(it->path() / "USRDIR", e)) f(it->path() / "USRDIR" / "gt5own");
     }
 }
 
@@ -995,12 +1152,82 @@ void split_script(ppu_context* ctx)
     gt5_splitbots_ready();
 }
 
+// [owncar] The game is about to load its first file of the car database or the dealership: the player's own cars are put into them now.
+// On this thread, with the game's own load (as fetch_all); another thread that wants one of these files meanwhile waits.
+bool is_own_key(const std::string& key)
+{
+    return key.compare(0, 7, "specdb/") == 0 || key == "textdata/gt5/carlist.xml" || key == "textdata/gt5/dealerlist.xml" || key == "scripts/gt5/packed_main_loop.adc";
+}
+void own_cars(ppu_context* ctx)
+{
+    const Release* const rel = g_rel;
+    void (*const alloc_fn)(ppu_context*) = rel ? lifted(rel->alloc.addr) : nullptr;
+    void (*const free_fn)(ppu_context*) = rel ? lifted(rel->free_.addr) : nullptr;
+    void (*const load_fn)(ppu_context*) = rel ? lifted(rel->load.addr) : nullptr;
+    if (!alloc_fn || !free_fn || !load_fn) { fprintf(stderr, "[owncar] no cars of your own and no open roofs: not on this release of the game\n"); return; }
+    const uint32_t mem = (uint32_t)call(ctx, alloc_fn, rel->alloc.addr, rel->toc, 0x400, 1);   // laid out as in fetch_all
+    if (mem < kLo || mem >= kHi) return;
+    const auto t0 = std::chrono::steady_clock::now();
+    const auto load = [&](const std::string& path, std::vector<uint8_t>* o) {
+        std::string b;
+        if (!load_whole(ctx, rel, mem, path, &b)) return false;
+        o->assign(b.begin(), b.end());
+        return true;
+    };
+    // the folder of its tables, as the game's own code names it: Europe and Asia 1.00 have one, every later release the other
+    const bool first = !strcmp(rel->name, "1.00") || !strcmp(rel->name, "Asia 1.00");
+    t_making = true;
+    std::map<std::string, std::filesystem::path> theirs;          // files of the player's: a car's model, sounds
+    std::map<std::string, std::vector<uint8_t>> files;
+    if (gt5_owncar_on()) files = gt5_owncar_make(first ? "specdb/GT5_JP3009/" : "specdb/GT5_JP3010/", load, &theirs, [&](uint32_t bytes) {
+        const uint32_t at = (uint32_t)call(ctx, alloc_fn, rel->alloc.addr, rel->toc, bytes, 1);
+        if (at < kLo || at >= kHi || at + bytes > kHi) return 0u;
+        vm_pages_ready(vm_base, at, bytes);
+        return at;
+    });
+    if (files.empty()) theirs.clear();
+    if (gt5_openroof_on()) gt5_openroof_make(rel->name, load, [](const std::string& path) { return g_files.count(path) != 0; }, &theirs);   // [openroof]
+    t_making = false;
+    call(ctx, free_fn, rel->free_.addr, rel->toc, mem, 0);
+    if (files.empty() && theirs.empty()) { gt5_openroof_ready(); return; }
+    size_t failed = 0, roots = 0;
+    own_folders([&](const std::filesystem::path& root) {
+        roots++;
+        for (const auto& f : files) {
+            std::error_code ec;
+            const auto to = root / std::filesystem::path(f.first);
+            std::filesystem::create_directories(to.parent_path(), ec);
+            FILE* const fp = fopen(to.string().c_str(), "wb");
+            const bool whole = fp && fwrite(f.second.data(), 1, f.second.size(), fp) == f.second.size();
+            if (!fp || fclose(fp) != 0 || !whole) failed++;
+            g_own[f.first] = File{to, f.second.size(), kOwn};
+        }
+        for (const auto& f : theirs) {                            // one that can't be set out: the donor's file is used
+            std::error_code ec;
+            const auto to = root / std::filesystem::path(f.first);
+            std::filesystem::create_directories(to.parent_path(), ec);
+            std::filesystem::create_hard_link(f.second, to, ec);
+            if (ec) { ec.clear(); std::filesystem::copy_file(f.second, to, std::filesystem::copy_options::overwrite_existing, ec); }
+            const uint64_t size = ec ? 0 : (uint64_t)std::filesystem::file_size(to, ec);
+            if (!ec && size && size <= kMaxFile) g_own[f.first] = File{to, size, kOwn};
+            else fprintf(stderr, "[owncar] %s could not be set out for the game\n", f.first.c_str());
+        }
+    });
+    if (!roots || failed) { g_own.clear(); fprintf(stderr, "[owncar] no cars of your own: the changed tables could not be written\n"); return; }
+    if (!files.empty()) {
+        fprintf(stderr, "[owncar] %zu file(s) made in %.0f ms\n", files.size(), std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count());
+        gt5_owncar_ready();
+    }
+    gt5_openroof_ready();
+    g_own_ready.store(true, std::memory_order_release);
+}
+
 // Once the game is loaded and before it runs: the mods' files are read and set out (mirror()) here, not at the game's
 // first path lookup, where it holds its device list's lock.
 void modfiles_loaded()
 {
     std::call_once(g_once, collect);
-    own_folders([](const std::filesystem::path& root) { std::error_code ec; if (std::filesystem::exists(root, ec)) std::filesystem::remove_all(root, ec); });   // [split] from an earlier start
+    own_folders([](const std::filesystem::path& root) { std::error_code ec; if (std::filesystem::exists(root, ec)) std::filesystem::remove_all(root, ec); });   // [split] [owncar] from an earlier start
 }
 const int s_registered = (ps3_on_loaded(modfiles_loaded), 0);
 
@@ -1020,7 +1247,7 @@ extern "C" void gt5_modfiles_sound(unsigned id)
 extern "C" int gt5_modfiles_count(void)
 {
     std::call_once(g_once, collect);
-    return (int)g_files.size();
+    return (int)(g_files.size() - g_files.count(kLeagueRoom) - g_painted);   // [league] a room's settings are no mod, [livery] nor is paint
 }
 
 // Before the game's load: 1 = the mod's file is in place and the result written (the game's load must not run).
@@ -1047,6 +1274,11 @@ extern "C" int gt5_pre_modfile_load(ppu_context* ctx)
     });
     t_own = nullptr;
     std::string key;
+    if (!t_making && !g_own_ready.load(std::memory_order_acquire) && (gt5_owncar_on() || gt5_openroof_on()) && is_own_key(guest_path(ctx->gpr[4]))) {   // [owncar] [openroof]
+        static std::once_flag once;
+        std::call_once(once, own_cars, ctx);
+    }
+    own_texts(ctx, ctx->gpr[4]);                                  // [owncar] a load without the question for the size
     const File* f = find(ctx->gpr[4], &key);
     if (!f) return 0;
     const uint32_t result = (uint32_t)ctx->gpr[3], opts = (uint32_t)ctx->gpr[5], desc = (uint32_t)ctx->gpr[6],
@@ -1157,6 +1389,29 @@ extern "C" void gt5_hook_modfile_alias(ppu_context* ctx, uint64_t r3, uint64_t r
 {
     freeze_note_path(r3);   // [freeze] what the game opens last is in the freeze report
     std::call_once(g_once, collect);
+    if (g_own_ready.load(std::memory_order_acquire) && !t_making) {   // [owncar] first: whatever comes after sees the donor's path
+        const std::string path = guest_path(ctx->gpr[3] ? r4 : r3, false);
+        std::string to;
+        bool there = false;
+        if (!path.empty() && !g_own.empty()) {
+            std::string key = path;
+            for (char& c : key) if (c >= 'A' && c <= 'Z') c = (char)(c + 32);
+            there = g_own.count(key) != 0;
+            to = there ? "/APP_DATA_RAW/gt5own/" + key : gt5_owncar_path(path);
+            if (!there && !to.empty()) {
+                key = to;
+                for (char& c : key) if (c >= 'A' && c <= 'Z') c = (char)(c + 32);
+                there = g_own.count(key) != 0;                    // [openroof] the donor of a player's car races with its roof open
+                to = there ? "/APP_DATA_RAW/gt5own/" + key : "/" + to;
+            }
+        }
+        const uint32_t buf = (uint32_t)r4, cap = (uint32_t)r5;
+        if (!to.empty() && buf >= kLo && buf < kHi && cap <= 0x1000 && to.size() + 1 <= cap) {
+            memcpy(vm_base + buf, to.c_str(), to.size() + 1);
+            ctx->gpr[3] = r4;
+            if (there) return;
+        }
+    }
     if (gt5_music_path_watch()) {   // [shops2] a held fade of the player's menu music watches for a screen's load
         const std::string p = guest_path(ctx->gpr[3] ? r4 : r3);
         if (!p.empty()) gt5_music_path_seen(p.c_str());
@@ -1228,8 +1483,9 @@ extern "C" void gt5_hook_modfile_alias(ppu_context* ctx, uint64_t r3, uint64_t r
     }
     if (!g_mirrored) return;
     auto it = g_files.find(key);
+    if (it != g_files.end() && it->second.mod == kLeague && !gt5_league_wanted()) return;   // [league] its race is over
     if (it == g_files.end() || &it->second == t_own) return;   // t_own: that load reads the game's own file
-    if (!g_stream && !g_snd_keys.count(key)) return;            // [sndorig] streamed files off: only the original sounds
+    if (!g_stream && !g_snd_keys.count(key)) return;            // [sndorig] [livery] streamed files off: only the original sounds and painted cars
     const uint32_t buf = (uint32_t)r4, cap = (uint32_t)r5;
     const std::string to = "/APP_DATA_RAW/gt5mods/" + key;
     if (buf < kLo || buf >= kHi || cap > 0x1000 || to.size() + 1 > cap) return;
@@ -1243,7 +1499,7 @@ extern "C" void gt5_hook_modfile_alias(ppu_context* ctx, uint64_t r3, uint64_t r
 // After the game's stat: a mod's file is there, with its own size and not packed.
 extern "C" void gt5_hook_modfile_stat(ppu_context* ctx, uint64_t r3, uint64_t r4, uint64_t, uint64_t)
 {
-    (void)ctx;
+    own_texts(ctx, r4);                                           // [owncar]
     std::string key;
     const File* f = find(r4, &key);
     const uint32_t result = (uint32_t)r3;

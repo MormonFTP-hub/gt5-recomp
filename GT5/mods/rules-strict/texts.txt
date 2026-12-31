@@ -1,0 +1,7 @@
+# English | Chinese | Spanish | Portuguese | French | Italian | German | Russian
+Three strikes | 三振出局 | Tres faltas | Três faltas | Trois fautes | Tre falli | Drei Fehler | Три нарушения
+A hit or a trip off the road is a strike; the third ends your race | 碰撞或冲出赛道记一次犯规，第三次即出局 | Cada golpe o salida de pista es una falta; la tercera acaba tu carrera | Cada batida ou saída de pista é uma falta; a terceira acaba sua corrida | Un choc ou une sortie de piste compte une faute ; la troisième met fin à votre course | Ogni urto o uscita di pista è un fallo; il terzo chiude la tua gara | Jeder Stoß und jeder Ausflug zählt als Fehler; der dritte beendet dein Rennen | Удар или вылет с трассы — нарушение; третье завершает вашу гонку
+Strikes, 3 at most | 犯规（最多 3 次） | Faltas, 3 como máximo | Faltas, no máximo 3 | Fautes, 3 au plus | Falli, 3 al massimo | Fehler, höchstens 3 | Нарушения, не больше 3
+Three strikes and you are out | 犯规三次即出局 | A la tercera falta quedas fuera | Na terceira falta você está fora | À la troisième faute, c'est fini | Al terzo fallo sei fuori | Beim dritten Fehler bist du raus | Третье нарушение — и вы выбываете
+Strike {strikes} | 第 {strikes} 次犯规 | Falta {strikes} | Falta {strikes} | Faute {strikes} | Fallo {strikes} | Fehler {strikes} | Нарушение {strikes}
+Disqualified | 取消资格 | Descalificado | Desclassificado | Disqualifié | Squalificato | Disqualifiziert | Дисквалификация

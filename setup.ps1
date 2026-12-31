@@ -6,7 +6,9 @@
 # renderers, DirectX 12 and Vulkan (the first time takes 30 to 60 minutes), then adds AMD FSR 3 and, on a PC
 # with an NVIDIA RTX card whose installer showed NVIDIA's licence, NVIDIA DLSS. Then play with
 # GT5Launcher.exe or GT5\play.bat. -NoBuild stops after the checks. To update later, use update.ps1.
-param([switch]$NoBuild)
+# -Convert: only what needs no compiler, up to the game's code converted. GT5-Installer.bat lets it run while it still
+# downloads the compiler tools and copies the game (ahead.ps1); setup without it goes on from there.
+param([switch]$NoBuild, [switch]$Convert)
 # Errors are checked through exit codes: with "Stop", Windows PowerShell turns a native command's
 # redirected stderr into a terminating error before the check can run.
 $ErrorActionPreference = "Continue"
@@ -232,7 +234,8 @@ foreach ($r in @("${env:ProgramFiles(x86)}\Windows Kits\10\Lib", "$env:ProgramFi
         if (Test-Path (Join-Path $d.FullName "um\x64\kernel32.lib")) { $sdkOk = $true }
     }
 }
-if ($vsOk -and -not $sdkOk -and -not (Find-Toolchain)) {
+if ($Convert) { }          # not needed yet
+elseif ($vsOk -and -not $sdkOk -and -not (Find-Toolchain)) {
     Todo "Windows SDK" "Your Visual Studio has the Clang tools but no Windows SDK (kernel32.lib and the other Windows libraries the build needs). In the Visual Studio Installer choose Modify, tick 'Windows 11 SDK' under Individual components, then run setup.ps1 again. (GT5-Installer.bat fetches its own compiler tools instead in that case.)"
 }
 elseif ($vsOk -and $sdkOk) { Ok "Visual Studio with the C++ Clang tools" }
@@ -362,7 +365,8 @@ if ($elfDisc) {
 }
 
 $game = Join-Path $gt5 "vfs\PS3_GAME"
-if (Test-Path (Join-Path $game "USRDIR")) {
+if ($Convert) { }          # still being copied
+elseif (Test-Path (Join-Path $game "USRDIR")) {
     if (Test-Path (Join-Path $game "PARAM.SFO")) {
         # Joins a GT.VOL that a FAT32 dump split into pieces, and checks it's there at all.
         & (Join-Path $gt5 "scripts\fix_game_files.ps1") -Gt5 $gt5
@@ -450,6 +454,7 @@ if ($needLift) {
 } else {
     Write-Host "The game code is already generated and current."
 }
+if ($Convert) { Pop-Location; exit 0 }
 Write-Host "Building gt5.exe ($(if ($firstBuild) { "the first build takes $(Get-AboutText $estBuild '20 to 50 minutes')" } else { 'only what changed' }))..."
 # The parts the game is built with or gets next to it are set up here, not on first use: Vulkan (the second
 # renderer) before the build, so this one build has both renderers; AMD FSR 3 and, on a PC with an NVIDIA RTX

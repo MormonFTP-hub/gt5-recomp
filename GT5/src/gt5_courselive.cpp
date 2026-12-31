@@ -226,7 +226,7 @@ struct Work {
     uint32_t road = 0;                                         // the last road built: kept until the next one is there, in case the course still looks at it
 };
 Work w;
-std::condition_variable s_cv;
+std::condition_variable& s_cv = *new std::condition_variable;     // never taken down: glibc would wait there for the thread below
 std::atomic<uint32_t> s_pictures{0};
 
 uint64_t org_call(uint32_t fn, uint64_t a1 = 0, uint64_t a2 = 0, uint64_t a3 = 0, uint64_t a4 = 0, uint64_t a5 = 0)

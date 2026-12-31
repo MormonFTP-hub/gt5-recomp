@@ -30,7 +30,7 @@ namespace Gt5Launcher
         public static string Preview(string dir)
         {
             foreach (string n in new[] { "preview.png", "preview.jpg", "preview.jpeg" }) { string f = Path.Combine(dir, n); if (File.Exists(f)) return f; }
-            return null;
+            return OwnCars.Picture(dir);
         }
         // The card whose window made it.
         public static string ArtOf(ModInfo m)
@@ -39,6 +39,7 @@ namespace Gt5Launcher
             {
                 case "car-stats": return "carstats"; case "engine-swap": return "engines"; case "event-changes": return "events"; case "shuffled-career": return "shuffle"; case "real-prices": return "newgame";
             }
+            if (OwnCars.Is(m.Dir)) return "owncar"; if (RaceRules.Is(m.Dir)) return "rules";
             return m.Folder.StartsWith("race-", StringComparison.OrdinalIgnoreCase) ? "races" : m.Folder.StartsWith("livery", StringComparison.OrdinalIgnoreCase) ? "livery" : null;
         }
     }
