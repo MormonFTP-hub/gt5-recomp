@@ -30,10 +30,14 @@ namespace Gt5Launcher
         // What is written on it: cream, or ink where the paper is light.
         public static Brush On(string id) { return id == "look" || id == "extra" || id == "cream" ? Ink : Cream; }
 
-        public static Brush Sheet(string id)
+        public static Brush Sheet(string id) { return Sheet(id, Of(id)); }
+        // A paper of any colour (a team's), and what is legible on it.
+        public static Brush Sheet(int colour) { return Sheet("#" + colour, colour); }
+        public static Brush On(int c) { return ((c >> 16) & 255) * 0.30 + ((c >> 8) & 255) * 0.59 + (c & 255) * 0.11 > 138 ? Ink : Cream; }
+        static Brush Sheet(string id, int c)
         {
             Brush b; if (made.TryGetValue(id, out b)) return b;
-            const int N = 256; int c = Of(id); var px = new byte[N * N * 4]; var r = new Random(7); var row = new double[N];
+            const int N = 256; var px = new byte[N * N * 4]; var r = new Random(7); var row = new double[N];
             for (int y = 0; y < N; y++)
             {
                 double run = 0;
@@ -89,7 +93,7 @@ namespace Gt5Launcher
         public void Turn(string id, string title)
         {
             name.Text = title; if (at == id) return; at = id;
-            Background = Paper.Sheet(id); name.Foreground = Paper.On(id); art.Source = Art.Picture("top" + id);
+            Background = Paper.Sheet(id); name.Foreground = Paper.On(id); art.Source = RealArt.Band(id) ?? Art.Picture("top" + id);
         }
     }
 

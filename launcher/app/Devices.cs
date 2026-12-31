@@ -137,6 +137,27 @@ namespace Gt5Launcher
         [StructLayout(LayoutKind.Sequential)]
         struct JoyInfo { public int Size, Flags, X, Y, Z, R, U, V, Buttons, ButtonNumber, Pov, Res1, Res2; }
         [DllImport("winmm.dll")] static extern int joyGetPosEx(int id, ref JoyInfo i);
+        [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
+        struct JoyCaps
+        {
+            public ushort Maker, Product;
+            [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 32)] public string Name;
+            [MarshalAs(UnmanagedType.ByValArray, SizeConst = 19)] public int[] Numbers;
+            [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 32)] public string Key;
+            [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 260)] public string Driver;
+        }
+        [DllImport("winmm.dll", CharSet = CharSet.Unicode, EntryPoint = "joyGetDevCapsW")] static extern int joyGetDevCaps(IntPtr id, ref JoyCaps c, int size);
+        // Which of Windows' joysticks is a Sony pad, -1 none. A wheel can be the first of them, and its pedal at rest reads as "down".
+        static int SonyAt()
+        {
+            for (int id = 0; id < 16; id++)
+            {
+                var c = new JoyCaps();
+                if (joyGetDevCaps((IntPtr)id, ref c, Marshal.SizeOf(typeof(JoyCaps))) == 0 && IsSony(c.Maker)) return id;
+            }
+            return -1;
+        }
+        internal static bool IsSony(int maker) { return maker == 0x54C; }
 
         static int lib;     // 0 not tried, 1 xinput1_4, 2 xinput9_1_0, 3 neither
         static bool Read(int i, out XState s)
@@ -154,7 +175,7 @@ namespace Gt5Launcher
 
         readonly Devices dev;
         readonly int[] gone = new int[4];       // when an empty slot is asked again (asking one costs time)
-        int sonyNext; bool sony, fresh = true;
+        int sonyNext, sonyAt = -1; bool fresh = true;
         uint held; int heldSince, lastRepeat;
         public Pad(Devices d) { dev = d; }
         // The launcher has just come to the front, or the game has just ended.
@@ -183,12 +204,11 @@ namespace Gt5Launcher
                 if ((s.Buttons & 0x4000) != 0) b |= Bit(NavKey.Undo);
             }
             if (any) return b;
-            if (t - sonyNext >= 0) { sonyNext = t + 3000; sony = dev.Sony; }
-            if (!sony) return b;
-            for (int id = 0; id < 4; id++)
+            if (t - sonyNext >= 0) { sonyNext = t + 3000; sonyAt = dev.Sony ? SonyAt() : -1; }
+            if (sonyAt >= 0)
             {
                 var j = new JoyInfo(); j.Size = Marshal.SizeOf(typeof(JoyInfo)); j.Flags = 0xFF;
-                if (joyGetPosEx(id, ref j) != 0) continue;
+                if (joyGetPosEx(sonyAt, ref j) != 0) { sonyAt = -1; return b; }
                 // Square 1, Cross 2, Circle 3, Triangle 4, L1 5, R1 6, ... Options 10; the pad's cross is the hat (hundredths of a degree).
                 if (j.Pov >= 0 && j.Pov < 36000)
                 {
@@ -205,7 +225,6 @@ namespace Gt5Launcher
                 if ((j.Buttons & 0x20) != 0) b |= Bit(NavKey.Next);
                 if ((j.Buttons & 0x200) != 0) b |= Bit(NavKey.Start);
                 if ((j.Buttons & 1) != 0) b |= Bit(NavKey.Undo);
-                break;
             }
             return b;
         }

@@ -145,6 +145,39 @@ static void rules()
         race(r, 3.0, 2.5, 120.0); race(r, 3.0, 2.5, 120.0);
         check("... gone when it costs pictures, the rest stays", !r.p.finer && !r.p.smoke && r.p.filter == 2 && r.p.lines == 1080 && r.p.exact, r.p.finer);
     }
+    {   // a track that needs far more than the others
+        const auto pc2 = [] { R r = pc(3, 1080, 1080); r.opt.filter = r.opt.smoke = true; r.opt.finer = 2; r.start(3, 1080); return r; };
+        const auto seconds = [](R& r, double card, int n, int* at) {
+            int went = 0;
+            for (int i = 0; i < n; i++) {
+                const sec s = second(r, card, 4.0, 60.0, 1.0);
+                if (r.relieve(s.of60, s.card)) { if (!went++) *at = i; } else r.m.second(s.of60, s.full, s.card, s.thread, 0.3f);
+            }
+            return went;
+        };
+        R r = pc2();
+        int at = -1;
+        for (int i = 0; i < 100; i++) race(r, 2.4, 4.0, 60.0);
+        const R::plan most = r.p;
+        check("time to spare at 60: twice the lines", r.p.finer == 2, r.p.finer);
+        check("... stays for a whole race", !seconds(r, 2.4, 200, &at) && r.p == most, at);
+        check("one that takes two and a half times as long: gone within 10 seconds, and only that", seconds(r, 6.0, 200, &at) >= 1 && at < 10 && r.p.finer < 2 && r.p.smoke == most.smoke && r.p.distance == most.distance, at);
+        const int then = r.p.finer;
+        check("... once is enough", !seconds(r, 6.0, 200, &at) && r.p.finer == then, r.p.finer);
+        r.m = gt5_auto_measure();
+        for (int i = 0; i < 30; i++) race(r, 6.0, 4.0, 60.0);
+        check("... not again on that track, thirty races", r.p.finer == then && r.p.distance == most.distance, r.p.finer);
+        for (int i = 0; i < 2; i++) race(r, 2.4, 4.0, 60.0);
+        check("... but back on the others", r.p == most, r.p.finer);
+        bool any = false;
+        for (int i = 0; i < 600; i++) any |= r.relieve(i % 3 ? 1.0f : 0.8f, 0.9f);
+        check("a second in three with pictures lost: nothing in the race", !any, 0);
+        for (int i = 0; i < 100; i++) any |= r.relieve(0.7f, 0.5f);
+        check("... nor when the card isn't what is behind", !any && !r.strain, r.strain);
+        r = pc2();
+        for (int i = 0; i < 100; i++) race(r, 1.4, 4.0, 60.0);
+        check("a third of a race lost with extras: they go after that one race", r.held >= 2 && race(r, 6.0, 4.0, 60.0) && !r.p.finer, r.p.finer);
+    }
     {   // 60 isn't held
         R r = pc(1, 1080);
         check("one bad race on a new PC: as many rungs as it takes, at once", race(r, 26.0, 8.0, 60.0) && r.p.lines <= 900 && !r.p.shadows, r.p.lines);
@@ -152,9 +185,13 @@ static void rules()
         for (int i = 0; i < 90; i++) moves += race(r, 26.0, 8.0, 60.0);
         check("then it stays for 90 races", moves <= 1, moves);
         r = pc(1, 1080);
+        for (int i = 0; i < 5; i++) race(r, 11.0, 8.0, 60.0);
+        const R::plan own = r.p;
+        check("one bad race after good ones, no extras: nothing", !race(r, 11.0, 8.0, 60.0, 2.2) && r.p == own, r.bad);
+        r = pc(1, 1080);
         for (int i = 0; i < 5; i++) race(r, 8.0, 8.0, 60.0);
         const R::plan was = r.p;
-        check("one bad race after good ones: nothing", !race(r, 8.0, 8.0, 60.0, 2.2) && r.p == was, r.bad);
+        check("... with extras: less at once, and all of it back after the next good one", race(r, 8.0, 8.0, 60.0, 2.2) && !(r.p == was) && race(r, 8.0, 8.0, 60.0) && race(r, 8.0, 8.0, 60.0) + 1 && r.p == was, r.bad);
         race(r, 8.0, 8.0, 60.0);
         for (int i = 0; i < 5; i++) race(r, 8.0, 8.0, 60.0, 2.2);
         check("an evening on half the card's speed: less", !(r.p == was), r.p.lines);

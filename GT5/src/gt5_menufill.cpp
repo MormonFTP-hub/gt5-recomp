@@ -56,6 +56,7 @@ extern "C" void ppu_register_function(uint64_t addr, void (*fn)(ppu_context*));
 extern "C" PPU_THREAD_LOCAL void (*g_trampoline_fn)(void*);
 extern "C" float ps3_display_aspect(void);
 extern "C" int ps3_display_wide(void);
+extern "C" int ps3_display_triple(float* hidden);
 extern "C" int gt5_setting_is(const char* key, const char* value);
 extern "C" int gt5_ppu_hook_in_build(const char* name, unsigned* addr, int* how);   // gt5_carstats.cpp
 extern "C" void gt5_settings_on_change(const char* key,
@@ -2034,7 +2035,7 @@ void gt5_menufill_start(const Gt5MenuFillWidget* w, void (*draw)(ppu_context*), 
     s_known = true;
     song_changed(nullptr, nullptr, nullptr, nullptr);
     gt5_settings_on_change("GT5_SONG_CARD", song_changed, nullptr);
-    if (!ps3_display_wide()) return;                                // the shape is chosen at the start: nothing to do
+    if (!ps3_display_wide() || ps3_display_triple(nullptr)) return; // the shape is chosen at the start: nothing to do; on three screens the menus stay on the middle one
     const char* e = getenv("GT5_MENU_FILL_LOG");
     s_log = e && e[0] == '1';
     s_keys = gt5_ppu_hook_in_build("menu_nav_cut", nullptr, nullptr) != 0;

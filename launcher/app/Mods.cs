@@ -16,7 +16,7 @@ using System.Web.Script.Serialization;
 namespace Gt5Launcher
 {
     // A mod in GT5\mods as the shared mods' list sees it. Sha: the list's zip it was installed from ("" when it came some other way).
-    class ModHere { public string Name = "", Folder = "", Version = "", Sha = ""; public bool Code; }
+    class ModHere { public string Name = "", Folder = "", Version = "", Sha = "", At = ""; public bool Code; }
 
     class Mods
     {
@@ -25,7 +25,7 @@ namespace Gt5Launcher
         Settings S { get { return A.S; } }
         public event Action Changed = delegate { };  // a mod came, went or changed, or a list arrived
         public Mods(Hub a) { A = a; }
-        void Now() { asked = null; list = null; Changed(); }
+        void Now() { asked = null; list = null; owns = null; Changed(); }
         public void Touch() { Now(); }
         bool Ready(string script) { if (ModTools.Ready(P, script)) return true; A.Say(T.Get("t.missing")); return false; }
 
@@ -61,9 +61,9 @@ namespace Gt5Launcher
                         var m = new ModInfo { Name = own ? T.Get(OwnNames[at]) : name, Default = ModTools.True(d, "default"), Switch = "GT5_MOD_" + name.Replace("-", "_").ToUpperInvariant(),
                                               Dir = dir, Folder = Path.GetFileName(dir), Source = ModTools.Str(d, "source"), Title = ModTools.Str(d, "title"),
                                               Code = ModTools.Has(d, "patches"), Data = ModTools.Has(d, "data"), Cars = d.ContainsKey("cars"), Events = d.ContainsKey("events"), Values = ModValue.ListFrom(d) };
-                        m.Ours = own;
+                        m.Ours = own; m.Description = ModTools.Str(d, "description");
                         if (!m.Ours) { m.Author = Short(ModTools.Str(d, "author"), 60); m.Version = Short(ModTools.Str(d, "version"), 20); }
-                        if (m.Title != "" && !m.Ours) m.Name = Short(m.Title, 80);
+                        if (m.Title != "" && !m.Ours) m.Name = Short(RaceRules.Is(dir) ? RaceRules.Said(dir, m.Title) : m.Title, 80);
                         string files = Path.Combine(dir, "files");
                         try { m.Files = Directory.Exists(files) && Directory.GetFiles(files, "*", SearchOption.AllDirectories).Length > 0; } catch { }
                         l.Add(m);
@@ -99,6 +99,7 @@ namespace Gt5Launcher
         public void Move(ModInfo m, int by)
         {
             var l = new List<ModInfo>(List()); int i = l.IndexOf(m), to = i + by;
+            while (to >= 0 && to < l.Count && RaceRules.Comes(l[to]) && !IsOn(l[to])) to += by;      // (one that isn't shown)
             if (i < 0 || to < 0 || to >= l.Count) return;
             l.RemoveAt(i); l.Insert(to, m);
             var sb = new StringBuilder("# The order of the mods, top first: where two mods change the same thing, the one higher up wins. The launcher's Mods page writes this file.\r\n");
@@ -153,11 +154,12 @@ namespace Gt5Launcher
             return null;
         }
         // The mods that change the game's code are built into it (update.ps1 -Mods; about ten minutes).
-        public void Build()
+        public void Build() { Build("-Mods"); }
+        public void Build(string how)
         {
             if (A.Look || !File.Exists(P.Update)) return;
             var j = new HelperJob { TitleKey = "j.build", Script = P.Update, Log = "update-mods", Bar = new UpdateSteps(DateTime.Now) };
-            j.Args.Add("-Mods");
+            j.Args.Add(how);
             j.Ended = delegate { Now(); };
             A.Run(j);
         }
@@ -239,8 +241,9 @@ namespace Gt5Launcher
         public void Add()
         {
             if (!A.Free()) return;
-            string[] f = Files2.Open("Mods|*.zip;*.pkg", true);
+            string[] f = Files2.Open("Mods|*.zip;*.pkg;" + PaintPost.Files, true);
             if (f == null || f.Length == 0) return;
+            if (PaintPost.Ours(f[0])) { PaintPost.Add(A.Shell, f[0]); return; }
             if (f[0].EndsWith(".pkg", StringComparison.OrdinalIgnoreCase)) A.Version.Packages(f); else Add(f[0]);
         }
         // What a zip is, by the names in it: "mod", "game" (a mod of the game's files, or the Sound mod), "livery", "theme", "textures".
@@ -259,14 +262,15 @@ namespace Gt5Launcher
             }
             return pictures ? "textures" : "game";
         }
-        public void Add(string zip)
+        // after: once it is in GT5\mods (only for a mod of the port's own kind).
+        public void Add(string zip, Action after = null)
         {
             List<string> names = null;
             try { names = MiniZip.Names(zip); } catch { }
             switch (KindOf(names))
             {
                 case "": A.Say(T.Get("mods.in.f.nozip")); break;
-                case "mod": Install(zip, false, null, null); break;
+                case "mod": Install(zip, false, null, null, after); break;
                 case "livery": TexPack("m.livery", null, "livery-install", zip); break;
                 case "theme": AddTheme(zip); break;
                 case "textures":
@@ -281,7 +285,7 @@ namespace Gt5Launcher
         void Start(HelperJob j) { if (!File.Exists(j.Script) && !A.Look) { A.Say(T.Get("t.missing")); return; } A.Run(j); }
 
         // mod_tool.py checks a mod's zip against this copy of the game and puts it in GT5\mods. sha: a zip from the list, which has to be that file.
-        public void Install(string zip, bool replace, string sha, Action<string> done)
+        public void Install(string zip, bool replace, string sha, Action<string> done, Action after = null)
         {
             if (!Ready(ModTools.Tool(P))) return;
             var args = new List<string> { ModTools.Tool(P), "install", zip, "--json" };
@@ -293,7 +297,7 @@ namespace Gt5Launcher
                 if (code != 0 || !ModTools.True(r, "ok"))
                 {
                     if (!replace && why == "there" && done == null)
-                        A.Shell.Ask(T.Get("m.again"), null, T.Get("b.replace"), T.Get("b.cancel"), delegate { Install(zip, true, sha, null); }, null);
+                        A.Shell.Ask(T.Get("m.again"), null, T.Get("b.replace"), T.Get("b.cancel"), delegate { Install(zip, true, sha, null, after); }, null);
                     else { string line = why == "hash" ? T.Get("mb.bad") : ModTools.Why(r, "mods.in.f.", "mods.in.f.other", o, e); if (done != null) done(line); A.Say(line); }
                     return;
                 }
@@ -302,6 +306,7 @@ namespace Gt5Launcher
                 Now(); Ask();
                 var m = List().Find(delegate (ModInfo i) { return i.Folder.Equals(ModTools.Str(r, "name"), StringComparison.OrdinalIgnoreCase); });
                 if (m != null && !other && !replace && !IsOn(m)) { Set(m, true); Changed(); }       // who adds a mod wants it
+                if (after != null) after();
                 if (other) A.Say(T.Get("m.other")); else if (ModTools.True(r, "code")) Build();
             });
         }
@@ -524,7 +529,7 @@ namespace Gt5Launcher
         public List<KeyValuePair<string, bool>> Packs()
         {
             var l = new List<KeyValuePair<string, bool>>();
-            foreach (string n in Folders(Textures("replace"), null)) l.Add(new KeyValuePair<string, bool>(n, true));
+            foreach (string n in Folders(Textures("replace"), null)) if (n != PaintWorn.Pack) l.Add(new KeyValuePair<string, bool>(n, true));
             foreach (string n in Folders(Textures("off"), null)) l.Add(new KeyValuePair<string, bool>(n, false));
             l.Sort(delegate (KeyValuePair<string, bool> a, KeyValuePair<string, bool> b) { return string.Compare(a.Key, b.Key, StringComparison.OrdinalIgnoreCase); });
             return l;
@@ -624,7 +629,7 @@ namespace Gt5Launcher
         // https only; a zip is no larger than the list says and has the SHA-256 the list gives. GT5_LAUNCHER_MODS_INDEX (tests): another
         // address, or a file.
         const string IndexUrl = "https://raw.githubusercontent.com/MormonFTP-hub/gt5-recomp/main/mods-index.json";
-        const long MaxZip = 64L << 20;
+        const long MaxZip = 80L << 20;
         public List<Dictionary<string, object>> Index = new List<Dictionary<string, object>>();
         public string IndexError = ""; public bool Asking; bool indexAsked;
         public void AskIndex()
@@ -653,13 +658,37 @@ namespace Gt5Launcher
             Dictionary<string, object> d = null;
             try { d = new JavaScriptSerializer { MaxJsonLength = 8 << 20 }.Deserialize<Dictionary<string, object>>(json); } catch { }
             if (ModTools.Str(d, "format") != "1") { IndexError = "mods-index.json"; return; }
-            foreach (var e in ModTools.Rows(d, "mods"))
+            var all = new List<Dictionary<string, object>>(ModTools.Rows(d, "mods")); foreach (var e in ModTools.Rows(d, "more")) if (Array.IndexOf(Kinds, ModTools.Str(e, "kind")) >= 0) all.Add(e);     // ("more": what launchers before v1.7.0 can't take)
+            foreach (var e in all)
             {
                 if (Index.Count >= 500) break;
                 var eb = Words(e, "eboots");        // for another copy of the game: not for here
                 if (eb.Count > 0 && !eb.Contains("*") && eboot != "" && !eb.Exists(delegate (string s) { return s.Equals(eboot, StringComparison.OrdinalIgnoreCase); })) continue;
                 if (Of(e, "name", 48) != "" && Https(Of(e, "zip", 400))) Index.Add(e);
             }
+            var at = new Dictionary<Dictionary<string, object>, int>(); for (int i = 0; i < Index.Count; i++) at[Index[i]] = i;      // the most liked first, else as listed
+            Index.Sort(delegate (Dictionary<string, object> a, Dictionary<string, object> b) { int n = Js.Int(b, "likes", 0).CompareTo(Js.Int(a, "likes", 0)); return n != 0 ? n : at[a].CompareTo(at[b]); });
+        }
+        public static readonly string[] Kinds = { "car", "livery", "rules" };
+
+        // The picture of an entry: only from the published repository, kept in downloads\mods\pictures. null: none, or not here yet (the page is drawn again when it is).
+        readonly HashSet<string> looked = new HashSet<string>();
+        public string IndexPicture(Dictionary<string, object> e)
+        {
+            string url = Of(e, "picture", 300); if (!Regex.IsMatch(url, @"^https://(raw\.githubusercontent\.com/MormonFTP-hub/gt5-recomp|github\.com/MormonFTP-hub/gt5-recomp/releases/download)/[A-Za-z0-9._/-]+\.(jpg|png)$")) return null;
+            string dir = Path.Combine(P.Root ?? P.Gt5, "downloads", "mods", "pictures"), f = Path.Combine(dir, Regex.Replace(url.Substring(url.IndexOf("gt5-recomp", StringComparison.Ordinal) + 11), "[^A-Za-z0-9.-]", "_"));
+            if (File.Exists(f)) return f; if (A.Look || !looked.Add(url)) return null; var ui = SynchronizationContext.Current; if (ui == null) return null;
+            ThreadPool.QueueUserWorkItem(delegate
+            {
+                try
+                {
+                    ServicePointManager.SecurityProtocol |= SecurityProtocolType.Tls12; var rq = (HttpWebRequest)WebRequest.Create(url); rq.UserAgent = "GT5-Launcher"; rq.Timeout = rq.ReadWriteTimeout = 30000; byte[] b;
+                    using (var rs = rq.GetResponse()) using (var s = rs.GetResponseStream()) using (var m = new MemoryStream()) { var buf = new byte[16384]; int n; while ((n = s.Read(buf, 0, buf.Length)) > 0) { m.Write(buf, 0, n); if (m.Length > 512 << 10) return; } b = m.ToArray(); }
+                    Directory.CreateDirectory(dir); Settings.WriteWhole(f, b); ui.Post(delegate { Changed(); }, null);
+                }
+                catch { }
+            });
+            return null;
         }
         public static string Of(Dictionary<string, object> d, string k, int n) { return Short(ModTools.Str(d, k), n); }
         static List<string> Words(Dictionary<string, object> d, string k)
@@ -685,22 +714,34 @@ namespace Gt5Launcher
         }
         void WriteListed(Dictionary<string, Dictionary<string, object>> all)
         {
-            try { Directory.CreateDirectory(P.Mods); File.WriteAllText(ListedFile, new JavaScriptSerializer().Serialize(all), new UTF8Encoding(false)); } catch { }
+            owns = null; try { Directory.CreateDirectory(P.Mods); File.WriteAllText(ListedFile, new JavaScriptSerializer().Serialize(all), new UTF8Encoding(false)); } catch { }
         }
         // The list's mod here, null when it isn't. newer: the list has another copy (another zip than the one it came from; for one that
         // came some other way, another version).
-        public ModHere Here(Dictionary<string, object> e, out bool newer)
+        // (the mods here are read once for a whole page of entries, not once for each)
+        List<KeyValuePair<string, ModInfo>> owns; Dictionary<string, Dictionary<string, object>> ownsFrom; int ownsAt;
+        void Owns()
         {
-            newer = false; string name = Of(e, "name", 48);
+            if (owns != null && unchecked(Environment.TickCount - ownsAt) < 1500) return;
+            var l = new List<KeyValuePair<string, ModInfo>>();
             foreach (var m in Read())
             {
-                string own = name;
+                string own = "\0";       // (its mod.json can't be read: its folder's name)
                 try { own = ModTools.Str(new JavaScriptSerializer().Deserialize<Dictionary<string, object>>(File.ReadAllText(Path.Combine(m.Dir, "mod.json"))), "name"); } catch { }
-                if (own == "") own = m.Folder;
+                l.Add(new KeyValuePair<string, ModInfo>(own == "" || own == "\0" ? m.Folder : own, m));
+            }
+            owns = l; ownsFrom = Listed(); ownsAt = Environment.TickCount;
+        }
+        public ModHere Here(Dictionary<string, object> e, out bool newer)
+        {
+            newer = false; string name = Of(e, "name", 48); Owns();
+            foreach (var kv in owns)
+            {
+                string own = kv.Key; var m = kv.Value;
                 if (!own.Equals(name, StringComparison.OrdinalIgnoreCase)) continue;
                 var h = new ModHere { Name = own, Folder = m.Folder, Version = m.Version, Code = m.Code };
                 Dictionary<string, object> from;
-                if (Listed().TryGetValue(name, out from) && ModTools.Str(from, "folder").Equals(h.Folder, StringComparison.OrdinalIgnoreCase)) h.Sha = ModTools.Str(from, "sha256").ToLowerInvariant();
+                if (ownsFrom.TryGetValue(name, out from) && ModTools.Str(from, "folder").Equals(h.Folder, StringComparison.OrdinalIgnoreCase)) { h.Sha = ModTools.Str(from, "sha256").ToLowerInvariant(); h.At = ModTools.Str(from, "at"); }
                 string sha = ModTools.Str(e, "sha256").ToLowerInvariant(), ver = Of(e, "version", 20);
                 newer = h.Sha != "" ? h.Sha != sha : ver != "" && ver != h.Version;
                 return h;
@@ -708,18 +749,32 @@ namespace Gt5Launcher
             return null;
         }
         public string Getting = "";                  // the name of the one that is coming
-        public void Get(Dictionary<string, object> e)
+        // Someone changed it since it was put here (at: the moment, "" for one from before it was noted: then its files weren't all written at once).
+        static bool Touched(string dir, string at)
+        {
+            try
+            {
+                long when; bool known = long.TryParse(at, NumberStyles.None, CultureInfo.InvariantCulture, out when);
+                DateTime a = DateTime.MaxValue, b = DateTime.MinValue;
+                foreach (string f in Directory.GetFiles(dir)) { var t = File.GetLastWriteTimeUtc(f); if (t < a) a = t; if (t > b) b = t; }
+                return (known ? b.Ticks > when + 5 * TimeSpan.TicksPerSecond : b > a.AddMinutes(2)) || Directory.GetDirectories(dir).Length > 0;
+            }
+            catch { return true; }
+        }
+        public void Get(Dictionary<string, object> e, bool sure = false)
         {
             if (A.Look || Getting != "" || !Ready(ModTools.Tool(P))) return;
             string url = Of(e, "zip", 400), name = Of(e, "name", 48), want = ModTools.Str(e, "sha256").ToLowerInvariant(), ver = Of(e, "version", 20);
             long size; if (!long.TryParse(ModTools.Str(e, "size"), NumberStyles.None, CultureInfo.InvariantCulture, out size)) size = 0;
             if (!Regex.IsMatch(name, "^[a-z0-9][a-z0-9-]{0,47}$") || !Regex.IsMatch(want, "^[0-9a-f]{64}$") || size <= 0 || size > MaxZip) { A.Say(T.Get("mb.bad")); return; }
-            bool newer; var h = Here(e, out newer);
+            owns = null; bool newer; var h = Here(e, out newer);
             // One of that name in a folder of another name came some other way: a second copy would come beside it.
             if (h != null && !h.Folder.Equals(name, StringComparison.OrdinalIgnoreCase)) { A.Say(string.Format(T.Get("mb.there"), name)); return; }
             if (h != null && A.Game.Up) { A.Say(T.Get("fail.game")); return; }
+            // It takes the whole folder's place: asked first when that isn't just an older copy from the list.
+            if (h != null && !sure && (h.Sha == "" || Touched(Path.Combine(P.Mods, h.Folder), h.At))) { A.Shell.Ask(T.Get("m.again"), null, T.Get("b.replace"), T.Get("b.cancel"), delegate { Get(e, true); }, null); return; }
             Getting = name; Changed();
-            string dir = Path.Combine(P.Root ?? P.Gt5, "downloads", "mods"), file = Path.Combine(dir, name + ".zip");
+            bool livery = ModTools.Str(e, "kind") == "livery"; string dir = Path.Combine(P.Root ?? P.Gt5, "downloads", "mods"), file = Path.Combine(dir, name + (livery ? PaintShare.End : ".zip"));
             var ui = SynchronizationContext.Current;
             ThreadPool.QueueUserWorkItem(delegate
             {
@@ -728,12 +783,13 @@ namespace Gt5Launcher
                 ui.Post(delegate
                 {
                     if (err != null) { Getting = ""; Changed(); A.Say(err); return; }
+                    if (livery) { Getting = ""; Changed(); PaintPost.Add(A.Shell, file); return; }           // shown on its car first, as any livery from somebody else
                     Install(file, h != null, want, delegate (string line)
                     {
                         Getting = "";
                         if (line != null) { Changed(); return; }
                         var all = Listed();
-                        all[name] = new Dictionary<string, object> { { "folder", name }, { "sha256", want }, { "version", ver }, { "zip", url }, { "when", DateTime.UtcNow.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) } };
+                        all[name] = new Dictionary<string, object> { { "folder", name }, { "sha256", want }, { "version", ver }, { "zip", url }, { "when", DateTime.UtcNow.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) }, { "at", DateTime.UtcNow.Ticks.ToString(CultureInfo.InvariantCulture) } };
                         WriteListed(all);
                     });
                 }, null);

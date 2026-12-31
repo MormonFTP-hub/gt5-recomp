@@ -1,0 +1,6 @@
+{
+  "name": "rules-slipstream",
+  "title": "Slipstream boost",
+  "description": "Stay close behind a car for four seconds, then get 40% more power",
+  "default": false
+}

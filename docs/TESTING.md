@@ -41,11 +41,15 @@ from one of the 2.xx releases is as welcome as one from 1.00.
 | Frame rate above 60, on any renderer | Graphics > **Frame rate**, frame generation off, a race and its replay | the `[high-rate]` lines; whether cars, wheels, shadows and the camera move evenly, and whether anything runs too fast |
 | Frame rate 30 with frame generation, on Vulkan | PC > **Renderer** Vulkan, **Frame rate** 30, **Frame generation** 2x | the `[frame-rate]` and `[framegen]` lines; whether it looks like 60 |
 | Texture packs on Vulkan | a pack in `GT5\textures\replace`, PC > **Renderer** Vulkan | the `[texpack]` lines; a photo from the game's Photo Mode |
+| Texture packs on Linux or a Steam Deck | [copy the `textures` folder](LINUX.md#linux-textures) | the `[texpack]` lines; the frame rate with and without (`export PS3_TEX_REPLACE=0`); whether anything looks wrong |
+| The Sound mod or the Debug Cam on Linux | [`bash setup.sh --sound-mod <zip>`](LINUX.md#linux-sound-mod), or `--debug-cam` | what the command said; whether the game starts and the engines sound different |
 
 ## Sound
 
 | What | Turn on | Send |
 |---|---|---|
+| 3D headphones | Sound > **Speakers** > **3D headphones** | the `[audio] headphones` line; whether cars behind you are heard behind you, and whether it is as loud as Stereo |
+| Richer engine sounds | Mods > **Richer engine sounds** | the `[engine]` lines; the car, the exhaust it has, and what sounds wrong |
 | 5.1 or 7.1 speakers | Sound > **Speakers** | the `[audio]` lines; which speaker plays what. If side and back are the wrong way round on 7.1, try `AUDIO_SWAP_SIDE_BACK=1` and say so |
 | Fewer sound gaps on a busy processor | on by default; `AUDIO_LEAD_ADAPT=0` and `AUDIO_CONCEAL=0` for the old way | the `[audio] late ...` line of each minute, with and without |
 
@@ -54,6 +58,8 @@ from one of the 2.xx releases is as welcome as one from 1.00.
 | What | Turn on | Send |
 |---|---|---|
 | A wheel that stops answering mid-race ([#34](https://github.com/MormonFTP-hub/gt5-recomp/issues/34)) | Controls > **Wheel** > More > **Reconnect a frozen wheel** | the `[input]` and `[wheel]` lines of the race where it stopped |
+| Wheel feel | All settings > **Wheel** > **Wheel feel** From the tyres, a few laps with **Wheel force** at the strength you use | your wheel's name and the `[wheel]` lines; whether it shakes on a straight, pulls the wrong way, or stays on in the pause |
+| Realistic tyres | Mods > **Realistic tyres**, a race of five laps or more | the `[tyres]` lines; lap times with and without; whether the AI cars keep up and go to the pits at a sensible time |
 | The launcher with a controller | a controller, and no mouse | what didn't work, with a photo or screenshot |
 | Looking around with the right stick in the bumper, cockpit and roof views | Camera > **Right stick looks around** | the `[orbit]` lines |
 

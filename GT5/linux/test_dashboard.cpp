@@ -184,7 +184,14 @@ int main(int argc, char** argv)
         st = Gt5CarState();
         st.valid = ~0u; st.speed_ms = st.rpm = st.rpm_redline = st.fuel = st.fuel_capacity = 3e38f; st.lap_time_ms = st.last_lap_ms = st.best_lap_ms = ~0u; st.cars = 9;
         for (int i = 0; i < 4; i++) st.tyre_left[i] = st.tyre_heat[i] = -3e38f;
-        ok(car_json(st).size() < 640 && car_json(st).back() == '}', "nor does a very long one overflow");
+        ok(car_json(st).size() < 1024 && car_json(st).back() == '}', "nor does a very long one overflow");
+        for (int i = 0; i < 4; i++) for (int j = 0; j < 3; j++) st.tyre_strip[i][j] = st.tyre_zone[i][j] = -3e38f;
+        ok(car_json(st) == "{\"on\":0}", "one that is too long for its place isn't sent in part");
+        st = Gt5CarState();
+        st.valid = GT5T_TYRES | GT5T_TYRES_LIVE;
+        for (int i = 0; i < 4; i++) { st.tyre_bar[i] = 1.9f; st.tyre_flat[i] = i == 2 ? 0.8f : 0.0f; for (int j = 0; j < 3; j++) { st.tyre_strip[i][j] = 80.0f + (float)(i + j); st.tyre_zone[i][j] = 110.0f + (float)(3 * i + j); } }
+        const std::string t = car_json(st);
+        ok(t.find("\"z\":[110,111,112,113,114,115,116,117,118,119,120,121],\"i\":[81,82,83,84],\"q\":[1.90,1.90,1.90,1.90],\"k\":[0.0,0.0,0.8,0.0]") != std::string::npos, "the tyres that live: strips, degrees, bar, flat spots");
     }
 
     printf("many phones:\n");
