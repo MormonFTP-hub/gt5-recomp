@@ -4,6 +4,8 @@
     bash setup.sh --game-version 2.11      Sony's official updates up to that one, then the build
     bash setup.sh --master-mod             update 2.11 if needed, the newest Master Mod, then the build
     bash setup.sh --remove-mod             the game's own files back
+    bash setup.sh --sound-mod <its .zip>   the GT5 Sound mod over the Master Mod (then: on, off; no build)
+    bash setup.sh --debug-cam              the Master Mod's Debug Cam add-on (off: --debug-cam off; no build)
 
 By itself, without the build after it:
 
@@ -11,11 +13,19 @@ By itself, without the build after it:
     python game_version.py to <version>
     python game_version.py master-mod [<the mod's .zip>]
     python game_version.py remove-mod
+    python game_version.py sound-mod <the mod's .zip>|on|off
+    python game_version.py debug-cam on|off
     python game_version.py exe             the installed update's executable into GT5/input, if it's still the disc's
 
 It does what game_version.ps1, install_pkg.ps1, update_exe.ps1, master_mod.ps1 and install_mod.ps1 do on
-Windows, with the same files (gt5_updates.txt, USRDIR/mod_installed.txt, PDIPFS_before_mod), except going back
-to an older version, the Master Mod's Debug Cam add-on and the Sound mod.
+Windows, with the same files (gt5_updates.txt, USRDIR/mod_installed.txt and addon_installed.txt, PDIPFS_before_mod and
+PDIPFS_before_addon, mod_addons), except going back to an older version.
+
+An add-on goes over the installed mod, one at a time: the mod's files it replaces are kept in PDIPFS_before_addon, and
+"off" puts them back. The Sound mod's zip has a part for each release of the game, with the Master Mod it was made over:
+only the part for this game is taken, and only over that Master Mod. Every zip is a stranger's file: nothing in it is
+run, no name in it leads out of the game's folder, links are refused, and what it needs is looked at before the first
+file is written. When one can't be put on, everything is as it was.
 
 Updates come from Sony's own update server. gt5_updates.txt pins each one (address, size, SHA-1): a download is
 used only when it is exactly that file. They are kept in downloads/game-updates. ps3_unlock.py unpacks them and
@@ -40,13 +50,17 @@ import time
 import urllib.parse
 import urllib.request
 import zipfile
+import zlib
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 PAGE = "https://gt5mm.gt-mod.site/downloads.html"
 DISC_SHA = {"1535B865EC7DD58E7704B378B8621532ECF844E1", "40126D2D14B0A95B9601BB11E3A6E778186067AC",
             "49A3662D4B541BB4E0C2E72D2602F89FEB710E71"}
 TRIED = {"01.00", "02.01", "02.11", "02.17"}            # versions people have played on this port
-SAFE = re.compile(r"^[A-Za-z0-9_.\-]+(/[A-Za-z0-9_.\-]+)*$")
+SAFE = re.compile(r"^[A-Za-z0-9_.\-]+(/[A-Za-z0-9_.\-]+)*\Z")
+SOUND_MOD, DEBUG_CAM = "GT5_Sound_mod", "Debug_Cam_Addon"
+SHOWN = {SOUND_MOD: "the GT5 Sound mod", DEBUG_CAM: "the Debug Cam add-on"}
+BAD_ZIP = (OSError, zipfile.BadZipFile, zlib.error, EOFError, RuntimeError, NotImplementedError, ValueError)    # reading a damaged or locked zip
 
 
 class Stop(Exception):
@@ -143,6 +157,24 @@ class Game:
                 return any(line.startswith("unfinished: ") for line in f)
         except OSError:
             return False
+
+    def list_lines(self, name):
+        """The lines of mod_installed.txt or addon_installed.txt, [] when it isn't there."""
+        try:
+            with open(os.path.join(self.usr, name), encoding="utf-8-sig", errors="replace") as f:
+                return [x.rstrip("\r\n") for x in f]
+        except OSError:
+            return []
+
+    def addon(self):
+        """(the add-on that is on, "" = none; whether it is only half on)"""
+        lines = self.list_lines("addon_installed.txt")
+        if not lines:
+            return "", False
+        name = next((x[7:].strip() for x in lines if x.startswith("addon: ")), "")
+        added = [x[2:].strip() for x in lines if x.startswith("+ ")]
+        there = all(os.path.isfile(os.path.join(self.usr, "PDIPFS", *r.split("/"))) for r in added[:1] + added[-1:])
+        return name, any(x.startswith("unfinished: ") for x in lines) or not there
 
     def is_disc_elf(self):
         return os.path.isfile(self.elf) and sha1(self.elf) in DISC_SHA
@@ -401,6 +433,28 @@ def put_in(g, src, dst):
     os.replace(tmp, dst)
 
 
+def drop(path):
+    try:
+        os.remove(path)
+    except OSError:
+        pass
+
+
+def same_file(a, b):
+    try:
+        if os.path.getsize(a) != os.path.getsize(b):
+            return False
+        with open(a, "rb") as x, open(b, "rb") as y:
+            while True:
+                p, q = x.read(1 << 20), y.read(1 << 20)
+                if p != q:
+                    return False
+                if not p:
+                    return True
+    except OSError:
+        return False
+
+
 def mark_list(g, path, what):
     """The list's "unfinished:" line: "on", "off", or "" when the change is done."""
     with open(path, encoding="utf-8-sig") as f:
@@ -411,7 +465,7 @@ def mark_list(g, path, what):
     put_in(g, ("\n".join(lines) + "\n").encode("utf-8"), path)
 
 
-def take_out(g, listname, keepname):
+def take_out(g, listname, keepname, along=""):
     """Puts back what a mod (or its add-on) replaced and deletes what it added, from its list."""
     path = os.path.join(g.usr, listname)
     if not os.path.isfile(path):
@@ -427,23 +481,49 @@ def take_out(g, listname, keepname):
     except OSError:
         pass                                                        # a full disk: the rest frees space
     # What was replaced first, the list of files before the others: from there on nothing asks for what was added.
+    # What is there already isn't written again, and the kept file gets a second name in PDIPFS instead of a copy where the
+    # disk can do that: a full one is no trouble then.
+    tmp = os.path.join(g.usr, "mod_switch.link")        # (a name of its own: nothing ever writes into it)
+
+    def back(r):
+        old, dst = os.path.join(g.usr, keepname, *r.split("/")), os.path.join(g.usr, "PDIPFS", *r.split("/"))
+        if same_file(old, dst):
+            return
+        try:
+            drop(tmp)
+            os.link(old, tmp)
+            os.makedirs(os.path.dirname(dst), exist_ok=True)
+            os.replace(tmp, dst)
+            drop(tmp)                                   # (it stays when both were one file already)
+        except (OSError, AttributeError, NotImplementedError):
+            with open(old, "rb") as f:
+                put_in(g, f, dst)
+    late = []
     for r in sorted((r for k, r in rows if k == "*"), key=lambda r: r != TOC):
-        with open(os.path.join(g.usr, keepname, *r.split("/")), "rb") as f:
-            put_in(g, f, os.path.join(g.usr, "PDIPFS", *r.split("/")))
+        try:
+            back(r)
+        except OSError:
+            if r == TOC:
+                raise
+            late.append(r)                                          # no space for it: after the others have gone
     for k, r in rows:
         dst = os.path.join(g.usr, "PDIPFS", *r.split("/"))
         if k == "+" and os.path.isfile(dst):
             os.remove(dst)
+    for r in late:
+        back(r)
+    if along:                                           # goes with it, while the list still says that this isn't done
+        shutil.rmtree(os.path.join(g.usr, along), ignore_errors=True)
     os.remove(path)
     shutil.rmtree(os.path.join(g.usr, keepname), ignore_errors=True)
+    drop(tmp)
+    drop(os.path.join(g.usr, "mod_switch.tmp"))
     return len(rows)
 
 
 def remove_mod(g):
-    take_out(g, "addon_installed.txt", "PDIPFS_before_addon")       # (one put on under Windows)
-    n = take_out(g, "mod_installed.txt", "PDIPFS_before_mod")
-    shutil.rmtree(os.path.join(g.usr, "mod_addons"), ignore_errors=True)
-    return n
+    take_out(g, "addon_installed.txt", "PDIPFS_before_addon")
+    return take_out(g, "mod_installed.txt", "PDIPFS_before_mod", "mod_addons")
 
 
 def cmd_remove_mod(g):
@@ -479,8 +559,46 @@ def zip_ok(path):
         return False
 
 
+def is_link(info):
+    return (info.external_attr >> 16) & 0o170000 == 0o120000
+
+
+def zip_top(names):
+    """The path above the PDIPFS folder nearest the top of the zip ("" or "x/y/"), None without one."""
+    tops = [n.split("/")[:n.split("/").index("PDIPFS")] for n in names if "PDIPFS" in n.split("/")[:-1]]
+    return "".join(p + "/" for p in min(tops, key=len)) if tops else None
+
+
+def zip_addons(names, top):
+    """The add-ons in a mod's zip: {name: {file: entry}}, from the folders beside the mod's PDIPFS that have a PDIPFS of
+    their own. One with a name this won't write, or a link, is left out."""
+    found, bad = {}, set()
+    for n, i in names.items():
+        p = n[len(top):].split("/") if n.startswith(top) else []
+        if len(p) < 3 or p[1] != "PDIPFS" or p[0] in ("PDIPFS", "PDIPFS_ORIGINAL") or not SAFE.match(p[0]) or ".." in p[0]:
+            continue
+        rel = "/".join(p[2:])
+        if not SAFE.match(rel) or ".." in rel or is_link(i):
+            bad.add(p[0])
+        found.setdefault(p[0], {})[rel] = i
+    return {k: v for k, v in found.items() if k not in bad}
+
+
+def keep_addon(g, z, name, files, mod):
+    """A zip's add-on into USRDIR/mod_addons/<name>: its PDIPFS files, and last from.txt, which names the mod it goes over."""
+    to = os.path.join(g.usr, "mod_addons", name)
+    shutil.rmtree(to, ignore_errors=True)
+    for rel in sorted(files):
+        dst = os.path.join(to, "PDIPFS", *rel.split("/"))
+        os.makedirs(os.path.dirname(dst), exist_ok=True)
+        with z.open(files[rel]) as s, open(dst, "wb") as o:
+            shutil.copyfileobj(s, o, 1 << 20)
+    with open(os.path.join(to, "from.txt"), "w", encoding="utf-8", newline="\n") as f:
+        f.write("mod: %s\n" % mod)
+
+
 def install_mod(g, path):
-    if not os.path.isdir(os.path.join(g.usr, "PDIPFS")):
+    if not any(files for _, _, files in os.walk(os.path.join(g.usr, "PDIPFS"))):       # (an empty one is no update: the port makes the folder too)
         raise Stop("This install has no game update data yet. First: bash setup.sh --game-version 2.11")
     try:
         z = zipfile.ZipFile(path)
@@ -489,21 +607,20 @@ def install_mod(g, path):
     with z:
         # The mod's files: every entry under the PDIPFS folder nearest the top of the zip.
         names = {i.filename.replace("\\", "/"): i for i in z.infolist() if not i.is_dir()}
-        tops = [n.split("/")[:n.split("/").index("PDIPFS")] for n in names if "PDIPFS" in n.split("/")[:-1]]
-        if not tops:
+        top = zip_top(names)
+        if top is None:
             raise Stop("That zip has no PDIPFS folder in it, so it isn't a mod this can install.")
-        top = "".join(p + "/" for p in min(tops, key=len))
-        mod, orig = {}, {}
+        mod, orig, addons = {}, {}, zip_addons(names, top)
         for n, i in names.items():
             for prefix, into in ((top + "PDIPFS/", mod), (top + "PDIPFS_ORIGINAL/", orig)):
                 if n.startswith(prefix):
                     rel = n[len(prefix):]
-                    if not SAFE.match(rel) or ".." in rel:
+                    if not SAFE.match(rel) or ".." in rel or is_link(i):
                         raise Stop("That zip has a file name this won't write (%s): nothing was changed." % n)
                     into[rel] = i
         name = os.path.splitext(os.path.basename(path))[0]
         say("Mod: %s (%d files)" % (name, len(mod)))
-        room(g.usr, sum(i.file_size for i in list(mod.values()) + list(orig.values())) + (200 << 20), "the mod")
+        room(g.usr, sum(i.file_size for d in [mod, orig, *addons.values()] for i in d.values()) + (200 << 20), "the mod")
 
         def at(folder, rel):
             return os.path.join(g.usr, folder, *rel.split("/"))
@@ -543,6 +660,7 @@ def install_mod(g, path):
 
         def put(info, dst):
             os.makedirs(os.path.dirname(dst), exist_ok=True)
+            drop(dst)                                   # never written into: it may be a kept file's second name
             with z.open(info) as s, open(dst, "wb") as o:
                 shutil.copyfileobj(s, o, 1 << 20)
 
@@ -550,7 +668,7 @@ def install_mod(g, path):
             with z.open(info) as s:
                 put_in(g, s, dst)
         lines = ["# Written by game_version.py: what the mod added (+) and replaced (*) in PDIPFS. --remove-mod reads this.",
-                 "mod: " + name, "installed: " + time.strftime("%Y-%m-%d %H:%M"), "unfinished: on"]
+                 "mod: " + name, "game: " + shown(g.version()), "installed: " + time.strftime("%Y-%m-%d %H:%M"), "unfinished: on"]
         new, over = [], []
         for rel in sorted(mod):
             if rel in orig:
@@ -580,8 +698,276 @@ def install_mod(g, path):
         for rel in sorted(over, key=lambda r: r == TOC):
             swap(mod[rel], at("PDIPFS", rel))
         mark_list(g, listed, "")
+        for a in addons:                                # not on yet; the mod is in place without them too
+            try:
+                keep_addon(g, z, a, addons[a], name)
+            except BAD_ZIP as e:
+                shutil.rmtree(os.path.join(g.usr, "mod_addons", a), ignore_errors=True)
+                say("  note: %s wasn't kept for later (%s)" % (SHOWN.get(a, "the add-on " + a), e))
     say("Installed the mod: %d files added, %d replaced (kept in PDIPFS_before_mod)." % (added, replaced))
     say("The first start after this can take a while: the game rebuilds its lists.")
+
+
+# ---- An add-on over the installed mod: the Debug Cam, the Sound mod ---------------------------------------------------
+def check_fits(g, mod):
+    """An add-on goes on only while the game is still at the update its mod was made for: with a newer update's files in
+    between, the game closes a few seconds after it starts."""
+    need = next((x[6:].strip() for x in g.list_lines("mod_installed.txt") if x.startswith("game: ")), "")
+    if not need:
+        m = re.match(r"GT5_(\d\.\d\d)_", mod)
+        need = m.group(1) if m else ""
+    if need and shown(g.version()) != need:
+        raise Stop("The game is at update %s and the installed mod (%s) was made for %s, so a game update went over it. First: "
+                   "bash setup.sh --remove-mod. Nothing was changed." % (shown(g.version()), mod, need))
+
+
+def from_the_mods_zip(g, name, mod):
+    """For a mod installed without its add-ons: they come from its own zip, which has to be the one that is installed."""
+    path = os.path.join(g.base, "downloads", "mods", mod + ".zip")
+    again = "To have it: bash setup.sh --remove-mod, then bash setup.sh --master-mod"
+    if not os.path.isfile(path):
+        raise Stop("The files of %s aren't here. %s" % (SHOWN.get(name, name), again))
+    try:
+        with zipfile.ZipFile(path) as z:
+            names = {i.filename.replace("\\", "/"): i for i in z.infolist() if not i.is_dir()}
+            top = zip_top(names)
+            files = zip_addons(names, top or "").get(name)
+            if not files:
+                raise Stop("The mod's zip has no add-on named %s." % name)
+            room(g.usr, sum(i.file_size for i in files.values()) + (200 << 20), "the add-on")
+            for rel in files:
+                i = names.get(top + "PDIPFS/" + rel)
+                have = os.path.join(g.usr, "PDIPFS", *rel.split("/"))
+                if i is None:
+                    continue
+                if not os.path.isfile(have) or os.path.getsize(have) != i.file_size:
+                    raise Stop("The installed mod's files aren't the ones in its zip. " + again)
+                with open(have, "rb") as f:
+                    if f.read() != z.read(i):
+                        raise Stop("The installed mod's files aren't the ones in its zip. " + again)
+            keep_addon(g, z, name, files, mod)
+    except BAD_ZIP as e:
+        shutil.rmtree(os.path.join(g.usr, "mod_addons", name), ignore_errors=True)
+        raise Stop("The add-on couldn't be taken out of %s (%s). Nothing was changed." % (path, e))
+
+
+def cap(s):
+    return s[:1].upper() + s[1:]
+
+
+def turn_off(g):
+    return take_out(g, "addon_installed.txt", "PDIPFS_before_addon")
+
+
+def turn_on(g, name):
+    kept = os.path.join(g.usr, "mod_addons", name)
+    keepname, listed, tmp = "PDIPFS_before_addon", os.path.join(g.usr, "addon_installed.txt"), os.path.join(g.usr, "mod_switch.tmp")
+    title = SHOWN.get(name, name)
+
+    def at(folder, rel):
+        return os.path.join(g.usr, folder, *rel.split("/"))
+    pack = None
+    try:
+        files = {}                                      # file -> its path, or its entry in files.zip
+        if os.path.isfile(os.path.join(kept, "files.zip")):
+            try:
+                pack = zipfile.ZipFile(os.path.join(kept, "files.zip"))
+            except BAD_ZIP:
+                raise Stop("The files of %s can't be read: install it again from its own zip. Nothing was changed." % title)
+            files = {n[7:]: i for n, i in ((i.filename.replace("\\", "/"), i) for i in pack.infolist() if not i.is_dir()) if n.startswith("PDIPFS/")}
+            need = sum(i.file_size for i in files.values())
+        else:
+            src = os.path.join(kept, "PDIPFS")
+            for d, _dirs, names in os.walk(src):
+                for n in names:
+                    files[os.path.relpath(os.path.join(d, n), src).replace(os.sep, "/")] = os.path.join(d, n)
+            need = sum(os.path.getsize(p) for p in files.values())
+        if not files:
+            raise Stop("The files of %s aren't here. Installing the mod again keeps them." % title)
+        for rel, i in files.items():
+            if not SAFE.match(rel) or ".." in rel or (pack and is_link(i)):
+                raise Stop("%s has a file name this won't write (%s): nothing was changed." % (cap(title), rel))
+        on, _half = g.addon()
+        room(g.usr, need + sum(os.path.getsize(at("PDIPFS", r)) for r in files if os.path.isfile(at("PDIPFS", r))) + (100 << 20), title)
+        if g.list_lines("addon_installed.txt"):         # another one, or this one half: off, so what is kept below is the mod's own
+            turn_off(g)
+            say("  turned %s off first" % SHOWN.get(on, on or "the add-on"))
+
+        def source(rel):
+            return pack.open(files[rel]) if pack else open(files[rel], "rb")
+        lines = ["# Written by game_version.py: the add-on that is on, and what it added (+) and replaced (*) in PDIPFS. \"off\" reads this.",
+                 "addon: " + name, "installed: " + time.strftime("%Y-%m-%d %H:%M"), "unfinished: on"]
+        new, over = [], []
+        try:
+            for rel in sorted(files):
+                if os.path.isfile(at("PDIPFS", rel)):
+                    with open(at("PDIPFS", rel), "rb") as f:
+                        put_in(g, f, at(keepname, rel))
+                    over.append(rel)
+                else:
+                    new.append(rel)
+                lines.append(("* " if rel in over[-1:] else "+ ") + rel)
+            put_in(g, ("\n".join(lines) + "\n").encode("utf-8"), listed)     # the list before the first file: one cut short can still come off
+        except OSError as e:
+            shutil.rmtree(os.path.join(g.usr, keepname), ignore_errors=True)
+            drop(tmp)
+            raise Stop("%s couldn't be turned on (%s). The mod's own files are in place." % (cap(title), e))
+        try:
+            for n, rel in enumerate(new):
+                os.makedirs(os.path.dirname(at("PDIPFS", rel)), exist_ok=True)
+                with source(rel) as s, open(at("PDIPFS", rel), "wb") as o:
+                    shutil.copyfileobj(s, o, 1 << 20)
+                if n % 1000 == 999:
+                    say("    %d of %d files" % (n + 1, len(files)))
+            if hasattr(os, "sync"):
+                os.sync()                               # all of them on the disk before the list of files names them
+            for rel in sorted(over, key=lambda r: r == TOC):
+                with source(rel) as s:
+                    put_in(g, s, at("PDIPFS", rel))
+            mark_list(g, listed, "")
+        except BAD_ZIP as e:
+            drop(tmp)
+            turn_off(g)
+            raise Stop("%s couldn't be turned on (%s). The mod's own files are back." % (cap(title), e))
+    finally:
+        if pack:
+            pack.close()
+    say("Turned %s on: %d files added, %d replaced (the mod's own are kept in PDIPFS_before_addon)." % (title, len(new), len(over)))
+    say("The first start after this can take a while: the game rebuilds its lists.")
+
+
+def cmd_addon(g, name, what):
+    title = SHOWN.get(name, name)
+    mod = g.mod()
+    on, half = g.addon()
+    if what == "off":
+        if on != name:
+            return say("%s isn't on: nothing to change." % (cap(title)))
+        return say("Turned %s off: the mod's own files are back (%d files)." % (title, turn_off(g)))
+    if not mod:
+        raise Stop("No game mod is installed here. First: bash setup.sh --master-mod")
+    if g.mod_cut_short():
+        raise Stop("The mod is only half installed. First: bash setup.sh --master-mod")
+    if on == name and not half:
+        return say("%s is on already." % (cap(title)))
+    check_fits(g, mod)                                  # (off always works: it only puts the mod's own files back)
+    try:
+        with open(os.path.join(g.usr, "mod_addons", name, "from.txt"), encoding="utf-8-sig") as f:
+            kept = f.readline().strip() == "mod: " + mod
+    except OSError:
+        kept = False
+    if not kept and name == SOUND_MOD:
+        raise Stop("The GT5 Sound mod isn't here yet (or it was for another Master Mod). Download its zip, then: bash setup.sh --sound-mod <the zip>")
+    if not kept:
+        if on:
+            turn_off(g)                                 # the zip is compared with the mod's own files
+        from_the_mods_zip(g, name, mod)
+    turn_on(g, name)
+
+
+def cmd_sound_mod(g, path):
+    """The Sound mod's zip as it is downloaded: the part for this game is kept as an add-on of the Master Mod, and turned on."""
+    if re.search(r"Sound[ _]mod[ _]PDIPFS", os.path.basename(path), re.I):
+        raise Stop("This is one part of the GT5 Sound mod's zip. Give the whole zip as it was downloaded: it has a folder for each release "
+                   "of the game. Nothing was changed.")
+    if not os.path.isfile(path):
+        raise Stop("Not found: " + path)
+    tmp = os.path.join(g.usr, "mod_addons", "unpacking.zip")
+    to = os.path.join(g.usr, "mod_addons", SOUND_MOD)
+    had_folder = os.path.isdir(os.path.dirname(tmp))
+    try:
+        with zipfile.ZipFile(path) as z:
+            parts, masters = {}, {}                     # the game's ID -> the Sound mod's zip, the Master Mod's zip
+            for i in z.infolist():
+                m = re.search(r"([A-Z]{4}\d{5})[^/]*/([^/]+)\.zip$", i.filename.replace("\\", "/"), re.I)
+                if m and not is_link(i):
+                    if re.search(r"Sound[ _]mod", m.group(2), re.I):
+                        parts[m.group(1).upper()] = i
+                    elif re.search(r"Master[ _]mod", m.group(2), re.I):
+                        masters[m.group(1).upper()] = i
+            if not parts:
+                raise Stop("That zip isn't the GT5 Sound mod as it is downloaded: it has a folder for each release of the game, with the mod's zip "
+                           "in it. Nothing was changed.")
+            name = os.path.splitext(os.path.basename(path))[0]
+            say("Mod: %s (goes over the GT5 Master Mod)" % name)
+            mod = g.mod()
+            if not re.search(r"Master[ _]mod", mod, re.I):
+                raise Stop("The GT5 Sound mod needs the GT5 Master Mod first: bash setup.sh --master-mod. Nothing was changed.")
+            if g.mod_cut_short():
+                raise Stop("The mod is only half installed. First: bash setup.sh --master-mod")
+            if g.title not in parts:
+                raise Stop("This mod doesn't fit the game that is installed here: the zip has no part for %s. Nothing was changed." % g.title)
+            check_fits(g, mod)
+            part, master = parts[g.title], masters.get(g.title)
+            room(g.usr, max(2.2 * part.file_size, master.file_size if master else 0) + (200 << 20), "the mod")
+
+            def out(info):
+                os.makedirs(os.path.dirname(tmp), exist_ok=True)
+                with z.open(info) as s, open(tmp, "wb") as o:
+                    shutil.copyfileobj(s, o, 1 << 20)
+            # K/4D is the list of the game's files, and the one file of the Master Mod this replaces: it has to be a list
+            # that names the installed Master Mod's files, so the one it was made over has to be the one that is installed.
+            if master:
+                say("== Checking the installed Master Mod")
+                out(master)
+                with zipfile.ZipFile(tmp) as m:
+                    i = {x.filename.replace("\\", "/"): x for x in m.infolist()}.get("PDIPFS/" + TOC)
+                    have = os.path.join(g.usr, "PDIPFS_before_addon", *TOC.split("/"))
+                    if not (g.list_lines("addon_installed.txt") and os.path.isfile(have)):
+                        have = os.path.join(g.usr, "PDIPFS", *TOC.split("/"))
+                    fits = i is None
+                    if i is not None and os.path.isfile(have) and os.path.getsize(have) == i.file_size:
+                        with open(have, "rb") as f:
+                            fits = f.read() == m.read(i)
+                if not fits:
+                    raise Stop("The GT5 Sound mod was made for another version of the Master Mod than the one installed here (%s). Nothing was changed." % mod)
+            say("== Taking the part for %s out of the zip" % g.title)
+            out(part)
+        with zipfile.ZipFile(tmp) as m:                 # looked through before anything of it is used
+            rows = [(i.filename.replace("\\", "/"), i) for i in m.infolist() if not i.is_dir()]
+            rows = [(n[7:], i) for n, i in rows if n.startswith("PDIPFS/")]
+            wrong = [n for n, i in rows if not SAFE.match(n) or ".." in n or is_link(i)]
+            if wrong or not rows:
+                raise Stop("The part for %s has %s. Nothing was changed." % (g.title, "a file name this won't write (%s)" % wrong[0] if wrong else "no game files in it"))
+            room(g.usr, sum(i.file_size for _n, i in rows) + (200 << 20), "the mod")
+    except BAD_ZIP as e:
+        drop(tmp)
+        if not had_folder:
+            shutil.rmtree(os.path.dirname(tmp), ignore_errors=True)
+        raise Stop("That zip couldn't be unpacked (%s). Nothing was changed." % e)
+    except Stop:
+        drop(tmp)
+        if not had_folder:
+            shutil.rmtree(os.path.dirname(tmp), ignore_errors=True)
+        raise
+    was_on = g.addon()[0] == SOUND_MOD
+    if was_on:                                          # an older one that is on: off first, so its own files don't stay behind
+        turn_off(g)
+        say("  took out the GT5 Sound mod that was installed first")
+    old = to + ".old"
+    shutil.rmtree(old, ignore_errors=True)
+    try:
+        if os.path.isdir(to):
+            os.replace(to, old)
+        os.makedirs(to)
+        os.replace(tmp, os.path.join(to, "files.zip"))
+        with open(os.path.join(to, "from.txt"), "w", encoding="utf-8", newline="\n") as f:
+            f.write("mod: %s\nname: %s\n" % (mod, name))
+        say("== Turning it on")
+        turn_on(g, SOUND_MOD)
+    except (Stop, OSError) as e:
+        shutil.rmtree(to, ignore_errors=True)
+        if os.path.isdir(old):
+            os.replace(old, to)
+            if was_on:
+                try:
+                    turn_on(g, SOUND_MOD)
+                except Stop:
+                    pass
+        elif not had_folder:
+            shutil.rmtree(os.path.dirname(to), ignore_errors=True)
+        raise e if isinstance(e, Stop) else Stop("The GT5 Sound mod couldn't be put in (%s). The Master Mod is as it was." % e)
+    shutil.rmtree(old, ignore_errors=True)
 
 
 def cmd_master_mod(g, path=""):
@@ -627,12 +1013,14 @@ def cmd_show(g):
     say("game:    %s" % (g.title or "not found"))
     say("version: %s" % shown(g.version()))
     say("mod:     %s" % (g.mod() or "none"))
+    if g.addon()[0]:
+        say("add-on:  %s" % SHOWN.get(g.addon()[0], g.addon()[0]))
     say("updates: %s" % (", ".join(shown(r[0]) for r in g.updates.get(g.title, [])) or "none listed"))
 
 
 def main():
     ap = argparse.ArgumentParser(description="Game updates and the GT5 Master Mod for the Linux build.")
-    ap.add_argument("what", choices=["show", "to", "master-mod", "remove-mod", "exe"])
+    ap.add_argument("what", choices=["show", "to", "master-mod", "remove-mod", "sound-mod", "debug-cam", "tidy", "exe"])
     ap.add_argument("arg", nargs="?", default="")
     ap.add_argument("--gt5", default=os.path.dirname(HERE), help="the GT5 folder (default: this install's)")
     a = ap.parse_args()
@@ -650,10 +1038,22 @@ def main():
             cmd_to(g, a.arg)
         elif a.what == "master-mod":
             cmd_master_mod(g, a.arg)
+        elif a.what == "sound-mod" and a.arg not in ("", "on", "off"):
+            cmd_sound_mod(g, os.path.abspath(os.path.expanduser(a.arg)))
+        elif a.what in ("sound-mod", "debug-cam"):
+            if a.arg not in ("", "on", "off"):
+                raise Stop("--debug-cam takes on or off.")
+            cmd_addon(g, SOUND_MOD if a.what == "sound-mod" else DEBUG_CAM, a.arg or "on")
+        elif a.what == "tidy":                          # play.sh: an add-on that was stopped half-way comes off
+            if g.addon()[1]:
+                say("Turned %s off: it was only half on (%d files)." % (SHOWN.get(g.addon()[0], "the add-on"), turn_off(g)))
         else:
             cmd_remove_mod(g)
     except Stop as e:
         say(str(e))
+        return 2
+    except OSError as e:                                # a full or a write-protected disk
+        say("That didn't work: %s" % e)
         return 2
     except KeyboardInterrupt:
         say("Stopped.")

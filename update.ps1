@@ -16,6 +16,7 @@
 # (-Relaunch <exe>: the launcher's Update button; this opens it again when done.)
 # -Mods builds this version again for the game-code mods in GT5\mods (the launcher's Mods page does it after
 # adding or removing one): re-lifted when they changed, then built, with no switch and nothing fetched.
+# -Original puts files of the port you changed back as this version has them and builds; your changes are saved in backups.
 #
 # Update channels: test = every release as it comes out (an install that never chose one follows it, so a plain
 # update gives the newest release, as it always did), weekly = a release players have tried for a few days,
@@ -31,8 +32,10 @@
 # (-AfterSwitch -PrevVersion -PrevCommit -NewLabel: used by update.ps1 itself. When the version it switched to has a
 # different update.ps1, that one does the rest, so each update runs the new version's own steps.)
 param([string]$Version, [switch]$List, [switch]$Dev, [switch]$Test, [switch]$NoBuild, [switch]$Force, [switch]$Here, [switch]$Mods, [string]$Relaunch,
-      [string]$Channel, [switch]$Back,
+      [string]$Channel, [switch]$Back, [switch]$Original,
       [switch]$AfterSwitch, [string]$PrevVersion, [string]$PrevCommit, [string]$NewLabel)
+# -Original: the player's own changes to what the build reads go to backups, then as -Mods.
+if ($Original) { $Mods = $true }
 # -Mods: no switch (as -Here), but on to the re-lift and the build.
 if ($Mods) { $Here = $true }
 # This file as it was when it started: after the switch, a different one on disk is the new version's.
@@ -61,6 +64,29 @@ if ($base -notmatch '[^\x20-\x7E]' -and ((-not $env:TEMP) -or -not (Test-Path -L
     New-Item -ItemType Directory -Force -Path $env:TEMP | Out-Null
 }
 # Git: the PC's own, else the port's own portable copy in tools\git (get-git.ps1; nothing installed in Windows).
+# What this PC changed in the port's own files, for a problem report.
+function Write-EditsLog {
+    $log = Join-Path $gt5 "logs\my-edits.log"
+    try {
+        New-Item -ItemType Directory -Force (Join-Path $gt5 "logs") | Out-Null
+        cmd /c "git -C `"$base`" diff --no-ext-diff --no-color > `"$log`" 2>nul"
+        if ((Test-Path -LiteralPath $log) -and (Get-Item -LiteralPath $log).Length -eq 0) { Remove-Item -LiteralPath $log -Force }
+    } catch { }
+}
+# The same for ps3recomp, whose files are its commit's with .gt5\applied.patch in: an index of its own holds just that.
+function Write-RuntimeEditsLog {
+    $log = Join-Path $gt5 "logs\my-edits-ps3recomp.log"; $in = Join-Path $state "applied.patch"; $index = Join-Path $state "edits.index"
+    Remove-Item -LiteralPath $log, $index -Force -ErrorAction SilentlyContinue
+    if (-not (Test-Path -LiteralPath $in) -or -not (Test-Path -LiteralPath (Join-Path $rc ".git"))) { return }
+    $env:GIT_INDEX_FILE = $index
+    try {
+        git -C $rc read-tree HEAD 2>$null
+        if ($LASTEXITCODE -eq 0) { git -C $rc apply --cached --whitespace=nowarn $in 2>$null }
+        if ($LASTEXITCODE -eq 0) { cmd /c "git -C `"$rc`" diff --no-ext-diff --no-color > `"$log`" 2>nul" }
+        if ((Test-Path -LiteralPath $log) -and (Get-Item -LiteralPath $log).Length -eq 0) { Remove-Item -LiteralPath $log -Force }
+    } catch { } finally { Remove-Item Env:GIT_INDEX_FILE -ErrorAction SilentlyContinue; Remove-Item -LiteralPath $index -Force -ErrorAction SilentlyContinue }
+}
+
 $ownGit = Join-Path $base "tools\git\cmd"
 if (-not (Get-Command git -ErrorAction SilentlyContinue) -and (Test-Path -LiteralPath (Join-Path $ownGit "git.exe"))) { $env:Path = "$ownGit;$env:Path" }
 $gt5 = Join-Path $base "GT5"
@@ -767,6 +793,7 @@ if (-not $Here -and -not $AfterSwitch) {
                 if ($r -eq 1) { Write-Host "  NVIDIA DLSS: not added (GT5\logs\add_dlss.log). The next update tries again." }
             }
         }
+        Write-EditsLog; Write-RuntimeEditsLog
         Write-Host "Already on $label."
         Finish 0
     }
@@ -851,6 +878,22 @@ if ($AfterSwitch -and $switched) {
     if ($bigMins -gt 0) { Show-BigNotice $bigMins }
 }
 
+if ($Original) {
+    $reads = "GT5/CMakeLists.txt GT5/cmake GT5/config GT5/lang GT5/linux GT5/patches GT5/scripts GT5/src GT5/third_party"
+    New-Item -ItemType Directory -Force $backups | Out-Null
+    $mine = Join-Path $backups "own-changes-$stamp.patch"
+    cmd /c "git -C `"$base`" diff --no-ext-diff --no-color --binary HEAD -- $reads > `"$mine`""
+    if ($LASTEXITCODE -ne 0) { Remove-Item -LiteralPath $mine -Force -ErrorAction SilentlyContinue; Fail "your changes couldn't be saved. Nothing was changed." }
+    if ((Get-Item -LiteralPath $mine).Length -gt 0) {
+        cmd /c "git -C `"$base`" checkout --quiet HEAD -- $reads"
+        if ($LASTEXITCODE -ne 0) { Fail "the files couldn't be put back" }
+        Write-Host "Your changes are saved in backups\$(Split-Path $mine -Leaf)."
+    } else { Remove-Item -LiteralPath $mine -Force }
+}
+
+# What this PC changed in the port's own files, for a problem report: a changed GT5\CMakeLists.txt builds another game.
+Write-EditsLog
+
 # ---- ps3recomp: this version's base commit plus this version's patch -----------------------------------
 $newBase = Read-Base $baseFile
 $samePatch = (Test-Path $oldPatch) -and (Test-Path $patch) -and
@@ -880,6 +923,7 @@ if (-not $rcAsIs -and -not (Test-Path (Join-Path $rc ".git"))) {
     if ($cc -ne 0) { if ($fetchDamaged) { Fail "ps3recomp: $damagedText" } else { Fail "couldn't clone ps3recomp" } }
 }
 $same = $samePatch -and ($rcAsIs -or ((git -C $rc rev-parse HEAD) -eq $newBase))
+if ($Original -and $same -and -not $rcAsIs) { Write-RuntimeEditsLog; $same = -not (Test-Path -LiteralPath (Join-Path $gt5 "logs\my-edits-ps3recomp.log")) }
 if ($same) {
     Write-Host "ps3recomp: this version's patch is already in place"
 } else {
@@ -963,6 +1007,7 @@ if ($same) {
     Remove-Item (Join-Path $state "pre-update.patch") -ErrorAction SilentlyContinue
     Write-Host "ps3recomp: patched for $label"
 }
+Write-RuntimeEditsLog
 Set-Content -Path (Join-Path $state "version.txt") -Value (Describe) -Encoding ascii
 Show-GitFolders
 if (Test-Path $py) {

@@ -36,9 +36,10 @@
 #include <immintrin.h>
 #include <stdio.h>
 #include <string.h>
+#include "native_v8.h"      /* a build without AVX2: the same code on two halves */
 
-#if !SPU_X86 || !defined(__AVX2__) || !defined(__FMA__) || !defined(SPU_X86_RZ_ALWAYS) || defined(SPU_X86_FAST_FLOAT)
-#error "native code must be built like the lifted SPU code: -mavx2 -mfma -DSPU_X86_RZ_ALWAYS=1, no SPU_X86_FAST_FLOAT"
+#if !SPU_X86 || !(defined(__AVX2__) && defined(__FMA__) || defined(NATIVE_V8_HALVES)) || !defined(SPU_X86_RZ_ALWAYS) || defined(SPU_X86_FAST_FLOAT)
+#error "native code must be built like the lifted SPU code: its processor flags, -DSPU_X86_RZ_ALWAYS=1, no SPU_X86_FAST_FLOAT"
 #endif
 #pragma clang fp contract(off)
 

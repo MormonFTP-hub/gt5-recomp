@@ -13,7 +13,12 @@ uint8_t* vm_base;
 static const char* s_set = "";
 extern "C" size_t gt5_setting_str(const char* key, char* out, size_t n) { snprintf(out, n, "%s", strcmp(key, "GT5_RAIN") ? "?" : s_set); return strlen(out); }
 extern "C" int gt5_ppu_hook_in_build(const char*, unsigned*, int*) { return 1; }
+extern "C" void gt5_racesave_weather(uint8_t*) {}
+extern "C" void gt5_damage_race(uint8_t*) {}
+extern "C" void gt5_hard_online(void) {}
 extern "C" int gt5_pre_race_live(ppu_context* ctx);
+static int s_may = -1;                       // what gt5_wet.cpp was told
+extern "C" void gt5_wet_race(int may_rain) { s_may = may_rain; }
 
 static const uint32_t kHandle = 0x20000, kRace = 0x21000;
 static int s_wrong;
@@ -44,7 +49,7 @@ int main()
 {
     vm_base = (uint8_t*)calloc(1, 4u << 20);
     const uint32_t dry = 0xF7FFFFFFu;           // every flag but "not by the four points"
-    check("rain: nothing but the weather changes", start(0, 0, dry, "rain") == 0);
+    check("rain: nothing but the weather changes", start(0, 0, dry, "rain") == 0 && s_may == 1);
     check("rain: as GT5's own function writes it", get64(kRace + 0xA0) == 0x11111111111111D2u && get64(kRace + 0xA8) == 0x40B403C078861861u && get64(kRace + 0xB0) == 0x1234567827FFFFFFu);
     start(0, 0, 0x8C643F33u, "rain");
     check("rain: from the numbers a new race has", get64(kRace + 0xB0) == 0x1234567824643F33u);
@@ -52,6 +57,7 @@ int main()
     check("changing: rain allowed, no snow, by chance, a dry road", get64(kRace + 0xB0) == 0x123456782C643F33u && get64(kRace + 0xA8) == 0x40B403C078000000u && vm_base[kRace + 0xA7] == 0);
     const auto left = [](const char* what) { check(what, get64(kRace + 0xA8) == ~0ull && vm_base[kRace + 0xA7] == 0x81); };
     start(0, 0, dry, "");              left("not set: the game's own weather");
+    check("not set: the road is told, too", s_may == 0);
     start(0, 0, dry, "on");            left("another word: the game's own weather");
     start(0, 1, dry, "rain");          left("online: left alone");
     start(0, 0, 0x2C643F33u, "rain");  left("a race with rain of its own: left alone");
@@ -62,9 +68,10 @@ int main()
     static ppu_context c;
     memset(&c, 0, sizeof c);
     s_set = "rain";
+    s_may = -1;
     c.gpr[4] = 0;          check("no numbers at all", gt5_pre_race_live(&c) == 0);
     memset(vm_base + kHandle, 0, 4);
-    c.gpr[4] = kHandle;    check("numbers that lead nowhere", gt5_pre_race_live(&c) == 0);
+    c.gpr[4] = kHandle;    check("numbers that lead nowhere", gt5_pre_race_live(&c) == 0 && s_may == -1);
     printf("%d wrong\n", s_wrong);
     return s_wrong != 0;
 }

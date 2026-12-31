@@ -244,7 +244,7 @@ Screen ([Two players](docs/CONTROLS.md#two-players)). Every key and setting: [Co
 
 ### Mouse steering
 
-**Settings** > **Controls** > **Mouse steering**: [Mouse steering](docs/CONTROLS.md#mouse-steering).
+**Settings** > **All settings** > **Controller** > **Mouse steering**: [Mouse steering](docs/CONTROLS.md#mouse-steering).
 
 <a id="stick-steering"></a>
 

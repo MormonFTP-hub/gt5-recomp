@@ -6,6 +6,8 @@ jD58063CD 00004C80 - native_mixer.c hooked
 jD58063CD 000044CC - native_mixer.c hooked
 jD58063CD 00004E58 - native_mixer.c hooked
 jD58063CD 00001908 - native_mixer.c hooked
+# A voice of the mixer whose samples are complete: gt5_enginesound.cpp works on an engine's (GT5_ENGINE_SOUND).
+jD58063CD 00004888 - native_voicefx.c hooked
 # The reverb (socetverb, jFE031AF6) and the EQ's FFT (socepdideq, jEB79FDFC). GT5_NATIVE_SND=0/1/2.
 jFE031AF6 00003720 - native_jFE031AF6.c hooked
 jFE031AF6 00003568 - native_jFE031AF6.c hooked
@@ -165,3 +167,7 @@ w01606C00 4030 - wgen_w01606C00.c hooked
 w018C3A80 000041A0 - native_w018C3A80.c hooked
 w018C3A80 00008750 - native_w018C3A80.c hooked
 w018C3A80 00004030 - native_w018C3A80.c hooked
+# The job manager's claim: a worker that finds the car jobs' list at a closed wait may take a car job from behind it
+# (src/gt5_carahead.cpp, GT5_CAR_AHEAD). Every other list, and =0: a test and the lifted function. The program is the same in every
+# release. No lift-sha1 line: any lift of it has this entry.
+j75BFE68A 000023BC - native_j75BFE68A.c hooked

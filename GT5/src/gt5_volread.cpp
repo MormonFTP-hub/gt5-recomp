@@ -25,6 +25,10 @@
 // mods\pictures.pak, the game's own small pictures and the names of its events for the launcher's windows, and the pass ends: a few seconds after
 // the game answers. The launcher runs it when a window needs the cars and no game has written them yet.
 //
+// [livery] GT5_CAR_FILES=<number> <number> ... beside GT5_LISTS=1: nothing but these cars' own models (/car/race/<number>, unpacked), into
+// liveries\.cars\<number>\race with from.txt beside each, which game files it came from. The launcher asks for them when a car is to be
+// painted, and livery_car.py makes of them what the editor shows and what the game puts on (gt5_modfiles.cpp, liveries_on).
+//
 // Where programs are (probe runs 1-2, 19 Nov, Europe 1.00): only in model containers ("MDL3" / "PACB" once
 // unpacked): /car/hq, /car/race, /car/interior, /wheel/hq, /wheel/race, /tire/hq, /tire/race, /character,
 // /crowd, and in /crs the course models <course>x and the skies <course>.sky / .envsky. 18,813 files, 6.0 GB
@@ -1154,6 +1158,7 @@ bool db_load(const std::string& path, const Ent& e, uint32_t cap, uint32_t* data
     if (rd32(s_result) != 0) return false;
     *data = s_buf;
     *size = e.stored;
+    if (rd32(s_result + 0x10) == 0 && rd32(s_result + 0x14) && rd32(s_result + 0x14) <= cap) *size = rd32(s_result + 0x14);   // a mod's file has its own size
     if (rd32(s_buf) == 0xC5EEF7FFu) {   // packed (see read_file)
         const uint32_t usize = 0u - __builtin_bswap32(rd32(s_buf + 4));
         if (usize == 0 || usize > cap) return false;
@@ -1347,7 +1352,8 @@ void write_lands()
     CreateDirectoryA("coursemaker", nullptr);
     CreateDirectoryA(kLandDir, nullptr);
     for (const LandFile& l : kLand) {
-        collect_progress(++n, sizeof kLand / sizeof kLand[0], n == (int)(sizeof kLand / sizeof kLand[0]));
+        n++;
+        collect_progress(n, sizeof kLand / sizeof kLand[0], n == (int)(sizeof kLand / sizeof kLand[0]));
         const Ent* e = nullptr;
         for (const Ent& x : in) if (x.type == 1 && x.name == l.file) e = &x;
         if (!e || !s_buf || e->stored > cap || e->unpacked > room || e->stored < 64) continue;
@@ -1384,6 +1390,76 @@ void write_lands()
             in.size(), now_s() - t0);
 }
 
+// [livery] The models of these cars. nullptr, or why none could be read.
+const char* write_cars(const char* which)
+{
+    const double t0 = now_s();
+    const uint32_t cap = 8u << 20, room = 16u << 20;   // the largest race model of the discs: 4.4 MB unpacked
+    std::vector<std::string> want;
+    for (const char* p = which; *p;) {
+        const size_t n = strcspn(p, " ,");
+        if (n == 8 && strspn(p, "0123456789") >= 8) want.emplace_back(p, n);
+        p += n + (p[n] != 0);
+    }
+    std::vector<Ent> in;
+    int st = -1;
+    for (int i = 0; i < 240; i++) {   // as in specdb_files: 4 until the game has read the volume's index
+        st = list_dir("/car/race", in);
+        if (st != 4 && st != -1) break;
+        Sleep(250);
+    }
+    if (st != 0) return "the game's volume did not answer";
+    gfree(s_buf);
+    s_buf = galloc(cap);
+    if (!s_buf) return "no guest memory for it";
+    std::vector<unsigned char> d(room);
+    auto inflate = std::make_unique<gt5_inflate>();
+    CreateDirectoryA("liveries", nullptr);
+    CreateDirectoryA("liveries\\.cars", nullptr);
+    const std::string from = files_line() + "\n";
+    size_t good = 0, n = 0;
+    for (const std::string& c : want) {
+        const Ent* e = nullptr;
+        for (const Ent& x : in) if (x.type == 1 && x.name == c) e = &x;
+        if (e && e->stored >= 64 && e->stored <= cap && e->unpacked <= room) {
+            put_path("/car/race/" + c);
+            memset(vm_base + s_result, 0, 0x80);
+            wr32(s_bufdesc, s_buf);
+            wr32(s_bufdesc + 4, cap);
+            memset(vm_base + s_range, 0, 16);
+            wr32(s_buf, 0);
+            call(kLoad, s_result, s_path, 0, s_bufdesc, s_range, 0);
+            if (rd32(s_result) == 0) {
+                const unsigned char* p = vm_base + s_buf;
+                size_t size = e->stored, used = 0;
+                if (rd32(s_buf) == 0xC5EEF7FFu) {   // packed: see read_file; here into the PC's own memory
+                    const long long made = inflate->run(p + 8, e->stored - 8, d.data(), d.size(), &used);
+                    p = d.data();
+                    size = made > 0 ? (size_t)made : 0;
+                }
+                if (size >= 64 && memcmp(p, "MDL3", 4) == 0) {
+                    const std::string dir = "liveries\\.cars\\" + c;
+                    CreateDirectoryA(dir.c_str(), nullptr);
+                    auto put = [&](const char* name, const void* data, size_t len) {
+                        const std::string to = dir + "\\" + name, tmp = to + ".new";
+                        FILE* f = fopen(tmp.c_str(), "wb");
+                        if (!f) return false;
+                        const bool whole = fwrite(data, 1, len, f) == len;
+                        if (fclose(f) == 0 && whole && MoveFileExA(tmp.c_str(), to.c_str(), MOVEFILE_REPLACE_EXISTING)) return true;
+                        DeleteFileA(tmp.c_str());
+                        return false;
+                    };
+                    if (put("race", p, size) && put("from.txt", from.data(), from.size())) good++;
+                }
+            }
+        }
+        n++;
+        collect_progress(n, want.size(), n == want.size());
+    }
+    fprintf(stderr, "[livery] the models of %zu of %zu cars written to liveries\\.cars, %.1f s\n", good, want.size(), now_s() - t0);
+    return nullptr;
+}
+
 void specdb_thread(ppu_context* ctx)
 {
     s_self = ctx;
@@ -1397,6 +1473,13 @@ void specdb_thread(ppu_context* ctx)
     const char* why = nullptr;
     if (!s_path || !s_obj || !s_result || !s_bufdesc || !s_range || !s_state || !s_ent || !s_buf || !s_ubuf)
         why = "no guest memory for it";
+    const char* cars = s_lists ? getenv("GT5_CAR_FILES") : nullptr;
+    if (cars && *cars) {   // [livery] only these models: the lists stay as they are
+        if (!why) why = write_cars(cars);
+        if (why) fprintf(stderr, "[livery] no car was read: %s\n", why);
+        delete_tree(s_save_dir);
+        collect_exit(why ? kExitNoVolume : kExitDone);
+    }
     if (!why) why = specdb_files();
     if (why) fprintf(stderr, "[carstats] the car database was not read: %s\n", why);
     s_db_got(nullptr, nullptr, 0);   // the end

@@ -78,13 +78,9 @@ set "OLDHEAVY=0"
 if exist "%~dp0..\build\CMakeCache.txt" for /f "tokens=1,* delims==" %%a in ('findstr /b /c:"GT5_HEAVY_JOBS:STRING=" "%~dp0..\build\CMakeCache.txt"') do set "OLDHEAVY=%%b"
 if not "%OLDHEAVY%"=="%HEAVY%" cmake -S "%~dp0.." -B "%~dp0..\build" "-DGT5_HEAVY_JOBS=%HEAVY%" || exit /b 1
 if "%GT5_JOBS%"=="" if not "%HEAVY%"=="0" if not "%PLANJOBS%"=="0" set "GT5_JOBS=%PLANJOBS%"
-REM Parallel jobs: one per thread, but at most one per 2 GB of RAM (the largest generated files need
-REM about 1 GB each to compile, and running out of memory fails the build).
-if not "%GT5_JOBS%"=="" goto have_jobs
-set GT5_JOBS=%NUMBER_OF_PROCESSORS%
-for /f %%m in ('powershell -NoProfile -Command "[math]::Max(1, [int][math]::Floor((Get-CimInstance Win32_ComputerSystem).TotalPhysicalMemory / 2GB))"') do set RAMJOBS=%%m
-if defined RAMJOBS if %RAMJOBS% LSS %GT5_JOBS% set GT5_JOBS=%RAMJOBS%
-:have_jobs
+REM Parallel jobs: as many as this PC's threads and memory allow (scripts\build_run.ps1, Get-BuildJobs), unless
+REM GT5_JOBS says how many. 0: it decides.
+if "%GT5_JOBS%"=="" set GT5_JOBS=0
 REM The build itself, with recovery from a crashed or damaged compile: scripts\build_run.ps1.
 powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0build_run.ps1" -Jobs %GT5_JOBS% %*
 exit /b %ERRORLEVEL%

@@ -76,6 +76,11 @@ using System.Text;
 using System.Threading;
 using System.Web.Script.Serialization;
 
+[assembly: System.Reflection.AssemblyTitle("GT5 online parties (made on this PC)")]
+[assembly: System.Reflection.AssemblyProduct("Gran Turismo 5 PC recompilation")]
+[assembly: System.Reflection.AssemblyCompany("github.com/MormonFTP-hub/gt5-recomp")]
+[assembly: System.Reflection.AssemblyVersion("1.7.0.0")]
+
 namespace GT5Link
 {
     static class Util

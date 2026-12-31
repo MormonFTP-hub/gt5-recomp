@@ -15,11 +15,21 @@ inline void put16(unsigned char* p, int v) { p[0] = (unsigned char)(v >> 8); p[1
 
 inline bool computer(const unsigned char* driver) { return driver[8] >> 4 == 1; }
 
-// The grade of tyre to put on instead of this one.
-inline int tyre(int grade, int step)
+// The grade of tyre to put on instead of this one: so many softer, and at least this one.
+inline int tyre(int grade, int step, int least = 0)
 {
     if (grade < 0 || grade >= kSoftest) return grade;
-    return grade + step > kSoftest ? kSoftest : grade + step;
+    const int to = grade + step > least ? grade + step : least;
+    return to > kSoftest ? kSoftest : to;
+}
+
+// The hardest tyres an opponent drives with when the player has these: the same on Brutal, one grade harder on Hard. 0: any (the player's
+// aren't known, or are for rain, dirt or snow).
+inline int least(int players, int level)
+{
+    if (players < 0 || players > kDriest) return 0;
+    const int to = (players > kSoftest ? kSoftest : players) - (level == 1 ? 1 : 0);
+    return to > 0 ? to : 0;
 }
 
 // Power and weight. false: this car has them already.
@@ -42,6 +52,28 @@ inline void driver(unsigned char* data, int level, bool has_rough)
     if (!has_rough) return;
     const int now = (data[0x65] >> 1 & 15) - 1;      // bits 17..20 of the word at +0x64: the number + 1
     if (now < kLevel[level].rough) data[0x65] = (unsigned char)((data[0x65] & ~0x1E) | (kLevel[level].rough + 1) << 1);
+}
+
+// [match] How much more the opponents' engines give so that the field keeps up with the player's car: a tuned car would leave them behind
+// otherwise, whatever the level. pw: power for weight of each opponent, 0 not known. The same for all of them, so that the faster ones stay the
+// faster ones; measured by one of the field's best (the first of up to five, the second of up to ten ...), not by a single car far ahead of it.
+constexpr float kReach[3] = {0.0f, 0.95f, 1.05f};    // of the player's power for weight
+constexpr float kMost[3] = {1.0f, 1.5f, 1.8f};       // more than that their gears and tyres can't use
+
+inline float match(const float* pw, int n, float mine, int level, float* best)
+{
+    float top[64];
+    int k = 0;
+    for (int i = 0; i < n && k < 64; i++) {
+        if (!(pw[i] > 0.0f)) continue;
+        int j = k++;
+        while (j > 0 && top[j - 1] < pw[i]) { top[j] = top[j - 1]; j--; }
+        top[j] = pw[i];
+    }
+    *best = k ? top[(k - 1) / 5] : 0.0f;
+    if (!k || !(mine > 0.0f) || level < 1 || level > 2) return 1.0f;
+    const float f = mine * kReach[level] / *best;
+    return f > kMost[level] ? kMost[level] : f > 1.02f ? f : 1.0f;
 }
 
 }  // namespace gt5hard

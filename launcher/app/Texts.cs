@@ -109,6 +109,7 @@ namespace Gt5Launcher
             { "h.back", new[] { "Back to {0}", "回到 {0}", "Volver a {0}", "Voltar para {0}", "Revenir à {0}", "Torna alla {0}", "Zurück zu {0}", "Вернуться к {0}" } },
             { "h.tests", new[] { "Test builds", "测试版", "Versiones de prueba", "Versões de teste", "Versions de test", "Versioni di prova", "Testversionen", "Тестовые сборки" } },
             { "h.folders", new[] { "Folders", "文件夹", "Carpetas", "Pastas", "Dossiers", "Cartelle", "Ordner", "Папки" } },
+            { "h.edits", new[] { "Undo my changes to the port", "撤销我对移植版文件的修改", "Deshacer mis cambios en el port", "Desfazer minhas mudanças no port", "Annuler mes modifications", "Annulla le mie modifiche al port", "Eigene Änderungen verwerfen", "Отменить мои изменения порта" } },
             { "h.reset", new[] { "Reset settings", "重置设置", "Restablecer ajustes", "Redefinir ajustes", "Réinitialiser les réglages", "Ripristina impostazioni", "Einstellungen zurücksetzen", "Сбросить настройки" } },
             { "f.game", new[] { "Game", "游戏", "Juego", "Jogo", "Jeu", "Gioco", "Spiel", "Игра" } },
             { "f.shots", new[] { "Screenshots", "截图", "Capturas", "Capturas", "Captures", "Screenshot", "Screenshots", "Скриншоты" } },
@@ -280,7 +281,6 @@ namespace Gt5Launcher
             { "hdp.f.themethere", new[] { "A theme with that name already exists. Remove it first.", "已有同名主题。请先移除。", "Ya existe un tema con ese nombre. Quítalo antes.", "Já existe um tema com esse nome. Remova-o primeiro.", "Un thème de ce nom existe déjà. Supprimez-le d'abord.", "Esiste già un tema con quel nome. Prima rimuovilo.", "Ein Thema mit diesem Namen gibt es schon. Entferne es zuerst.", "Тема с таким названием уже есть. Сначала нужно её убрать." } },
             { "hdp.only.all", new[] { "All", "全部", "Todas", "Todas", "Toutes", "Tutte", "Alle", "Все" } },
             { "hdp.only.cars", new[] { "Cars", "车辆", "Coches", "Carros", "Voitures", "Auto", "Autos", "Машины" } },
-            { "hdp.only.std", new[] { "Standard cars", "标准车", "Coches estándar", "Carros standard", "Voitures standard", "Auto standard", "Standardautos", "Стандартные машины" } },
             { "hdp.only.world", new[] { "Tracks and cars", "赛道和车辆", "Circuitos y coches", "Pistas e carros", "Circuits et voitures", "Circuiti e auto", "Strecken, Autos", "Трассы, машины" } },
             { "mb.bad", new[] { "Not installed. The file is damaged or has changed.", "未安装。文件已损坏或已更改。", "No instalado. El archivo está dañado o ha cambiado.", "Não instalado. O arquivo está danificado ou mudou.", "Non installé. Le fichier est endommagé ou a changé.", "Non installata. Il file è danneggiato o è cambiato.", "Nicht installiert. Die Datei ist beschädigt oder wurde geändert.", "Не установлено. Файл повреждён или изменился." } },
             { "mb.there", new[] { "There's already a mod named {0}. Remove it first.", "已有名为 {0} 的模组。请先移除。", "Ya hay un mod llamado {0}. Quítalo antes.", "Já existe um mod chamado {0}. Remova-o primeiro.", "Un mod nommé {0} existe déjà. Supprimez-le d'abord.", "Esiste già una mod di nome {0}. Prima rimuovila.", "Es gibt schon einen Mod namens {0}. Entferne ihn zuerst.", "Мод {0} уже есть. Сначала нужно его убрать." } },
@@ -515,6 +515,7 @@ namespace Gt5Launcher
             { "sv.u.sold", new[] { "Sold", "已售", "Vendido", "Vendido", "Vendue", "Venduta", "Verkauft", "Продана" } },
             { "sv.u.next", new[] { "Next day", "下一天", "Día siguiente", "Próximo dia", "Jour suivant", "Giorno dopo", "Nächster Tag", "Следующий день" } },
             { "sv.a.trial", new[] { "Time trial", "计时赛", "Contrarreloj", "Contrarrelógio", "Contre-la-montre", "Prova a tempo", "Zeitfahren", "Заезд на время" } },
+            { "sv.a.cup", new[] { "Monthly cup", "月度杯赛", "Copa del mes", "Copa do mês", "Coupe du mois", "Coppa del mese", "Monatspokal", "Кубок месяца" } },
             { "sv.a.notrial", new[] { "None right now.", "目前没有。", "Ahora no hay ninguna.", "Nenhum no momento.", "Aucun en ce moment.", "Nessuna al momento.", "Gerade keins.", "Сейчас нет." } },
             { "sv.a.link", new[] { "Link Discord", "关联 Discord", "Vincular Discord", "Vincular Discord", "Lier Discord", "Collega Discord", "Discord verbinden", "Связать с Discord" } },
             { "sv.a.linkcode", new[] { "Type /link in #gt5-laps", "在 #gt5-laps 中输入 /link", "Escribe /link en #gt5-laps", "Digite /link em #gt5-laps", "Tapez /link dans #gt5-laps", "Scrivi /link in #gt5-laps", "/link in #gt5-laps eingeben", "Ввести /link в #gt5-laps" } },
@@ -705,6 +706,7 @@ namespace Gt5Launcher
             { "pk.prev", new[] { "Previous song", "上一首", "Canción anterior", "Música anterior", "Titre précédent", "Brano precedente", "Voriger Titel", "Предыдущая песня" } },
             { "pk.radar", new[] { "Radar", "雷达", "Radar", "Radar", "Radar", "Radar", "Radar", "Радар" } },
             { "pk.spot", new[] { "Spotter", "语音提示", "Observador", "Observador", "Spotter", "Spotter", "Spotter", "Споттер" } },
+            { "pk.rewind", new[] { "Rewind", "倒带", "Rebobinar", "Rebobinar", "Rembobiner", "Riavvolgi", "Zurückspulen", "Перемотка назад" } },
             { "pk.shot", new[] { "Screenshot", "截图", "Captura de pantalla", "Captura de tela", "Capture d'écran", "Screenshot", "Screenshot", "Скриншот" } },
             { "none", new[] { "None", "无", "Ninguno", "Nenhum", "Aucun", "Nessuno", "Keine", "Нет" } },
             { "b.import", new[] { "Import", "导入", "Importar", "Importar", "Importer", "Importa", "Importieren", "Импорт" } },
@@ -790,6 +792,12 @@ namespace Gt5Launcher
             { "move.old", new[] { "Delete the old folder", "删除旧文件夹", "Eliminar la carpeta antigua", "Excluir a pasta antiga", "Supprimer l'ancien dossier", "Elimina la vecchia cartella", "Alten Ordner löschen", "Удалить старую папку" } },
             { "j.move", new[] { "Moving the game", "正在移动游戏", "Moviendo el juego", "Movendo o jogo", "Déplacement du jeu", "Spostamento del gioco", "Das Spiel wird verschoben", "Перемещение игры" } },
             { "j.moveold", new[] { "Deleting the old folder", "正在删除旧文件夹", "Eliminando la carpeta antigua", "Excluindo a pasta antiga", "Suppression de l'ancien dossier", "Eliminazione della vecchia cartella", "Der alte Ordner wird gelöscht", "Удаление старой папки" } },
+            { "copies", new[] { "Free up space", "释放空间", "Liberar espacio", "Liberar espaço", "Libérer de l'espace", "Libera spazio", "Speicherplatz freigeben", "Освободить место" } },
+            { "copies.ask", new[] { "Delete {0} of duplicate files?", "删除 {0} 的重复文件？", "¿Eliminar {0} de archivos duplicados?", "Excluir {0} de arquivos duplicados?", "Supprimer {0} de fichiers en double ?", "Eliminare {0} di file doppi?", "{0} an doppelten Dateien löschen?", "Удалить дубликаты файлов ({0})?" } },
+            { "copies.why", new[] { "The game used to copy its own files while you played and no longer needs those copies. Your save stays.", "游戏过去会在你玩的时候复制自己的文件，现在不再需要这些副本。存档不受影响。", "El juego copiaba sus propios archivos mientras jugabas y ya no necesita esas copias. Tu partida no se toca.", "O jogo copiava os próprios arquivos enquanto você jogava e não precisa mais dessas cópias. Seu save fica.", "Le jeu copiait ses propres fichiers pendant que vous jouiez et n'a plus besoin de ces copies. Votre sauvegarde reste.", "Il gioco copiava i propri file mentre giocavi e quelle copie non servono più. Il tuo salvataggio resta.", "Das Spiel hat beim Spielen seine eigenen Dateien kopiert und braucht diese Kopien nicht mehr. Dein Spielstand bleibt.", "Раньше игра копировала свои файлы, пока вы играли. Эти копии больше не нужны. Сохранение останется." } },
+            { "copies.none", new[] { "Nothing to free up", "没有可释放的空间", "No hay nada que liberar", "Nada para liberar", "Rien à libérer", "Niente da liberare", "Nichts freizugeben", "Освобождать нечего" } },
+            { "copies.done", new[] { "{0} free again", "已释放 {0}", "{0} libres de nuevo", "{0} liberados", "{0} libérés", "{0} di nuovo liberi", "{0} wieder frei", "Освобождено: {0}" } },
+            { "j.copies", new[] { "Deleting duplicate files", "正在删除重复文件", "Eliminando archivos duplicados", "Excluindo arquivos duplicados", "Suppression des fichiers en double", "Eliminazione dei file doppi", "Doppelte Dateien werden gelöscht", "Удаление дубликатов" } },
             { "mu.title", new[] { "Music folders", "音乐文件夹", "Carpetas de música", "Pastas de música", "Dossiers de musique", "Cartelle della musica", "Musikordner", "Папки с музыкой" } },
             { "mu.races", new[] { "Races", "比赛", "Carreras", "Corridas", "Courses", "Gare", "Rennen", "Заезды" } },
             { "mu.menus", new[] { "Menus", "菜单", "Menús", "Menus", "Menus", "Menu", "Menüs", "Меню" } },
@@ -1052,12 +1060,12 @@ namespace Gt5Launcher
         public static string Get(string key)
         {
             string[] v;
-            if (All.TryGetValue(key, out v) || Cards.TryGetValue(key, out v)) return Of(v);
+            if (All.TryGetValue(key, out v) || Cards.TryGetValue(key, out v) || Racing.TryGetValue(key, out v) || Races.TryGetValue(key, out v)) return Of(v);
             lock (Missing) Missing.Add(key);
             return key;
         }
-        public static bool Has(string key) { return All.ContainsKey(key) || Cards.ContainsKey(key); }
-        public static string English(string key) { string[] v; return All.TryGetValue(key, out v) || Cards.TryGetValue(key, out v) ? v[0] : ""; }
+        public static bool Has(string key) { return All.ContainsKey(key) || Cards.ContainsKey(key) || Racing.ContainsKey(key) || Races.ContainsKey(key); }
+        public static string English(string key) { string[] v; return All.TryGetValue(key, out v) || Cards.TryGetValue(key, out v) || Racing.TryGetValue(key, out v) || Races.TryGetValue(key, out v) ? v[0] : ""; }
         // The one of several languages' words that fits; an empty one: English.
         public static string Of(string[] v)
         {

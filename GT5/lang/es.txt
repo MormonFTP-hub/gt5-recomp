@@ -241,3 +241,26 @@ Cat and mouse	El gato y el ratón
 Engineer	Ingeniero
 New best	Nuevo récord
 Drift score	Puntos de derrape
+Realistic tyres	Neumáticos realistas
+Class	Clase
+Rewind	Rebobinar
+This race sets no records	Esta carrera no marca récords
+This race can't be saved now	Ahora no se puede guardar la carrera
+Works from the next race on	Funciona desde la próxima carrera
+Race saved	Carrera guardada
+The race wasn't saved: the disk didn't take it	No se guardó la carrera: el disco no la aceptó
+Now start that race again	Ahora empieza de nuevo esa carrera
+That race was saved with another version	Esa carrera se guardó con otra versión
+No race is saved	No hay ninguna carrera guardada
+The saved race can't be read	No se puede leer la carrera guardada
+Not the saved race: a car isn't as it was	No es la carrera guardada: un coche es distinto
+This isn't the saved race	Esta no es la carrera guardada
+The saved race goes on	Sigue la carrera guardada
+No longer waiting for the saved race	Ya no se espera la carrera guardada
+Waiting	En espera
+Your car's model is ready. The car has it from the next start	El modelo de tu coche está listo. El coche lo tendrá en el próximo inicio
+A car's body.glb can't be used. The reason is in GT5\\owncars	No se puede usar el body.glb de un coche. El motivo está en GT5\\owncars
+The open roofs are ready. The cars have them from the next start	Los techos abiertos están listos. Los coches los tendrán en el próximo inicio
+An open roof could not be made. The reason is in GT5\\openroofs	No se pudo hacer un techo abierto. El motivo está en GT5\\openroofs
+Wheel and engine damaged	Rueda y motor dañados
+Damage repaired	Daños reparados

@@ -1,0 +1,6 @@
+{
+  "name": "rules-speed",
+  "title": "Don't slow down",
+  "description": "Too slow, and the engine loses its power",
+  "default": false
+}

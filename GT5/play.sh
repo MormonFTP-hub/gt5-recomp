@@ -38,6 +38,10 @@ export PS3_HDD0_ROOT="$HERE/hdd0"
 export PS3_HDD1_ROOT="$HERE/hdd1"
 export PS3_DEV_FLASH="$HERE/dev_flash"
 export PS3_TITLE="Gran Turismo 5"
+# The Sound mod or the Debug Cam add-on whose switching was stopped half-way comes off (setup.sh --sound-mod, --debug-cam).
+if grep -qs '^unfinished: ' "$HERE"/hdd0/game/*/USRDIR/addon_installed.txt; then
+    python3 "$HERE/scripts/game_version.py" tidy --gt5 "$HERE"
+fi
 # The port's version in the window title (setup.sh notes it in .gt5/version.txt).
 if [ -f "$HERE/../.gt5/version.txt" ]; then
     v="$(head -n1 "$HERE/../.gt5/version.txt" | tr -d '\r')"
@@ -128,10 +132,13 @@ if { [ "${1:-}" = deck ] && [ "${GT5_PRESET:-}" != off ]; } || [ "${GT5_PRESET:-
     deck_too() { grep -qsE "^[[:space:]]*(export[[:space:]]+)?$1=" "$HERE/settings.sh" || export "$1=$2"; }
     deck_too GT5_LAUNCH_WINDOW windowed;  deck_too PS3_VIDEO_MODE 720
     deck PS3_WINDOW_SIZE 1280x800;  deck LD_RES_FILL 0
-    deck PS3_CAR_DETAIL 35;  deck PS3_WORLD_DETAIL 35;  deck PS3_SHADOW_DIST 50;  deck PS3_SHADOW_CASCADES 2
+    deck PS3_CAR_DETAIL 35;  deck PS3_WORLD_DETAIL 35;  deck PS3_CAR_NO_SHADOW 1
     deck PS3_LIGHT_SHADOWS 1;  deck PS3_NO_CROWD 1;  deck PS3_NO_WINDOW_FX 1;  deck PS3_ENVMAP_RATE 4
     deck LD_AA off
-    deck LD_SHADOWS standard;  deck LD_REFLECTIONS 1;  deck PS3_CAR_NO_REFLECT 1;  deck PS3_CAR_NO_SHADOW 1;  deck LD_TEX_DETAIL half
+    deck LD_SHADOWS standard;  deck LD_REFLECTIONS 1;  deck PS3_CAR_NO_REFLECT 1;  deck LD_TEX_DETAIL half
+    # Shorter sun shadows only while the cars cast none: half the way is just ahead of the car (xuyi224). The game does the
+    # same when car shadows are switched on in its menu (GT5_DECK_SHADOWS, gt5_carlod.cpp).
+    if [ "$PS3_CAR_NO_SHADOW" = 1 ]; then deck PS3_SHADOW_DIST 50;  deck PS3_SHADOW_CASCADES 2;  export GT5_DECK_SHADOWS=1; fi
     # The game's sound has 5.3 ms for each block and needs nearly all of it here: ahead of the other busy threads (nice -8).
     deck AUDIO_CHAIN_PRIO 2
     # The graphics clock at 1100 MHz while the game runs, instead of Auto (linux/deck_gpu.sh, near the end of this file).
@@ -146,7 +153,6 @@ fi
 # Windows' settings.bat doesn't seem to work. (The full list: GT5/scripts/renderer_parity.py, "No effect on Linux".)
 unused="" needfull=""
 for n in PS3_MONITOR PS3_MOUSE_STEER \
-         PS3_TEX_DUMP PS3_TEX_REPLACE \
          LD_SHADERS LD_FRAMEGEN_MULT LD_FG_METHOD; do
     [ -n "${!n:-}" ] && unused="$unused $n"
 done
