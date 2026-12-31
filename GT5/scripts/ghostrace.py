@@ -13,14 +13,15 @@ Commands:
   list             Print the laps as JSON: id, driver, car, track, time; "drives" is false for a lap that stays out because
                    seven faster ones are there for its track.
   add slot SLOT    Take one of the save's own ghosts ("ghosts.py list" shows them). The save is only read.
-  add file FILE    Take the lap of a .gt5ghost file.
+  add file FILE    Take the lap of a .gt5ghost file. --name=NAME: from the world's list, under that name.
   add code CODE    Fetch the ghost with that share code. It isn't added to the save.
   remove ID        Delete one lap's file.
 
 Options: --save, --title-id, --eboot, --server as for ghosts.py; --folder DIR another folder than GT5\ghostrace.
 
 The game reads the folder when a drive begins, so laps can be added while it runs. A lap file is the line "GT5LAP 1", lines
-"name=value", an empty line and the replay (src/gt5_ghostlap.h reads it). It holds no more about anybody than the .gt5ghost file.
+"name=value", an empty line and the replay (src/gt5_ghostlap.h reads it). When the file itself is no good (and nothing
+went wrong here), the answer is JSON with "bad": true. It holds no more about anybody than the .gt5ghost file.
 """
 import argparse
 import hashlib
@@ -52,7 +53,7 @@ def lap_file(info, plain):
     row = info["row"]
     course, time = row["course_code"], row["best_time"]
     if not 0 < course < 1 << 63 or not 0 < time < 3600000:
-        raise Fail("That ghost file has no lap time or no track.")
+        raise gh.BadGhost("That ghost file has no lap time or no track.")
     name = one_line(row.get("target_name"))
     if name.lower() == "user":           # the game's name for a driver who has given none
         name = ""
@@ -121,6 +122,10 @@ def cmd_add(args):
         except OSError as e:
             raise Fail("Cannot read %s (%s)." % (args.what, e.strerror))
     info, plain = gh.unpack_ghost(data)
+    if args.name is not None:            # from the world's list, under the name it has there
+        if not gh.belongs(info, plain):
+            raise gh.BadGhost("The lap in that ghost file is on another track or in another car.")
+        info["row"]["target_name"] = args.name
     ident, lap = lap_file(info, plain)
     path = os.path.join(args.folder, ident + ".lap")
     new = not os.path.exists(path)
@@ -154,6 +159,7 @@ def main(argv=None):
     p = sub.add_parser("add")
     p.add_argument("kind", choices=("slot", "file", "code"))
     p.add_argument("what")
+    p.add_argument("--name")
     p.set_defaults(fn=cmd_add)
     p = sub.add_parser("remove")
     p.add_argument("id")
@@ -170,6 +176,8 @@ def main(argv=None):
         args.fn(args)
     except Fail as e:
         sys.stderr.write("ghostrace: %s\n" % e)
+        if isinstance(e, gh.BadGhost):
+            json.dump({"why": "file", "bad": True, "text": str(e)}, sys.stdout, ensure_ascii=False)
         return 1
     return 0
 

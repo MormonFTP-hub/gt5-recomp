@@ -71,6 +71,8 @@ extern "C" int gt5_career_there(void) { return 0; }
 extern "C" int gt5_hardcore_wanted(void) { return 0; }
 extern "C" void gt5_hardcore_apply(const char*, unsigned char*, uint64_t) {}
 std::string gt5_career_races() { return ""; }
+std::string gt5_league_room_file() { return ""; }
+extern "C" int gt5_league_wanted(void) { return 0; }
 
 static int g_bad;
 static void check(bool ok, const char* what, const std::string& more = "")

@@ -9,8 +9,6 @@ release on the tested rig in [STATUS.md](STATUS.md) unless a day says otherwise.
 
 ## 30 Dec 2026
 
-🏷️ Released as **v1.6.0**
-
 🎛️ **New**
 - **The launcher has a new look**: paper, print and the posters of the mods on every page, a picture for the time of day on the first one, your car, level and credits on **Save**, and the mods most people look for in front.
 - **The game's own photos in the launcher**: every car in its colours, every track with its map, and the events by their names. The launcher reads them from your disc copy once, in about half a minute, without starting the game.

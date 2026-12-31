@@ -153,11 +153,12 @@ namespace Gt5Launcher
             return null;
         }
         // The mods that change the game's code are built into it (update.ps1 -Mods; about ten minutes).
-        public void Build()
+        public void Build() { Build("-Mods"); }
+        public void Build(string how)
         {
             if (A.Look || !File.Exists(P.Update)) return;
             var j = new HelperJob { TitleKey = "j.build", Script = P.Update, Log = "update-mods", Bar = new UpdateSteps(DateTime.Now) };
-            j.Args.Add("-Mods");
+            j.Args.Add(how);
             j.Ended = delegate { Now(); };
             A.Run(j);
         }
