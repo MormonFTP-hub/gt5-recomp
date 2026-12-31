@@ -480,7 +480,7 @@ def zip_ok(path):
 
 
 def install_mod(g, path):
-    if not os.path.isdir(os.path.join(g.usr, "PDIPFS")):
+    if not any(files for _, _, files in os.walk(os.path.join(g.usr, "PDIPFS"))):       # (an empty one is no update: the port makes the folder too)
         raise Stop("This install has no game update data yet. First: bash setup.sh --game-version 2.11")
     try:
         z = zipfile.ZipFile(path)

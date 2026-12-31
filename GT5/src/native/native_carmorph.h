@@ -138,9 +138,9 @@ static void ck_mor_put(uint64_t k0, uint64_t k1, const ck_ent* e, float t, const
     }
     ck_unlock(&m->lock);
 }
-/* a + f (b - a) for what slides, into a copy of a. (Every processor with AVX2 has the half floats, the build's flags don't name them.) */
-__attribute__((target("avx2,fma,f16c"))) static inline __m128i ck_be4(const uint8_t* p) { return _mm_shuffle_epi8(_mm_loadu_si128((const __m128i*)p), _mm_setr_epi8(3, 2, 1, 0, 7, 6, 5, 4, 11, 10, 9, 8, 15, 14, 13, 12)); }
-__attribute__((target("avx2,fma,f16c"))) static void ck_mor_blend(uint8_t* out, const uint8_t* a, const uint8_t* b, const ck_mor* m, float f, uint32_t st, uint32_t vlen)
+/* a + f (b - a) for what slides, into a copy of a */
+V8_F16C static inline __m128i ck_be4(const uint8_t* p) { return _mm_shuffle_epi8(_mm_loadu_si128((const __m128i*)p), _mm_setr_epi8(3, 2, 1, 0, 7, 6, 5, 4, 11, 10, 9, 8, 15, 14, 13, 12)); }
+V8_F16C static void ck_mor_blend(uint8_t* out, const uint8_t* a, const uint8_t* b, const ck_mor* m, float f, uint32_t st, uint32_t vlen)
 {
     memcpy(out, a, vlen);
     const __m128 F = _mm_set1_ps(f);

@@ -18,7 +18,7 @@ namespace Gt5Launcher
     class Car
     {
         public string Label = "", Model = "", Name = "", Full = "", Maker = "", Sound = "", Drive = "", Size = "", Cylinders = "", Breath = "";
-        public double Ps, Kgfm, Rpm, Kg; public int Code, Year, Level, Price;
+        public double Ps, Kgfm, Rpm, Kg, Front; public int Code, Year, Level, Price;
         public double[] At, Torque;                  // the engine's curve: rpm, kgfm
         // Horsepower for each ton: what decides who is faster.
         public double Strength { get { return Ps > 0 && Kg > 0 ? Ps * 1000 / Kg : 0; } }
@@ -60,7 +60,7 @@ namespace Gt5Launcher
                     string[] q = c[18].Split(' '); x.At = new double[q.Length]; x.Torque = new double[q.Length];
                     for (int i = 0; i < q.Length; i++) { string[] v = q[i].Split(':'); if (v.Length == 2) { x.At[i] = Num(v[0]); x.Torque[i] = Num(v[1]) / 100; } }
                 }
-                if (c.Length > 19) x.Model = c[19].Trim();
+                if (c.Length > 19) x.Model = c[19].Trim(); if (c.Length > 20) x.Front = Num(c[20]);
                 Take(x);
             }
             foreach (string l in Lines("car_specs.txt"))

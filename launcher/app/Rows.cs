@@ -70,6 +70,8 @@ namespace Gt5Launcher
                 case "vulkanbuilt": return Game.VulkanBuilt(A.P);
                 case "monitors2": return Screens.All().Count > 1;
                 case "wide": { var s = Here(); return s.W * 9 > s.H * 16 + s.H / 4; }
+                case "triple": return Screens.Triple(Here());
+                case "turned": return S.Get("PS3_TRIPLE").Trim() == "1" && Screens.Triple(Here());
                 case "hdr": return Screens.Hdr(Here());
                 case "wheel": return A.Devices.Wheel;
                 case "sony": return A.Devices.Sony;

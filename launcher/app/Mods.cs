@@ -153,11 +153,12 @@ namespace Gt5Launcher
             return null;
         }
         // The mods that change the game's code are built into it (update.ps1 -Mods; about ten minutes).
-        public void Build()
+        public void Build() { Build("-Mods"); }
+        public void Build(string how)
         {
             if (A.Look || !File.Exists(P.Update)) return;
             var j = new HelperJob { TitleKey = "j.build", Script = P.Update, Log = "update-mods", Bar = new UpdateSteps(DateTime.Now) };
-            j.Args.Add("-Mods");
+            j.Args.Add(how);
             j.Ended = delegate { Now(); };
             A.Run(j);
         }
@@ -259,14 +260,15 @@ namespace Gt5Launcher
             }
             return pictures ? "textures" : "game";
         }
-        public void Add(string zip)
+        // after: once it is in GT5\mods (only for a mod of the port's own kind).
+        public void Add(string zip, Action after = null)
         {
             List<string> names = null;
             try { names = MiniZip.Names(zip); } catch { }
             switch (KindOf(names))
             {
                 case "": A.Say(T.Get("mods.in.f.nozip")); break;
-                case "mod": Install(zip, false, null, null); break;
+                case "mod": Install(zip, false, null, null, after); break;
                 case "livery": TexPack("m.livery", null, "livery-install", zip); break;
                 case "theme": AddTheme(zip); break;
                 case "textures":
@@ -281,7 +283,7 @@ namespace Gt5Launcher
         void Start(HelperJob j) { if (!File.Exists(j.Script) && !A.Look) { A.Say(T.Get("t.missing")); return; } A.Run(j); }
 
         // mod_tool.py checks a mod's zip against this copy of the game and puts it in GT5\mods. sha: a zip from the list, which has to be that file.
-        public void Install(string zip, bool replace, string sha, Action<string> done)
+        public void Install(string zip, bool replace, string sha, Action<string> done, Action after = null)
         {
             if (!Ready(ModTools.Tool(P))) return;
             var args = new List<string> { ModTools.Tool(P), "install", zip, "--json" };
@@ -293,7 +295,7 @@ namespace Gt5Launcher
                 if (code != 0 || !ModTools.True(r, "ok"))
                 {
                     if (!replace && why == "there" && done == null)
-                        A.Shell.Ask(T.Get("m.again"), null, T.Get("b.replace"), T.Get("b.cancel"), delegate { Install(zip, true, sha, null); }, null);
+                        A.Shell.Ask(T.Get("m.again"), null, T.Get("b.replace"), T.Get("b.cancel"), delegate { Install(zip, true, sha, null, after); }, null);
                     else { string line = why == "hash" ? T.Get("mb.bad") : ModTools.Why(r, "mods.in.f.", "mods.in.f.other", o, e); if (done != null) done(line); A.Say(line); }
                     return;
                 }
@@ -302,6 +304,7 @@ namespace Gt5Launcher
                 Now(); Ask();
                 var m = List().Find(delegate (ModInfo i) { return i.Folder.Equals(ModTools.Str(r, "name"), StringComparison.OrdinalIgnoreCase); });
                 if (m != null && !other && !replace && !IsOn(m)) { Set(m, true); Changed(); }       // who adds a mod wants it
+                if (after != null) after();
                 if (other) A.Say(T.Get("m.other")); else if (ModTools.True(r, "code")) Build();
             });
         }
