@@ -2,8 +2,8 @@
 # damaged compile, which heavy parallel builds do now and then, especially on some 13th/14th-gen Intel
 # CPUs: a compiler crash leaves no object and is simply redone; a damaged object (the link then fails
 # with undefined "llvm." symbols) is deleted so it gets compiled again. Each retry halves the jobs.
-#   build_run.ps1 -Jobs <n> [targets...]      (the whole output also goes to build\last_build.log)
-param([int]$Jobs = 8, [Parameter(ValueFromRemainingArguments = $true)][string[]]$Targets)
+#   build_run.ps1 -Jobs <n> [targets...]      (the whole output also goes to build\last_build.log; 0: as many as this PC can)
+param([int]$Jobs = 0, [Parameter(ValueFromRemainingArguments = $true)][string[]]$Targets)
 $build = Join-Path (Split-Path $PSScriptRoot -Parent) "build"
 $log = Join-Path $build "last_build.log"
 
@@ -102,6 +102,20 @@ function Get-BuildPart([string]$l) {
     elseif ($pct -ge $script:planSaid + 0.2) { Send-Part "compile" $pct }
 }
 
+# How many compilers at once: one per thread, as far as the memory goes. A compiler takes about 0.4 GB for a file of the
+# game's code and 1 GB for the biggest SPU job, of which there is one; with debug information in that code (a build folder
+# from before, GT5_GEN_DEBUG in CMakeLists.txt) it is twice as much. 3.2 GB stay with Windows and what is open beside.
+# scripts\update_estimate.py (pc_facts) and GT5-Installer.bat reckon the same way.
+function Get-BuildJobs {
+    $threads = [math]::Max(1, [Environment]::ProcessorCount)
+    try { $gb = [double](Get-CimInstance Win32_ComputerSystem).TotalPhysicalMemory / 1GB } catch { return [math]::Min($threads, 4) }
+    $j = [int][math]::Floor($gb / 2)
+    if (Select-String -LiteralPath (Join-Path $build "CMakeCache.txt") -Pattern '^GT5_GEN_DEBUG_NOW:INTERNAL=none$' -Quiet -ErrorAction SilentlyContinue) {
+        $j = [math]::Max($j, [int][math]::Floor(($gb - 3.2) / 0.65))
+    }
+    return [math]::Max(1, [math]::Min($threads, $j))
+}
+
 function Invoke-Build([int]$j) {
     $t = if ($Targets) { " --target " + ($Targets -join " ") } else { "" }
     # CMake's own part first, when the list of source files changed: the build file still names the files that have gone,
@@ -109,6 +123,11 @@ function Invoke-Build([int]$j) {
     cmd /c "cmake --build `"$build`" --target build.ninja 2>&1" | Tee-Object -FilePath $log |
         Where-Object { "$_" -notmatch '^ninja: no work to do|\] Re-checking globbed' } | Out-Host
     if ($LASTEXITCODE) { return $LASTEXITCODE }
+    if ($j -lt 1) {      # (after CMake's part, which decides on the debug information)
+        $j = Get-BuildJobs
+        $script:Jobs = $j
+        Write-Host "Building with $j parallel jobs (set GT5_JOBS to change)."
+    }
     Read-Plan $j $t | Out-Host
     cmd /c "cmake --build `"$build`" -j $j$t 2>&1" | Tee-Object -FilePath $log -Append | Select-BuildLines | Out-Host
     return $LASTEXITCODE
@@ -146,8 +165,9 @@ function Exit-Built {
     if ((-not $Targets -or $Targets -contains "gt5") -and (Test-Path $lb)) { & $lb }
     exit 0
 }
-Write-Host "Building with $Jobs parallel jobs (set GT5_JOBS to change)."
+if ($Jobs -ge 1) { Write-Host "Building with $Jobs parallel jobs (set GT5_JOBS to change)." }
 if ((Invoke-Build $Jobs) -eq 0) { Exit-Built }
+if ($Jobs -lt 1) { $Jobs = Get-BuildJobs }       # (it stopped in CMake's part)
 # Up to four retries: the linker names only a few files per error, so damaged objects surface one at a time.
 foreach ($try in 1..4) {
     $Jobs = [math]::Max(1, [int][math]::Floor($Jobs / 2))

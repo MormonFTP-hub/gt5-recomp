@@ -432,11 +432,16 @@ class Model:
         self.file.save()
 
     # which rows there are
+    def triple(self):
+        """Three screens side by side, as one desktop: wider than any single one is."""
+        return max(self.size()) * 10 >= min(self.size()) * 37
+
     def holds(self, word):
         k, eq, v = word.partition("=")
         if not eq:
             return {"deck": lambda: self.pc.deck or self.deck_on(), "wheel": lambda: self.pc.devices[0] != "",
-                    "sony": lambda: self.pc.devices[2], "wide": lambda: max(self.size()) * 9 > min(self.size()) * 16 + min(self.size()) / 4}[k]()
+                    "sony": lambda: self.pc.devices[2], "wide": lambda: max(self.size()) * 9 > min(self.size()) * 16 + min(self.size()) / 4,
+                    "triple": self.triple, "turned": lambda: self.triple() and self.now("PS3_TRIPLE") == "1"}[k]()
         return one_of(self.language() if k == "lang" else self.now(k), v)
 
     def there(self, when):

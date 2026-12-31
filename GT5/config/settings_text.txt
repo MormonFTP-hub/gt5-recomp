@@ -104,6 +104,8 @@ Centred | 居中 | Centrado | Centralizado | Centré | Centrato | Mittig | По 
 Anti-aliasing | 抗锯齿 | Antialiasing | Antisserrilhado | Anticrénelage | Antialiasing | Kantenglättung | Сглаживание
 SMAA | | | | | | |
 Anisotropic filtering | 各向异性过滤 | Filtro anisotrópico | Filtro anisotrópico | Filtrage anisotrope | Filtro anisotropico | Anisotrope Filterung | Анизотропная фильтрация
+Noise in the dark | 暗部噪点 | Ruido en la oscuridad | Ruído no escuro | Bruit dans le noir | Rumore nel buio | Rauschen im Dunkeln | Шум в темноте
+Fine | 细腻 | Fino | Fino | Fin | Fine | Fein | Мелкий
 Textures | 贴图 | Texturas | Texturas | Textures | Texture | Texturen | Качество текстур
 HDR | | | | | | |
 HDR brightness | HDR 亮度 | Brillo HDR | Brilho do HDR | Luminosité HDR | Luminosità HDR | HDR-Helligkeit | Яркость HDR
@@ -132,6 +134,7 @@ Car reflections | 车身反射 | Reflejos en coches | Reflexos nos carros | Refl
 Mirror | 后视镜 | Retrovisor | Retrovisor | Rétroviseur | Specchietto | Rückspiegel | Зеркало заднего вида
 Rain and dirt on glass | 车窗雨滴和污渍 | Lluvia y suciedad en el cristal | Chuva e sujeira no vidro | Pluie et saleté sur la vitre | Pioggia e sporco sul vetro | Regen und Schmutz auf Glas | Дождь и грязь на стекле
 Cars in a race | 比赛车辆数 | Coches por carrera | Carros por corrida | Voitures par course | Auto in gara | Autos im Rennen | Машин в заезде
+Sharper standard cars | 更清晰的标准车 | Coches estándar más nítidos | Carros padrão mais nítidos | Voitures standard plus nettes | Auto standard più nitide | Schärfere Standardautos | Чёткие стандартные машины
 Standard car cockpits | 标准车驾驶舱 | Interiores de coches estándar | Cockpits dos carros padrão | Cockpits des voitures standard | Abitacoli delle auto standard | Cockpits der Standardautos | Кокпиты стандартных машин
 Autopilot | 自动驾驶 | Piloto automático | Piloto automático | Pilote automatique | Pilota automatico | Autopilot | Автопилот
 Track detail | 赛道细节 | Detalle del circuito | Detalhe da pista | Détail du circuit | Dettaglio pista | Streckendetails | Детализация трассы
@@ -206,6 +209,7 @@ Black | 黑色 | Negro | Preta | Noire | Nero | Schwarz | Чёрная
 Wide | 宽 | Ancho | Larga | Large | Largo | Breit | Широкая
 Speakers | 扬声器 | Altavoces | Alto-falantes | Haut-parleurs | Altoparlanti | Lautsprecher | Колонки
 Stereo | 立体声 | Estéreo | Estéreo | Stéréo | Stereo | Stereo | Стерео
+3D headphones | 3D 耳机 | Auriculares 3D | Fones 3D | Casque 3D | Cuffie 3D | 3D-Kopfhörer | 3D-наушники
 Sound in the background | 后台声音 | Sonido en segundo plano | Som em segundo plano | Son en arrière-plan | Audio in background | Ton im Hintergrund | Звук в фоне
 Shuffle music | 随机播放音乐 | Música aleatoria | Música aleatória | Musique aléatoire | Musica casuale | Zufällige Musik | Перемешивать музыку
 Song card | 歌曲卡片 | Tarjeta de canción | Cartão da música | Carte du morceau | Scheda del brano | Titelanzeige | Карточка песни
@@ -248,6 +252,11 @@ Screenshot | 截图 | Captura de pantalla | Captura de tela | Capture d'écran |
 Record video | 录制视频 | Grabar vídeo | Gravar vídeo | Enregistrer une vidéo | Registra video | Video aufnehmen | Запись видео
 DLAA | | | | | | |
 DLSS | | | | | | |
+DLSS model | DLSS 模型 | Modelo de DLSS | Modelo do DLSS | Modèle DLSS | Modello DLSS | DLSS-Modell | Модель DLSS
+J | | | | | | |
+K | | | | | | |
+L | | | | | | |
+M | | | | | | |
 PlayStation | | | | | | |
 Xbox | | | | | | |
 Logitech G27 | | | | | | |
@@ -260,6 +269,9 @@ OutGauge | | | | | | |
 Gran Turismo 7 | | | | | | |
 L3 + R3 | | | | | | |
 Automatic | 自动 | Automático | Automático | Automatique | Automatico | Automatisch | Автоматически
+Mod pictures | 模组图片 | Imágenes de los mods | Imagens dos mods | Images des mods | Immagini delle mod | Bilder der Mods | Картинки модов
+Drawn | 手绘 | Dibujadas | Desenhadas | Dessinées | Disegnate | Gezeichnet | Рисованные
+From my game | 来自我的游戏 | De mi juego | Do meu jogo | De mon jeu | Dal mio gioco | Aus meinem Spiel | Из моей игры
 Play page picture | “开始”页图片 | Imagen de la página Jugar | Imagem da página Jogar | Image de la page Jouer | Immagine della pagina Gioca | Bild der Seite Spielen | Картинка на странице «Играть»
 Custom picture... | 自选图片... | Imagen propia... | Imagem própria... | Image perso... | Immagine propria... | Eigenes Bild... | Своя картинка...
 Drawing | 手绘 | Dibujo | Desenho | Dessin | Disegno | Zeichnung | Рисунок
@@ -280,6 +292,20 @@ May rain | 可能下雨 | Puede llover | Pode chover | Pluie possible | Pioggia 
 Rain | 雨天 | Lluvia | Chuva | Pluie | Pioggia | Regen | Дождь
 Radar with the HUD hidden | 隐藏HUD时显示雷达 | Radar con el HUD oculto | Radar com o HUD oculto | Radar sans le HUD | Radar con HUD nascosto | Radar bei verstecktem HUD | Радар при скрытом HUD
 Hardcore career | 硬核生涯 | Carrera extrema | Carreira extrema | Carrière extrême | Carriera estrema | Hardcore-Karriere | Хардкорная карьера
+Opponents' driving | 对手驾驶风格 | Conducción de los rivales | Pilotagem dos adversários | Conduite des adversaires | Guida degli avversari | Fahrweise der Gegner | Вождение соперников
+Relaxed | 轻松 | Tranquila | Tranquila | Détendue | Rilassata | Entspannt | Спокойное
+Rewind | 倒带 | Rebobinar | Rebobinar | Rembobiner | Riavvolgi | Zurückspulen | Перемотка назад
+Rewind button | 倒带按键 | Botón para rebobinar | Botão para rebobinar | Bouton pour rembobiner | Tasto per riavvolgere | Taste zum Zurückspulen | Кнопка перемотки
+Car classes | 车辆组别 | Clases de coches | Classes de carros | Catégories de voitures | Classi di auto | Fahrzeugklassen | Классы машин
+Save a race | 保存比赛 | Guardar una carrera | Salvar uma corrida | Sauvegarder une course | Salva una gara | Rennen speichern | Сохранение гонки
+Save this race | 保存本场比赛 | Guardar esta carrera | Salvar esta corrida | Sauvegarder cette course | Salva questa gara | Dieses Rennen speichern | Сохранить эту гонку
+Go on with the saved race | 继续已保存的比赛 | Seguir la carrera guardada | Continuar a corrida salva | Reprendre la course sauvegardée | Continua la gara salvata | Gespeichertes Rennen fortsetzen | Продолжить сохранённую гонку
+Select + L2 | | | | | | |
+Select + R2 | | | | | | |
+Select + L3 | | | | | | |
+Dents and loose parts | 凹痕与脱落零件 | Abolladuras y piezas sueltas | Amassados e peças soltas | Bosses et pièces détachées | Ammaccature e pezzi staccati | Beulen und lose Teile | Вмятины и отвалившиеся детали
+A lot | 很多 | Mucho | Muito | Beaucoup | Molto | Viel | Много
+Mechanical damage | 机械损伤 | Avería mecánica | Avaria mecânica | Casse mécanique | Avaria meccanica | Mechanische Schäden | Влияние повреждений
 Hard mode | 困难模式 | Modo difícil | Modo difícil | Mode difficile | Modalità difficile | Harter Modus | Сложный режим
 Hard | 困难 | Difícil | Difícil | Difficile | Difficile | Hart | Сложно
 Brutal | 残酷 | Brutal | Brutal | Brutal | Brutale | Brutal | Жестоко
@@ -304,3 +330,23 @@ Your music plays | 你的音乐播放于 | Tu música suena | Sua música toca |
 Everywhere | 所有场合 | En todas partes | Em todo lugar | Partout | Ovunque | Überall | Везде
 As the game's options say | 按游戏内选项 | Según las opciones del juego | Conforme as opções do jogo | Selon les options du jeu | Come nelle opzioni del gioco | Wie im Spiel eingestellt | Как в настройках игры
 Your music's volume | 你的音乐音量 | Volumen de tu música | Volume da sua música | Volume de votre musique | Volume della tua musica | Lautstärke deiner Musik | Громкость вашей музыки
+Richer engine sounds | 更丰富的引擎声 | Motores con más sonido | Motores com mais som | Sons de moteur enrichis | Motori dal suono più ricco | Kräftigere Motorsounds | Насыщенный звук двигателя
+Realistic tyres | 真实轮胎 | Neumáticos realistas | Pneus realistas | Pneus réalistes | Gomme realistiche | Realistische Reifen | Реалистичные шины
+Tyre wear | 轮胎磨损 | Desgaste de neumáticos | Desgaste dos pneus | Usure des pneus | Usura gomme | Reifenverschleiß | Износ шин
+Tyre display | 轮胎显示 | Indicador de neumáticos | Indicador de pneus | Affichage des pneus | Indicatore gomme | Reifenanzeige | Индикатор шин
+Wheel feel | 方向盘手感 | Tacto del volante | Sensação do volante | Sensation du volant | Sensazione del volante | Lenkgefühl | Отдача руля
+From the tyres | 来自轮胎 | De los neumáticos | Dos pneus | Des pneus | Dalle gomme | Aus den Reifen | От шин
+Time of day | 时间 | Hora del día | Hora do dia | Heure de la journée | Ora del giorno | Tageszeit | Время суток
+Dawn | 黎明 | Amanecer | Amanhecer | Aube | Alba | Morgengrauen | Рассвет
+Morning | 早晨 | Mañana | Manhã | Matin | Mattina | Morgen | Утро
+Noon | 正午 | Mediodía | Meio-dia | Midi | Mezzogiorno | Mittag | Полдень
+Evening | 傍晚 | Atardecer | Entardecer | Soir | Tramonto | Abend | Вечер
+Dusk | 黄昏 | Crepúsculo | Crepúsculo | Crépuscule | Crepuscolo | Dämmerung | Сумерки
+Deep night | 深夜 | Noche cerrada | Noite fechada | Nuit noire | Notte fonda | Tiefe Nacht | Глубокая ночь
+The day goes by | 昼夜流转 | El día avanza | O dia passa | La journée défile | Il giorno scorre | Der Tag vergeht | День идёт
+Puddles and wet roads | 积水和湿路面 | Charcos y asfalto mojado | Poças e pista molhada | Flaques et route mouillée | Pozzanghere e strada bagnata | Pfützen und nasse Straßen | Лужи и мокрая дорога
+Triple screens | 三屏显示 | Tres pantallas | Três telas | Trois écrans | Tre schermi | Drei Bildschirme | Три экрана
+Width of one screen | 单屏宽度 | Ancho de una pantalla | Largura de uma tela | Largeur d'un écran | Larghezza di uno schermo | Breite eines Bildschirms | Ширина одного экрана
+Eyes to screen | 眼睛到屏幕 | De los ojos a la pantalla | Dos olhos à tela | Des yeux à l'écran | Dagli occhi allo schermo | Augen bis Bildschirm | От глаз до экрана
+Side screens turned | 侧屏角度 | Giro de las laterales | Giro das telas laterais | Angle des écrans latéraux | Angolo degli schermi laterali | Drehung der seitlichen | Поворот боковых
+Gap between screens | 屏幕间隙 | Hueco entre pantallas | Vão entre as telas | Écart entre les écrans | Spazio tra gli schermi | Lücke zwischen den Bildern | Зазор между экранами

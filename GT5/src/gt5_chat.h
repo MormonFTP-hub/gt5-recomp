@@ -28,6 +28,8 @@ void gt5_chat_update(const Gt5CarState* st, const Gt5ChatRace* r); // at every u
 void gt5_chat_frame(void);                                         // once a picture, driving or not (gt5_telemetry_frame)
 int gt5_chat_read(Gt5ChatShow* out);                               // 1: there is something to show over the race (any thread)
 int gt5_chat_car_changed(uint32_t ms);                             // 1: the car had more or less power or weight in the last ms
+// gt5_rules.cpp: what a mod's rules do to the car and the picture, on top of what the chat has done. What can't be had in this race is left out.
+void gt5_effects_rules(const Gt5ChatRace* r, float power, float kilos, float turn, int mirror, int nohud);
 float gt5_chat_view_turn(void);                                    // gt5_cockpit.cpp: radians the view is turned by, 0 = as it is
 #ifdef __cplusplus
 }

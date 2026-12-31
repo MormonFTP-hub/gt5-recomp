@@ -120,6 +120,7 @@ namespace Gt5Launcher
             // Every change was written when it was made; this only catches one the file couldn't take then (it was open).
             A.Save();
             if (SaveSync.First(A, Play)) return;
+            if (PaintWorn.First(A, Play)) return;
             if (PrepareFirst()) return;
             string bat = P.PlayBat;
             if (A.Party.In)

@@ -23,7 +23,7 @@ namespace Gt5Launcher
         static void Bad(string s) { bad++; log.Append("WRONG  ").Append(s).Append("\r\n"); }
         static void Said(string s) { log.Append("       ").Append(s).Append("\r\n"); }
 
-        public static int Run(string dir)
+        public static int Run(string dir, bool online)
         {
             var p = new Paths();
             string file = p.Settings, was = File.Exists(file) ? File.ReadAllText(file) : null;
@@ -42,6 +42,9 @@ namespace Gt5Launcher
                 src = new HwndSource(new HwndSourceParameters("GT5 launcher test") { ParentWindow = new IntPtr(-3), WindowStyle = 0, Width = (int)MainWindow.W, Height = (int)MainWindow.H });     // HWND_MESSAGE
                 src.RootVisual = S;
                 Lay();
+                if (online) Online1();
+                else
+                {
                 foreach (string t in new[] { "settings", "mods", "save", "online", "play" })
                 {
                     Tab tab = null;
@@ -53,7 +56,11 @@ namespace Gt5Launcher
                 Reach();
                 Windows1();
                 Cards();
+                Turns();
+                Licence1();
+                Driven();
                 Tabs();
+                }
                 if (Same(File.ReadAllText(file)) != Same(start)) Bad("settings.bat isn't as before at the end:\r\n" + File.ReadAllText(file) + "it was:\r\n" + start);
             }
             catch (Exception e) { Bad(e.ToString()); }
@@ -62,7 +69,7 @@ namespace Gt5Launcher
                 try { if (src != null) src.Dispose(); } catch { }
                 if (was == null) File.Delete(file); else File.WriteAllText(file, was);
                 Outside.Test = null;
-                if (ownWas != null) File.WriteAllBytes(own, ownWas); else File.Delete(own);
+                if (ownWas != null) File.WriteAllBytes(own, ownWas); else if (File.Exists(own)) File.Delete(own);
             }
             File.WriteAllText(Path.Combine(dir, "clicks.txt"), clicked + " clicks, " + changed + " values changed and changed back, " + bad + " wrong\r\n" + log, new UTF8Encoding(false));
             return bad == 0 ? 0 : 5;
@@ -254,10 +261,7 @@ namespace Gt5Launcher
             foreach (string p in w.Side.Tabs.ConvertAll(delegate (Tab x) { return x.Id; })) { w.Side.Open(p); Shots.Wait(60, delegate { return false; }); Lay(); Walk("edit " + p, w.Side.Tab, null); }
             w.Side.Open("money"); Shots.Wait(60, delegate { return false; });
             S.Put(w.Side.Tab, true); S.Do(NavKey.Back); if (S.Layers != 0) { Bad("Back doesn't close Edit save"); S.CloseAll(); }
-            S.Go("online"); var on = (PageOnline)S.Now; var party = S.A.Party; string lan = S.A.S.Get("GT5_LAN"), who = S.A.S.Get("PS3_USER_NAME"); S.A.S.Set("GT5_LAN", "1"); S.A.S.Set("PS3_USER_NAME", "Marta");
-            foreach (string p in new[] { "lan", "player", "parties" }) { on.Side.Open(p); if (p == "parties") Shots.Some(party); Lay(); Walk("online " + p, on.First(), "online"); }
-            foreach (Action a in new Action[] { on.New, on.ByCode, delegate { PinkSlip.Open(S); } }) { a(); Shots.Wait(60, delegate { return false; }); Lay(); Walk("online window", S.Current, null); S.Do(NavKey.Back); if (S.Layers != 0) { Bad("Back doesn't close a window of Online"); S.CloseAll(); } }
-            Shots.Inside(party, true); S.RefreshAll(); Lay(); Walk("online in a party", on.First(), "online"); party.Status = null; S.RefreshAll(); S.A.S.Set("GT5_LAN", lan); S.A.S.Set("PS3_USER_NAME", who);
+            Online1();
             foreach (Action<Shell> a in new Action<Shell>[] { VerticalVideo.Open, CareerCard.Open })
             {
                 S.Go("mods"); a(S); Shots.Wait(150, delegate { return false; }); Lay(); Walk("sharing " + (a == CareerCard.Open ? "career card" : "vertical video"), S.Current, null);
@@ -270,6 +274,22 @@ namespace Gt5Launcher
                 Walk("mods " + t.Id, S.Current, null);
                 S.Do(NavKey.Back); if (S.Layers != 0) { Bad("Back doesn't close " + t.Id); S.CloseAll(); }
             }
+        }
+        static void Online1()
+        {
+            S.Go("online"); var on = (PageOnline)S.Now; var party = S.A.Party; string lan = S.A.S.Get("GT5_LAN"), who = S.A.S.Get("PS3_USER_NAME"); S.A.S.Set("GT5_LAN", "1"); S.A.S.Set("PS3_USER_NAME", "Marta");
+            foreach (string p in new[] { "lan", "player", "parties" }) { on.Side.Open(p); if (p == "parties") Shots.Some(party); Lay(); Walk("online " + p, on.First(), "online"); }
+            foreach (Action a in new Action[] { on.New, on.ByCode, delegate { PinkSlip.Open(S); } }) { a(); Shots.Wait(60, delegate { return false; }); Lay(); Walk("online window", S.Current, null); S.Do(NavKey.Back); if (S.Layers != 0) { Bad("Back doesn't close a window of Online"); S.CloseAll(); } }
+            // The ranked races, where the pictures' answers are there (Shots.Ranked).
+            if (S.A.League.On)
+            {
+                var g = S.A.League;
+                foreach (string p in new[] { "races", "times", "clubs" }) { on.Side.Open(p); Shots.Wait(60, delegate { return false; }); Lay(); Walk("online " + p, on.First(), "online"); }
+                g.Wait(true); on.Side.Open("races"); Lay(); Walk("online on the way to a race", on.First(), "online"); g.Wait(false); party.Status = null;
+                foreach (Action a in new Action[] { delegate { LeagueSheets.Result(S, g.LastRace(), "A"); }, delegate { LeagueSheets.Ratings(S); }, delegate { LeagueSheets.Stewards(S); }, delegate { on.Clubs.Race("ck7b4jksdzn"); } })
+                { a(); Shots.Wait(60, delegate { return false; }); Lay(); Walk("league window", S.Current, null); S.Do(NavKey.Back); if (S.Layers != 0) { Bad("Back doesn't close a window of the league"); S.CloseAll(); } }
+            }
+            Shots.Inside(party, true); S.RefreshAll(); Lay(); Walk("online in a party", on.First(), "online"); party.Status = null; S.RefreshAll(); S.A.S.Set("GT5_LAN", lan); S.A.S.Set("PS3_USER_NAME", who);
         }
         // The mods' cards: every one reached by keys, opened with the mouse and closed again, its switch on and back.
         static void Cards()
@@ -322,6 +342,57 @@ namespace Gt5Launcher
             w.Side.Open("buttons"); Lay(); S.Put(w.Side.Tab, true); S.Do(NavKey.Right); S.Do(NavKey.Ok); WheelPart.Made[0].Btn[3] = true; w.Work.Tick(delegate { return true; });
             Is("PS3_WHEEL_BUTTONS", "triangle=3,circle=4");      S.A.S.Set("PS3_WHEEL_BUTTONS", ""); S.A.Save();
             S.CloseAll(); WheelPart.Made = null;
+        }
+        // The scripts of the racing career write the same files: the next one is asked when the one before has answered, whatever it said.
+        static void Turns()
+        {
+            var q = S.A.Saves.Asked; q.Clear(); int n = 0; const string script = "career_season.py"; clicked++;
+            SeasonAsk.Ask(S.A, script, delegate { n++; }, "show"); SeasonAsk.Change(S.A, script, delegate { n++; }, "claim", "1"); SeasonAsk.Change(S.A, script, delegate { n++; }, "claim", "2"); SeasonAsk.Ask(S.A, script, delegate { n++; }, "show");
+            if (q.Count != 1) Bad("two scripts of the racing career at once: " + string.Join(" | ", q.ToArray()));
+            Shots.Wait(2000, delegate { return q.Count == 4 && n >= 2; }); if (q.Count != 4 || q[1].IndexOf("claim 1", StringComparison.Ordinal) < 0 || q[3].IndexOf("show", StringComparison.Ordinal) < 0) Bad("the racing career's scripts didn't take turns: " + string.Join(" | ", q.ToArray()));
+        }
+        // A race that ends while the window is open is in it soon after, but not while something lies over it, and not once it is closed.
+        static void Driven()
+        {
+            string dir = Path.Combine(A.P.Gt5, "career"), f = Path.Combine(dir, "results.txt"); if (File.Exists(f)) { Said("a race driven meanwhile: not looked at, this copy has its own"); return; } bool made = !Directory.Exists(dir); var q = S.A.Saves.Asked; Directory.CreateDirectory(dir);
+            foreach (var w in new[] { new[] { "season", "career_season.py show" }, new[] { "cup", "career_cup.py show" }, new[] { "licence", "career_licence.py show" } })
+            {
+                S.A.Saves.Give(w[1], "{\"ok\":true,\"there\":false,\"list\":[],\"ideas\":[],\"first\":[]}"); if (S.A.Cars.List().Count == 0 && !Directory.Exists(Path.Combine(dir, w[0]))) Directory.CreateDirectory(Path.Combine(dir, w[0], "list"));
+                foreach (string k in new[] { Path.Combine(dir, w[0], "state.json"), Path.Combine(dir, w[0], "list", "1.json") }) if (S.A.Cars.List().Count == 0 && !File.Exists(k)) { Directory.CreateDirectory(Path.GetDirectoryName(k)); File.WriteAllText(k, "{}"); }
+                Func<int> asked = delegate { return q.FindAll(delegate (string x) { return x.StartsWith(w[1], StringComparison.Ordinal); }).Count; }; q.Clear(); clicked++;
+                if (w[0] == "season") Season.Open(S); else if (w[0] == "cup") CupMaker.Open(S); else LicenceMaker.Open(S); Shots.Wait(600, delegate { return false; }); if (asked() != 1) { Bad(w[0] + " asked " + asked() + " times when it was opened"); S.CloseAll(); continue; }
+                File.WriteAllText(f, "1"); Shots.Wait(3000, delegate { return asked() == 2; }); Shots.Wait(500, delegate { return false; }); if (asked() != 2) Bad("a race that ended: " + w[0] + " asked " + asked() + " times, not twice");
+                var over = S.Ask("x", "y", "z", null, null, null); System.Threading.Thread.Sleep(30); File.WriteAllText(f, "2"); Shots.Wait(700, delegate { return false; }); if (asked() != 2) Bad(w[0] + " was drawn anew under a question"); S.Close(over); Shots.Wait(3000, delegate { return asked() == 3; }); if (asked() != 3) Bad(w[0] + " doesn't look again after the question");
+                S.CloseAll(); System.Threading.Thread.Sleep(30); File.WriteAllText(f, "3"); Shots.Wait(700, delegate { return false; }); if (asked() != 3) Bad(w[0] + " still looks once it is closed"); File.Delete(f);
+            }
+            if (made) Directory.Delete(dir, true);
+        }
+        // The licence maker's form: every row of a test does what it says, and what is written is what was chosen.
+        static void Licence1()
+        {
+            var q = S.A.Saves.Asked; string f = Path.Combine(A.P.Root, ".gt5", "races", "last.gt5licence"); byte[] was = File.Exists(f) ? File.ReadAllBytes(f) : null; int kept = 0; const string script = "career_licence.py";
+            S.A.Saves.Give(script + " tracks", "{\"ok\":true,\"tracks\":[{\"label\":\"madrid\",\"name\":\"Madrid\",\"rain\":true,\"night\":true},{\"label\":\"tsukuba\",\"name\":\"Tsukuba\"}]}"); S.A.Saves.Give(script + " keep", "{\"ok\":true,\"id\":1,\"list\":[],\"ideas\":[]}");
+            var t = new Dictionary<string, object> { { "goal", "time" }, { "car", "" }, { "colour", 0 }, { "track", "madrid" }, { "laps", 1 }, { "rain", false }, { "time", "day" } };
+            LicenceForm.Open(S, new Dictionary<string, object> { { "name", "" }, { "how", "fair" }, { "tests", new object[] { t } } }, 0, delegate { kept++; }); Shots.Wait(2000, delegate { return In<Side>(S.Over).Exists(delegate (Side x) { return x.Tabs.Count == 2; }); });
+            var side = In<Side>(S.Over).Find(delegate (Side x) { return x.Tabs.Count == 2; }); if (side == null) { Bad("the licence's form doesn't open"); S.CloseAll(); return; }
+            Action save = delegate { Lay(); foreach (var b in In<Btn>(S.Over)) if (b.Say == T.Get("b.save") && b.IsVisible) { Click(b, "licence: Save"); break; } Shots.Wait(120, delegate { return kept > 0; }); };
+            Func<string, Row> row = delegate (string id) { Lay(); var r = In<Row>(side.List).Find(delegate (Row x) { return x.Id == id; }); if (r != null) { side.Scroll.Show(r); Lay(); } return r; };
+            save(); if (kept > 0) Bad("a licence without a name was kept"); ((FieldValue)row("name").V).F.Box.Text = "Exam"; save(); if (kept > 0 || side.At != "t0") Bad("a test without a car was kept"); t = null;
+            Click(row("goal").V, 0.75, "licence: a place"); Shots.Wait(300, delegate { return row("others") != null; }); if (row("others") == null || row("gold") == null || row("wait") == null) { Bad("a test for a place has no rows for it"); S.CloseAll(); return; }
+            foreach (string id in new[] { "road", "clean", "bare", "roll", "rain" }) Click(row(id).V, "licence: " + id); Click(row("time").V, 0.9, "licence: night"); Click(row("cars").V, 0.75, "licence: cars"); Click(row("skill").V, 0.9, "licence: skill");
+            S.Put(row("others"), true); for (int i = 0; i < 9; i++) { S.Press(Key.Left, ModifierKeys.None, null); Shots.Wait(60, delegate { return false; }); S.Put(row("others"), true); } S.Put(row("wait"), true); S.Press(Key.Right, ModifierKeys.None, null); S.Put(row("laps"), true); S.Press(Key.Right, ModifierKeys.None, null);
+            foreach (var b in In<Btn>(side.List)) if (b.Say == T.Get("le.twice")) { side.Scroll.Show(b); Click(b, "licence: Duplicate"); break; } if (side.Tabs.Count != 3 || side.At != "t1") Bad("Duplicate made " + (side.Tabs.Count - 1) + " tests, at " + side.At);
+            foreach (string id in new[] { "t0", "t1" }) { side.Open(id); Lay(); if (row("car") == null) Bad("no car in " + id); } S.CloseAll();
+            // Its car comes from the book of cars, which this copy may not have: the same form with one, kept as it stands.
+            t = new Dictionary<string, object> { { "goal", "place" }, { "car", "mazda" }, { "colour", 1 }, { "track", "madrid" }, { "laps", 2 }, { "rain", true }, { "time", "night" }, { "others", 2 }, { "gold", 2 }, { "cars", "near" }, { "skill", "hard" }, { "wait", 1 } };
+            var timed = new Dictionary<string, object> { { "goal", "time" }, { "car", "mazda" }, { "colour", 1 }, { "track", "madrid" }, { "laps", 2 }, { "rain", false }, { "time", "day" }, { "road", false }, { "ms", 74210 } };
+            LicenceForm.Open(S, new Dictionary<string, object> { { "name", "Exam" }, { "how", "fair" }, { "tests", new object[] { timed } } }, 7, null); Shots.Wait(2000, delegate { return In<Side>(S.Over).Exists(delegate (Side x) { return x.Tabs.Count == 2; }); }); side = In<Side>(S.Over).Find(delegate (Side x) { return x.Tabs.Count == 2; });
+            Func<bool> maker = delegate { return In<TextBlock>(row("goal")).Exists(delegate (TextBlock x) { return x.Text.Contains("1:14.210"); }); }; side.Open("t0"); if (!maker()) Bad("the time of a test's maker isn't told"); Click(row("road").V, "licence: another rule"); Shots.Wait(300, delegate { return !maker(); }); if (maker()) Bad("another test still has its maker's time");
+            Click(row("road").V, "licence: the same rule again"); Shots.Wait(300, delegate { return maker(); }); if (!maker()) Bad("the same test again has lost its maker's time"); S.CloseAll();
+            q.Clear(); LicenceForm.Open(S, new Dictionary<string, object> { { "name", "Exam" }, { "how", "fair" }, { "tests", new object[] { t } } }, 7, delegate { kept++; }); Shots.Wait(2000, delegate { return In<Side>(S.Over).Exists(delegate (Side x) { return x.Tabs.Count == 2; }); }); save();
+            string all = File.Exists(f) ? File.ReadAllText(f) : ""; if (kept != 1 || !q.Exists(delegate (string x) { return x.StartsWith(script + " keep ", StringComparison.Ordinal) && x.Contains("--id 7"); })) Bad("the licence wasn't kept: " + string.Join(" | ", q.ToArray()));
+            foreach (string want in new[] { "\"name\":\"Exam\"", "\"how\":\"fair\"", "\"car\":\"mazda\"", "\"gold\":2", "\"wait\":1", "\"rain\":true" }) if (all.IndexOf(want, StringComparison.Ordinal) < 0) Bad("the licence was written without " + want + ": " + all);
+            S.CloseAll(); try { if (was != null) File.WriteAllBytes(f, was); else if (File.Exists(f)) File.Delete(f); } catch { }
         }
         // Reset: a switch of a menu, one of none, a key, a name, a line of the player's own.
         static void Reset()

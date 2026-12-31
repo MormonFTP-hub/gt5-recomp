@@ -165,12 +165,14 @@ if [ -f "$RC/libs/video/tests/test_rsx_write_watch.c" ]; then
     for w in 1 2; do timeout 120 "$T/vertex_queue" 400000 $w > "$T/vq_wrong.txt" 2>&1 && bad "test vertex_queue: order $w broken and not seen"; done
     # The draw engine Linux uses: its own test, random draws with and without each saving among them
     DE=(-std=gnu17 -msse4.1 -I include -I libs/video -I runtime/platform -I runtime/settings -I runtime/menu
-        libs/video/rsx_draw_engine.c libs/video/rsx_finetex.c libs/video/rsx_dispatch.c libs/video/rsx_vertex_compact.c libs/video/rsx_vertex_queue.c
-        libs/video/rsx_texture_layout.c libs/video/rsx_standin.c libs/video/rsx_scene.c libs/video/rsx_mem.c
+        libs/video/rsx_draw_engine.c libs/video/rsx_finetex.c libs/video/rsx_grain.c libs/video/rsx_texmade.c libs/video/rsx_dispatch.c libs/video/rsx_vertex_compact.c libs/video/rsx_vertex_queue.c
+        libs/video/rsx_texture_layout.c libs/video/rsx_standin.c libs/video/rsx_scene.c libs/video/rsx_mem.c libs/video/rsx_daylight.c libs/video/rsx_wet.c libs/video/rsx_eyes.c
         libs/video/rsx_vp_decompiler.c libs/video/rsx_fp_decompiler.c libs/video/rsx_texpack.c libs/video/rsx_frame_rate.c
         libs/video/rsx_hlslc.c runtime/platform/win32_compat.c runtime/settings/gt5_settings.c libs/video/tests/engine_test_host.c)
     unit draw_engine "${DE[@]}" libs/video/tests/test_rsx_draw_engine.c
     unit standin_budget libs/video/tests/test_standin_budget.c
+    # [grain] the noise the game lays over its picture: ours in its place
+    unit grain -std=gnu17 -msse4.1 -I include -I libs/video -I runtime/platform -I runtime/settings libs/video/tests/test_grain.c libs/video/rsx_grain.c runtime/settings/gt5_settings.c runtime/platform/win32_compat.c -lm
     # [materials] what a loaded model says of its pipelines, and that a damaged one is only left out
     unit materials -std=gnu17 -msse4.1 -I include -I libs/video -I runtime/platform libs/video/tests/test_materials.c runtime/platform/win32_compat.c
     # how much of the picture a draw covers, from its vertices: what is drawn first while its shader is being made
@@ -186,6 +188,7 @@ if [ -f "$RC/libs/video/tests/test_rsx_write_watch.c" ]; then
     unit dxt_mips -std=gnu17 -msse4.1 -I include -I libs/video libs/video/tests/test_dxt_mips.c -lm
     unit dxt_mips_plain -std=gnu17 -I include -I libs/video libs/video/tests/test_dxt_mips.c -lm
     unit engine_mips $(printf '%s\n' "${DE[@]}" | grep -v '^libs/video/rsx_draw_engine.c$') libs/video/tests/test_engine_mips.c   # it takes the engine in
+    unit engine_texmade $(printf '%s\n' "${DE[@]}" | grep -v '^libs/video/rsx_draw_engine.c$') libs/video/tests/test_engine_texmade.c   # as does this one
     # The same engine on a Vulkan driver, Mesa's software one if there is no other: random scenes, the targets' pixels
     # summed. The sums must not change with the record thread (VK_REC). With the packed vertices (LD_VX_PACK) the driver
     # turns bytes into floats itself, rounded either way in the last bit: a step of 255 here and there (px_diff.py). And
@@ -356,11 +359,19 @@ if [ -f "$RC/libs/video/tests/test_rsx_write_watch.c" ]; then
     unit auto_res -std=gnu17 -I runtime/settings -I libs/video libs/video/tests/test_auto_res.c
     # Packed files and textures, unpacked by the PC: streams made by hand, damaged ones, the game's two calls
     unit unpack -std=c++17 -O2 -I runtime/ppu -I include "$GT5/linux/test_unpack.cpp" -lstdc++
+    # Sharper pictures for the cars of the older games: the drawing, the files, a renderer that only keeps what it is sent
+    ( cd "$RC" && "$CC" -std=gnu17 -O2 -w -I include -I libs/video -c libs/video/rsx_texmade.c -o "$T/texmade.o" ) || fail "rsx_texmade.c doesn't compile"
+    unit skin -std=c++17 -O2 -I include -I libs/video "$GT5/linux/test_skin.cpp" -x none "$T/texmade.o" -lstdc++ -lm
     # What is on Automatic, decided while a track loads: made-up computers, a laptop's battery, the next session
     "$CC" -O2 -w -I "$GT5/linux" -c "$GT5/linux/test_function_table.c" -o "$T/function_table.o" || fail "test_function_table.c doesn't compile"
     unit auto -std=c++17 -O2 -I libs/video -I runtime/ppu -I include "$GT5/linux/test_auto.cpp" "$GT5/src/gt5_find.cpp" -x none "$T/function_table.o" -lstdc++ -lm
     # Does the player drive: the menu's pause and the port's own displays in a race go by it
     unit driven -std=c++17 -O2 -I "$GT5/src" "$GT5/linux/test_driven.cpp" -lstdc++
+    unit rewind -std=c++17 -O2 -I "$GT5/src" "$GT5/linux/test_rewind.cpp" -lstdc++
+    unit rewind_race -std=c++17 -O2 -I "$GT5/src" -I runtime/ppu "$GT5/linux/test_rewind_race.cpp" -lstdc++
+    unit racesave -std=c++17 -O2 -I "$GT5/src" -I runtime/ppu "$GT5/linux/test_racesave.cpp" "$GT5/src/gt5_rewind.cpp" -lstdc++ -lpthread
+    for v in 211 217; do timeout 120 "$T/racesave" $v > "$T/racesave_$v.txt" 2>&1 || { tail -n 20 "$T/racesave_$v.txt"; bad "test racesave as in $v"; }; done
+    unit rewind_parts -std=c++17 -O2 -I "$GT5/src" -I include -I runtime -I runtime/ppu "$GT5/linux/test_rewind_parts.cpp" "$GT5/src/gt5_rival.cpp" "$GT5/src/gt5_tyres.cpp" -lstdc++ -lm -lpthread
     # Select and a button on a controller: what the port does, and what the game still gets
     unit shortcuts -std=c++17 -O2 -I "$GT5/src/menu" "$GT5/linux/test_shortcuts.cpp" -lstdc++
     unit career -std=c++17 -O2 -I "$GT5/src" "$GT5/linux/test_career.cpp" -lstdc++
@@ -368,7 +379,11 @@ if [ -f "$RC/libs/video/tests/test_rsx_write_watch.c" ]; then
     # The camera's changes shown while the race is paused, with made-up cameras
     unit paused_view -std=c++17 -O2 -I "$GT5/src" "$GT5/linux/test_paused_view.cpp" -lstdc++ -lm
     # The layers of the sun's shadow map on a fixed grid, with made-up cameras
-    unit shadowgrid -std=c++17 -O2 -I "$GT5/src" "$GT5/linux/test_shadowgrid.cpp" -lstdc++ -lm
+    unit shadowgrid -std=c++17 -O2 -I "$GT5/src" -I libs/video "$GT5/linux/test_shadowgrid.cpp" -lstdc++ -lm
+    # Three screens round the player: what each shows against straight lines through the real ones on a desk
+    ( cd "$RC" && "$CC" -O2 -w -std=gnu17 -I libs/video -I include -c libs/video/rsx_eyes.c -o "$T/eyes.o" ) || fail "rsx_eyes.c doesn't compile"
+    unit triple -std=c++17 -O2 -I libs/video -I runtime/ppu -I include "$GT5/linux/test_triple.cpp" -x none "$T/eyes.o" -lstdc++ -lm
+    unit eyes -std=gnu17 -I libs/video -I include libs/video/tests/test_eyes.c -x none "$T/eyes.o" libs/video/rsx_hlslc.c -lm
     unit steadyview -std=c++17 -O2 -I "$GT5/src" "$GT5/linux/test_steadyview.cpp" -lstdc++ -lm
     unit stdmirrors -std=c++17 -O2 -I runtime/ppu -I include "$GT5/linux/test_stdmirrors.cpp" -lstdc++ -lm   # the door mirrors of standard cars with a borrowed cockpit
     # The menus out to the edges of a wide picture, with made-up pages
@@ -416,6 +431,12 @@ if [ -f "$RC/libs/video/tests/test_rsx_write_watch.c" ]; then
         { grep -E "error" "$LOG" | tail -n 20; bad "test listwait doesn't compile (see $LOG)"; }
     unit listwait -std=c++20 "${LW[@]}" -Wl,--gc-sections "$GT5/linux/test_listwait.cpp" "$GT5/src/gt5_listwait.cpp" \
         "$T/lw_spu_coherency.o" "$T/lw_sys_timer.o" "$T/lw_win32_compat.o" -lstdc++
+    # The game's waits for a single SPU job: the same answer as the game's, over when the job is done, no wake lost
+    for k in 1 2; do
+        unit jobwait_$k -std=c++20 "${LW[@]}" -Wl,--gc-sections "$GT5/linux/test_jobwait.cpp" \
+            "$T/lw_spu_coherency.o" "$T/lw_win32_compat.o" -lstdc++ "-DTEST_KIND=$k"
+    done
+    # (test_carahead.c, the next picture's car jobs, runs the game's own job manager: only where the lifted game is, so not here)
     # The car program's wait for room in its output ring: there is room after it, and no wake is lost
     unit ringwait -std=c++20 "${LW[@]}" "$GT5/linux/test_ringwait.cpp" "$GT5/src/gt5_ringwait.cpp" "$T/lw_win32_compat.o" -lstdc++
     # The game's memcpy: the same bytes as a plain copy, reservations ended, reserved lines written whole
@@ -446,6 +467,9 @@ if [ -f "$RC/libs/video/tests/test_rsx_write_watch.c" ]; then
     # A replay whose recording can't be read any further ends, with the state from before; in each of the five releases
     unit replayend -std=c++20 "${LW[@]}" -I "$GT5/src" "$GT5/linux/test_replayend.cpp" "$GT5/src/gt5_replayend.cpp" -lstdc++
     for r in 1 2 3 4; do timeout 180 "$T/replayend" $r > "$T/replayend_$r.txt" 2>&1 || { cat "$T/replayend_$r.txt"; bad "test replayend $r"; }; done
+    # The game's second copy of its files: left out, with the mark that ends its question; and as on the PS3
+    unit disccopy -std=c++20 "${LW[@]}" -I "$GT5/src" "$GT5/linux/test_disccopy.cpp" "$GT5/src/gt5_disccopy.cpp" -lstdc++
+    (cd "$T" && timeout 60 ./disccopy ps3 > disccopy_ps3.txt 2>&1) || { cat "$T/disccopy_ps3.txt"; bad "test disccopy ps3"; }
     # The black picture at a replay's change of camera: the numbers of a real replay
     unit cut_picture -I libs/video "$GT5/linux/test_cut_picture.c"
     # The card of an overtaken car (GT5_HUD_OVERTAKE): when a change of places counts
@@ -459,24 +483,54 @@ if [ -f "$RC/libs/video/tests/test_rsx_write_watch.c" ]; then
         tail -n 1 "$T/chat_link.txt" | sed 's/^/  chat_link: /'
     fi
     unit mirror_steer -DWHEEL -std=gnu17 -I include -I runtime/settings -I runtime/platform -I libs -I libs/input -I libs/hardware libs/input/tests/test_mirror_steer.c
-    unit passcard -std=c++20 -I runtime/ppu -I "$GT5/src" "$GT5/linux/test_passcard.cpp" "$GT5/src/gt5_passcard.cpp" "$GT5/src/gt5_find.cpp" -lstdc++
+    unit passcard -std=c++20 -I runtime/ppu -I "$GT5/src" "$GT5/linux/test_passcard.cpp" "$GT5/src/gt5_passcard.cpp" "$GT5/src/gt5_classes.cpp" "$GT5/src/gt5_find.cpp" -lstdc++
+    # Cars of the player's own: their rows in made-up car tables, car.txt, pictures; then the save, on disk always the donor's
+    unit owncar -std=c++20 -I "$GT5/src" "$GT5/linux/test_owncar.cpp" -lstdc++
+    mkdir -p "$T/owncar_files"
+    ( cd "$RC" && "$CXX" -std=c++20 -O2 -w -I "$GT5/src" "$GT5/linux/test_owncar_save.cpp" -o "$T/owncar_save" -ldl ) >> "$LOG" 2>&1 || bad "test owncar_save doesn't compile (see $LOG)"
+    ( cd "$T/owncar_files" && timeout 120 "$T/owncar_save" > "$T/owncar_save.txt" 2>&1 ) || { grep "WRONG" "$T/owncar_save.txt" | head; bad "test owncar_save"; }
+    tail -n 1 "$T/owncar_save.txt" | sed 's/^/  owncar_save: /'
+    unit rules -std=c++20 -DRULES_MODS="\"$GT5/mods\"" -I runtime/ppu -I "$GT5/src" "$GT5/linux/test_rules.cpp" "$GT5/src/gt5_rules.cpp" -lstdc++ -lpthread
+    # The disc's files copied by older versions: what may go and what stays
+    python3 "$GT5/scripts/tests/test_disc_copies.py" > "$T/disc_copies.txt" 2>&1 || { grep -v "ok  " "$T/disc_copies.txt"; bad "test disc_copies"; }
+    # The shared mods' list: every kind of entry, and what is refused
+    python3 "$GT5/scripts/tests/test_mod_list.py" > "$T/mod_list.txt" 2>&1 || { grep -v "ok  " "$T/mod_list.txt"; bad "test mod_list"; }
+    # What is made while the game runs (cars of the player's own, open roofs): the queue, the Python runner, what is kept
+    mkdir -p "$T/convert_files"
+    for n in convert openroof; do
+        ( cd "$RC" && "$CXX" -std=c++20 -O2 -w -I "$GT5/src" "$GT5/linux/test_$n.cpp" -o "$T/$n" -lpthread ) >> "$LOG" 2>&1 || bad "test $n doesn't compile (see $LOG)"
+        ( cd "$T" && timeout 120 "$T/$n" "$(command -v python3)" "$T/convert_files" "$GT5/scripts" > "$T/$n.txt" 2>&1 ) || { grep "WRONG" "$T/$n.txt" | head; bad "test $n"; }
+        tail -n 1 "$T/$n.txt" | sed "s/^/  $n: /"
+    done
+    unit damage -std=c++20 -I runtime/ppu -I "$GT5/src" "$GT5/linux/test_damage.cpp" "$GT5/src/gt5_damage.cpp" -lstdc++ -lm
+    unit classes -std=c++17 -I "$GT5/src" "$GT5/linux/test_classes.cpp" "$GT5/src/gt5_classes.cpp" -lstdc++
     # The race engineer (GT5_ENGINEER): whole made-up races, every gap known, and its words in every language
     unit engineer -std=c++17 "$GT5/linux/test_engineer.cpp" -lstdc++ -lm
     # Stronger bumps (GT5_BUMPS): kerbs, hits and gear changes at every strength, a good road stays quiet
     unit bumps -std=c++17 "$GT5/linux/test_bumps.cpp" -lstdc++ -lm
+    # Tyres that live (GT5_TYRES): the model on a made-up track; then in the game's own memory, where off means not one byte changes. And the
+    # wheel's force from the front tyres (PS3_WHEEL_FEEL=tyres) on made-up wheels of 2 to 25 Nm
+    unit tyres -std=c++17 "$GT5/linux/test_tyres.cpp" -lstdc++ -lm
+    unit tyrehook -std=c++20 -I include -I runtime/ppu "$GT5/linux/test_tyrehook.cpp" "$GT5/src/gt5_tyres.cpp" -lstdc++ -lm
+    unit wheel_feel -std=gnu17 -I include -I libs/hardware libs/hardware/tests/test_wheel_feel.c -lm
     # Rain on any track (GT5_RAIN): the numbers GT5's own "it rains" writes, and which races are left alone
     unit rain -std=c++20 -I runtime/ppu "$GT5/linux/test_rain.cpp" "$GT5/src/gt5_rain.cpp" -lstdc++
     # Players' cards in LAN rooms (GT5_ROOM_CARD): packets whole and broken, the picture's way, a save made there, the game's questions
     unit room -std=c++20 -I runtime/ppu -I "$GT5/src" "$GT5/linux/test_room.cpp" "$GT5/src/gt5_room.cpp" -lstdc++ -lpthread
     # Opponents in split screen (GT5_SPLIT_BOTS): the change to the race's script, on a small script of its own
     unit splitbots -std=c++20 -I "$GT5/src" "$GT5/linux/test_splitbots.cpp" -lstdc++ -lm
+    # The opponents' own drivers (GT5_RIVAL): whole and broken tracks, races, room beside others, letting faster ones by
+    unit rival -std=c++17 -O1 -I "$GT5/src" "$GT5/linux/test_rival.cpp" -lstdc++ -lm
     # The party games' rules (GT5_PARTY) on made-up drives; then a game between three copies of the port over real sockets
     unit party -std=c++20 -I runtime/ppu -I "$GT5/src" "$GT5/linux/test_party.cpp" -lstdc++ -lm
     unit party_room -std=c++20 -I runtime/ppu -I "$GT5/src" "$GT5/linux/test_party_room.cpp" "$GT5/src/gt5_room.cpp" "$GT5/src/gt5_party.cpp" -lstdc++ -lpthread -lm
     # The phone dashboard (GT5_DASHBOARD): a made-up race asked for as a phone does and as nobody should, on this machine's own address
     unit dashboard -std=c++20 -I "$GT5/src" "$GT5/linux/test_dashboard.cpp" -lstdc++ -lpthread
+    # The test robot's scenes (gt5_rigscene.h, tests only): its lines, the race held at a tick, the random numbers
+    unit rigscene -std=c++20 -I "$GT5/src" "$GT5/linux/test_rigscene.cpp" -lstdc++
     # The lines of clean laps (GT5_LAP_LINES): a made-up track, laps, a race's end and ghosts, the files read back
     unit lapline -std=c++20 -I "$GT5/src" "$GT5/linux/test_lapline.cpp" -lstdc++ -lpthread
+    unit league -std=c++20 -O1 -I "$GT5/src" "$GT5/linux/test_league.cpp" -lstdc++ -lm
     # Shorter endurance races (GT5_ENDURANCE): made-up event files through the hook of the game's file loads, alone and with a mod on
     unit endurance -std=c++20 -I include -I runtime/ppu "$GT5/linux/test_endurance.cpp" "$GT5/src/gt5_endurance.cpp" \
         "$GT5/src/gt5_modevents.cpp" "$GT5/src/gt5_modfiles.cpp" -lstdc++
@@ -491,6 +545,12 @@ if [ -f "$RC/libs/video/tests/test_rsx_write_watch.c" ]; then
     unit replay_read -std=c++20 -ffp-contract=off -I "$GT5/src" -I runtime/ppu -I include "$GT5/linux/test_replay_read.cpp" "$GT5/src/gt5_find.cpp" -lstdc++
     # A track loaded again waits until the one before has left the memory, and never writes its list where there is none
     unit courseroom -std=c++20 "${LW[@]}" "$GT5/linux/test_courseroom.cpp" "$GT5/src/gt5_courseroom.cpp" -lstdc++ -lpthread
+    # Time of day (PS3_DAYLIGHT): numbers changed where the game keeps them, the road learnt from the cars, the lamps along it; then what
+    # an hour does to the light, and the edit of the shaders' texts
+    unit daylight -std=c++20 -I "$GT5/src" -I runtime/ppu -I include -I libs/video "$GT5/linux/test_daylight.cpp" -lstdc++ -lm -lpthread
+    unit daylight_light -std=gnu17 -msse4.1 -I include -I libs/video libs/video/tests/rsx_daylight_test.c libs/video/rsx_hlslc.c libs/video/rsx_wet.c libs/video/rsx_dispatch.c runtime/platform/win32_compat.c -lm
+    # Puddles and wet roads (GT5_WET): where the ground is low, where the wheels rolled, water that rises and dries
+    unit wet -std=c++20 -I "$GT5/src" -I runtime/ppu -I include -I libs/video "$GT5/linux/test_wet.cpp" -lstdc++ -lm -lpthread
     unit courselive -std=c++20 -I "$GT5/src" "${LW[@]}" "$GT5/linux/test_courselive.cpp" -lstdc++ -lm
     # The runtime side of the rewritten game code (scripts/ppu_opt.py): stores, reservations, calls through pointers.
     # It needs the loader but not the rest of the runtime, so names only the rest has stay open (never called).
