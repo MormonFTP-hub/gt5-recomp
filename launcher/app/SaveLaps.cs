@@ -47,17 +47,18 @@ namespace Gt5Launcher
         static string Bot { get { string u = Environment.GetEnvironmentVariable("GT5_LAPS_URL"); return string.IsNullOrEmpty(u) ? BotDefault : u.TrimEnd('/'); } }
         string Dir { get { return Path.Combine(A.P.Root ?? A.P.Gt5, ".gt5", "laps"); } }
         string token = "", linked = ""; readonly HashSet<string> sent = new HashSet<string>();
-        List<Lap> laps = new List<Lap>(); Dictionary<string, object> trial, courses = new Dictionary<string, object>(); bool asked;
+        List<Lap> laps = new List<Lap>(); Dictionary<string, object> trial, cup, courses = new Dictionary<string, object>(); bool asked;
 
         protected override void Read()
         {
             if (A.S.Get("GT5_LAP_POST") != "1") { A.S.Set("GT5_LAP_POST", "1"); A.Save(); }
-            Link(); laps = Lap.Read(Lap.FileOf(A.P), 60); trial = null; asked = false; Show();
+            Link(); laps = Lap.Read(Lap.FileOf(A.P), 60); trial = cup = null; asked = false; Show();
             if (laps.Exists(delegate (Lap l) { return l.Course != ""; })) A.Saves.Ask("ghosts.py", new[] { "courses" }, delegate (Answer a) { if (!a.Ok || !Here) return; courses = a.R; Show(); });
             if (A.Look) A.Saves.Ask("laps", new[] { "challenge" }, delegate (Answer a) { if (Here) Trial(a.Ok ? a.R : null); });
-            else Net.Call(A, "GET", Bot + "/api/challenge", null, "", delegate (int status, Dictionary<string, object> d) { if (Here) Trial(status == 200 && Text(d, "track") != "" ? d : null); });
+            else Net.Call(A, "GET", Bot + "/api/challenge", null, "", delegate (int status, Dictionary<string, object> d) { if (Here) Trial(status == 200 ? d : null); });
         }
-        void Trial(Dictionary<string, object> d) { asked = true; trial = d; Show(); }
+        // What runs on Discord now: the time trial, and the monthly cup when there is one.
+        void Trial(Dictionary<string, object> d) { asked = true; trial = Text(d, "track") != "" ? d : null; cup = Js.Sub(d, "cup"); if (Text(cup, "track") == "") cup = null; Show(); }
 
         void Show()
         {
@@ -66,6 +67,8 @@ namespace Gt5Launcher
             else v = new WithMenu(new Word(linked), delegate { return new[] { new Entry(T.Get("sv.a.unlink"), Unlink) }; });
             int best = Js.Int(trial, "best_ms", 0);
             p.Add(T.Get("sv.a.trial"), trial == null ? (asked ? T.Get("sv.a.notrial") : "...") : PageMods.Under(Text(trial, "track"), Text(trial, "car"), best > 0 ? Js.Lap(best) : ""), v);
+            int first = Js.Int(cup, "best_ms", 0);
+            if (cup != null) p.Add(T.Get("sv.a.cup"), PageMods.Under(Text(cup, "track"), Text(cup, "car"), first > 0 ? Js.Lap(first) : ""), null);
             var list = new BigList(); var l = new List<Line>();
             foreach (var x in laps) l.Add(new Line { Id = x.Line, Name = Js.Lap(x.Ms), More = PageMods.Under(Track(x), x.When.ToLocalTime().ToString("g", CultureInfo.CurrentCulture)), Right = sent.Contains(x.Line) ? T.Get("sv.a.sent") : x.Ai ? T.Get("sv.a.ai") : x.Changed ? T.Get("sv.a.changed") : "", Tag = x });
             list.Set(l); list.Pick += delegate (Line x) { Send((Lap)x.Tag); };
@@ -74,17 +77,20 @@ namespace Gt5Launcher
         }
         Dictionary<string, object> Course(Lap l) { return l.Course == "" ? null : Js.Sub(courses, l.Course); }
         string Track(Lap l) { return Text(Course(l), "name"); }
-        // The game named the lap's track, and it isn't the trial's.
-        bool Elsewhere(Lap l)
+        // The game named the lap's track, and it isn't that one's.
+        bool Elsewhere(Lap l, Dictionary<string, object> that)
         {
-            var c = Course(l); string want = Text(trial, "course");
-            return c != null && want != "" && (Text(c, "label") != want || ModTools.True(c, "reverse") != ModTools.True(trial, "reverse"));
+            var c = Course(l); string want = Text(that, "course");
+            return c != null && want != "" && (Text(c, "label") != want || ModTools.True(c, "reverse") != ModTools.True(that, "reverse"));
         }
+        // Where a lap goes: to the time trial, or to the cup when it is from the cup's track.
+        Dictionary<string, object> Where(Lap l) { return trial == null || cup != null && Elsewhere(l, trial) && !Elsewhere(l, cup) ? cup : trial; }
         void Send(Lap l)
         {
             if (sent.Contains(l.Line)) return;
+            var trial = Where(l);
             if (trial == null) { S.Say(T.Get("sv.a.notrial")); return; }
-            if (l.Ai || l.Changed || Elsewhere(l)) { S.Say(T.Get(l.Ai ? "sv.a.f.ai" : l.Changed ? "sv.a.f.changed" : "sv.a.f.other")); return; }
+            if (l.Ai || l.Changed || Elsewhere(l, trial)) { S.Say(T.Get(l.Ai ? "sv.a.f.ai" : l.Changed ? "sv.a.f.changed" : "sv.a.f.other")); return; }
             if (token == "") { AskLink(); return; }
             string[] input = { "pad", "wheel", "keyboard" }, assists = { "off", "on" }; Layer sheet = null;
             var how = new Segments(new[] { T.Get("sv.a.pad"), T.Get("sv.a.wheel"), T.Get("sv.a.keys") }, -1); var help = new Segments(new[] { T.Get("off"), T.Get("on") }, -1);

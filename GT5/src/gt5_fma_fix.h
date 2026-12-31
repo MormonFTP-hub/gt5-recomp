@@ -18,7 +18,8 @@
  *   - give a zero result the instruction's sign: the exact value's when it is nonzero (worked out where nothing
  *     underflows), else IEEE's rule for an exact zero (+0, -0 rounding down; two zeros of one sign keep it).
  * The library's software path is slow (15 % of all SPU work on a Xeon E3-1240 V2, #237), so ordinary doubles, the
- * common case, never go there: gt5_fma_whole works the sum out in whole numbers.
+ * common case, never go there: gt5_fma_whole works the sum out in whole numbers. Nor does a zero factor (about
+ * one in twenty of the equaliser's sums): there is nothing to round in it.
  * Tests: wip_v0102/perf19/noavx2/followup2/test/test_fma_fix.c (against the FMA instruction, the library's
  * software path forced). The MXCSR writes are fenced by empty asm statements, as spu_helpers.h's
  * SPU__DP_RN* are, so the compiler can't move the library call out of them. */
@@ -131,6 +132,10 @@ GT5_FMA_INL int gt5_fma_whole(double a, double b, double c, unsigned m, double* 
     const u64_ ua = gt5_fma_u(a), ub = gt5_fma_u(b), uc = gt5_fma_u(c), f = 0x000FFFFFFFFFFFFFull, one = 0x0010000000000000ull;
     const int ea = (int)(ua >> 52 & 0x7FF), eb = (int)(ub >> 52 & 0x7FF), ec = (int)(uc >> 52 & 0x7FF);
     const int none = !(uc << 1);
+    if ((!(ua << 1) || !(ub << 1)) && ea != 2047 && eb != 2047 && ec != 2047) {    /* a zero factor: nothing is rounded, */
+        *out = a * b + c;                                                          /* and the processor gives the zero its sign */
+        return 1;
+    }
     if ((unsigned)(ea - 1) >= 2046u || (unsigned)(eb - 1) >= 2046u || (!none && (unsigned)(ec - 1) >= 2046u)) return 0;
     u128_ p = (u128_)(((ua & f) | one) << 10) * (((ub & f) | one) << 10), q = 0;   /* 2^124 .. 2^126 */
     int w = ea + eb - 2170;                                                    /* the lowest bit is 2^w */

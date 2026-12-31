@@ -38,6 +38,8 @@ extern "C" unsigned gt5_highfps_serial(void);                                   
 extern "C" long long gt5_race_view_age_ms(void);                                  // gt5_freecam.cpp
 extern "C" int gt5_carlod_extra(float factor);                                    // gt5_carlod.cpp: 0 = can't act here
 extern "C" void ps3_on_loaded(void (*fn)(void));
+extern "C" void gt5_daylight_second(int race, float full, float card);            // gt5_daylight.cpp: fewer lamps where the card can't keep up
+extern "C" void gt5_wet_second(int race, float full, float card);                 // gt5_wet.cpp: plainer water there
 extern "C" void (*g_gt5_beat_also)(void);                                         // gt5_framerate.cpp
 extern "C" void (*g_gt5_busiest)(double);                                         // gt5_threadstats.cpp
 
@@ -96,6 +98,8 @@ void look()
     t0 = now; card0 = card; pics0 = pics; shown0 = shown; raced = true;
     if (first) return;
     seconds++;
+    gt5_daylight_second(s.race, s.shown, s.card);
+    gt5_wet_second(s.race, s.shown, s.card);
     gt5_auto_second(s.race, rsx_frame_rate_half() ? 2.0f * of60 : of60, s.shown, s.card, s.busy < 0.0f ? -1.0f : s.busy / 100.0f, pool);
     const auto turn = [&](gt5_extradetail_rule& rule, bool allowed, const char* what, double (*now_at)(int)) {
         s.allowed = allowed;

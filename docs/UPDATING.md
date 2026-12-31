@@ -34,6 +34,7 @@ newest release of your [update channel](#update-channels).
 | `update.ps1 -Dev` | The newest changes, before they're released. |
 | `update.ps1 -NoBuild` | Switch versions without building; build later with `GT5\scripts\build.cmd gt5`. |
 | `update.ps1 -Force` | Regenerate and rebuild everything. |
+| `update.ps1 -Original` | Undo your own changes to the port's files and build. They are saved in `backups`. |
 
 No `update.ps1` in your folder (set up before v0.1.0)? Run `git pull` first (if it complains about local
 changes, `git stash`, `git pull`, `git stash pop`). A ZIP download can't update: clone the repository as in
