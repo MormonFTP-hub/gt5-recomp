@@ -46,13 +46,16 @@ REPO = BASE              # estimate --repo DIR: the versions of another clone (t
 # native copies were measured only under load (72-127 s): 50 is a guess for an idle PC.
 REF = {"ppu": 44.1, "ppu_native": 50.0, "spu_patched": 10.9, "spu_any": 7.8, "spu_program": 5.5,
        "runtime": 1.14, "game": 1.7, "natives": 1.7, "menu": 2.7, "custom": 1.7, "other": 1.5,
-       # ppu_opt.py, one step for all of the game's code: its processes' seconds together (132-147 s with 8 of them).
-       "prepare": 750.0}
+       # ppu_opt.cpp, one step for all of the game's code: a compile of 7 s and 11 s of work in many threads.
+       "prepare": 20.0}
+# The game's code compiled without debug information (GT5_GEN_DEBUG in CMakeLists.txt; 30 Dec 2026, the same files
+# with and without): the share of the figures above it takes. A build folder from before keeps the debug information.
+LEAN = {"ppu": 0.70, "ppu_native": 0.70, "spu_patched": 0.65, "spu_any": 0.82, "spu_program": 0.82}
 PREPARE = "Preparing the game code"      # what ninja calls it (cmake/ppu_fast.cmake)
 # A full build: how many of each.
 FULL = {"ppu": 48, "spu_patched": 43, "spu_any": 43, "spu_program": 8,
         "runtime": 162, "game": 35, "natives": 15, "menu": 13, "custom": 92, "prepare": 1}
-REF_LINK = 80.0          # lld-link of gt5.exe, unloaded (s)
+REF_LINK = 20.0          # lld-link of gt5.exe (4-7 s of work; the rest is for the disk and a virus scanner)
 REF_CONFIGURE = 20.0     # CMake's check and a configure when it runs (s)
 REF_RELIFT = 250.0       # relift.ps1 on the development PC: 192 s and about 5 minutes measured
 REF_RELIFT_SERIAL = 80.0 # of which the part one processor does (the rest is ppu_lifter's 16 jobs, spu lifts)
@@ -120,6 +123,22 @@ def group(path):
     if "/src/" in p:
         return "game"
     return "other"
+
+
+def lean(anew=False):
+    """Is the game's code compiled without debug information? What this build folder was set up with; one that is not
+    there yet, or whose code is all made anew: yes."""
+    try:
+        with open(os.path.join(GT5, "build", "CMakeCache.txt"), encoding="utf-8", errors="replace") as f:
+            m = re.search(r"^GT5_GEN_DEBUG_NOW:INTERNAL=(\w+)", f.read(), re.M)
+    except OSError:
+        return True
+    return anew or bool(m and m[1] == "none")
+
+
+def cost(g, is_lean):
+    """Reference seconds of one step of this kind."""
+    return REF.get(g, 1.5) * (LEAN.get(g, 1.0) if is_lean else 1.0)
 
 
 def git_changed(a, b):
@@ -218,7 +237,7 @@ def work(changed, a, b, relift):
     # Native copies: only those whose text changes are compiled (ppu_native_patch.py, spu_native_patch.py write
     # an unchanged copy not at all), so a change to a list rebuilds at most one copy per changed line; a change
     # to the script, the generator or a header the copies include rebuilds them all.
-    for lst, gen, k in (("GT5/src/native/ppu_natives.txt", ("GT5/scripts/ppu_opt.py", "GT5/cmake/ppu_fast.cmake"), "ppu"),
+    for lst, gen, k in (("GT5/src/native/ppu_natives.txt", ("GT5/scripts/ppu_opt.py",), "ppu"),
                         ("GT5/src/native/natives.txt", ("GT5/scripts/spu_native_patch.py",), "spu_patched")):
         if relift or n.get(k, 0) >= FULL[k]:
             continue
@@ -256,9 +275,9 @@ def median(st, stage):
     return statistics.median(v) if v else None
 
 
-def pc_facts():
-    """(cores, threads, jobs): jobs as scripts/build.cmd sets them (GT5_JOBS, else one per thread and at most one
-    per 2 GB of memory)."""
+def pc_facts(is_lean=True):
+    """(cores, threads, jobs): jobs as scripts/build_run.ps1 sets them (GT5_JOBS, else one per thread as far as the
+    memory goes: Get-BuildJobs there)."""
     threads = os.cpu_count() or 4
     cores = 0
     ram = 0
@@ -282,7 +301,8 @@ def pc_facts():
     if env.isdigit() and int(env) > 0:
         jobs = int(env)
     else:
-        jobs = min(threads, max(1, ram // (2 << 30))) if ram else threads
+        gb = ram / (1 << 30)
+        jobs = min(threads, max(1, int(gb // 2), int((gb - 3.2) / 0.65) if is_lean and os.name == "nt" else 1)) if ram else threads
     return cores, threads, jobs
 
 
@@ -292,17 +312,18 @@ def figure(args):
     REPO = args.get("repo") or REPO
     st = load()
     relift = args.get("relift") == "1"
+    full = args.get("full") == "1"            # setup.ps1: the first build (or a build folder made again)
+    is_lean = lean(relift or full)
     if args.get("cores") and args.get("threads") and args.get("jobs"):
         cores, threads, jobs = int(args["cores"]), int(args["threads"]), int(args["jobs"])
     else:
-        cores, threads, jobs = pc_facts()
-    full = args.get("full") == "1"            # setup.ps1: the first build (or a build folder made again)
+        cores, threads, jobs = pc_facts(is_lean)
     if full:
         n, what = dict(FULL), ["the whole game"] + (["its code translated first"] if relift else [])
     else:
         changed = git_changed(args["from"], args["to"]) if args.get("from") and args.get("to") else None
         n, what = work(changed, args.get("from"), args.get("to"), relift)
-    ref = sum(REF[k] * c for k, c in n.items())
+    ref = sum(cost(k, is_lean) * c for k, c in n.items())
     speed = None
     own = own_speed(st)
     par = min(jobs, cores + 0.3 * max(0, threads - cores))
@@ -378,7 +399,7 @@ def rewrites(a, b):
     """Is the converted code written anew (scripts/ppu_opt.py) or built against another ppu_fast.h? All of it is
     compiled again then, without converting the game again."""
     changed = git_changed(a, b) or []
-    if any(c in ("GT5/scripts/ppu_opt.py", "GT5/cmake/ppu_fast.cmake") for c in changed):
+    if "GT5/scripts/ppu_opt.py" in changed:
         return True
     if "GT5/patches/ps3recomp.patch" not in changed:
         return False
@@ -406,14 +427,14 @@ def big(args):
 def plan(args, lines):
     """What each step of a build takes, linking gt5.exe beside files compiled many at a time: seconds of the whole
     build's time on the development PC, or by the last build here when there was one. Only their shares count."""
-    own = own_speed(load())
+    own, is_lean = own_speed(load()), lean()
     if own:
         rate, link = own
     else:
         if args.get("cores") and args.get("threads") and args.get("jobs"):
             cores, threads, jobs = int(args["cores"]), int(args["threads"]), int(args["jobs"])
         else:
-            cores, threads, jobs = pc_facts()
+            cores, threads, jobs = pc_facts(is_lean)
             jobs = int(args.get("jobs") or jobs)
         rate, link = max(1.0, min(jobs, cores + 0.3 * max(0, threads - cores)) * EFFICIENCY), None
     for l in lines:
@@ -421,7 +442,7 @@ def plan(args, lines):
         if not m:
             continue
         g = "prepare" if m.group(1).startswith(PREPARE) else group("/" + m.group(1).split()[-1])
-        secs = (link or REF_LINK) if g == "link" and m.group(1).endswith("gt5.exe") else REF.get(g, 1.5) / rate
+        secs = (link or REF_LINK) if g == "link" and m.group(1).endswith("gt5.exe") else cost(g, is_lean) / rate
         print("%.3f\t%s" % (secs, m.group(1)))
     return 0
 
@@ -464,6 +485,7 @@ def record_build(bdir, secs):
         except ValueError:
             continue
     ref = own = link = 0.0
+    is_lean = lean()
     steps = 0
     once = False
     for out, dt in last.items():
@@ -478,7 +500,7 @@ def record_build(bdir, secs):
             if p[3].endswith("gt5.exe"):
                 link = dt
             continue
-        ref += REF.get(g, 1.5)
+        ref += cost(g, is_lean)
         own += dt
     if steps == 0:
         return 0

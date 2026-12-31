@@ -55,7 +55,9 @@ A setting that isn't in the file is chosen for this PC.
 | | `settings.bat` | |
 |---|---|---|
 | Anti-aliasing | `LD_AA` | empty SMAA, `off` Off |
+| DLSS model | `LD_DLSS_PRESET` | empty Automatic, `J`, `K`, `L`, `M` |
 | Anisotropic filtering | `LD_ANISO` | `1` Off, `2`, `4`, `8`, `16` |
+| Noise in the dark | `LD_GRAIN` | empty Fine, `original` Original, `off` Off |
 | Textures | `LD_TEX_DETAIL` | `quarter` Low, `half` Medium, empty High |
 | HDR | `LD_HDR` | `1` On, empty Off |
 | HDR brightness | `LD_HDR_PAPER` | `80` to `500` nits |
@@ -84,6 +86,7 @@ A setting that isn't in the file is chosen for this PC.
 | Car reflections | `LD_REFLECTIONS` | `1` Low, `2` Medium, `4` High, `8` Ultra |
 | Mirror | `PS3_NO_MIRROR` | empty On, `1` Off |
 | Rain and dirt on glass | `PS3_NO_WINDOW_FX` | empty On, `1` Off |
+| Sharper standard cars | `GT5_SHARP_CARS` | empty On, `0` Off |
 | Standard car cockpits | `GT5_STD_COCKPIT` | `1` On, empty Off |
 | Headlights | `PS3_HEADLIGHTS` | empty Automatic, `1` On, your car, `2` On, all cars |
 | Headlight strength | `PS3_HEADLIGHT_POWER` | empty 100 %, `300` 300 %, `600` 600 %, `1000` 1000 % |
@@ -151,7 +154,7 @@ A setting that isn't in the file is chosen for this PC.
 
 | | `settings.bat` | |
 |---|---|---|
-| Speakers | `PS3_AUDIO_CHANNELS` | empty Stereo, `6` 5.1, `8` 7.1 |
+| Speakers | `PS3_AUDIO_CHANNELS` | empty Stereo, `headphones` 3D headphones, `6` 5.1, `8` 7.1 |
 | Sound in the background | `GT5_MUTE_BACKGROUND` | empty On, `1` Off |
 | Shuffle music | `GT5_MUSIC_SHUFFLE` | `1` On, empty Off |
 | Your music plays | `GT5_MUSIC_NONSTOP` | empty Everywhere, `0` As the game's options say |
@@ -168,6 +171,7 @@ A setting that isn't in the file is chosen for this PC.
 | Reverse wheel force | `PS3_WHEEL_FFB_INVERT` | `1` On, empty Off |
 | Pedal dead zone | `PS3_WHEEL_PEDAL_DEADZONE` | `0` to `30` % |
 | Wheel type | `PS3_WHEEL_MODEL` | empty Logitech G27, `dfgt` Driving Force GT |
+| Wheel feel | `PS3_WHEEL_FEEL` | empty Original, `tyres` From the tyres |
 
 ## All settings: Controller
 
@@ -199,11 +203,17 @@ A setting that isn't in the file is chosen for this PC.
 | Telemetry | `GT5_TELEMETRY` | empty Off, `dirt` DiRT Rally, `outgauge` OutGauge, `gt7` Gran Turismo 7 |
 | Check for updates | `GT5_LAUNCHER_AUTOCHECK` | `1` On, empty Off |
 | Play page picture | `GT5_LAUNCHER_PICTURE` | empty Automatic, `own` Custom picture..., `none` Drawing |
+| Mod pictures | `GT5_LAUNCHER_ART` | empty Drawn, `game` From my game |
 
 ## All settings: Mods
 
 | | `settings.bat` | |
 |---|---|---|
+| Triple screens | `PS3_TRIPLE` | `1` On, empty Off |
+| Width of one screen | `PS3_TRIPLE_WIDTH` | `30` to `150` cm |
+| Eyes to screen | `PS3_TRIPLE_DISTANCE` | `30` to `250` cm |
+| Side screens turned | `PS3_TRIPLE_ANGLE` | `0` to `90`° |
+| Gap between screens | `PS3_TRIPLE_BEZEL` | `0` to `100` mm |
 | Phone dashboard | `GT5_DASHBOARD` | `1` On, empty Off |
 | Lap comparison | `GT5_LAP_LINES` | `1` On, empty Off |
 | Race engineer | `GT5_ENGINEER` | empty Off, `important` Important, `talkative` Everything |
@@ -211,8 +221,17 @@ A setting that isn't in the file is chosen for this PC.
 | Bump strength | `GT5_BUMPS` | empty 100 %, `150` 150 %, `200` 200 %, `300` 300 % |
 | Radar with the HUD hidden | `GT5_HUD_RADAR_KEEP` | `1` On, empty Off |
 | Rain on any track | `GT5_RAIN` | empty Original, `changing` May rain, `rain` Rain |
+| Puddles and wet roads | `GT5_WET` | empty On, `0` Off |
+| Time of day | `PS3_DAYLIGHT` | empty Original, `dawn` Dawn, `morning` Morning, `noon` Noon, `evening` Evening, `dusk` Dusk, `night` Deep night, `pass` The day goes by |
 | Hard mode | `GT5_HARD_MODE` | empty Off, `1` Hard, `2` Brutal |
+| Opponents' driving | `GT5_RIVAL` | empty Original, `relaxed` Relaxed, `normal` Normal, `strong` Strong |
 | Hardcore career | `GT5_HARDCORE` | `1` On, empty Off |
+| Rewind | `GT5_REWIND` | `1` On, empty Off |
+| Rewind button | `GT5_REWIND_PAD` | empty Select + L2, `r2` Select + R2, `l3` Select + L3, `none` Off |
+| Car classes | `GT5_CLASSES` | `1` On, empty Off |
+| Dents and loose parts | `GT5_DAMAGE` | empty Original, `1` More, `2` A lot |
+| Mechanical damage | `GT5_DAMAGE_CAR` | empty Off, `light` Light, `strong` Strong |
+| Save a race | `GT5_RACE_SAVE` | `1` On, empty Off |
 | PSP cars in Arcade Mode | `GT5_PSP_CARS` | empty 50, `100`, `200`, `400` |
 | Race the ghosts | `GT5_GHOST_RACE` | `1` On, empty Off |
 | Player card | `GT5_ROOM_CARD` | `1` On, empty Off |
@@ -224,6 +243,11 @@ A setting that isn't in the file is chosen for this PC.
 | Scratches | `GT5_CAR_MARKS` | `0` Off, empty Original, `2` More, `3` Many |
 | Menu style | `GT5_MENU_STYLE` | empty Original, `bright` Bright, `night` Night, `classic` Classic |
 | Highlights | `GT5_HIGHLIGHTS` | `1` On, empty Off |
+| TV replays | `GT5_DIRECTOR` | `1` On, empty Off |
+| Richer engine sounds | `GT5_ENGINE_SOUND` | `1` On, empty Off |
+| Realistic tyres | `GT5_TYRES` | `1` On, empty Off |
+| Tyre wear | `GT5_TYRE_WEAR` | `0` Off, empty 1x, `2` 2x, `5` 5x, `10` 10x |
+| Tyre display | `GT5_HUD_TYRES` | empty On, `0` Off |
 | Twitch chat votes | `GT5_CHAT` | `1` On, empty Off |
 | Twitch channel | `GT5_CHAT_CHANNEL` | text |
 
@@ -303,6 +327,7 @@ A setting that isn't in the file is chosen for this PC.
 | `GT5_RADAR_KEY` | text | Key that switches the radar off and on. Not set: none. |
 | `GT5_RADAR_WAS` | text | Written by the radar's key: how the radar comes back on. |
 | `GT5_REC_KEY` | text | Key of the video recorder. Not set: none. |
+| `GT5_REWIND_KEY` | text | Key that winds the race back while it is held (GT5_REWIND=1). Not set: R. `none`: none. |
 | `GT5_SHOT_KEY` | text | Key of the screenshot. Not set: F8. |
 | `GT5_SOUND_ORIGINAL` | text | Cars that keep their own engine sound with a sound mod. |
 | `GT5_SPOTTER_KEY` | text | Key that switches the spotter off and on. Not set: none. |
@@ -315,7 +340,6 @@ A setting that isn't in the file is chosen for this PC.
 | `GT5_VOICE` | text | Name of the Windows voice for spotter and engineer. Not set: the first one. |
 | `LD_AA_PLAIN` | text | The anti-aliasing that comes back when Upscaling is switched off. |
 | `LD_CONV_FILTER` | `point` | The finished picture without smoothing. |
-| `LD_DLSS_PRESET` | `K`, `M`, `J`, `L` | DLSS model. |
 | `LD_DLSS_SCALE` | `33` to `100` % | Size of the picture DLSS works from with LD_AA=dlss_c. |
 | `LD_FG_METHOD` | `dlss`, `fsr`, `2` | Who makes the pictures between: NVIDIA's DLSS, AMD's FSR 3, the built-in one (2). Not set: the best one that works. |
 | `LD_FILL` | `0` | The picture fills the window without a border. |
@@ -376,17 +400,20 @@ A setting that isn't in the file is chosen for this PC.
 | `GT5_BENCH=1` | A line in `play.err` for each drive, to compare settings. |
 | `GT5_CAMERA_PATH_SECS=6` | Seconds between two points of a [camera path](FAQ.md#camera-path). |
 | `GT5_CARS=1` | [Cars for friends](LAN.md#cars-for-friends). |
+| `GT5_CAR_AHEAD=0` | The next picture's cars are prepared only when the last picture is drawn, as on the PlayStation. On version 1.00 it is off, and `1` turns it on. |
 | `GT5_CAR_LIST=0` | The game doesn't write its lists of cars and its pictures for the launcher (`GT5\mods\car_*.txt`, `pictures.pak`). |
 | `GT5_CPU_LOG=30` | A `[cpu]` line in `play.err` every 30 s. |
+| `GT5_DISC_COPY=1` | The game copies the disc's files to `hdd0` while you play, as on the PlayStation. Copies you have already: **?** > **Folders** > **Free up space**, on Linux `python3 GT5/scripts/disc_copies.py delete`. |
 | `GT5_DRAWLESS=1` | Leaves out car vertex blocks that are the same as the last. |
 | `GT5_EVENTS_LOG=1` | A line for each event file that a mod changed. |
 | `GT5_FAST_LOAD=0` | Races load at the game's own pace. |
 | `GT5_GAME_30FPS=1` | The screens the game holds at 30 pictures a second stay there. |
 | `GT5_HEAVY_TRACK_LIST=rome,c065` | The tracks for `GT5_HEAVY_TRACKS`. |
 | `GT5_HIGH_REFLECT=1` | Above 60 pictures a second, reflections are drawn anew for each one. |
+| `GT5_JOB_WAIT=0` | The game waits for its particle and replay jobs awake, as on the PlayStation. |
 | `GT5_LOBBY_CAR=0` | A LAN room has no rental car. |
 | `GT5_MENU_CLOCK=0` | Menus count pictures, not time. |
-| `GT5_MODEL_FIRST=0`, `SPURS_OPEN_LOOK=0`, `SPURS_SLOT_WAKE=0` | The game's own order of its work. |
+| `GT5_MODEL_FIRST=0`, `SPURS_OPEN_LOOK=0`, `SPURS_SLOT_WAKE=0`, `SPURS_WAIT_FIRST=0` | The game's own order of its work. |
 | `GT5_MODS_DUMP=1`, `GT5_MODS_FETCH=<path>;<path>` | Writes the files the game loads to `GT5\mods_dump` ([modding](../MODDING.md)). |
 | `GT5_MODS_LOG=1` | Lists each mod file as the game takes it; `2`: every file it looks for. |
 | `GT5_MODS_STREAM=1` | Mods reach streamed files too. |

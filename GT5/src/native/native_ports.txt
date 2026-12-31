@@ -25,6 +25,8 @@ fn native_mixer.c 4E58 58 4FF26A2D f042df3c83ac64e31139eea361ec51da8feb9112
 fn native_mixer.c 1908 440 A8669F29 c40d8b416a7aa84fd9df37011144cbfe28146c71 bcf13837c7d9637175a5e8045354963bf226c2bb
 at native_mixer.c NM_LS_SWAPCTL 1914
 free native_mixer.c 45B8
+source native_voicefx.c jD58063CD fast-float
+fn native_voicefx.c 4888 24 5B01B399 b13a525f779fba62e313f2cd44d865ee6d9d7966
 name native_mixer.c g_native_mixer g_native_cmp_calls g_native_cmp_mismatches g_native_stats g_native_fault
 # The EQ's FFT (2.01: jE3FDDA10)
 source native_jEB79FDFC.c jEB79FDFC fast-double

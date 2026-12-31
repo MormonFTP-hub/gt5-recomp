@@ -1,0 +1,7 @@
+# English | Chinese | Spanish | Portuguese | French | Italian | German | Russian
+Knockout | 淘汰赛 | Eliminatoria | Eliminatória | Élimination | Eliminazione | K.-o.-Rennen | На выбывание
+After every lap the last ones are out | 每圈结束，排在最后的车出局 | Tras cada vuelta, los últimos quedan fuera | A cada volta, os últimos saem | À chaque tour, les derniers sont éliminés | A ogni giro gli ultimi sono fuori | Nach jeder Runde sind die Letzten raus | После каждого круга последние выбывают
+Through up to place | 晋级名次 | Pasan hasta el puesto | Passam até a posição | Qualifiés jusqu'à la place | Passano fino al posto | Weiter bis Platz | Проходят до места
+Knockout needs two laps or more | 淘汰赛至少需要两圈 | La eliminatoria necesita dos vueltas o más | A eliminatória precisa de duas voltas ou mais | L'élimination demande au moins deux tours | L'eliminazione richiede almeno due giri | Das K.-o.-Rennen braucht mindestens zwei Runden | Нужно не меньше двух кругов
+Out after lap {seen} | 第 {seen} 圈后出局 | Fuera tras la vuelta {seen} | Fora após a volta {seen} | Éliminé après le tour {seen} | Fuori dopo il giro {seen} | Raus nach Runde {seen} | Выбыли после круга {seen}
+Through | 晋级 | Pasas | Passou | Qualifié | Passato | Weiter | Проходите

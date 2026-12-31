@@ -132,6 +132,10 @@ extern "C" int gt5_carshadow_fade_begin(ppu_context* ctx);
 extern "C" void gt5_carshadow_fade_end(ppu_context* ctx);
 // gt5_shadowreach.cpp [reach]: PS3_SHADOW_REACH, the sun shadows' far distance and layer ends (env_push writes them)
 extern "C" int gt5_shadowreach_refresh(void);
+extern "C" int gt5_daylight_wanted(void);                                       // [daylight] gt5_daylight.cpp: "Time of day"
+extern "C" void gt5_daylight_course(uint32_t param, uint32_t lod);
+extern "C" void gt5_daylight_track_ready(void (*refresh)(void));
+extern "C" int gt5_wet_wanted(void);                                            // [wet] gt5_wet.cpp: "Wet road", through gt5_daylight_course()
 extern "C" unsigned gt5_shadowreach_block(float far_in, const float split_in[3], int n, int shorter, float* far_out,
                                           float split_out[3]);
 // The settings registry (ps3recomp runtime/settings/gt5_settings.h).
@@ -393,6 +397,7 @@ std::atomic<bool> s_gov_near{false};         // the shadow call asks gt5_carshad
 std::atomic<bool> s_gov_rough{false};        // [rough] the cars' roughest models in the shadow pass
 std::atomic<float> s_gov_world{0.0f};        // [heavy] the track's own detail factor (as PS3_WORLD_DETAIL / 100)
 std::atomic<float> s_extra{1.0f};             // [extra] 1 = the game's distance, up to 2
+std::atomic<float> s_triple{1.0f};            // [triple] how much larger things are on the three screens than the game's projection says
 std::atomic<unsigned> s_gov_draws{0};        // car render calls, normal and with wheels, outermost: the governor's load
 // [bspec-light] "Watching B-Spec"'s caps (gt5_bspeclight.cpp, GT5_BSPEC_LIGHT: while a race nobody drives is on the
 // screen), apart from automatic detail's so neither one undoes the other: the lowest of the player's, the governor's
@@ -530,6 +535,7 @@ void car_render(int i, ppu_context* ctx)
         if (l > 0.0f && l < m) m = l;
     }
     if (i <= 1 && m == own) m *= s_extra.load(std::memory_order_relaxed);   // [extra] not in shadows and reflections
+    if (i <= 1) m *= s_triple.load(std::memory_order_relaxed);              // [triple]
     // [near] This car left out of this shadow layer: gt5_carshadow.cpp ranks the cars by their distance to the
     // camera once a frame, so every layer of a frame gets the same answer. Same early return as PS3_CAR_NO_SHADOW.
     const bool near_ask = i == 2 && (s_near_on || gov_near);
@@ -688,6 +694,7 @@ void env_push(int i, ppu_context* ctx)
         if (ll >= 1 && (casc < 0 || ll < casc)) casc = ll;
     }
     float extra = m == s_world_mult && s_k && s_t ? s_extra.load(std::memory_order_relaxed) : 1.0f;   // [extra]
+    if (s_k && s_t) extra *= s_triple.load(std::memory_order_relaxed);                                // [triple]
     float base_view = 0.0f, base_env = 0.0f;
     Saved sv;
     sv.n = 0;
@@ -696,6 +703,7 @@ void env_push(int i, ppu_context* ctx)
     // Only an object that looks like one is touched: both level-of-detail blocks hold sensible numbers.
     if (param && !(param + s_lod + 0x40 < 0xF0000000u && plausible(rdf(param + s_lod)) && plausible(rdf(param + s_lod + 0x1C))))
         param = 0;
+    if (param && s.iface == kCourse) gt5_daylight_course(param, s_lod);   // [daylight] the hour's light, into the track's own settings
     if (s_world_probe) world_probe_note(s, param, s_k ? rdf(s_k) : 0.0f);
     if (param && extra != 1.0f) {
         base_view = rdf(param + s_lod + 4);
@@ -1005,7 +1013,14 @@ void world_refresh()
     sp = sp < 10.0 ? 10.0 : (sp > 100.0 ? 100.0 : sp);
     const int rough = gt5_setting_float("PS3_WORLD_ROUGHEST", 0.0) > 0.5;
     const double c = gt5_setting_float("PS3_SHADOW_CASCADES", -1.0);
-    const int casc = c >= 0.0 && c <= 8.0 ? (int)c : -1;      // 0 = the game's single-map path
+    int casc = c >= 0.0 && c <= 8.0 ? (int)c : -1;            // 0 = the game's single-map path
+    // The Steam Deck settings (play.sh) shorten the sun's shadows because the cars cast none there. Cars that cast one again need the
+    // game's own reach: half of it ends just ahead of the player's car, and in the cockpit before that (xuyi224).
+    static const bool deck = getenv("GT5_DECK_SHADOWS") != nullptr;
+    if (deck && gt5_setting_float("PS3_CAR_NO_SHADOW", 0.0) < 0.5) {
+        if (sp == 50.0) sp = 100.0;
+        if (casc == 2) casc = -1;
+    }
     const double l = gt5_setting_float("PS3_LIGHT_SHADOWS", -1.0);
     const int lsh = l >= 0.0 && l <= 64.0 ? (int)l : -1;
     const int stages = gt5_setting_float("PS3_WORLD_STAGES", 0.0) > 0.5;
@@ -1013,13 +1028,14 @@ void world_refresh()
     if (!(dp == dp) || dp == 0.0 || !s_use_off) dp = 100.0;
     dp = dp < 10.0 ? 10.0 : (dp > 100.0 ? 100.0 : dp);
     const bool reach = gt5_shadowreach_refresh() != 0;   // [reach] its own log line
-    const bool any = wp != 100.0 || sp != 100.0 || rough || casc >= 0 || lsh >= 0 || dp != 100.0 || reach;
+    const bool day = gt5_daylight_wanted() != 0 || gt5_wet_wanted() != 0;         // [daylight] [wet]
+    const bool any = wp != 100.0 || sp != 100.0 || rough || casc >= 0 || lsh >= 0 || dp != 100.0 || reach || day;
     static bool said_none;
     if (!world_has_track() || !s_lod) {
         if (any && !said_none) {
             said_none = true;
             fprintf(stderr, "[carlod] the track's detail settings aren't found in this executable: PS3_WORLD_DETAIL,"
-                            " PS3_WORLD_ROUGHEST, PS3_SHADOW_DIST, PS3_SHADOW_CASCADES, PS3_LIGHT_SHADOWS and PS3_SHADOW_REACH ignored\n");
+                            " PS3_WORLD_ROUGHEST, PS3_SHADOW_DIST, PS3_SHADOW_CASCADES, PS3_LIGHT_SHADOWS, PS3_SHADOW_REACH and PS3_DAYLIGHT ignored\n");
         }
         return;
     }
@@ -1375,6 +1391,7 @@ void gt5_carlod_loaded()
                                       "PS3_DETAIL_DIST",    // [dist] cars and track: carlod_setting_changed does both
                                       "PS3_SHADOW_REACH"};  // [reach]
     for (const char* key : world_keys) gt5_settings_on_change(key, carlod_setting_changed, nullptr);
+    if (world_has_track() && s_lod) gt5_daylight_track_ready(carlod_refresh);    // [daylight]
 }
 
 const int s_registered = (ps3_on_loaded(gt5_carlod_loaded), 0);
@@ -1490,6 +1507,16 @@ extern "C" int gt5_carlod_extra(float factor)
     s_extra.store(factor > 2.0f ? 2.0f : factor, std::memory_order_relaxed);
     return 1;
 }
+
+// [triple] gt5_triple.cpp, with every projection it widens (the race's drawing thread): the models are chosen by their size in the game's one
+// picture, wide enough for three screens, and are this much larger on the screens. The mirror gets it too, which nobody will see.
+extern void (*g_gt5_triple_larger)(float);
+static void triple_larger(float larger)
+{
+    if (!(larger > 1.0f)) larger = 1.0f;
+    if (s_triple.exchange(larger > 20.0f ? 20.0f : larger, std::memory_order_relaxed) == 1.0f && larger > 1.0f) wrap_for_caps("triple screens");
+}
+static const int s_triple_registered = (g_gt5_triple_larger = triple_larger, 0);
 
 // [gov] The cars' render calls so far (normal and with wheels, outermost; counted only while the caps are read).
 extern "C" unsigned gt5_carlod_gov_draws(void) { return s_gov_draws.load(std::memory_order_relaxed); }

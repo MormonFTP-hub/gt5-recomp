@@ -13,18 +13,87 @@ using D = System.Drawing;
 
 namespace Gt5Launcher
 {
+    // A pack of HD textures that GT5TexPack made before version 3 (the port up to v1.6.0: versions 1 and 2) turned cars black, or took away what mirrors in
+    // them. It is put right by itself: "GT5TexPack mend" takes out what is wrong (the game shows its own texture there) and makes that again,
+    // behind everything else and only while the game isn't running. Nothing waits for it. Another job that changes the packs ends it;
+    // it carries on a minute later, or the next time the launcher starts.
+    class HdRepair
+    {
+        readonly string gt5, script; readonly Func<bool> busy; readonly Func<string> cars; readonly Action<Action> later; readonly Action<int, Action> after; readonly Action<string> log;
+        HelperProcess hp; bool looking, soon;
+        public HdRepair(string gt5, Func<bool> busy, Func<string> cars, Action<Action> later, Action<int, Action> after, Action<string> log) { this.gt5 = gt5; script = gt5 == null ? "" : Path.Combine(gt5, "scripts", "texpack.ps1"); this.busy = busy; this.cars = cars; this.later = later; this.after = after; this.log = log; }
+        public bool On { get { return hp != null; } }
+
+        // Versions 1 (the port up to v1.5.0) and 2 (v1.6.0) made the same things wrong. Any other name, or none: left alone.
+        static readonly Regex Old = new Regex("^settings (?:scale [1-9][0-9]* .*|liveries) tool GT5TexPack [12]$");
+        // Has a pack in use something to put right? Its pack.txt says which version made it, and what is still to be made again.
+        public static bool Needed(string gt5)
+        {
+            string dir = Path.Combine(gt5, "textures", "replace");
+            if (!Directory.Exists(dir)) return false;
+            foreach (string pack in Directory.GetDirectories(dir))
+            {
+                string f = Path.Combine(pack, "pack.txt");
+                if (!File.Exists(f)) continue;
+                var open = new HashSet<string>(StringComparer.OrdinalIgnoreCase); string head = "";
+                foreach (string l in File.ReadLines(f))
+                    if (l.StartsWith("settings ", StringComparison.Ordinal)) head = l;
+                    else if (l.StartsWith("again ", StringComparison.Ordinal)) open.Add(l.Substring(6).Trim());
+                    else if (open.Count > 0 && l.StartsWith("done ", StringComparison.Ordinal) && l.Length > 21) open.Remove(l.Substring(5, 16));
+                if (Old.IsMatch(head) || open.Count > 0 && head.StartsWith("settings scale ", StringComparison.Ordinal) && head.EndsWith(" tool GT5TexPack 3", StringComparison.Ordinal)) return true;
+            }
+            return false;
+        }
+
+        public void Look()
+        {
+            if (gt5 == null || looking || hp != null) return;
+            looking = true;
+            ThreadPool.QueueUserWorkItem(delegate { bool yes = false; try { yes = Needed(gt5); } catch { } later(delegate { looking = false; if (yes) Start(); }); });
+        }
+        void Start()
+        {
+            if (hp != null) return;
+            if (busy()) { Soon(); return; }
+            var p = new HelperProcess();
+            try { p.Start(script, new[] { "mend", "--standard-cars", cars() }, gt5, null); } catch { return; }
+            hp = p;
+            var th = new Thread(delegate ()
+            {
+                string said = ""; bool over;
+                do
+                {
+                    over = p.Ended;
+                    foreach (var i in p.Take()) if (i.Kind == 0 && (i.Text.StartsWith("MENDED ") || i.Text.Contains(" are out of it") || i.Text.Contains(" were wrong ") || i.Text.StartsWith("Stopped"))) { said = i.Text; log("HD textures: " + said); }
+                    if (!over) Thread.Sleep(250);
+                } while (!over);
+                later(delegate { p.Close(); if (hp == p) hp = null; });
+            });
+            th.IsBackground = true; th.Start();
+        }
+        // The packs' files are needed now.
+        public void Stop()
+        {
+            var p = hp; if (p == null) return;
+            hp = null; p.Stop();
+            for (int i = 0; i < 40 && !p.Ended; i++) Thread.Sleep(50);
+            Soon();
+        }
+        void Soon() { if (soon) return; soon = true; after(60000, delegate { soon = false; Look(); }); }
+    }
+
     // The game saves the textures it shows while one drives (PS3_TEX_DUMP); a pack is made of those, twice or four times as large.
     static class HdTextures
     {
         public static void Open(Shell s)
         {
             var A = s.A; var S = A.S; var p = new RowList(); Layer l = null; int scale = 2; Btn make = null, remove = null; bool open = true;
-            string[] whats = { "", "world", "cars", "standard" }, names = { T.Get("hdp.only.all"), T.Get("hdp.only.world"), T.Get("hdp.only.cars"), T.Get("hdp.only.std") };
+            string[] whats = { "", "world", "cars" }, names = { T.Get("hdp.only.all"), T.Get("hdp.only.world"), T.Get("hdp.only.cars") };
             Row space = null; Pack est = null;
             Action count = null;
             var dump = new OnOff(S.Get("PS3_TEX_DUMP") == "1", T.Get("on"), T.Get("off")); dump.S.Changed += delegate (bool on) { S.Set("PS3_TEX_DUMP", on ? "1" : ""); A.Save(); };
             p.Add(T.Get("hd.collect"), null, dump);
-            var what = new Drop(names, Math.Max(0, Array.IndexOf(whats, S.Get("GT5_TEXPACK_ONLY"))), ""); what.Changed += delegate (int i) { S.Set("GT5_TEXPACK_ONLY", whats[i]); A.Save(); count(); };
+            var what = new Drop(names, Math.Max(0, Array.IndexOf(whats, Only(S))), ""); what.Changed += delegate (int i) { S.Set("GT5_TEXPACK_ONLY", whats[i]); A.Save(); count(); };
             p.Add(T.Get("m.textures"), null, what);
             var size = new Segments(new[] { "2x", "4x" }, 0); p.Add(T.Get("hd.size"), null, size);
             var way = new Segments(new[] { T.Get("hd.quick"), "Real-ESRGAN" }, S.Get("GT5_TEXPACK_UPSCALER") == "esrgan" && A.Mods.Esrgan ? 1 : 0);
@@ -47,9 +116,9 @@ namespace Gt5Launcher
             size.Changed += delegate (int i) { scale = i == 0 ? 2 : 4; tell(); };
             count = delegate
             {
-                string only = S.Get("GT5_TEXPACK_ONLY"); var ui = SynchronizationContext.Current; string gt5 = A.P.Gt5;
-                if (A.Look || ui == null) { est = Pack.Of(gt5, only); tell(); return; }
-                ThreadPool.QueueUserWorkItem(delegate { var e = Pack.Of(gt5, only); ui.Post(delegate { if (S.Get("GT5_TEXPACK_ONLY") == only) { est = e; tell(); } }, null); });
+                string only = Only(S); var ui = SynchronizationContext.Current; string gt5 = A.P.Gt5; bool game = GameMakes(S);
+                if (A.Look || ui == null) { est = Pack.Of(gt5, only, game); tell(); return; }
+                ThreadPool.QueueUserWorkItem(delegate { var e = Pack.Of(gt5, only, game); ui.Post(delegate { if (Only(S) == only) { est = e; tell(); } }, null); });
             };
             var line = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 22, 0, 0) };
             bool there = false; foreach (var k in A.Mods.Packs()) if (k.Key.StartsWith("HD pack x")) { there = true; if (k.Value && k.Key.EndsWith("4")) { size.Chosen = 1; scale = 4; } }
@@ -57,14 +126,18 @@ namespace Gt5Launcher
             make = new Btn(T.Get("b.make"), Look2.Main, delegate
             {
                 if (!A.Free()) return;
-                string only = S.Get("GT5_TEXPACK_ONLY"); s.CloseAll();
-                A.Mods.TexPack("m.hd", null, "make", "--scale", scale.ToString(CultureInfo.InvariantCulture), "--only", only == "" ? "all" : only, "--upscaler", S.Get("GT5_TEXPACK_UPSCALER") == "esrgan" ? "esrgan" : "builtin");
+                string only = Only(S), game = GameMakes(S) ? "game" : "pack"; s.CloseAll();
+                A.Mods.TexPack("m.hd", null, "make", "--scale", scale.ToString(CultureInfo.InvariantCulture), "--only", only == "" ? "all" : only, "--standard-cars", game, "--upscaler", S.Get("GT5_TEXPACK_UPSCALER") == "esrgan" ? "esrgan" : "builtin");
             }) { Height = 38, Active = false };
             line.Children.Add(make);
             var d = new StackPanel(); d.Children.Add(p); d.Children.Add(line);
             count();
             l = s.Sheet2(T.Get("mk.hd"), new Scroll(d), 760, -520, delegate { open = false; });
         }
+        // The game makes the pictures of standard cars sharper by itself (GT5_SHARP_CARS, gt5_skincar.cpp), so a pack leaves out what lies in
+        // textures\made. "standard" is from before that: it had them in a pack of their own.
+        public static string Only(Settings s) { string v = s.Get("GT5_TEXPACK_ONLY"); return v == "standard" ? "cars" : v; }
+        public static bool GameMakes(Settings s) { return s.Get("GT5_SHARP_CARS") != "0"; }
         public static string Size(double b)
         {
             if (b >= 1024.0 * 1024 * 1024) return (b / (1024.0 * 1024 * 1024)).ToString("0.0", CultureInfo.CurrentCulture) + " " + T.Get("unit.gb");
@@ -86,24 +159,25 @@ namespace Gt5Launcher
         {
             public int Count, New; public double Disk2, Disk4;
             static readonly Regex Name = new Regex(@"^([0-9A-Fa-f]{16})_(\d+)x(\d+)_([A-Za-z0-9]+)(_rect)?\.(dds|png)$", RegexOptions.IgnoreCase);
-            public static Pack Of(string gt5, string only) { return Of(gt5, only, DateTime.MaxValue); }
+            public static Pack Of(string gt5, string only, bool game) { return Of(gt5, only, game, DateTime.MaxValue); }
             // New: how many of them were saved after that time.
-            public static Pack Of(string gt5, string only, DateTime since)
+            public static Pack Of(string gt5, string only, bool game, DateTime since)
             {
                 var r = new Pack(); string dump = Path.Combine(gt5, "textures", "dump");
                 try
                 {
                     if (!Directory.Exists(dump)) return r;
-                    var car = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase); var prem = new Dictionary<string, bool>(StringComparer.OrdinalIgnoreCase);
-                    if (only == "cars" || only == "standard") Owners(gt5, Path.Combine(dump, "owners.txt"), car, prem);
+                    var car = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                    if (only == "cars") Owners(Path.Combine(dump, "owners.txt"), car);
+                    var made = game ? GameMade(Path.Combine(gt5, "textures", "made")) : new HashSet<string>();
                     foreach (var f in new DirectoryInfo(dump).EnumerateFiles())
                     {
                         var m = Name.Match(f.Name);
                         if (!m.Success || m.Groups[5].Success) continue;
                         int w = int.Parse(m.Groups[2].Value, CultureInfo.InvariantCulture), h = int.Parse(m.Groups[3].Value, CultureInfo.InvariantCulture);
-                        if (w < 16 && h < 16) continue;
-                        bool dds = m.Groups[6].Value.Equals("dds", StringComparison.OrdinalIgnoreCase); string hash = m.Groups[1].Value, id;
-                        if (only == "world" && !dds || only == "cars" && !(dds && car.ContainsKey(hash)) || only == "standard" && !(dds && car.TryGetValue(hash, out id) && !prem.ContainsKey(id))) continue;
+                        if (w < 16 && h < 16 || Math.Min(w, h) <= 8) continue;      // (nothing to gain, or a table of numbers: GT5TexPack leaves them)
+                        bool dds = m.Groups[6].Value.Equals("dds", StringComparison.OrdinalIgnoreCase); string hash = m.Groups[1].Value;
+                        if (only == "world" && !dds || only == "cars" && !(dds && car.Contains(hash)) || made.Contains(hash.ToUpperInvariant())) continue;
                         double point = !dds ? 2 : m.Groups[4].Value.Equals("dxt1", StringComparison.OrdinalIgnoreCase) ? 0.5 * 4 / 3 : 4.0 / 3;
                         r.Count++; if (f.LastWriteTimeUtc > since) r.New++; r.Disk2 += point * Points(w, h, 2); r.Disk4 += point * Points(w, h, 4);
                     }
@@ -111,17 +185,28 @@ namespace Gt5Launcher
                 catch { }
                 return r;
             }
-            static double Points(int w, int h, int k) { while (k > 1 && (w * k > 4096 || h * k > 4096)) k /= 2; return (double)w * k * h * k; }
-            // owners.txt (the game, while it saves: "T <hash> <car> <part>", "P <car>" a car with an interior) and the install's list of files.
-            static void Owners(string gt5, string own, Dictionary<string, string> car, Dictionary<string, bool> prem)
+            // The names of the pictures the game made (gt5_skin_file.h: 64 bytes, then 32 for each with its name first), as GT5TexPack reads them.
+            static HashSet<string> GameMade(string dir)
             {
-                foreach (string line in Lines(own))
-                {
-                    var t = line.Split(new[] { ' ', '\t' }, StringSplitOptions.RemoveEmptyEntries);
-                    if (t.Length >= 3 && t[0] == "T" && t[1].Length == 16) car[t[1]] = t[2]; else if (t.Length >= 2 && t[0] == "P") prem[t[1]] = true;
-                }
-                foreach (string name in new[] { "volume_found.txt", "volume_read.txt" })
-                    foreach (string line in Lines(Path.Combine(gt5, "scratch", "shader_keys", name))) if (line.StartsWith("/car/interior/")) prem[line.Substring(14).Trim()] = true;
+                var r = new HashSet<string>(); if (!Directory.Exists(dir)) return r;
+                foreach (string f in Directory.GetFiles(dir, "*.skin"))
+                    try
+                    {
+                        using (var b = new BinaryReader(new FileStream(f, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete)))
+                        {
+                            if (Encoding.ASCII.GetString(b.ReadBytes(8)) != "GT5SKIN1") continue;
+                            b.ReadUInt64(); uint n = b.ReadUInt32(); b.BaseStream.Position = 64;
+                            for (uint i = 0; i < n && i < 4096; i++) { r.Add(b.ReadUInt64().ToString("X16", CultureInfo.InvariantCulture)); b.BaseStream.Position += 24; }
+                        }
+                    }
+                    catch (IOException) { }
+                return r;
+            }
+            static double Points(int w, int h, int k) { while (k > 1 && (w * k > 4096 || h * k > 4096)) k /= 2; return (double)w * k * h * k; }
+            // owners.txt (the game, while it saves): "T <hash> <car> <part>" a car's texture.
+            static void Owners(string own, HashSet<string> car)
+            {
+                foreach (string line in Lines(own)) { var t = line.Split(new[] { ' ', '\t' }, StringSplitOptions.RemoveEmptyEntries); if (t.Length >= 3 && t[0] == "T" && t[1].Length == 16) car.Add(t[1]); }
             }
             // The game keeps owners.txt open while it saves.
             static List<string> Lines(string f)

@@ -27,6 +27,7 @@
 
 extern "C" unsigned char* vm_base;
 extern "C" int gt5_setting_is(const char* key, const char* value);
+extern "C" void gt5_skincar_seen(const unsigned char* file, size_t size);   // gt5_skincar.cpp: sharper pictures for some of the cars
 
 namespace {
 
@@ -124,6 +125,8 @@ extern "C" int gt5_pre_unpack_file(ppu_context* ctx)
     const uint64_t end = src < 0x20000000u ? 0x20000000u : src < 0x90000000u ? 0x90000000u : 0xE0000000u;
     const int32_t minus = (int32_t)le(vm_base + src + 4);
     const uint64_t most = minus < 0 ? (uint64_t)-(int64_t)minus * 9 / 8 + 4096 : 0;      // a stream never gets larger than that
-    return unpack(src, end - src < most ? end - src : most, dst, 0, true) ? 1 : 0;
+    if (!unpack(src, end - src < most ? end - src : most, dst, 0, true)) return 0;
+    gt5_skincar_seen(vm_base + dst, (size_t)-(int64_t)minus);
+    return 1;
 }
 extern "C" void gt5_hook_unpack_file(ppu_context*, uint64_t, uint64_t, uint64_t, uint64_t) {}

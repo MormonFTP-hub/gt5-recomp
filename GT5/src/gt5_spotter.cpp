@@ -64,6 +64,7 @@ extern "C" void gt5_settings_on_change(const char* key,
                                        void (*fn)(const char* key, const char* old_value, const char* new_value, void* user),
                                        void* user);
 extern "C" int gt5_race_shown(void);                // gt5_autopilot.cpp
+extern "C" int gt5_rewind_going(void);              // gt5_rewind.cpp
 extern "C" int rsx_replay_on(void);                 // rsx_frame_rate.c: 1 a replay, 0 not, -1 can't tell
 extern "C" int gt5_race_view_found(void);           // gt5_telemetry.cpp: [engineer] laps, places and tyres can be read here
 extern "C" void gt5_telemetry_refresh_wants(void);   // gt5_telemetry.cpp: read the radar's data when anything wants it
@@ -536,7 +537,9 @@ void loop()
         warm = speaks;
         const int tried = s_try.exchange(-1);
         if (tried >= 0) announce((Call)tried);
-        const bool here = gt5_race_shown() && rsx_replay_on() != 1;
+        const bool back = gt5_rewind_going() != 0;                 // [rewind] the race goes backwards: nothing is said, and then afresh
+        if (back) talk.reset();
+        const bool here = gt5_race_shown() && rsx_replay_on() != 1 && !back;
         const bool taken = mode != OFF && spot.step(here);
         if (level != gt5eng::OFF) talk.step(here, taken, mode != OFF && spot.spoke);
     }

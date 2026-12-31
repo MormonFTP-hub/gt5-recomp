@@ -515,10 +515,13 @@ class DeckTest(Scratch):
             play = f.read()
         part = play[play.index("export PS3_VERBOSE=0"):play.index("# Settings that are set but that this Linux build")]
         part = part.replace('HERE="$(cd', "#")
-        keys = ["GT5_LAUNCH_WINDOW", "PS3_VIDEO_MODE", "PS3_ASPECT", "LD_AA", "PS3_WINDOW_SIZE", "PS3_CAR_DETAIL", "LD_SHADOWS", "GT5_PRESET"]
+        keys = ["GT5_LAUNCH_WINDOW", "PS3_VIDEO_MODE", "PS3_ASPECT", "LD_AA", "PS3_WINDOW_SIZE", "PS3_CAR_DETAIL", "LD_SHADOWS", "PS3_CAR_NO_SHADOW",
+                "PS3_SHADOW_DIST", "PS3_SHADOW_CASCADES", "GT5_PRESET"]
         for lines, arg in (("", ""), ("", "deck"), ("export GT5_PRESET=deck\n", ""), ("export GT5_PRESET=off\n", "deck"),
                            ("export GT5_PRESET=deck\nexport LD_AA=\nexport GT5_LAUNCH_WINDOW=max\n", ""),
                            ("export GT5_PRESET=deck\nunset PS3_VIDEO_MODE\nexport PS3_CAR_DETAIL=70\n", ""),
+                           ("export GT5_PRESET=deck\nexport PS3_CAR_NO_SHADOW=\n", ""),
+                           ("export GT5_PRESET=deck\nexport PS3_CAR_NO_SHADOW=\nexport PS3_SHADOW_DIST=75\n", ""),
                            ("unset PS3_ASPECT\nexport LD_SHADOWS=ultra\n", "")):
             with open(os.path.join(self.dir, "settings.sh"), "w", newline="\n") as f:
                 f.write(lines)

@@ -45,7 +45,7 @@ unsigned flags_of(uint32_t to, uint32_t n)             // of the pages of [to, t
 void tell(uint32_t ea) { spu_coh_notify_write_ppu(ea); }
 
 // Up to 64 lines, some of them reserved at some time.
-void copy_lines(uint32_t to, uint32_t from, uint32_t n)
+void copy_lines(uint32_t to, const uint8_t* from, uint32_t n)
 {
     const uint32_t end = to + n;
     uint64_t was = 0;
@@ -56,12 +56,12 @@ void copy_lines(uint32_t to, uint32_t from, uint32_t n)
         if (spu_coh_line_reserved(a)) {
             was |= 1ull << i;
             spu_lockline_lock_line(a);
-            memcpy(vm_base + a, vm_base + (from + (a - to)), next - a);
+            memcpy(vm_base + a, from + (a - to), next - a);
             tell(a);
             spu_lockline_unlock_line(a);
             spu_coh_ppu_after(a);
         } else {
-            memcpy(vm_base + a, vm_base + (from + (a - to)), next - a);
+            memcpy(vm_base + a, from + (a - to), next - a);
         }
         a = next;
     }
@@ -76,7 +76,21 @@ void copy_lines(uint32_t to, uint32_t from, uint32_t n)
         }
 }
 
+// n bytes, whatever lines of theirs are reserved.
+void copy_any(uint32_t to, const uint8_t* from, uint32_t n)
+{
+    for (uint32_t done = 0; done < n;) {
+        uint32_t part = ((to + done) & ~127u) + 64u * 128u - (to + done);
+        if (part > n - done) part = n - done;
+        copy_lines(to + done, from + done, part);
+        done += part;
+    }
+}
+
 }  // namespace
+
+// The port's own bytes into the game's memory as the game itself would store them (gt5_rewind.cpp).
+extern "C" void gt5_guest_write(uint32_t to, const void* from, uint32_t n) { copy_any(to, (const uint8_t*)from, n); }
 
 // wrap:guest_memcpy in src/native/ppu_natives.txt: 1 = done, 0 = the game's own loop.
 extern "C" int gt5_pre_guest_memcpy(ppu_context* ctx)
@@ -102,12 +116,7 @@ extern "C" int gt5_pre_guest_memcpy(ppu_context* ctx)
                 }
         }
     } else {
-        for (uint32_t done = 0; done < n;) {
-            uint32_t part = ((to + done) & ~127u) + 64u * 128u - (to + done);
-            if (part > n - done) part = n - done;
-            copy_lines(to + done, from + done, part);
-            done += part;
-        }
+        copy_any(to, vm_base + from, n);
     }
     ctx->gpr[3] = to;
     return 1;

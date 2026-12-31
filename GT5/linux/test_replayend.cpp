@@ -89,7 +89,10 @@ int main(int argc, char** argv)
     if (FILE* t = fopen("test_replayend.log", "r")) { char b[4096]; size_t n; while ((n = fread(b, 1, sizeof b, t)) > 0) log.append(b, n); fclose(t); }
     remove("test_replayend.log");
     const size_t at = log.find("[replay] the recording can't be read at step 154 of 1542 (");
-    const bool said = at != std::string::npos && log.find("[replay]", at + 1) == std::string::npos;
+    size_t more_said = at;                                       // (the line about the rounding may come at any time)
+    do more_said = at == std::string::npos ? at : log.find("[replay]", more_said + 1);
+    while (more_said != std::string::npos && log.compare(more_said, 17, "[replay] rounding") == 0);
+    const bool said = at != std::string::npos && more_said == std::string::npos;
     const bool ok = good && none && lost && more && next && twice && live && said;
     printf("release %d: %s (read %d, nothing before %d, not read %d, no further %d, next play %d, the one after %d, no replay %d, said once %d)\n",
            f.rel, ok ? "OK" : "FAIL", good, none, lost, more, next, twice, live, said);
