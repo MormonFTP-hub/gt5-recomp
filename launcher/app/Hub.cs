@@ -30,6 +30,7 @@ namespace Gt5Launcher
         public readonly Cars Cars;
         public readonly Lan Lan;
         public readonly Party Party;
+        public readonly League League;
         public readonly Parts Parts;
         public readonly Reporter Report;
         public readonly MoveWork Move;
@@ -50,7 +51,7 @@ namespace Gt5Launcher
             T.Follow(S);
             Work.Logs = P.Logs; Work.Gt5 = P.Gt5;
             Game = new Game(this); Up = new Updater(this); Version = new VersionWork(this); Saves = new SaveWork(this); Mods = new Mods(this); Cars = new Cars(this);
-            Lan = new Lan(this); Party = new Party(this); Parts = new Parts(this); Report = new Reporter(this); Move = new MoveWork(this); Rows = new Rows(this);
+            Lan = new Lan(this); Party = new Party(this); League = new League(this); Parts = new Parts(this); Report = new Reporter(this); Move = new MoveWork(this); Rows = new Rows(this);
         }
 
         // What the start of the launcher sets right or looks up, once its window is there.
@@ -61,7 +62,7 @@ namespace Gt5Launcher
             Version.LeftOver();
             if (!Version.Unfinished("cut")) { if (SaveProfiles.Unfinished(P)) Saves.FinishSwitch(null); else Move.Old(true); }
             Game.LookBack();
-            Party.Resume();
+            Party.Resume(); League.Begin();
             Up.LookAside();
             if (S.Get("GT5_LAUNCHER_AUTOCHECK") == "1") Up.Check();        // off is written as nothing
         }

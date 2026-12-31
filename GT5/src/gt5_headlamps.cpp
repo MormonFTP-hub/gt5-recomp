@@ -34,6 +34,7 @@ extern "C" void ps3_on_loaded(void (*fn)(void));
 extern "C" int gt5_ppu_hook_in_build(const char* name, unsigned* addr, int* how);   // gt5_carstats.cpp
 extern "C" volatile unsigned g_gt5_settings_gen;
 extern "C" int gt5_setting_int(const char* key, int def);
+extern "C" int gt5_daylight_dark(void);                                            // gt5_daylight.cpp: night by "Time of day" on a track with one light
 
 namespace {
 
@@ -108,10 +109,11 @@ extern "C" void gt5_hook_car_light_mode(ppu_context* ctx, uint64_t r3, uint64_t,
         s_want = v == 1 || v == 2 ? v : 0;
         s_said = false;
     }
-    if (!s_want || !s_state_at || (uint32_t)ctx->gpr[3] != 0 || !guest((uint32_t)r3)) return;
+    const int want = gt5_daylight_dark() ? 2 : s_want;       // [daylight] the game has no measure of the light there: all cars
+    if (!want || !s_state_at || (uint32_t)ctx->gpr[3] != 0 || !guest((uint32_t)r3)) return;
     const uint32_t state = rd32((uint32_t)r3 + 0x14);
     if (!guest(state)) return;
-    if (s_want == 1) {
+    if (want == 1) {
         const uint32_t car = rd32((uint32_t)r3 + 8);
         if (!guest(car) || !(rd64(car + 8) >> 51 & 1)) return;
     }
@@ -119,6 +121,6 @@ extern "C" void gt5_hook_car_light_mode(ppu_context* ctx, uint64_t r3, uint64_t,
     ctx->gpr[3] = high ? 4 : 3;
     if (!s_said) {
         s_said = true;
-        fprintf(stderr, "[headlights] on for %s: automatic becomes %s beam\n", s_want == 1 ? "the player's car" : "all cars", high ? "high" : "low");
+        fprintf(stderr, "[headlights] on for %s: automatic becomes %s beam\n", want == 1 ? "the player's car" : "all cars", high ? "high" : "low");
     }
 }

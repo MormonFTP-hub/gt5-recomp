@@ -44,6 +44,7 @@ extern "C" const gt5_func_entry function_table[];
 extern "C" const uint64_t function_table_count;
 
 #include "gt5_hardmode.h"
+#include "gt5_racesave.h"
 
 namespace {
 
@@ -160,9 +161,13 @@ extern "C" void gt5_hook_event_game_mode(ppu_context*, uint64_t r3, uint64_t, ui
     if (guest(obj)) s_mode.store((int)rd32(obj + 0x14), std::memory_order_relaxed);
 }
 
+// For gt5_tyres.cpp and gt5_rewind.cpp: 0 a single race, 4 a career race, any other a licence test, a special event, a trial ...; -1 not known.
+extern "C" int gt5_event_mode(void) { return s_mode.load(std::memory_order_relaxed); }
+
 // Before an entry is copied into the race's list: r4 the online ID, r6 target, r7 the car, r8 four drivers, r9 the main one.
 extern "C" int gt5_pre_race_reserve(ppu_context* ctx)
 {
+    gt5_racesave_reserve((uint32_t)ctx->gpr[3], (ctx->gpr[6] & 0xFF) != 0);
     const int level = gt5_setting_int("GT5_HARD_MODE", 0);
     if (level != 1 && level != 2) return 0;
     const int mode = s_mode.load(std::memory_order_relaxed);

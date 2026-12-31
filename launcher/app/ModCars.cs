@@ -91,7 +91,7 @@ namespace Gt5Launcher
             var like = Like(A, strength, but); var p = new DockPanel { Margin = new Thickness(0, 14, 0, 0) };
             if (like == null) { p.Children.Add(Ui.Label(T.Get("cm.top"), 13.5, Ui.Text)); return p; }
             var pic = CarLook.Photo(A.P, like, 107, 60); DockPanel.SetDock(pic, Dock.Left); p.Children.Add(pic);
-            var t = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(14, 0, 0, 0) }; t.Children.Add(Ui.Label(T.Get("cm.like"), 12.5, Ui.Dim)); var n = Ui.Bold(like.Full, 14, Ui.Text); n.Margin = new Thickness(0, 2, 0, 0); t.Children.Add(n); p.Children.Add(t);
+            var t = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(14, 0, 0, 0) }; t.Children.Add(Ui.Label(T.Get("cm.like"), 12.5, Ui.Dim)); var n = Ui.Bold(like.Full, 14, Ui.Text); n.TextWrapping = TextWrapping.Wrap; n.MaxHeight = 40; n.Margin = new Thickness(0, 2, 0, 0); t.Children.Add(n); p.Children.Add(t);
             return p;
         }
     }
@@ -196,7 +196,8 @@ namespace Gt5Launcher
         }
     }
 
-    // A car with another car's engine: "engine" and "gearbox" are that car, "engine_sound" the car itself when it keeps its sound, "weight" in kg.
+    // A car with another car's engine: "engine" and "gearbox" are that car, "engine_sound" the car itself when it keeps its sound, "weight" in kg and
+    // "front_weight" in percent: both worked out from the two engines, and one's own as soon as they are typed.
     static class EngineSwaps
     {
         public static void Show(Shell s, Action<string> shot)
@@ -234,7 +235,34 @@ namespace Gt5Launcher
             m.Open();
         }
         static CarGrid.Item Engine(Car c) { return new CarGrid.Item { C = c, Corner = CarLook.Num(c.Ps) + " PS", Under = c.Engine }; }
-        static void Put(CarMod m, string car, string engine) { m.M.Set(car, "engine", engine, true); m.M.Set(car, "gearbox", engine, true); m.Save(); }
+        static void Put(CarMod m, string car, string engine)
+        {
+            var A = m.S.A; Car a = A.Cars.Of(car), b = A.Cars.Of(engine), was = A.Cars.Of(m.M.Get(car, "engine")); bool first = m.M.Get(car, "engine") == "";
+            foreach (string f in new[] { "weight", "front_weight" })
+            {
+                string now = m.M.Get(car, f); if (first ? now != "" : now == "" || now != With(a, was, f)) continue;      // (typed, or taken out: it stays so)
+                m.M.Set(car, f, With(a, b, f), false);
+            }
+            m.M.Set(car, "engine", engine, true); m.M.Set(car, "gearbox", engine, true); m.Save();
+        }
+        // What an engine weighs, from its size: the game says it of none. Real ones of 0.5 to 8 litres lie within about a fifth of it. 0: nobody knows.
+        public static double Kilos(Car c)
+        {
+            var n = Regex.Match(c == null ? "" : c.Size, @"^([0-9.]+)(?:x([0-9]+))?"); double l, r; if (!n.Success || !double.TryParse(n.Groups[1].Value, NumberStyles.Float, CultureInfo.InvariantCulture, out l)) return 0;
+            if (n.Groups[2].Success && double.TryParse(n.Groups[2].Value, NumberStyles.None, CultureInfo.InvariantCulture, out r)) l *= r * 1.5;      // (a rotary is heavier than its chambers)
+            if (l > 20) l /= 1000; return l <= 0 ? 0 : 90 * Math.Pow(l, 0.57) * (c.Breath == "TURBO" || c.Breath == "SuperCharger" ? 1.25 : 1);
+        }
+        // The car's weight, or how much of it is on the front wheels, with that engine; "": as it was. An engine sits a little behind the front wheels, in the middle
+        // or behind the rear ones.
+        public static string With(Car a, Car b, string field)
+        {
+            double was = Kilos(a), now = Kilos(b); if (a == null || a.Kg <= 0 || was <= 0 || now <= 0) return "";
+            double more = Math.Round((now - was) / 5) * 5; if (more == 0) return "";
+            if (field == "weight") return (a.Kg + more).ToString("0", CultureInfo.InvariantCulture);
+            if (a.Front <= 0) return "";
+            double at = a.Drive == "MR" ? 30 : a.Drive == "RR" ? -10 : a.Drive != "4WD" || a.Front >= 48 ? 90 : a.Front >= 42 ? 30 : -10;
+            double front = Math.Round(Math.Max(20, Math.Min(80, (a.Front * a.Kg + at * more) / (a.Kg + more)))); return front == a.Front ? "" : front.ToString("0", CultureInfo.InvariantCulture);
+        }
         static void Sheet(CarMod m, string car, Action again)
         {
             var A = m.S.A; var a = A.Cars.Of(car); var w = new CarFile(m.S, a); Layer l = null;
@@ -259,6 +287,7 @@ namespace Gt5Launcher
                     w.Rows.Add(T.Get("es.sound"), null, seg);
                 }
                 w.Rows.Add(T.Get("cs.weight"), null, CarMod.Typed(A, weight, a != null && a.Kg > 0 ? CarLook.Num(a.Kg) : T.Get("original"), delegate (string v) { if (v == m.M.Get(car, "weight")) return; m.M.Set(car, "weight", v, false); m.Save(); A.Later(w.Again); }));
+                if (a != null && a.Front > 0) w.Rows.Add(T.Get("cs.frontw"), null, CarMod.Typed(A, m.M.Get(car, "front_weight"), CarLook.Num(a.Front), delegate (string v) { if (v != m.M.Get(car, "front_weight")) { m.M.Set(car, "front_weight", v, false); m.Save(); } }));
                 w.Rows.Add(T.Get("es.out"), null, new Buttons(new Btn(T.Get("b.remove"), Look2.Plain, delegate { m.M.Remove(car); m.Save(); m.S.Close(l); }) { Width = Ui.Col }));
             };
             w.Open(m.NameOf(car), again); l = m.S.TopLayer;

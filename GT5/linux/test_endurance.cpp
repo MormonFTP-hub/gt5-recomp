@@ -15,6 +15,7 @@
 
 #include <filesystem>
 #include <fstream>
+#include <functional>
 #include <map>
 #include <sstream>
 #include <string>
@@ -67,10 +68,17 @@ int gt5_endurance_found(void);
 }
 bool gt5_splitbots_script(const unsigned char*, uint64_t, std::vector<uint8_t>*) { return false; }
 void gt5_splitbots_ready() {}
+bool gt5_owncar_on() { return false; }
+std::map<std::string, std::vector<uint8_t>> gt5_owncar_make(const std::string&, const std::function<bool(const std::string&, std::vector<uint8_t>*)>&, std::map<std::string, std::filesystem::path>*) { return {}; }
+void gt5_owncar_ready() {}
+std::string gt5_owncar_path(const std::string&) { return ""; }
+std::vector<uint8_t> gt5_owncar_texts(const unsigned char*, uint64_t) { return {}; }
 extern "C" int gt5_career_there(void) { return 0; }
 extern "C" int gt5_hardcore_wanted(void) { return 0; }
 extern "C" void gt5_hardcore_apply(const char*, unsigned char*, uint64_t) {}
 std::string gt5_career_races() { return ""; }
+std::string gt5_league_room_file() { return ""; }
+extern "C" int gt5_league_wanted(void) { return 0; }
 
 static int g_bad;
 static void check(bool ok, const char* what, const std::string& more = "")

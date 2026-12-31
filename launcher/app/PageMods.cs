@@ -127,7 +127,7 @@ namespace Gt5Launcher
 
         void One(ModInfo m, int i, int n)
         {
-            string under = Under(M.Broken(m) ? T.Get("m.broken") : !M.Fits(m) ? T.Get("m.other") : "", m.Version, m.Source == "rpcs3" ? "RPCS3" : "", m.Author, m.Cars ? T.Get("ml.cars") : "", m.Events ? T.Get("ml.events") : "", m.Files ? T.Get("ml.files") : "", m.Code ? T.Get("ml.code") : "");
+            string under = Under(M.Broken(m) ? T.Get("m.broken") : !M.Fits(m) ? T.Get("m.other") : "", m.Version, m.Source == "rpcs3" ? "RPCS3" : "", m.Author, OwnCars.Is(m.Dir) ? T.Get("g.owncar") : m.Cars ? T.Get("ml.cars") : "", m.Events ? T.Get("ml.events") : "", m.Files ? T.Get("ml.files") : "", m.Code ? T.Get("ml.code") : "");
             Value v;
             if (M.NeedsBuild(m)) v = new Buttons(new Btn(T.Get("b.build"), Look2.Plain, M.Build));
             else { var s = new Switch(M.IsOn(m)); s.Changed += delegate (bool on) { M.Set(m, on); }; v = s; }
@@ -258,6 +258,7 @@ namespace Gt5Launcher
                 case "engine-swap": return delegate { EngineSwaps.Open(p.Shell); };
                 case "event-changes": return delegate { EventChanges.Open(p.Shell); };
             }
+            if (OwnCars.Is(m.Dir)) return delegate { OwnCars.Edit(p.Shell, m, delegate { }); };
             if (m.Folder.StartsWith("race-", StringComparison.OrdinalIgnoreCase)) return delegate { if (!RaceMaker.Edit(p.Shell, m)) p.A.Say(T.Get("m.broken")); };
             return null;
         }

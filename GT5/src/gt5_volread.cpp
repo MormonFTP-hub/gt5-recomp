@@ -1154,6 +1154,7 @@ bool db_load(const std::string& path, const Ent& e, uint32_t cap, uint32_t* data
     if (rd32(s_result) != 0) return false;
     *data = s_buf;
     *size = e.stored;
+    if (rd32(s_result + 0x10) == 0 && rd32(s_result + 0x14) && rd32(s_result + 0x14) <= cap) *size = rd32(s_result + 0x14);   // a mod's file has its own size
     if (rd32(s_buf) == 0xC5EEF7FFu) {   // packed (see read_file)
         const uint32_t usize = 0u - __builtin_bswap32(rd32(s_buf + 4));
         if (usize == 0 || usize > cap) return false;
