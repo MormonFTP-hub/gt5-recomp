@@ -63,7 +63,7 @@ namespace Gt5Launcher
     {
         public const int Most = 6;
         public string Name = "", Author = "", Note = "", Grid = "back";
-        public int Count = 12, Skill = 100;
+        public int Count = 12, Skill = 100; public bool Classes;                       // Classes: GT5_CLASSES comes on with it
         public List<Dictionary<string, object>> Races = new List<Dictionary<string, object>>();
         public List<string> Cars = new List<string>();
         // What there is no line for stays as it came.
@@ -310,19 +310,20 @@ namespace Gt5Launcher
             if (any) A.Save();
             A.Mods.Touch();
         }
+        void Counted() { if (doc.Classes && A.S.Get("GT5_CLASSES").Trim() == "") { A.S.Set("GT5_CLASSES", "1"); A.Save(); } }
         void Install(bool over)
         {
             if (!Whole()) return;
             string called = doc.Name.Trim();
             var args = new List<string> { "install", Temp(), "--place", place.ToString(CultureInfo.InvariantCulture) }; if (over) args.Add("--replace");
-            Js.Ask(A, "race_maker.py", args, delegate (Dictionary<string, object> r) { mine = called; Switches(A, r); if (layer != null) s.Close(layer); A.Say(string.Format(T.Get("rm.done"), called)); },
+            Js.Ask(A, "race_maker.py", args, delegate (Dictionary<string, object> r) { mine = called; Counted(); Switches(A, r); if (layer != null) s.Close(layer); A.Say(string.Format(T.Get("rm.done"), called)); },
                 delegate (Dictionary<string, object> r)
                 {
                     if (over || ModTools.Str(r, "why") != "exists") return false;
                     s.Ask(string.Format(T.Get("rm.over"), called), null, T.Get("b.replace"), T.Get("b.cancel"), delegate { Install(true); }, null); return true;
                 });
         }
-        void MyGame() { if (Whole()) Js.Ask(A, "race_maker.py", new List<string> { "mygame", Temp() }, delegate { s.CloseAll(); A.Say(string.Format(T.Get("rm.done"), doc.Name.Trim())); }, null); }
+        void MyGame() { if (Whole()) Js.Ask(A, "race_maker.py", new List<string> { "mygame", Temp() }, delegate { Counted(); s.CloseAll(); A.Say(string.Format(T.Get("rm.done"), doc.Name.Trim())); }, null); }
         List<Entry> Menu()
         {
             var l = new List<Entry>();

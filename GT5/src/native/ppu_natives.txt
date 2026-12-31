@@ -353,6 +353,19 @@
 # Europe 2.17:
 008E3BC0 wrap:shadow_layer elf:13:b2b439ede60d11b21442e770dc244452a6527bff
 
+# The race camera's projection (src/gt5_triple.cpp, PS3_TRIPLE: three screens): the result r3 (16 floats), the camera r4. The camera's class
+# table has it, and the list of a race's views calls it by itself. Pinned by the game's code up to its first address of read-only data.
+# Europe 1.00:
+004FD670 hook:cam_projection elf:63:39deeec44f4033e47b08c2cbc432732ceb5b5af1
+# Asia 1.00:
+004FD674 hook:cam_projection elf:63:39deeec44f4033e47b08c2cbc432732ceb5b5af1
+# Asia 2.01:
+0058BDE8 hook:cam_projection elf:63:39deeec44f4033e47b08c2cbc432732ceb5b5af1
+# Europe 2.11 and North America 2.11:
+0045C4C8 hook:cam_projection elf:19:80a7fd7c53e0ea1a5d97dd2252d5ee3fad69caeb
+# Europe 2.17:
+0045CEF8 hook:cam_projection elf:19:80a7fd7c53e0ea1a5d97dd2252d5ee3fad69caeb
+
 # The fit of all layers of the sun's shadow map (src/gt5_envshadow.cpp [grid] PS3_SHADOW_STEADY): shadow object r3; its only caller is
 # PassShadow::render, which reads the layers' matrices right behind it. gt5_hook_shadow_fit then moves the layers onto a fixed grid. Pinned
 # by the game's code up to its first branch (deck1221\gpu\fitpin.py). Europe 1.00 and Asia 1.00:
@@ -385,6 +398,28 @@
 00DC705C hook:list_finished elf:98:3b5fdf691fba8d3317f6c8e3c28f643f24df52b7
 00B99444 hook:list_finished elf:98:3b5fdf691fba8d3317f6c8e3c28f643f24df52b7
 00B9B584 hook:list_finished elf:98:3b5fdf691fba8d3317f6c8e3c28f643f24df52b7
+
+# The wait for a single SPU job (src/gt5_jobwait.cpp, on unless GT5_JOB_WAIT=0): particles, skid marks, smoke, the cars' joints,
+# replay data. The port waits first, asleep, until the job is done; then the game's function runs and finds it done. 1.00: r3 the
+# job's handle; 2.xx: r3 the queue, r4 the job's ticket. Each up to its first call or data address. Europe and Asia 1.00; Asia 2.01;
+# Europe and North America 2.11; Europe and North America 2.17 (the same words as 2.11, each at its own address):
+00BF3BF8 wrap:job_handle_wait elf:18:8e26fc33a02f1d498324d85350db8e5d1b9f36bc
+00CDCBB4 wrap:job_ticket_wait elf:12:c886d15dfcf44105c284e3c7563116abd46dd1ff
+00AA85F0 wrap:job_ticket_wait elf:11:f5b09916e1f8dc3b6f7f66237c164d0ef6407ead
+00AAA734 wrap:job_ticket_wait elf:11:f5b09916e1f8dc3b6f7f66237c164d0ef6407ead
+
+# The cars' geometry of the next picture (src/gt5_carahead.cpp, on unless GT5_CAR_AHEAD=0): "make the ring records of one picture",
+# called twice at the start with the same 4 MB; the port gives each its own. Up to the first call: the same 23 words in every
+# release. Europe and Asia 1.00; Asia 2.01; Europe and North America 2.11; Europe and North America 2.17:
+00CCFCD0 wrap:car_rings elf:23:540885ecb620b6a31dd7a7d9c2ae4ce1e10b107f
+00DC42B8 wrap:car_rings elf:23:540885ecb620b6a31dd7a7d9c2ae4ce1e10b107f
+00B96774 wrap:car_rings elf:23:540885ecb620b6a31dd7a7d9c2ae4ce1e10b107f
+00B988B4 wrap:car_rings elf:23:540885ecb620b6a31dd7a7d9c2ae4ce1e10b107f
+# Only 1.00 lets its main thread wait for "the picture before is drawn" and starts the list after it (2.xx has that wait in the
+# list): the wait, "put the ring records to their start", and the start. Each up to its first call or data address. Europe and Asia 1.00:
+00CE7B94 wrap:car_wait_drawn elf:5:054062f1cc4a9ec74749e721e669730f8f8bc4ff
+00CCF9F0 wrap:car_rings_reset elf:16:5c879c39c049114b73ee704fa978bef71726f972
+00CCFAEC wrap:car_list_start elf:3:ce65b76073bb92d1020b62962804bff797524226
 
 # The game's own memcpy (src/gt5_guestcopy.cpp, on unless GT5_GUEST_COPY=0): one step for each reserved 128-byte line
 # instead of one for each 8 bytes. The whole function, no address in it: the same 369 words in every release. Europe and
@@ -678,6 +713,27 @@
 0047C7E8 wrap:race_live elf:40:3333c289cb301eaf8fd66bf8e1db52d00a1708a8
 00392720 wrap:race_live elf:40:11e830de03002f06148a92a2cc5bf00e16ababdc
 00392364 wrap:race_live elf:40:88aac4e6dc16121158fc0da1e6a61b66e9e052af
+
+# "A number from the clock to start a random number with" (src/gt5_ticks.cpp; the test robot's GT5_RIG_SEED only): no arguments, r3 the
+# number. The whole function. Europe and Asia 1.00; Asia 2.01; Europe and North America 2.11; 2.17:
+00BDA170 wrap:random_seed elf:15:ac5650db2268bf342c6b5bd89b34b7d59dd73a7a
+00CC26BC wrap:random_seed elf:15:1b8c203f66af4c823c43435387fec91a18412c90
+00A8F990 wrap:random_seed elf:15:c2ffdbc22f64f0b699542b0f5797a6b32cde17d3
+00A91AD4 wrap:random_seed elf:15:c2ffdbc22f64f0b699542b0f5797a6b32cde17d3
+
+# One step of a race, a sixtieth of a second (src/gt5_rewind.cpp, GT5_REWIND): r3 the race's state, r4 -> how long a step is and how many
+# ticks. Once a tick on the race's own thread, only while the race runs. The first 40 words. Europe 1.00; Asia 1.00; Asia 2.01;
+# Europe and North America 2.11; 2.17:
+0040E910 wrap:race_step elf:40:f8370374673f1a796b7eba62ad8b8685ce00f99c
+0040E914 wrap:race_step elf:40:f8370374673f1a796b7eba62ad8b8685ce00f99c
+0047AF14 wrap:race_step elf:40:88b8d89f427f6230bef1d1df127c2081eba5086f
+0039A9B4 wrap:race_step elf:40:b17ef80f45008c89f6ebe71dcaef4c0ed6c1cb19
+0039B3DC wrap:race_step elf:40:b17ef80f45008c89f6ebe71dcaef4c0ed6c1cb19
+
+# A car enters the race that is being loaded (src/gt5_racesave.cpp, GT5_RACE_SAVE): r3 the Organizer, r4 its number, r5 -> what the race's
+# list has of it. The first 40 words. Europe 1.00; Asia 1.00. (2.11: 00170118, 2.17: 001702B0; the race's numbers aren't known there yet.)
+001695CC wrap:race_entry elf:40:12781b4d434e1901967205a08dd1be25d3a2c161
+001695D0 wrap:race_entry elf:40:12781b4d434e1901967205a08dd1be25d3a2c161
 # The Japanese copy with update 2.11 (issue 246): Europe 2.11's code, but over a long stretch in its first half it lies 4 bytes
 # further back. So every hook of Europe 2.11 again, found by what stands there and not by where it is (kind near:, see
 # scripts/ppu_native_patch.py). Made from Europe 2.11's executable; proven on a copy of it with 4 bytes taken out and put
@@ -714,9 +770,12 @@
 005854B0 wrap:ehcatch_top near:37:bd44cfe55d1b1884a8a34f65a7e36a126a3e7003
 008E1A7C wrap:shadow_layer near:13:b2b439ede60d11b21442e770dc244452a6527bff
 008E540C hook:shadow_fit near:12:5ec94f746897200f629a88a0bd9157d850eb025a
+0045C4C8 hook:cam_projection near:6:307ce616c6efd0eed553e5fd7a59bfd0c15c6529
 009C3048 wrap:script_error near:32:8689a1d9dbadc800d8409ce1359fae626eeec08b
 00143D70 wrap:car_copy near:16:8a0026c0a5aebf85605decd099b9169155b29fc9
 00B99444 hook:list_finished near:98:3b5fdf691fba8d3317f6c8e3c28f643f24df52b7
+00AA85F0 wrap:job_ticket_wait near:11:f5b09916e1f8dc3b6f7f66237c164d0ef6407ead
+00B96774 wrap:car_rings near:23:540885ecb620b6a31dd7a7d9c2ae4ce1e10b107f
 00BCD4AC wrap:guest_memcpy near:369:89e801f3093df310756c301e7e3cae46c5eb1a71
 00BAF7C4 wrap:pool_start near:25:20b205ed4a7b06f152f9e5c3aaff5e1b4a4f183a
 003D2FB4 wrap:window_water near:125:bec360a1af35f25f2a8b7e4a7d8a0257b3893256
@@ -757,6 +816,7 @@
 002E9F00 wrap:course_strip near:100:9952c9277a1f030b21ceab0fca650cd869358e60
 00237690 wrap:row_name near:14:a39cb6af49058ee102f748ce62385e042e7dafca
 00392720 wrap:race_live near:40:33febfb99c100b21e9e0ee591b2f286357eeaca8
+0039A9B4 wrap:race_step near:40:b17ef80f45008c89f6ebe71dcaef4c0ed6c1cb19
 00402608 wrap:course_setup near:20:478c21f6a88186f44cc92d78301d2dac36d45ea8
 0016ABB8 wrap:race_reserve near:74:a4dc6e6610b7b0fecb413b8240b18a47ae6e07d3
 000D3C90 hook:event_game_mode near:45:c9102b3fdedba179c11b244fc61e15dced07477b
@@ -800,3 +860,74 @@
 0038BB1C wrap:car_dirt elf:338:d4b7f067563bf50e51b0484fe48a91c43d8eacc1   # Asia 2.01
 002CC620 wrap:car_dirt elf:329:6794c8815f8384c84d054919176abb96d7d135ea   # Europe and North America 2.11
 002CCD24 wrap:car_dirt elf:329:54402d4abc666f842552ac69fc2b3265c39f122b   # Europe and North America 2.17
+# Tyres that live and the steering force from the tyres (src/gt5_tyres.cpp, GT5_TYRES, PS3_WHEEL_FEEL=tyres). tyre_grip: how much each wheel of a car can
+# hold is worked out (load, camber, surface, compound). tyre_step: the game's own step of the tyres' temperature and wear, once per car and
+# vblank. Both run after the game's function.
+00555228 hook:tyre_grip elf:120:1712dc15747e4ea7b40768e6cb647f77de6afbb9   # Europe 1.00
+0055522C hook:tyre_grip elf:120:1712dc15747e4ea7b40768e6cb647f77de6afbb9   # Asia 1.00
+005E880C hook:tyre_grip elf:120:3c29686833bd59ea64d4fbc65cf229fd7953d7e3   # Asia 2.01
+004B37A0 hook:tyre_grip elf:40:8879f2d07dad88779dd6df9fcd1c85fc6974a884    # Europe and North America 2.11
+004B5374 hook:tyre_grip elf:40:8879f2d07dad88779dd6df9fcd1c85fc6974a884    # Europe and North America 2.17
+004B37A0 hook:tyre_grip near:40:8879f2d07dad88779dd6df9fcd1c85fc6974a884
+0057586C hook:tyre_step elf:33:0e5054aebf5ad5b56468076fdd65093619ad4c67    # Europe 1.00
+00575870 hook:tyre_step elf:33:0e5054aebf5ad5b56468076fdd65093619ad4c67    # Asia 1.00
+006079D8 hook:tyre_step elf:33:0e5054aebf5ad5b56468076fdd65093619ad4c67    # Asia 2.01
+004D4394 hook:tyre_step elf:33:a82df66c9be889d00c0521692892803348f37703    # Europe and North America 2.11
+004D5F68 hook:tyre_step elf:33:a82df66c9be889d00c0521692892803348f37703    # Europe and North America 2.17
+004D4394 hook:tyre_step near:33:a82df66c9be889d00c0521692892803348f37703
+00A8F990 wrap:random_seed near:15:55ac6a18b3831c5e7319993975005ab38a16372f
+
+# Time of day (src/gt5_daylight.cpp, PS3_DAYLIGHT): the haze as the shaders take it, made from the track's settings; the exposure's work
+# for a picture; the scene asking the race's clock for the hour (tracks with a day and night of their own).
+009596A4 wrap:haze_make elf:24:0207210e46ad0dd27d35dfa0db12410ec5c03fc4         # Europe 1.00, Asia 1.00
+00ACC5C0 wrap:haze_make elf:24:5ce28992f56504bbfc9df25ae05ebb998d197c09         # Asia 2.01
+008D5DFC wrap:haze_make elf:22:f3ccb6a51a394d1c4cf5c341eaf91516976cf66c         # Europe and North America 2.11
+008D7F40 wrap:haze_make elf:22:f3ccb6a51a394d1c4cf5c341eaf91516976cf66c         # Europe and North America 2.17
+008D5DFC wrap:haze_make near:22:f3ccb6a51a394d1c4cf5c341eaf91516976cf66c        # Japan 2.11
+004A49FC wrap:exposure_update elf:36:4674bf8bcb9190f0d3a5df4a5888fc7e711d3aa6   # Europe 1.00
+004A4A00 wrap:exposure_update elf:36:4674bf8bcb9190f0d3a5df4a5888fc7e711d3aa6   # Asia 1.00
+005334B0 wrap:exposure_update elf:36:1bbc7ea1ed491dd6f97594fb8f3170c23a4f6164   # Asia 2.01
+00425A54 wrap:exposure_update elf:30:ea81a0fc999a2bc718293816cc20b54d4c8b8a33   # Europe and North America 2.11
+00426484 wrap:exposure_update elf:30:ea81a0fc999a2bc718293816cc20b54d4c8b8a33   # Europe and North America 2.17
+00425A54 wrap:exposure_update near:30:ea81a0fc999a2bc718293816cc20b54d4c8b8a33  # Japan 2.11
+00470E18 wrap:scene_update elf:36:c6c775f381712d3543f344516e81315bdff70ff5      # Europe 1.00
+00470E1C wrap:scene_update elf:36:c6c775f381712d3543f344516e81315bdff70ff5      # Asia 1.00
+004E9D8C wrap:scene_update elf:36:a28e004466685cdb6ddeefc9b94d2140392e9836      # Asia 2.01
+003F72C4 wrap:scene_update elf:36:e2a52f0dee98c5621a573c6f2b0c90fd6ffd2b0d      # Europe and North America 2.11
+003F7CF4 wrap:scene_update elf:36:e2a52f0dee98c5621a573c6f2b0c90fd6ffd2b0d      # Europe and North America 2.17
+003F72C4 wrap:scene_update near:36:e2a52f0dee98c5621a573c6f2b0c90fd6ffd2b0d     # Japan 2.11
+
+# The game's second copy of its files (src/gt5_disccopy.cpp): shall this file of the disc be copied to the hard disk? r5 -> its size.
+00BBC3DC hook:disc_copy elf:92:89b332206a8ee013c5b367df8299ff273c48f9e3   # Europe 1.00, Asia 1.00
+00CA4BAC hook:disc_copy elf:92:d09046dc220e9bf054a6da45ef158445dde7c884   # Asia 2.01
+00A73320 hook:disc_copy elf:91:7e59fcd0db8df8502de69f14b5304b6df0648c68   # Europe and North America 2.11
+00A75464 hook:disc_copy elf:91:7e59fcd0db8df8502de69f14b5304b6df0648c68   # Europe and North America 2.17
+00A73320 hook:disc_copy near:91:303dde7c5006cc07ae75a808273456867969fb8b  # Japan 2.11
+
+# Puddles and wet roads (src/gt5_wet.cpp, GT5_WET): how much water lies on the road, once a step of the race; where the ground is under a wheel.
+0045BBA4 wrap:road_water elf:40:30bcdff853b2aa4e518a87e2a78cd532de2491b3        # Europe 1.00
+0045BBA8 wrap:road_water elf:40:30bcdff853b2aa4e518a87e2a78cd532de2491b3        # Asia 1.00
+004F319C wrap:road_water elf:40:30bcdff853b2aa4e518a87e2a78cd532de2491b3        # Asia 2.01
+003FD040 wrap:road_water elf:40:125b57e3dcfd6f405b2ebfc3d9d3da4759c4cacd        # Europe and North America 2.11
+003FDA70 wrap:road_water elf:40:125b57e3dcfd6f405b2ebfc3d9d3da4759c4cacd        # Europe and North America 2.17
+003FD040 wrap:road_water near:45:bbe3113f354680f1b9aea9f221faffad40774c2e       # Japan 2.11
+00332B18 hook:ground_search elf:20:dbf38fcc61baf3e62c1b8880dcd088d125214a26     # Europe 1.00
+00332B1C hook:ground_search elf:20:dbf38fcc61baf3e62c1b8880dcd088d125214a26     # Asia 1.00
+003957E4 hook:ground_search elf:20:dbf38fcc61baf3e62c1b8880dcd088d125214a26     # Asia 2.01
+002D2AB8 hook:ground_search elf:20:68704e4f203ab18a576b3a18818e0477c322d3e3     # Europe and North America 2.11
+002D31BC hook:ground_search elf:20:68704e4f203ab18a576b3a18818e0477c322d3e3     # Europe and North America 2.17
+002D2AB8 hook:ground_search near:38:b45db2b233a8d14438a8bf2b05c8a8cc5b17ff61    # Japan 2.11
+
+# Engines that sound like what they do (src/gt5_enginesound.cpp, GT5_ENGINE_SOUND): one car's sounds set for this tick (r3 the car's
+# CarSoundImpl), and one sound source handed to its generator (the generator in r4 on 1.00, in r5 later). By their first words:
+004F1968 hook:car_sound elf:60:5d86ec0e1287a791ef405ba8cd8291766ff96a46         # Europe 1.00
+004F196C hook:car_sound elf:60:c14fe785a278c4fadd526064020536dd0279aac5         # Asia 1.00
+0058584C hook:car_sound elf:60:dafd950361c3b7eca7c1101317dc92b941e97326         # Asia 2.01
+00DCEB3C hook:car_sound elf:60:7668ce07b18c862a688e368c318d232043f99c4d         # Europe and North America 2.11
+00DD0C54 hook:car_sound elf:60:1229a5b26b598028fcf63a272233737b86bb3710         # Europe and North America 2.17
+00DCEB3C hook:car_sound near:60:d428b9d1e9b7000ebda51b781332ec45cd0ae55f        # Japan 2.11
+008ACC34 hook:sound_source elf:40:1fecd9f92fdf4aef894f1bb47ec8e8a4b317e17a      # Europe and Asia 1.00
+00A0C6B0 hook:sound_source elf:40:166c72e7a79722971c0f6bf7e4cc2a2d6b7601bb      # Asia 2.01
+00832D7C hook:sound_source elf:40:f43b1177a36d37ae0f6620861a6268d761016429      # Europe and North America 2.11
+00834EC0 hook:sound_source elf:40:f43b1177a36d37ae0f6620861a6268d761016429      # Europe and North America 2.17
+00832D7C hook:sound_source near:40:f43b1177a36d37ae0f6620861a6268d761016429     # Japan 2.11

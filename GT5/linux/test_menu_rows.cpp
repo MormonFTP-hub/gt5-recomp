@@ -22,10 +22,10 @@ static void check(const char* what, bool ok, const std::string& got = "")
 }
 
 #define FOUND(name) extern "C" int name(void) { return s_found; }
-FOUND(gt5_cardirt_found) FOUND(gt5_fineglass_found) FOUND(gt5_headlamps_power_found) FOUND(gt5_autopilot_found) FOUND(gt5_car_detail_found) FOUND(gt5_car_passes_found) FOUND(gt5_chasecam_found) FOUND(gt5_chaseswing_found) FOUND(gt5_hardmode_found) FOUND(gt5_hardcore_found) FOUND(gt5_headlamps_found) FOUND(gt5_headlamps_power_found) FOUND(gt5_stdcockpit_found) FOUND(gt5_cockpit_steady_found)
-FOUND(gt5_endurance_found) FOUND(gt5_engineer_found) FOUND(gt5_bumps_found) FOUND(gt5_rain_found) FOUND(gt5_envshadow_found) FOUND(gt5_freecam_found) FOUND(gt5_hud_found) FOUND(gt5_menufill_found) FOUND(gt5_mirror_found) FOUND(gt5_orbit_found)
-FOUND(gt5_outside_fov_found) FOUND(gt5_passcard_found) FOUND(gt5_passcard_rows_found) FOUND(gt5_radar_found) FOUND(gt5_skip_found) FOUND(gt5_sunglare_found)
-FOUND(gt5_headlamps_power_found) FOUND(gt5_pspcars_found) FOUND(gt5_telemetry_found) FOUND(gt5_telemetry_race_found) FOUND(gt5_units_found) FOUND(gt5_vibration_found) FOUND(gt5_world_detail_found) FOUND(gt5_world_shadow_found) FOUND(ps3_display_wide)
+FOUND(gt5_cardirt_found) FOUND(gt5_fineglass_found) FOUND(gt5_headlamps_power_found) FOUND(gt5_autopilot_found) FOUND(gt5_car_detail_found) FOUND(gt5_car_passes_found) FOUND(gt5_chasecam_found) FOUND(gt5_chaseswing_found) FOUND(gt5_hardmode_found) FOUND(gt5_rival_found) FOUND(gt5_hardcore_found) FOUND(gt5_headlamps_found) FOUND(gt5_stdcockpit_found) FOUND(gt5_cockpit_steady_found)
+FOUND(gt5_endurance_found) FOUND(gt5_engineer_found) FOUND(gt5_bumps_found) FOUND(gt5_rain_found) FOUND(gt5_daylight_found) FOUND(gt5_room_found) FOUND(gt5_splitbots_found) FOUND(gt5_envshadow_found) FOUND(gt5_freecam_found) FOUND(gt5_hud_found) FOUND(gt5_menufill_found) FOUND(gt5_mirror_found) FOUND(gt5_orbit_found) FOUND(gt5_wet_found)
+FOUND(gt5_outside_fov_found) FOUND(gt5_passcard_found) FOUND(gt5_passcard_rows_found) FOUND(gt5_radar_found) FOUND(gt5_racesave_found) FOUND(gt5_racesave_here) FOUND(gt5_racesave_there) FOUND(gt5_rewind_found) FOUND(gt5_skip_found) FOUND(gt5_sunglare_found) FOUND(gt5_tyrefeel_found) FOUND(gt5_tyres_found) FOUND(gt5_enginesound_found)
+FOUND(gt5_pspcars_found) FOUND(gt5_telemetry_found) FOUND(gt5_telemetry_race_found) FOUND(gt5_units_found) FOUND(gt5_vibration_found) FOUND(gt5_world_detail_found) FOUND(gt5_world_shadow_found) FOUND(ps3_display_wide)
 
 static RowFacts s_f;
 namespace gt5m {
@@ -188,10 +188,11 @@ int main(int argc, char** argv)
     put("GT5_MUSIC", "");
     check("no music of the player's own: no rows of it", !row("gt5_music_nonstop").row && !row("gt5_song_card").row && !row("gt5_music_nonstop_volume").row);
     put("GT5_MUSIC", "1");
-    check("nonstop music and the song card are off", says("gt5_music_nonstop") == "Off" && says("gt5_song_card") == "Off" && !row("gt5_music_nonstop_volume").row);
+    check("nonstop music is on, with its volume; the song card is off", says("gt5_music_nonstop") == "Everywhere" && says("gt5_song_card") == "Off" && says("gt5_music_nonstop_volume") == "70 %", says("gt5_music_nonstop"));
     press("gt5_music_nonstop", 1);
+    check("nonstop off: no volume of it", says("gt5_music_nonstop") == "As the game's options say" && !row("gt5_music_nonstop_volume").row, says("gt5_music_nonstop"));
     press("gt5_song_card", 1);
-    check("both on: the volume, and the card goes again", says("gt5_music_nonstop_volume") == "70 %" && says("gt5_song_card") == "Fades away", says("gt5_song_card"));
+    check("the card goes again", says("gt5_song_card") == "Fades away", says("gt5_song_card"));
     press("gt5_song_card", 1);
     check("the card stays", says("gt5_song_card") == "Stays on screen", says("gt5_song_card"));
     press("gt5_song_card", -1);
@@ -268,6 +269,16 @@ int main(int argc, char** argv)
     put("PS3_MONITOR", "3");
     check("one that isn't there now: the main one", says("monitor") == "1: 3840 x 2160, 240 Hz", says("monitor"));
     put("PS3_MONITOR", "");
+    check("no three screens in a row: nothing about them", !row("ps3_triple").row && !row("ps3_triple_angle").row);
+    s_f.triple = true;
+    check("three: the switch, off", row("ps3_triple").row && says("ps3_triple") == "Off" && !row("ps3_triple_angle").row, says("ps3_triple"));
+    press("ps3_triple", 1);
+    check("on: their numbers", stored("PS3_TRIPLE") == "1" && says("ps3_triple_width") == "60 cm" && says("ps3_triple_distance") == "65 cm" &&
+          says("ps3_triple_angle") == "45°" && says("ps3_triple_bezel") == "20 mm", says("ps3_triple_angle"));
+    check("and no made pictures", !row("framegen").row);
+    put("PS3_TRIPLE", "");
+    check("off: they are back", row("framegen").row != nullptr);
+    s_f.triple = false;
     check("no DLSS, no FSR, no XeSS: no Upscaling", !row("upscaling").row, list("upscaling"));
     check("anti-aliasing is there", row("antialiasing").row != nullptr, list("antialiasing"));
     for (const char* v : {"xess_aa", "xess_q", "xess_b", "xess_p"}) gt5_setting_choice_enable("LD_AA", v, 1);

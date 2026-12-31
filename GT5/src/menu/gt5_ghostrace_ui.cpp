@@ -13,6 +13,7 @@
 #include <stdio.h>
 #include <string.h>
 
+extern "C" int ps3_display_triple(float* hidden);
 extern "C" double ps3_display_picture_shape(unsigned frame_w, unsigned frame_h);   // display_aspect.c
 
 namespace gt5m {
@@ -141,7 +142,8 @@ void ui_build_ghosts()
     ImDrawList* dl = ImGui::GetBackgroundDrawList();
 
     // The camera is for a picture of this shape; half a screen or a mirror has another.
-    const double shape = ps3_display_picture_shape((unsigned)(W * io.DisplayFramebufferScale.x + 0.5f), (unsigned)(H * io.DisplayFramebufferScale.y + 0.5f));
+    // [triple] On three screens it is the middle one's, and the cars are drawn on that one only.
+    const double shape = ps3_display_triple(nullptr) ? (double)W / H : ps3_display_picture_shape((unsigned)(W * io.DisplayFramebufferScale.x + 0.5f), (unsigned)(H * io.DisplayFramebufferScale.y + 0.5f));
     const bool cars = g.camera.ok && shape > 0.0 && fabs(g.camera.shape() / shape - 1.0) < 0.2;
     static int said = -1;
     if (g.camera.ok && said != (cars ? 1 : 0)) {

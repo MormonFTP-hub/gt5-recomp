@@ -33,6 +33,7 @@
 #include <vector>
 
 #include "gt5_moments.h"
+#include "gt5_rewind.h"
 #include "menu/gt5_rec_dx12.h"
 
 extern "C" int gt5_setting_bool(const char* key, int if_unset);
@@ -293,7 +294,7 @@ extern "C" int gt5_highlights_wanted(void) { return s_on.load(std::memory_order_
 
 extern "C" void gt5_highlights_update(const Gt5CarState* st, const int* order, int n, const float* away_m, unsigned course)
 {
-    if (!s_on.load(std::memory_order_relaxed) || n < 2 || rsx_replay_on() == 1) return;
+    if (!s_on.load(std::memory_order_relaxed) || n < 2 || rsx_replay_on() == 1 || gt5_rewind_going()) return;   // ([rewind] behind it the clock is further back: moments.h takes it for a new start)
     std::vector<Ask> ask;
     {
         std::lock_guard<std::mutex> lk(s_m);

@@ -31,6 +31,9 @@
 #include "ppu_context.h"
 
 static std::vector<void (*)(void)> s_loaded;
+extern "C" int gt5_league_wanted(void) { return 0; }                             // test_league_file.cpp
+void gt5_league_run(double) {}
+void gt5_league_packet(room::In&) {}
 static int s_me;                                                               // 0, 1, 2
 static const char* const kGame[3] = {"tag", "", "cat"};                        // the owner's counts; the second has chosen nothing and plays along
 static intptr_t s_sock = -1;

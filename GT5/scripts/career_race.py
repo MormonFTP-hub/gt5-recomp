@@ -21,9 +21,12 @@ GT5\career:  events.txt (the kinds that are on), results.txt, <kind>\state.json 
              <kind>\say.txt (what is said in a race).
 """
 import argparse
+import contextlib
 import json
+import os
 import random
 import sys
+import time
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -32,6 +35,9 @@ import career_rivals as people   # noqa: E402
 import race_maker as rm      # noqa: E402
 
 KINDS = ("rivals", "run", "traffic")
+SEASONS = ("season", "cup")  # the races of career_season.py and career_cup.py: the same log and the same list of what is on
+LICENCE = "licence"          # the tests of career_licence.py
+ALL = KINDS + SEASONS + (LICENCE,)
 
 RIVALS = people.RIVALS       # invented names, weak to strong
 STRENGTH = (110, 125, 145, 165, 190, 215, 245, 280, 320, 380, 450, 550)          # PS for each 1000 kg
@@ -53,26 +59,82 @@ class Fail(rm.Fail):
     pass
 
 
+# ------------------------------------------------------------------ files somebody else may have open
+WAITS = (0, 0.05, 0.1, 0.2, 0.4, 0.8)
+
+
+def patient(do, path):
+    """What do() gives; None when the file isn't there. A file another program holds for a moment (a virus scanner, a sync program, the game) is
+    tried again. Held for longer, that is said: nothing is decided as if there were no file."""
+    for wait in WAITS:
+        time.sleep(wait)
+        try:
+            return do()
+        except FileNotFoundError:
+            return None
+        except OSError as e:
+            why = e
+    raise Fail("%s is in use by another program: %s" % (path.name, why), "locked")
+
+
+def text_of(path):
+    data = patient(path.read_bytes, path)
+    return None if data is None else data.decode("utf-8", "replace")
+
+
+@contextlib.contextmanager
+def alone(gt5):
+    """One script at a time on the career's files: each of them reads events.txt, changes its own line and writes the whole. The system lets go
+    of the lock by itself when a script ends, however it ends."""
+    if not folder(gt5).is_dir():                                         # (looking makes no folder)
+        yield
+        return
+    with open(folder(gt5) / ".lock", "a+b") as f:
+        def lock(on):
+            f.seek(0)
+            if os.name == "nt":
+                import msvcrt
+                msvcrt.locking(f.fileno(), msvcrt.LK_NBLCK if on else msvcrt.LK_UNLCK, 1)
+            else:
+                import fcntl
+                fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB if on else fcntl.LOCK_UN)
+        until = time.monotonic() + 20
+        while True:
+            try:
+                lock(True)
+                break
+            except OSError:
+                if time.monotonic() > until:
+                    raise Fail("Something else is at work on the career", "busy")
+                time.sleep(0.05)
+        try:
+            yield
+        finally:
+            lock(False)
+
+
 # ------------------------------------------------------------------ the log, by the same rules as gt5_career.h
 def folder(gt5):
     return Path(gt5) / "career"
 
 
+def count(x):
+    """Whether a word of a file is a number as the port writes them."""
+    return x.isascii() and x.isdigit() and len(x) < 12
+
+
 def entries(gt5):
-    """[{"at", "kind", "gen", "step", "end", "pos", "cars", "ms", "ai", "session"}] of results.txt."""
-    try:
-        text = (folder(gt5) / "results.txt").read_text(encoding="utf-8", errors="replace")
-    except OSError:
-        return []
+    """[{"at", "kind", "gen", "step", "end", "pos", "cars", "ms", "ai", "session", "order", "fault"}] of results.txt."""
     out = []
-    for line in text.splitlines():
+    for line in (text_of(folder(gt5) / "results.txt") or "").splitlines():
         p = line.split("\t")
-        if len(p) < 5 or p[1] not in KINDS or not p[2].isdigit() or not p[3].isdigit() or p[4] not in ("start", "end"):
+        if len(p) < 5 or p[1] not in ALL or not count(p[2]) or not count(p[3]) or p[4] not in ("start", "end"):
             continue
         kv = dict(x.split("=", 1) for x in p[5:] if "=" in x)
-        num = lambda k: int(kv[k]) if kv.get(k, "").isdigit() else 0
+        num = lambda k: int(kv[k]) if count(kv.get(k, "")) else 0
         out.append({"at": p[0], "kind": p[1], "gen": int(p[2]), "step": int(p[3]), "end": p[4] == "end", "pos": num("pos"),
-                    "cars": num("cars"), "ms": num("ms"), "ai": kv.get("ai") == "1", "session": num("s")})
+                    "cars": num("cars"), "ms": num("ms"), "ai": kv.get("ai") == "1", "session": num("s"),
+                    "order": [int(x) for x in kv.get("order", "").split(",") if count(x)], "fault": kv.get("fault", "")})
     return out
 
 
@@ -114,9 +176,9 @@ def follow(kind, gen, steps, log, session=0):
 # ------------------------------------------------------------------ what is on
 def load(gt5, kind):
     try:
-        s = json.loads((folder(gt5) / kind / "state.json").read_text(encoding="utf-8"))
+        s = json.loads(text_of(folder(gt5) / kind / "state.json") or "null")
         return s if isinstance(s, dict) and isinstance(s.get("gen"), int) else None
-    except (OSError, ValueError):
+    except (ValueError, RecursionError):
         return None
 
 
@@ -125,30 +187,27 @@ def save(gt5, kind, state):
 
 
 def kinds_on(gt5):
-    """{kind: (gen, races)} of events.txt."""
+    """{kind: (gen, races)} of events.txt; of a season also the race that is next."""
     out = {}
-    try:
-        for line in (folder(gt5) / "events.txt").read_text(encoding="utf-8", errors="replace").splitlines():
-            p = line.split()
-            if len(p) >= 3 and p[0] in KINDS and p[1].isdigit() and p[2].isdigit():
-                out[p[0]] = (int(p[1]), int(p[2]))
-    except OSError:
-        pass
+    for line in (text_of(folder(gt5) / "events.txt") or "").splitlines():
+        p = line.split()
+        if len(p) >= 3 and p[0] in ALL and all(count(x) for x in p[1:]):
+            out[p[0]] = tuple(int(x) for x in p[1:])
     return out
 
 
-def switch(gt5, kind, gen=0, steps=0):
+def switch(gt5, kind, gen=0, steps=0, *more):
     on = kinds_on(gt5)
     on.pop(kind, None)
     if gen:
-        on[kind] = (gen, steps)
+        on[kind] = (gen, steps) + more
     path = folder(gt5) / "events.txt"
     if not on:
-        if path.exists():
-            path.unlink()
+        patient(path.unlink, path)
         return
-    text = "".join("%s %d %d\n" % (k, *on[k]) for k in KINDS if k in on)
-    rm.write_file(path, text.encode("ascii"))
+    text = "".join(" ".join([k] + [str(n) for n in on[k]]) + "\n" for k in ALL if k in on)
+    if not path.exists() or path.read_bytes() != text.encode("ascii"):
+        rm.write_file(path, text.encode("ascii"))
 
 
 # ------------------------------------------------------------------ the cars
@@ -185,12 +244,17 @@ def known_tracks(gt5, title, wanted):
 
 
 # ------------------------------------------------------------------ the race files
-def event(name, track, laps, cars, count, skill, prize, mark, time="12:00", rules=None, entries=None, start=None, catch_up=False, grid=None):
-    """One <event> as text. entries: the grid's own <entry> blocks instead of a field the game draws from `cars`."""
+def event(name, track, laps, cars, count, skill, prize, mark, time="12:00", rules=None, entries=None, start=None, catch_up=False, grid=None,
+          race=None, options=None):
+    """One <event> as text. entries: the grid's own <entry> blocks instead of a field the game draws from `cars`. race, options: more of a race
+    description (race_maker.py) for its race ("weather", "clock") and its options ("fuel", "tyre_wear")."""
+    race = dict(race or {})
+    speed = race.get("clock", 0)                                         # above 1 the day goes by faster than it does: the race maker has 0 and 1
+    race["clock"] = min(speed, 1)
     desc = rm.normalize({"format": rm.FORMAT, "version": rm.VERSION, "name": name,
-                         "races": [{"track": track, "laps": laps, "time": time, "prize": prize}],
-                         "field": {"cars": cars[:rm.MAX_CARS], "count": min(count, 12), "skill": skill},
-                         "rules": rules or {}, "options": {"catch_up": catch_up}})
+                         "races": [dict({"track": track, "laps": laps, "time": time, "prize": prize}, **race)],
+                         "field": {"cars": cars[:rm.MAX_CARS], "count": max(2, min(count, 12)), "skill": skill},
+                         "rules": rules or {}, "options": dict({"catch_up": catch_up}, **(options or {}))})
     L = rm.event_lines(desc, desc["races"][0], "career", "01.00")
 
     def put(tag, value):
@@ -201,6 +265,8 @@ def event(name, track, laps, cars, count, skill, prize, mark, time="12:00", rule
     for tag, sec in zip(("weather_total_sec", "weather_rate_sec1", "weather_rate_sec2"), mark):
         put(tag, sec)
     put("bspec_type", "ONLY_A")
+    if speed > 1:
+        put("time_progress_speed", speed)
     if entries:
         a, b = L.index("<entry_set>"), L.index("</entry_set>")
         L[a + 1:b] = ["<entry_generate>"] + ['<%s value="%d" />' % (t, skill) for t in ("ai_skill", "ai_skill_breaking", "ai_skill_cornering")] + \
@@ -215,15 +281,16 @@ def event(name, track, laps, cars, count, skill, prize, mark, time="12:00", rule
     return "\r\n".join(L) + "\r\n"
 
 
-def entry(player, car="", at=None, speed=0, driver=None, group=0):
+def entry(player, car="", at=None, speed=0, driver=None, group=0, colour=None, wait=0):
     """driver: (name, how well it brakes, how well it corners) of one of our own; without it the game draws one, with entry_generate's skill. (The game takes the name from
     driver_parameter; driver_name alone does nothing for a computer driver.) The player's entry has to be the FIRST of a grid: the game's script
     (execute_common) goes through the entries for the player's car, takes the first other one for proof that there is one, and the race
-    then stops with "Array index out of range" (seen on 2.11). Who stands where is grid= of event()."""
+    then stops with "Array index out of range" (seen on 2.11). Who stands where is grid= of event(). A car in the player's own entry is lent
+    for the race, as in the game's special events; the car they ride stays where it is. wait: seconds this one starts after the others."""
     L = ["<entry>"]
     if car:
-        L.append('<car label="%s" />' % car)
-    L += ['<delay value="0" />', '<driver_name value="%s" />' % (driver[0] if driver else "Player" if player else "Enemy")]
+        L.append('<car %slabel="%s" />' % ("" if colour is None else 'color="%d" ' % colour, car))
+    L += ['<delay value="%d" />' % wait, '<driver_name value="%s" />' % (driver[0] if driver else "Player" if player else "Enemy")]
     if driver:
         name, brakes, corners = driver
         L += ["<driver_parameter>", '<type value="AI" />', '<display_name value="%s" />' % name]
@@ -240,9 +307,15 @@ def short(name):
     return first[0] + "." + last
 
 
-def mark(kind, gen, step):
-    """How the port knows the race again: the times of its weather, which stays dry (gt5_career.h: pack())."""
-    return (128 + 32 * (KINDS.index(kind) + 1) + (gen >> 7 & 31)) * 8, 128 + step, (128 + (gen & 127)) * 4
+def mark(kind, gen, step, practice=False):
+    """How the port knows the race again: the times of its weather, which stays as it is all race (gt5_career.h: pack())."""
+    if kind == LICENCE:                                                  # traffic has one race: the rest of its numbers are free
+        step, number = (step & 63) + 64, KINDS.index("traffic") + 1
+    elif kind in SEASONS:
+        step, number = (step & 31) + 32 * (kind == "cup") + 64 * practice, 0
+    else:
+        number = KINDS.index(kind) + 1
+    return (128 + 32 * number + (gen >> 7 & 31)) * 8, 128 + step, (128 + (gen & 127)) * 4
 
 
 def write_events(gt5, kind, events):
@@ -618,7 +691,8 @@ def main(argv=None):
         except (AttributeError, ValueError):
             pass
     try:
-        r = act(a)
+        with alone(a.gt5):
+            r = act(a)
     except rm.Fail as e:
         print(json.dumps({"ok": False, "why": e.why, "text": e.text}) if a.json else e.text)
         return 1

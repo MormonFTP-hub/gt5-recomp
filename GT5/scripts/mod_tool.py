@@ -24,7 +24,7 @@ mods-index.json (the launcher's Find mods window reads it from the published rep
 from a zip; index-check says what is wrong with an index and whether each zip given is the one its entry names.
 
 A mod zip holds one mod.json, at the top or in one folder, and may have text files (.txt, .md) and a picture
-(preview.png / .jpg) beside it. Nothing else is ever copied out of a zip: a mod is data this port reads, never a
+(preview.png / .jpg) beside it; a car of its own (car.txt) also thumb.png, badge.png and body.glb. Nothing else is ever copied out of a zip: a mod is data this port reads, never a
 program. Before a mod goes in, its game-code part is checked against this copy's EBOOT the way scripts/mods.py
 checks it at a re-lift, so a mod with a mistake is refused here instead of stopping the next build.
 
@@ -52,7 +52,8 @@ ROOT = Path(__file__).resolve().parent.parent
 NAME = re.compile(r"[a-z0-9][a-z0-9-]{0,47}")
 # half-rate, unlock-fps and real-prices come with the port; car-stats is the one the launcher's Car stats window writes.
 RESERVED = {"half-rate", "unlock-fps", "car-stats", "event-changes", "real-prices"}
-TEXT_EXT, PICTURES = {".txt", ".md"}, {"preview.png", "preview.jpg", "preview.jpeg"}
+TEXT_EXT, PICTURES = {".txt", ".md"}, {"preview.png", "preview.jpg", "preview.jpeg", "thumb.png", "badge.png"}
+MODEL, MAX_MODEL = "body.glb", 64 << 20      # an own car's model, a file every 3D program reads
 MAX_JSON, MAX_TEXT, MAX_PICTURE, MAX_EXTRA = 8 << 20, 1 << 20, 4 << 20, 12
 LO, HI = 0x00010000, 0x10000000     # where the EBOOT and its data are (src/gt5_moddata.cpp)
 
@@ -337,8 +338,8 @@ def has_files(folder):
         return False
 
 
-def describe(name, m, eb, gt5, files=False):
-    """What one mod.json does on this copy of the game (files: its folder has a files folder)."""
+def describe(name, m, eb, gt5, files=False, own_car=False):
+    """What one mod.json does on this copy of the game (files: its folder has a files folder; own_car: it has a car.txt, docs/OWN-CAR.md)."""
     s = lambda k: str(m.get(k) or "") if isinstance(m.get(k), (str, int, float)) else ""
     cs, cd, cp = check_code(name, m, eb)
     ds, dd, dr = check_data(m, eb)
@@ -347,7 +348,7 @@ def describe(name, m, eb, gt5, files=False):
     r = {"name": name, "title": s("title"), "author": s("author"), "version": s("version"), "url": s("url"),
          "description": s("description"), "source": s("source"), "default": m.get("default") is True,
          "switch": "GT5_MOD_" + name.replace("-", "_").upper(),
-         "code": cs != "none", "data": ds != "none", "cars": ks != "none", "events": es != "none", "files": bool(files),
+         "code": cs != "none", "data": ds != "none", "cars": ks != "none", "events": es != "none", "files": bool(files), "own_car": bool(own_car),
          "mistake": "", "why": "", "built": None, "clashes": [], "conflicts": [], "on_top": [],
          "_code": cp, "_data": [(a, len(o)) for a, o, _ in dr], "_dataw": dr, "_dstate": ds, "_ddetail": dd,
          "_cars": car_fields(m) if ks == "ok" else set(), "_events": event_fields(m) if es == "ok" else set(),
@@ -356,11 +357,11 @@ def describe(name, m, eb, gt5, files=False):
         if state == "error":
             r["mistake"] = detail
             break
-    if not (r["code"] or r["data"] or r["cars"] or r["events"] or r["files"]):
+    if not (r["code"] or r["data"] or r["cars"] or r["events"] or r["files"] or r["own_car"]):
         r["fits"], r["why"] = False, "it changes nothing: it has no \"patches\", \"data\", \"cars\" or \"events\" part and no files folder"
     elif r["mistake"]:
         r["fits"] = False
-    elif "ok" in (cs, ds, ks, es) or r["files"]:
+    elif "ok" in (cs, ds, ks, es) or r["files"] or r["own_car"]:
         r["fits"] = True
     elif "unknown" in (cs, ds):
         r["fits"] = None
@@ -476,9 +477,9 @@ def status(gt5):
                          "conflicts": [], "on_top": [], "_code": [], "_data": [],
                          "mistake": f"mod.json can't be read ({e})"})
             continue
-        r = describe(str(m.get("name") or folder), m, eb, gt5, has_files(mj.parent))
+        r = describe(str(m.get("name") or folder), m, eb, gt5, has_files(mj.parent), (mj.parent / "car.txt").is_file())
         r["folder"] = folder
-        if r["files"]:
+        if r["files"] and not r["own_car"]:        # (a car's own files take nobody's place)
             r["_files"] = file_paths(mj.parent)
         mods.append(r)
     fit = [m for m in mods if "_m" in m]
@@ -504,12 +505,14 @@ def plain_name(name):
 
 
 def extra_ok(name, size):
-    """A file beside mod.json that goes along: a text file or the preview picture, of a sane size."""
+    """A file beside mod.json that goes along: a text file, a picture or an own car's model, of a sane size."""
     if not plain_name(name):
         return False
     low = name.lower()
     if low in PICTURES:
         return size <= MAX_PICTURE
+    if low == MODEL:
+        return size <= MAX_MODEL
     return os.path.splitext(low)[1] in TEXT_EXT and size <= MAX_TEXT
 
 
@@ -592,8 +595,8 @@ def check_package(src, gt5, rename=None):
     if any(x == "files" or "/files/" in "/" + x.replace("\\", "/") for x in left):
         raise Refused("files", "This mod comes with a files folder, which a zip doesn't carry: "
                                "copy the mod's folder into GT5\\mods by hand")
-    r = describe(name, m, load_eboot(gt5), gt5)
-    if not (r["code"] or r["data"] or r["cars"] or r["events"]):
+    r = describe(name, m, load_eboot(gt5), gt5, own_car="car.txt" in extras)
+    if not (r["code"] or r["data"] or r["cars"] or r["events"] or r["own_car"]):
         raise Refused("empty", "This mod changes nothing: its mod.json has no \"patches\", \"data\", \"cars\" or \"events\" part")
     if r["mistake"]:
         raise Refused("mistake", r["mistake"])
@@ -809,7 +812,9 @@ def index_check(index_file, zips, gt5):
 
 def words(r):
     kinds = [k for k, on in (("the game's code", r["code"]), ("the game's data", r["data"]), ("car stats", r["cars"]),
-                             ("the game's events", r.get("events")), ("files of the game", r.get("files"))) if on]
+                             ("the game's events", r.get("events")), ("files of the game", r.get("files") and not r.get("own_car"))) if on]
+    if r.get("own_car"):
+        kinds.append("nothing of the game's: it is a car of its own")
     line = f"{r['name']}: changes " + (" and ".join(kinds) if kinds else "nothing")
     if r["mistake"]:
         line += f"\n    MISTAKE: {r['mistake']} (the game can't be built while this mod is here)"
