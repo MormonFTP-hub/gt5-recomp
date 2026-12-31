@@ -1,0 +1,7 @@
+# English | Chinese | Spanish | Portuguese | French | Italian | German | Russian
+Beat your best lap | 超越自己的最快圈 | Bate tu mejor vuelta | Bata sua melhor volta | Battez votre meilleur tour | Batti il tuo giro migliore | Schlag deine beste Runde | Побейте свой лучший круг
+Five seconds to spare: a slower lap takes from them, a faster one adds | 五秒余量：慢了扣，快了加 | Cinco segundos de margen: una vuelta más lenta los gasta, una más rápida los suma | Cinco segundos de folga: volta mais lenta gasta, mais rápida soma | Cinq secondes de marge : un tour plus lent en prend, un plus rapide en rend | Cinque secondi di margine: un giro più lento li toglie, uno più veloce li aggiunge | Fünf Sekunden Vorrat: Eine langsamere Runde kostet, eine schnellere bringt | Пять секунд запаса: медленный круг отнимает, быстрый добавляет
+Lap to beat | 目标圈速 | Vuelta a batir | Volta a bater | Tour à battre | Giro da battere | Zu schlagende Runde | Круг, который нужно побить
+Seconds to spare | 剩余秒数 | Segundos de margen | Segundos de folga | Secondes de marge | Secondi di margine | Sekunden Vorrat | Секунд в запасе
+Out of time | 时间用完了 | Sin tiempo | Tempo esgotado | Temps écoulé | Tempo scaduto | Zeit abgelaufen | Время вышло
+{spare:1} s to spare | 剩余 {spare:1} 秒 | {spare:1} s de margen | {spare:1} s de folga | {spare:1} s de marge | {spare:1} s di margine | {spare:1} s Vorrat | В запасе {spare:1} с

@@ -60,6 +60,17 @@ namespace Gt5Launcher
         // -- a player's own changes --
         // Changes to the port's files that don't fit the new version: update.ps1, an older one's too, takes them back and keeps them in
         // backups\my-edits-<time>.patch. One line says so, once (.gt5\edits-told.txt has the newest it was said of).
+        // What update.ps1 found changed the last time (GT5\logs\my-edits.log, my-edits-ps3recomp.log), of what the build reads: the ? menu can undo it.
+        public bool Edited()
+        {
+            try
+            {
+                if (File.Exists(Path.Combine(P.Logs, "my-edits-ps3recomp.log"))) return true;
+                string f = Path.Combine(P.Logs, "my-edits.log");
+                return File.Exists(f) && Regex.IsMatch(File.ReadAllText(f), "(?m)^diff --git a/GT5/(CMakeLists\\.txt|cmake/|config/|lang/|linux/|patches/|scripts/|src/|third_party/)");
+            }
+            catch { return false; }
+        }
         public Trouble Aside;
         public void LookAside()
         {

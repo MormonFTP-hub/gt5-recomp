@@ -56,6 +56,7 @@ PPU_THREAD_LOCAL void (*g_trampoline_fn)(void*);
 void ppu_register_function(uint64_t a, void (*fn)(ppu_context*)) { s_reg[(uint32_t)a] = fn; }
 float ps3_display_aspect(void) { return s_aspect; }
 int ps3_display_wide(void) { return s_aspect > 1.79f; }
+int ps3_display_triple(float*) { return 0; }
 int gt5_setting_is(const char* key, const char* value) { return !strcmp(key, "GT5_MENU_FILL") && s_off && !strcmp(value, "0"); }
 void gt5_settings_on_change(const char*, void (*fn)(const char*, const char*, const char*, void*), void*) { s_changed = fn; }
 static bool s_hooked = true;                           // the build has the direction keys' hook

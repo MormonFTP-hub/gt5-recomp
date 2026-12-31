@@ -1989,7 +1989,7 @@ namespace GT5Tex
                     {
                         int w, h, fmt, ow, oh;
                         byte[] baseP = Pic.Load(s.Path, out w, out h, out fmt);
-                        byte[] over = Pic.LoadPng(f, out ow, out oh, StoreMax);
+                        byte[] over = Pic.LoadPng(f, out ow, out oh, Math.Min(StoreMax, 8 * Math.Max(w, h)));   // (larger than that is never used: not even opened)
                         string why = SizeProblem(w, h, ow, oh);
                         if (why != null) throw new InvalidDataException(why);
                         int k = ow / w;

@@ -130,10 +130,13 @@ add_executable(gt5
     src/gt5_menufill.cpp
     src/gt5_spotter.cpp
     src/gt5_passcard.cpp
+    src/gt5_classes.cpp
     src/gt5_room.cpp
     src/gt5_party.cpp
+    src/gt5_league.cpp
     src/gt5_splitbots.cpp
     src/gt5_chat.cpp
+    src/gt5_rules.cpp
     src/gt5_units.cpp
     src/gt5_telemetry.cpp
     src/gt5_discord.cpp
@@ -157,6 +160,8 @@ add_executable(gt5
     src/gt5_onemake.cpp
     src/gt5_lobbycar.cpp
     src/gt5_listwait.cpp
+    src/gt5_jobwait.cpp
+    src/gt5_carahead.cpp
     src/gt5_shaderahead.cpp
     src/gt5_ringwait.cpp
     src/gt5_guestcopy.cpp
@@ -170,6 +175,11 @@ add_executable(gt5
     src/gt5_purecall.cpp
     src/gt5_replayend.cpp
     src/gt5_sessionwait.cpp
+    src/gt5_disccopy.cpp
+    src/gt5_rewind.cpp
+    src/gt5_racesave.cpp
+    src/gt5_owncar.cpp
+    src/gt5_openroof.cpp
     src/gt5_rain.cpp
     src/gt5_freecam.cpp
     src/gt5_autopilot.cpp
@@ -204,17 +214,24 @@ add_executable(gt5
     src/gt5_glyphs.cpp
     src/gt5_moddata.cpp
     src/gt5_carstats.cpp
+    src/gt5_triple.cpp
     src/gt5_stdcockpit.cpp
     src/gt5_headlamps.cpp
+    src/gt5_daylight.cpp
+    src/gt5_wet.cpp
     src/gt5_cardirt.cpp
     src/gt5_chaseswing.cpp
     src/gt5_vibration.cpp
     src/gt5_grip.cpp
+    src/gt5_tyres.cpp
+    src/gt5_enginesound.cpp
     src/gt5_modfiles.cpp
     src/gt5_texcars.cpp
     src/gt5_modevents.cpp
     src/gt5_career.cpp
     src/gt5_hardmode.cpp
+    src/gt5_damage.cpp
+    src/gt5_rival.cpp
     src/gt5_hardcore.cpp
     src/gt5_endurance.cpp
     src/gt5_pspcars.cpp
@@ -339,9 +356,9 @@ endif()
 #   avx-fma  AVX with FMA3, no AVX2: AMD FX Piledriver / Steamroller (FX-4300/6300/8350, A8/A10 APUs).
 #   avx      AVX, no FMA: Intel Sandy / Ivy Bridge (2nd and 3rd generation Core), AMD FX Bulldozer.
 #   sse42    SSE4.2 and POPCNT, no AVX: Intel Pentium / Celeron before 2020, Atom, 1st generation Core.
-# Below avx2 the natives written with AVX2 instructions (GT5_NATIVE_AVX2_ONLY) are left out and their jobs
-# run as lifted code, as GT5_NATIVE_GEO=0 / GT5_CULLX=0 / GT5_CAD00_NATIVE=0 run them; the sound natives
-# (src/native/native_fma.h) and the generated ones stay.
+# The natives written with AVX2's wide registers (GT5_NATIVE_AVX2_ONLY) work on two halves below avx2
+# (src/native/native_v8.h), with the same results. -DGT5_NATIVE_BELOW_AVX2=OFF leaves them out there: their jobs run as
+# lifted code then, as GT5_NATIVE_GEO=0 / GT5_CULLX=0 / GT5_CAD00_NATIVE=0 run them, and no car is kept (GT5_CAR_KEEP).
 set(GT5_CPU "avx2" CACHE STRING "Processor level of the game code: avx2 (default), avx-fma, avx, sse42")
 set_property(CACHE GT5_CPU PROPERTY STRINGS avx2 avx-fma avx sse42)
 set(GT5_CPU_LEVELS_ALL sse42 avx avx-fma avx2)   # in order; the guard gets the index
@@ -367,18 +384,60 @@ else()
 endif()
 set(GT5_NATIVE_AVX2_ONLY native_w018CAD00.c native_cad00.c native_w01606C00.c native_w0163C080.c native_w01603480.c
     native_grass.c native_trees.c)
+option(GT5_NATIVE_BELOW_AVX2 "the drawing jobs' native code on processors without AVX2 too" ON)
+if(GT5_CPU STREQUAL "avx2" OR GT5_NATIVE_BELOW_AVX2)
+    set(GT5_NATIVE_GEOMETRY ON)
+else()
+    set(GT5_NATIVE_GEOMETRY OFF)
+endif()
 message(STATUS "Processor level: ${GT5_CPU}")
-# -DGT5_DEBUG_LINES=ON (off by default; overhaul 11, faster builds): the generated code -- the lifted PPU files, the
-# SPU files and the natives, everything built with the level's flags above -- keeps only line tables in its debug
-# information (clang-cl: the last of /Z7 and -gline-tables-only wins), not its types and locals. A crash or a
-# profile is still named by function and line (SymFromAddr, llvm-symbolizer); the objects, the PDB and the link
-# get smaller and lighter. The code itself is the same. Turning it on or off compiles the generated code once.
-option(GT5_DEBUG_LINES "line tables only in the debug information of the generated code" OFF)
-if(GT5_DEBUG_LINES)
+# -DGT5_GEN_DEBUG=auto | none | lines | full: the debug information of the generated code -- the lifted PPU files, the
+# SPU files and the natives, everything built with the level's flags above. None makes the build a third shorter, halves
+# the memory a compiler needs (build.cmd starts more of them at once then) and leaves a sixth of the object files. The
+# functions keep their names in the log, in a profile and in a crash report: those come from gt5.map and from the PDB's
+# public names, which need no debug information. What goes is the line in the generated file. The code is the same, but
+# for a few functions in ten thousand where clang's order of two instructions depends on whether it writes debug
+# information. The runtime and the PC parts keep theirs (target_compile_options /Z7 below).
+#   auto (the default): none in a new build folder, and in one whose game was converted again since it was compiled. A
+#   folder with compiled game code keeps full, as that was compiled with: nobody compiles the game again only for this.
+#   Once none, always none.
+# GT5_GEN_DEBUG_ALL ON: every folder goes to none now. For a version that compiles the whole game again on every PC.
+set(GT5_GEN_DEBUG "auto" CACHE STRING "debug information of the generated code: auto, none, lines, full")
+set(GT5_GEN_DEBUG_ALL OFF)
+set(_gen_debug "${GT5_GEN_DEBUG}")
+if(_gen_debug STREQUAL "auto")
+    set(_gen_debug none)
+    if(NOT GT5_GEN_DEBUG_ALL AND NOT "${GT5_GEN_DEBUG_NOW}" STREQUAL "none")
+        set(_same 0)
+        set(_newer 0)
+        file(GLOB _gen RELATIVE "${CMAKE_CURRENT_SOURCE_DIR}/generated" "${CMAKE_CURRENT_SOURCE_DIR}/generated/ppu_recomp_*.cpp")
+        foreach(_f ${_gen})
+            set(_o "${CMAKE_BINARY_DIR}/CMakeFiles/gt5.dir/ppu_fast/${_f}.obj")
+            if(NOT EXISTS "${_o}")
+                set(_o "${CMAKE_BINARY_DIR}/CMakeFiles/gt5.dir/generated/${_f}.obj")     # GT5_PPU_FAST=OFF
+            endif()
+            if(EXISTS "${_o}" AND "${_o}" IS_NEWER_THAN "${CMAKE_CURRENT_SOURCE_DIR}/generated/${_f}")
+                math(EXPR _same "${_same} + 1")
+            else()
+                math(EXPR _newer "${_newer} + 1")
+            endif()
+        endforeach()
+        if(_same GREATER _newer)
+            set(_gen_debug full)
+        endif()
+    endif()
+endif()
+if(_gen_debug STREQUAL "none")
+    list(APPEND GT5_CPU_SPU_FLAGS /clang:-g0)     # (clang-cl: the last one of /Z7 and this counts)
+    list(APPEND GT5_CPU_PPU_FLAGS /clang:-g0)
+elseif(_gen_debug STREQUAL "lines")
     list(APPEND GT5_CPU_SPU_FLAGS -gline-tables-only)
     list(APPEND GT5_CPU_PPU_FLAGS -gline-tables-only)
-    message(STATUS "Debug info:      line tables only for the generated code (GT5_DEBUG_LINES)")
+elseif(NOT _gen_debug STREQUAL "full")
+    message(FATAL_ERROR "GT5_GEN_DEBUG=${GT5_GEN_DEBUG}: it is auto, none, lines or full.")
 endif()
+set(GT5_GEN_DEBUG_NOW "${_gen_debug}" CACHE INTERNAL "what this build folder's generated code is compiled with (scripts/build.cmd reads it)")
+message(STATUS "Debug info:      ${_gen_debug} for the generated code (GT5_GEN_DEBUG)")
 # The SPU interpreter (the runtime's one file with guest fused multiply-adds: spu__dfmx) gets the same fix.
 if(GT5_CPU STREQUAL "avx" OR GT5_CPU STREQUAL "sse42")
     set_property(SOURCE "${PS3RECOMP_DIR}/runtime/spu/spu_interp.c" TARGET_DIRECTORY ps3recomp_runtime
@@ -459,8 +518,8 @@ if(EXISTS "${GT5_NATIVE_DIR}/natives.txt" AND SPU_JOB_SOURCES)
     find_program(GT5_PYTHON NAMES python python3
                  HINTS "${CMAKE_CURRENT_SOURCE_DIR}/../venv/Scripts" "${CMAKE_CURRENT_SOURCE_DIR}/../venv/bin")
     set(_nat_list "${GT5_NATIVE_DIR}/natives.txt")
-    if(NOT GT5_CPU STREQUAL "avx2")
-        # Below avx2: a copy of the list with the lines of the natives written in AVX2 made comments, so their
+    if(NOT GT5_NATIVE_GEOMETRY)
+        # GT5_NATIVE_BELOW_AVX2=OFF: a copy of the list with the lines of the drawing jobs' natives made comments, so their
         # functions stay lifted (wgen_gen.py reads natives.txt itself and calls those functions by name either way).
         set(_nat_list "${CMAKE_BINARY_DIR}/natives_${GT5_CPU}.txt")
         set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${GT5_NATIVE_DIR}/natives.txt")
@@ -481,7 +540,7 @@ if(EXISTS "${GT5_NATIVE_DIR}/natives.txt" AND SPU_JOB_SOURCES)
         file(WRITE "${_nat_list}.tmp" "${_nat_text}")
         configure_file("${_nat_list}.tmp" "${_nat_list}" COPYONLY)
         string(REPLACE ";" ", " _nat_avx2 "${GT5_NATIVE_AVX2_ONLY}")
-        message(STATUS "Native SPU:      ${GT5_CPU} build: ${_nat_avx2} left out (AVX2), their functions lifted")
+        message(STATUS "Native SPU:      ${GT5_CPU} build: ${_nat_avx2} left out (GT5_NATIVE_BELOW_AVX2=OFF), their functions lifted")
     endif()
     file(STRINGS "${_nat_list}" _nat_lines REGEX "^[A-Za-z0-9]")
     # The same functions in the job images of the other game versions, which natives.txt does not name: native_ports.py
@@ -571,7 +630,7 @@ if(EXISTS "${GT5_NATIVE_DIR}/natives.txt" AND SPU_JOB_SOURCES)
     option(GT5_CULL_PROF "w018CAD00 job profiler hooks (testing builds only)" OFF)
     set(_nat_lists "${_nat_list}")
     if(GT5_CULL_PROF AND EXISTS "${GT5_NATIVE_DIR}/natives_prof.txt")
-        if(GT5_CPU STREQUAL "avx2")
+        if(GT5_NATIVE_GEOMETRY)
             list(APPEND _nat_lists "${GT5_NATIVE_DIR}/natives_prof.txt")
         else()
             message(STATUS "Native SPU:      GT5_CULL_PROF needs native_w018CAD00.c, which a ${GT5_CPU} build leaves out")
@@ -580,10 +639,10 @@ if(EXISTS "${GT5_NATIVE_DIR}/natives.txt" AND SPU_JOB_SOURCES)
     list(APPEND _nat_lists ${_nat_ports_list})
     # -DGT5_NATIVE_STATS=ON (testing): the geometry natives count what they do and print it every 5 s.
     set(_nat_stats "")
-    if(GT5_NATIVE_STATS AND NOT GT5_CPU STREQUAL "avx2")
+    if(GT5_NATIVE_STATS AND NOT GT5_NATIVE_GEOMETRY)
         # native_geo_switch.c's NATIVE_STATS part reads the counters of native_w01606C00.c / native_w0163C080.c,
-        # which a build below avx2 leaves out: the link would fail on them.
-        message(STATUS "Native SPU:      GT5_NATIVE_STATS needs the AVX2 geometry natives, which a ${GT5_CPU} build leaves out")
+        # which this build leaves out: the link would fail on them.
+        message(STATUS "Native SPU:      GT5_NATIVE_STATS needs the geometry natives, which a ${GT5_CPU} build leaves out")
     elseif(GT5_NATIVE_STATS)
         set(_nat_stats ";NATIVE_STATS")
     endif()
@@ -653,7 +712,12 @@ if(EXISTS "${GT5_NATIVE_DIR}/natives.txt" AND SPU_JOB_SOURCES)
                 string(APPEND _nat_defs "${_nat_stats}")
             endif()
             if(_src STREQUAL "native_w01603480.c")   # it calls gt5_fineglass.cpp, whose setting is in the menu then
-                set_source_files_properties(src/gt5_fineglass.cpp PROPERTIES COMPILE_DEFINITIONS GT5_FINE_GLASS_JOB)
+                if(GT5_CPU STREQUAL "avx2")
+                    set_source_files_properties(src/gt5_fineglass.cpp PROPERTIES COMPILE_DEFINITIONS GT5_FINE_GLASS_JOB)
+                else()   # its AVX2 part on two halves (native_v8.h), with this processor's own flags
+                    set_source_files_properties(src/gt5_fineglass.cpp PROPERTIES COMPILE_DEFINITIONS "GT5_FINE_GLASS_JOB;GT5_HALVES"
+                        COMPILE_OPTIONS "${GT5_CPU_SPU_FLAGS};-ffp-contract=off")
+                endif()
             endif()
             if(GT5_CULL_PROF AND _src STREQUAL "native_w018CAD00.c")
                 string(APPEND _nat_defs ";GT5_CULL_PROF_HOOKS")
@@ -872,6 +936,40 @@ target_compile_options(gt5 PRIVATE /Z7)
 # 8 MB of stack for the first thread, as on Linux: it runs the game's main thread (1 MB is Windows' default).
 # gt5.map: the functions' names for the log's [busy] lines (src/gt5_names.cpp).
 target_link_options(gt5 PRIVATE /DEBUG /INCREMENTAL:NO /STACK:8388608 /MAP)
+
+# The biggest SPU jobs are compiled first. Ninja takes what is ready in the order of this list, and the copies made
+# above stand at its end: the one file that takes three minutes on a busy PC was begun when everything else was nearly
+# done, and the last minutes of a build were that file alone on one core. Only their place among the objects changes.
+if(SPU_JOB_SOURCES)
+    get_target_property(_all gt5 SOURCES)
+    set(_big "")
+    foreach(_s ${_all})
+        if(_s MATCHES "/spu_(native|dbi)/([jw][0-9A-F]+)/spu_recomp\\.c$")
+            set(_from "${SPU_DIR}/jobs/${CMAKE_MATCH_2}/spu_recomp.c")
+            if(EXISTS "${_from}")
+                file(SIZE "${_from}" _n)
+                if(_n GREATER 1500000)
+                    math(EXPR _n "1000000000 - ${_n}")       # (all of one length, so that the order of the text is that of the sizes)
+                    list(APPEND _big "${_n}|${_s}")
+                endif()
+            endif()
+        endif()
+    endforeach()
+    if(_big)
+        list(SORT _big)
+        list(TRANSFORM _big REPLACE "^[0-9]+\\|" "")
+        list(REMOVE_ITEM _all ${_big})
+        set_property(TARGET gt5 PROPERTY SOURCES ${_big} ${_all})
+    endif()
+endif()
+# Making those copies is a target of its own, as the game code's step is (cmake/ppu_fast.cmake): then it waits for its
+# input alone. As part of the game it waited for the whole runtime library, one file of which takes over a minute, and
+# every file of the game waits for the copies: the start of a build kept one or two cores busy.
+get_target_property(_all gt5 SOURCES)
+list(FILTER _all INCLUDE REGEX "/spu_(native|dbi)/[jw][0-9A-F]+/(spu_recomp\\.c|generated\\.stamp)$")
+if(_all)
+    add_custom_target(gt5_spu_code DEPENDS ${_all})
+endif()
 
 # -DGT5_HEAVY_JOBS=<n> (0, off, by default; overhaul 11, faster builds; scripts\build.cmd sets it from
 # GT5_HEAVY_JOBS): the lifted PPU files -- about 7 MB of C++ each, 1 to 1.7 GB of memory and most of a minute to

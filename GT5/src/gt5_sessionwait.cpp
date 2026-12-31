@@ -19,6 +19,7 @@
 #include "gt5_find.h"
 
 extern "C" uint8_t* vm_base;
+extern "C" void gt5_rewind_session(int started);       // gt5_rewind.cpp: another race, another past
 extern "C" void gt5_courselive_session(int started);   // gt5_courselive.cpp: a change of the road and the game's own sessions take turns
 
 namespace {
@@ -57,6 +58,7 @@ const Rel* here()
 // Before the game's startSession (r3 -> the Organizer's handle).
 extern "C" int gt5_pre_session_start(ppu_context* ctx)
 {
+    gt5_rewind_session(1);
     const Rel* const at = here();
     const uint32_t org = at ? rd((uint32_t)ctx->gpr[3]) : 0, race = org ? rd(org + kRace) : 0;
     if (!race) return 0;
@@ -74,5 +76,5 @@ extern "C" int gt5_pre_session_start(ppu_context* ctx)
 extern "C" void gt5_hook_session_start(ppu_context*, uint64_t, uint64_t, uint64_t, uint64_t) { gt5_courselive_session(1); }
 
 // Before the game's endSession.
-extern "C" int gt5_pre_session_end(ppu_context*) { gt5_courselive_session(0); return 0; }
+extern "C" int gt5_pre_session_end(ppu_context*) { gt5_rewind_session(0); gt5_courselive_session(0); return 0; }
 extern "C" void gt5_hook_session_end(ppu_context*, uint64_t, uint64_t, uint64_t, uint64_t) {}
