@@ -7,6 +7,7 @@
 
 #include "imgui.h"
 #include "gt5_binds.h"
+#include "../gt5_tyres.h"   // [tyres] Gt5TyreShow
 #include "gt5_shortcuts.h"
 extern "C" int gt5_headlamps_power_found(void);   // gt5_headlamps.cpp: this version's lamps can be made stronger
 extern "C" volatile int g_pad_intercept;           // cellPad.c: a system dialog has the input
@@ -77,6 +78,7 @@ bool         stats_get(gt5_menu_stats* out);
 int          times_get(float* ms, int max);  // [ftimes] the last pictures' times, oldest first
 int          pc_busy();                      // how busy the PC's processor was since the last call, percent; -1 = not known
 ImFont*      strong_font();                  // the heavier of the menu's two
+float        picture_shape();                // width to height of the game's picture where the menu stands: on three screens the middle one's
 bool         wheel_get(gt5_menu_wheel* out);
 void         bind_begin(int kind, int row, bool add);
 void         bind_cancel();
@@ -157,6 +159,7 @@ void         ui_build_road();
 bool         ui_spoken_moves();                       // a card of somebody speaking is due or still coming in
 int          lang_column();                  // the menu's language as a column of gt5_menu_rows.h's names
 void         ui_build_car(bool inputs, bool delta);   // [carhud] the pedals and steering, the lap time difference
+void         ui_build_tyres(const Gt5TyreShow& t); // [tyres] the tyres' warmth across the tread, pressure, wear, flat spots (the same)
 void         ui_build_laps(bool sectors, bool fuel);  // [hudlay] sector times, fuel per lap (gt5_hud_edit_ui.h)
 // [radar] How the radar is drawn: the GT5_HUD_RADAR_* settings as gt5_menu.cpp reads them.
 struct RadarLook {
@@ -171,6 +174,7 @@ void         ui_build_radar(const RadarLook& look, bool on);   // [radar] the ca
 bool         ui_calls_due();                          // [spotter] [engineer] a light or a sentence to draw (gt5_spotter_ui.h)
 void         ui_build_calls();
 bool         ui_radar_fading();                       // still on the picture, a moment after the last one with it on
+void         ui_build_classes();             // [classes] the place in the class, and the result (gt5_classes.cpp)
 void         ui_build_passcard();            // [passcard] the car just overtaken, right (gt5_passcard.cpp)
 void         ui_build_chat(const ::Gt5ChatShow& c);   // [chat] what the stream's chat votes on, right (gt5_chat.cpp)
 const int    kChatHud = 4;                   // chat::HUD

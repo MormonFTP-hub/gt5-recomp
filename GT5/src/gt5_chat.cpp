@@ -47,6 +47,7 @@ int gt5_ppu_hook_in_build(const char* name, unsigned* addr, int* how);     // gt
 int gt5_view_turn_found(void);                                              // gt5_cockpit.cpp
 void gt5_view_turn_wanted(void);
 int gt5_career_race(void);                                                  // gt5_career.cpp
+float gt5_hard_engine(uint32_t engine, uint32_t state);                     // gt5_hardmode.cpp: an opponent's in Hard mode, else 1
 int rsx_replay_on(void);
 }
 
@@ -356,13 +357,15 @@ extern "C" int gt5_chat_car_changed(uint32_t ms)
 
 extern "C" float gt5_chat_view_turn(void) { return s_turn.load(std::memory_order_relaxed); }
 
-// What an engine gives (r5: whose, 0 or a place of the caller's when it is only asked): the torque in f1.
-extern "C" void gt5_hook_engine_torque(ppu_context* ctx, uint64_t, uint64_t, uint64_t r5, uint64_t)
+// What an engine (r3) gives (r5: whose, 0 or a place of the caller's when it is only asked): the torque in f1.
+extern "C" void gt5_hook_engine_torque(ppu_context* ctx, uint64_t r3, uint64_t, uint64_t r5, uint64_t)
 {
-    const float k = s_torque.load(std::memory_order_relaxed);
+    float k = gt5_hard_engine((uint32_t)r3, (uint32_t)r5);
+    if (const float mine = s_torque.load(std::memory_order_relaxed); mine != 1.0f) {
+        const uint32_t p = s_phys.load(std::memory_order_relaxed);
+        if (p && (uint32_t)r5 == p + kEngineState) k *= mine;
+    }
     if (k == 1.0f) return;
-    const uint32_t p = s_phys.load(std::memory_order_relaxed);
-    if (!p || (uint32_t)r5 != p + kEngineState) return;
     if (ctx->fpr[1] > 0.0) ctx->fpr[1] = (double)(float)(ctx->fpr[1] * k);      // the engine's braking stays
 }
 

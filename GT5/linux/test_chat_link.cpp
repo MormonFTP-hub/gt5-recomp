@@ -39,6 +39,7 @@ int gt5_ppu_hook_in_build(const char* name, unsigned* addr, int*) { if (addr) *a
 int gt5_view_turn_found(void) { return 1; }
 int s_career;
 int gt5_career_race(void) { return s_career; }
+float gt5_hard_engine(uint32_t, uint32_t) { return 1.0f; }   // gt5_hardmode.cpp
 void gt5_view_turn_wanted(void) {}
 int rsx_replay_on(void) { return s_replay; }
 }

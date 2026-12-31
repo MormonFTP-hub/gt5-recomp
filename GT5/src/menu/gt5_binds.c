@@ -291,6 +291,7 @@ static const struct { const char* name; const char* en; const char* zh; } k_whee
     { "clutch", "Clutch button", "离合按钮" },
     /* [wheelsong] the port's own, for your own music (GT5_MUSIC): the game never sees these two */
     { "songnext", "Next song", "下一首" }, { "songprev", "Previous song", "上一首" },
+    { "rewind", "Rewind", "倒带" },   /* the port's own too (GT5_REWIND) */
 };
 static const char* const k_axis[GT5_WHEEL_AXES] = { "X", "Y", "Z", "RX", "RY", "RZ", "S0", "S1" };
 static const struct { const char* name; const char* en; const char* zh; } k_pedal[3] = {

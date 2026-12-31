@@ -11,7 +11,12 @@ using System.Threading;
 
 // WPF draws each screen at its own scale only for a program that says it knows this framework.
 [assembly: TargetFramework(".NETFramework,Version=v4.8", FrameworkDisplayName = ".NET Framework 4.8")]
-[assembly: AssemblyTitle("Gran Turismo 5")]
+// What Windows shows for this file. A program that says nothing about itself looks bad to a virus scanner (a player's Defender took it, 30 Dec).
+[assembly: AssemblyTitle("GT5 launcher (made on this PC)")]
+[assembly: AssemblyDescription("Launcher of the unofficial PC port of Gran Turismo 5, compiled on this PC from launcher\\app")]
+[assembly: AssemblyProduct("Gran Turismo 5 PC recompilation")]
+[assembly: AssemblyCompany("github.com/MormonFTP-hub/gt5-recomp")]
+[assembly: AssemblyVersion("1.7.0.0")]
 
 namespace Gt5Launcher
 {

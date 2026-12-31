@@ -103,7 +103,7 @@ namespace Gt5Launcher
                 foreach (string x in Main) Part1(x);
                 if (w.Wheel == null || w.Wheel.FF) side.Add("test", T.Get("wh.force"), null, new Buttons(new Btn(T.Get("wh.test"), Look2.Plain, Test) { Width = 170 }) { Margin = new Thickness(0, 0, 34, 0) });
             }
-            else foreach (string b in part == "buttons" ? Buttons1 : part == "dpad" ? Dpad : A.S.Get("PS3_WHEEL_MODEL") == "dfgt" ? Join(Dfgt, "songnext", "songprev") : new[] { "songnext", "songprev" }) Button(b);
+            else foreach (string b in part == "buttons" ? Buttons1 : part == "dpad" ? Dpad : A.S.Get("PS3_WHEEL_MODEL") == "dfgt" ? Join(Dfgt, "songnext", "songprev", "rewind") : new[] { "songnext", "songprev", "rewind" }) Button(b);
             if (part == "more")
             {
                 string v; bool on = ControlFiles.Lines(A.Controls.Text(A.Controls.Used(Device()))).TryGetValue("watch", out v) && v.ToLowerInvariant() == "reopen";
@@ -137,7 +137,7 @@ namespace Gt5Launcher
         void Button(string b)
         {
             var c = new Catch(null, 220, delegate { Set("button " + b); });
-            var r = side.Add(b, T.Get(b == "circle" ? "wh.circle" : b == "songnext" ? "pk.next" : b == "songprev" ? "pk.prev" : "kb.b." + b), null,
+            var r = side.Add(b, T.Get(b == "circle" ? "wh.circle" : b == "songnext" ? "pk.next" : b == "songprev" ? "pk.prev" : b == "rewind" ? "pk.rewind" : "kb.b." + b), null,
                 new WithMenu(c, delegate { var l = new List<Entry>(); if (w.Word(b) != "" || Hat(b)) l.Add(new Entry(T.Get("none"), delegate { w.None(b); })); return l; }));
             r.Undo = delegate { s.Taker = null; w.Back(b); };
             boxes[b] = c; rows[b] = r;

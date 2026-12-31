@@ -527,8 +527,11 @@ void gt5_memwatch_numbers(gt5_memwatch_state* s)
 // ---- the hooks (after the game's function; pre: before it) ---------------------------------------------------------------------
 
 // The main heap: r3 its manager, r4 alignment, r5 size -> r3. The callers hold its lock.
+static std::atomic<uint32_t> s_main_heap{0};
+extern "C" uint32_t gt5_main_heap(void) { return s_main_heap.load(std::memory_order_relaxed); }   // its manager, 0: not seen yet (gt5_rewind.cpp)
 extern "C" void gt5_hook_mem_main(ppu_context* ctx, uint64_t r3, uint64_t r4, uint64_t r5, uint64_t)
 {
+    if (__builtin_expect(s_main_heap.load(std::memory_order_relaxed) != (uint32_t)r3, 0)) s_main_heap.store((uint32_t)r3, std::memory_order_relaxed);
     if (!on()) return;
     if (!s_main.load(std::memory_order_relaxed)) { s_main.store((uint32_t)r3, std::memory_order_relaxed); start(); }
     if (__builtin_expect((uint32_t)ctx->gpr[3] != 0, 1)) return;

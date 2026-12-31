@@ -68,7 +68,7 @@ doing its old job. On Linux, put `export PS3_KEYS="..."` in `GT5/settings.sh`.
 
 The port's own keys are there too: the settings in the game (F1), the free camera (F6), hiding the
 HUD (F7), a screenshot (F8), the next song (F5) and the previous song (Shift+F5, your own music only). The radar, the
-spotter and the autopilot have no key unless you choose one.
+spotter and the autopilot have no key unless you choose one. While [Rewind](MODS-AND-SAVES.md#rewind) is on, R is its key.
 
 - **Buttons:** `cross` `circle` `square` `triangle` `l1` `r1` `l2` `r2` `l3` `r3` `start` `select`, the d-pad
   `up` `down` `left` `right`, and full stick pushes `lstick_up` `lstick_down` `lstick_left` `lstick_right`
@@ -102,6 +102,7 @@ a button. Held a moment longer, Select shows the list on the screen.
 | L1 | Radar | `radar` |
 | R1 | Screenshot | `screenshot` |
 | R3 | Record video | `record` |
+| L2, held | [Rewind](MODS-AND-SAVES.md#rewind), while it is on | |
 
 A short press of Select alone still changes the view, once you let go.
 
@@ -332,6 +333,12 @@ dial, and Enter and PS not at all. To use them, set **Settings** > **All setting
 **Driving Force GT** (`PS3_WHEEL_MODEL=dfgt`); the clutch and the H-shifter
 then do nothing, as on a real Driving Force GT. Each click of the dial is one step.
 
+<a id="wheel-feel"></a>**Wheel feel** (**Settings** > **All settings** > **Wheel**; Windows): **Original** is the force the game makes. **From the tyres**
+(`PS3_WHEEL_FEEL=tyres`) works it out from the front tyres' own side force, up to 1000 times a second: it builds up with the bend and
+gets lighter a little before the front slides, a flat spot knocks once a turn. It is meant for a G29 as well as for a 25 Nm base; **Wheel
+force** is the one strength for both. For the first bends after a start the original force plays, until the port knows which way your
+wheel turns, and it fades out at once when the game pauses.
+
 Everything can also be set by a line in `GT5\settings.bat`:
 
 | Problem | Fix |
@@ -347,7 +354,7 @@ Everything can also be set by a line in `GT5\settings.bat`:
 | A pedal does nothing or the wrong thing | `set "PS3_WHEEL_TRACE=1"`, see which axis moves in `play.err`, then e.g. `set "PS3_WHEEL_PEDALS=throttle=Y,brake=RZ,clutch=Z"` (`inv` reverses one: `brake=RZinv`) |
 | No clutch pedal | `set "PS3_WHEEL_PEDALS=throttle=Y,brake=RZ,clutch=none"` (usually detected automatically) |
 | Throttle and brake on one axis, swapped | `set "PS3_WHEEL_PEDALS=throttle=Yinv"` |
-| Buttons wrong or missing | `set "PS3_WHEEL_BUTTONS=cross=1,circle=3,start=10"` with the numbers Windows' `joy.cpl` shows. Names: cross square circle triangle r1 l1 r2 l2 select start r3 l3 gear1..gear6 gearr plus minus dialcw dialccw enter ps up down left right, throttle / brake / clutch to use a button as a pedal, and songnext / songprev for the next and previous song of your own music (enter, ps, and plus, minus and the dial as such, only with `PS3_WHEEL_MODEL=dfgt`) |
+| Buttons wrong or missing | `set "PS3_WHEEL_BUTTONS=cross=1,circle=3,start=10"` with the numbers Windows' `joy.cpl` shows. Names: cross square circle triangle r1 l1 r2 l2 select start r3 l3 gear1..gear6 gearr plus minus dialcw dialccw enter ps up down left right, throttle / brake / clutch to use a button as a pedal, songnext / songprev for the next and previous song of your own music, and rewind for [Rewind](MODS-AND-SAVES.md#rewind) (enter, ps, and plus, minus and the dial as such, only with `PS3_WHEEL_MODEL=dfgt`) |
 | +, -, the red dial or Enter do nothing | `set "PS3_WHEEL_MODEL=dfgt"`: the game is shown a Driving Force GT, which has them (no clutch or H-shifter then) |
 | No H-shifter, need reverse | `set "PS3_WHEEL_BUTTONS=gearr=6"` (manual gearbox: hold it with a little throttle) |
 | Don't use the wheel | `set "PS3_WHEEL=off"` |

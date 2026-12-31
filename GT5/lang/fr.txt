@@ -241,3 +241,22 @@ Cat and mouse	Le chat et la souris
 Engineer	Ingénieur
 New best	Nouveau record
 Drift score	Score de drift
+Realistic tyres	Pneus réalistes
+Class	Catégorie
+Rewind	Rembobiner
+This race sets no records	Cette course ne compte pas pour les records
+This race can't be saved now	Impossible de sauvegarder la course maintenant
+Works from the next race on	Fonctionne dès la prochaine course
+Race saved	Course sauvegardée
+The race wasn't saved: the disk didn't take it	Course non sauvegardée : le disque l'a refusée
+Now start that race again	Relancez maintenant cette course
+That race was saved with another version	Cette course vient d'une autre version
+No race is saved	Aucune course sauvegardée
+The saved race can't be read	La course sauvegardée est illisible
+Not the saved race: a car isn't as it was	Pas la course sauvegardée : une voiture a changé
+This isn't the saved race	Ce n'est pas la course sauvegardée
+The saved race goes on	La course sauvegardée reprend
+No longer waiting for the saved race	La course sauvegardée n'est plus attendue
+Waiting	En attente
+Your car's model is ready. The car has it from the next start	Le modèle de votre voiture est prêt. La voiture l'aura au prochain démarrage
+A car's body.glb can't be used. The reason is in GT5\\owncars	Le body.glb d'une voiture n'est pas utilisable. La raison est dans GT5\\owncars
