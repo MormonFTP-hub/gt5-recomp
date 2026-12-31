@@ -12,6 +12,12 @@
 #   bash setup.sh --game-version 2.11     Sony's official updates up to that one
 #   bash setup.sh --master-mod            the newest Master Mod, with update 2.11 if it isn't there yet
 #   bash setup.sh --remove-mod            the game's own files back
+# Over the Master Mod, one of the two at a time (nothing is built):
+#   bash setup.sh --sound-mod <its .zip>  the GT5 Sound mod         --sound-mod off, --sound-mod on
+#   bash setup.sh --debug-cam             its Debug Cam add-on      --debug-cam off
+#
+# Texture packs (nothing is built): a pack's zip or folder, or the textures folder of an install on Windows
+#   bash setup.sh --textures <zip or folder>                        --textures off, --textures on, --textures list
 #
 # The Steam Deck settings for every start (a line in GT5/settings.sh that play.sh reads; nothing is built). On a Deck
 # setup turns them on once by itself:
@@ -30,6 +36,7 @@ TODO=0
 NOBUILD=0
 INSTALL=0
 CHANGE=()
+FILES=()
 DECK=
 while [ $# -gt 0 ]; do
     case "$1" in
@@ -41,9 +48,19 @@ while [ $# -gt 0 ]; do
         --game-version=*) CHANGE=(to "${1#*=}") ;;
         --master-mod) CHANGE=(master-mod) ;;
         --remove-mod) CHANGE=(remove-mod) ;;
+        --sound-mod)
+            [ $# -gt 1 ] || { echo "setup.sh: --sound-mod needs the mod's zip, or on or off"; exit 1; }
+            FILES=(game_version.py sound-mod "$2"); shift ;;
+        --sound-mod=*) FILES=(game_version.py sound-mod "${1#*=}") ;;
+        --debug-cam) FILES=(game_version.py debug-cam on); case "${2:-}" in on|off) FILES[2]="$2"; shift ;; esac ;;
+        --debug-cam=*) FILES=(game_version.py debug-cam "${1#*=}") ;;
+        --textures)
+            [ $# -gt 1 ] || { echo "setup.sh: --textures needs a pack's zip or folder, or off, on or list"; exit 1; }
+            FILES=(add_texpack.py "$2"); shift ;;
+        --textures=*) FILES=(add_texpack.py "${1#*=}") ;;
         --deck) DECK=on; case "${2:-}" in on|off) DECK="$2"; shift ;; esac ;;
         --deck=*) DECK="${1#*=}" ;;
-        -h|--help) sed -n '2,21p' "$0"; exit 0 ;;
+        -h|--help) sed -n '2,27p' "$0"; exit 0 ;;
         *) echo "setup.sh: unknown option $1 (try --help)"; exit 1 ;;
     esac
     shift
@@ -99,6 +116,13 @@ if [ -n "$DECK" ]; then
     echo "On the Deck: 60 Hz, frame limit off (OLED: 60 or 90 Hz). More: LINUX.md, Steam Deck"
     echo "Off: bash setup.sh --deck off"
     exit 0
+fi
+# --sound-mod, --debug-cam, --textures: files go into the game's folders and nothing is built, so any Python 3 will do
+# (SteamOS has one: no distrobox needed).
+if [ "${#FILES[@]}" -gt 0 ]; then
+    py=python3; have python3 || py="$PY"
+    "$py" "$GT5/scripts/${FILES[0]}" "${FILES[@]:1}"
+    exit $?
 fi
 # The processor the game code is built for (GT5_CPU in GT5/linux/CMakeLists.txt), from the flags the kernel lists
 # (what the processor and the system both support): avx2 runs it fastest; avx-fma, avx and sse42 are older

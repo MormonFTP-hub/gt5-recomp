@@ -96,9 +96,26 @@ struct gt5_shadow_grid {
         memcpy(z0, z, sizeof z0); memcpy(view0, v, sizeof view0);
     }
 
+    // The same at once, from a place that is surely in a layer (camera's frame: x right, y up, z back): the reading that has it there.
+    void tell(const mat p, const mat light, const mat view, const double* at)
+    {
+        if (space >= 0) return;
+        mat b, vi, a;
+        base(p, light, b);
+        if (!invert(view, vi)) return;
+        mul(b, vi, a);                             // from the camera's frame, if the matrices start from the world
+        bool in[2] = { true, true };
+        for (int i = 0; i < 2; i++) {
+            in[0] = in[0] && fabs(a[i] * at[0] + a[4 + i] * at[1] + a[8 + i] * at[2] + a[12 + i]) <= 1.02;
+            in[1] = in[1] && fabs(b[i] * at[0] + b[4 + i] * at[1] + b[8 + i] * at[2] + b[12 + i]) <= 1.02;
+        }
+        if (in[0] != in[1]) space = in[1];
+    }
+
     // Layer k: p its projection, r the matrix that finds a place in it, both changed; light its view; view the camera's; w x h its texels.
-    // False: left alone, and why.
-    bool put(int k, mat p, const mat light, mat r, const mat view, int w, int h)
+    // ball: what the layer has to hold instead of what the game fitted it to (its middle in the camera's frame as above, its size), for a
+    // picture that shows other directions than the game knows of. False: left alone, and why.
+    bool put(int k, mat p, const mat light, mat r, const mat view, int w, int h, const double* ball = nullptr)
     {
         why = "not known yet where its matrices start";
         if (space < 0 || k < 0 || k >= kLayers || w < 16 || h < 16) return false;
@@ -131,9 +148,22 @@ struct gt5_shadow_grid {
         cross(d, e1, e2);
         // its size: a step of a twelfth more or less, taken back only when much less is needed
         layer& g = l[k];
-        const double edge = 1.0 - 2.0 / (w < h ? w : h), need = sqrt(hx * hx + hy * hy) / edge;
+        const double edge = 1.0 - 2.0 / (w < h ? w : h), need = (ball ? ball[3] : sqrt(hx * hx + hy * hy)) / edge;
         double c[3];
         for (int i = 0; i < 3; i++) c[i] = -a[12] * hx * ux[i] - a[13] * hy * uy[i];
+        const double cu0 = dot(c, e1), cv0 = dot(c, e2);
+        double deep = 1.0, off = 0.0;                         // the third direction: longer where the ball sticks out
+        if (ball) {
+            mat vi;
+            double q[3], z[3];
+            if (!invert(view, vi)) return false;
+            for (int i = 0; i < 3; i++) q[i] = vi[i] * ball[0] + vi[4 + i] * ball[1] + vi[8 + i] * ball[2] + vi[12 + i];
+            for (int i = 0; i < 3; i++) c[i] = dot(q, e1) * e1[i] + dot(q, e2) * e2[i];
+            row(a, 2, z);
+            const double at = dot(z, q) + a[14], out = ball[3] * unit(z), l0 = -t[14] / t[10], l1 = (1.0 - t[14]) / t[10];
+            const double lo = fmin(fmin(l0, l1), at - out), hi = fmax(fmax(l0, l1), at + out);
+            deep = fabs(l1 - l0) / (hi - lo); off = fmin(l0, l1) - lo * deep;
+        }
         if (!g.have || need > g.size || need < 0.8 * g.size) {
             g.size = exp2(ceil(log2(need) * 8.0) / 8.0);
             memcpy(g.at, c, sizeof g.at);
@@ -145,9 +175,10 @@ struct gt5_shadow_grid {
             for (int i = 0; i < 3; i++) g.at[i] = e1[i] * su + e2[i] * sv;
         // from the game's picture of the layer to this one
         mat m = {}, ti;
-        m[0] = dot(ux, e1) * hx / g.size; m[4] = dot(uy, e1) * hy / g.size; m[12] = (cu - su) / g.size;
-        m[1] = dot(ux, e2) * hx / g.size; m[5] = dot(uy, e2) * hy / g.size; m[13] = (cv - sv) / g.size;
-        m[10] = m[15] = 1.0;
+        m[0] = dot(ux, e1) * hx / g.size; m[4] = dot(uy, e1) * hy / g.size; m[12] = (cu0 - su) / g.size;
+        m[1] = dot(ux, e2) * hx / g.size; m[5] = dot(uy, e2) * hy / g.size; m[13] = (cv0 - sv) / g.size;
+        m[10] = deep; m[14] = off;
+        m[15] = 1.0;
         if (!invert(t, ti)) return false;
         mul(m, p, x); memcpy(p, x, sizeof x);
         mul(ti, r, x); mul(m, x, y); mul(t, y, r);

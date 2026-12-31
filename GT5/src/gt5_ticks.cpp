@@ -92,9 +92,13 @@ static void gt5_governor_pass(double, double, int) {}
 #ifdef _WIN32
 extern "C" void gt5_rig_loaded(void);    // gt5_rigstate.cpp: the test rig's state feed (GT5_RIG=1) [rig]
 extern "C" void gt5_rig_pass(int held);  // gt5_rigstate.cpp: one vblank pass of the Organizer [rig]
+extern "C" int gt5_rig_stands(int held); // gt5_rigstate.cpp: 1 = the test robot holds the race at this tick [rig]
+extern "C" int gt5_rig_seed(uint32_t site, uint32_t* seed);   // gt5_rigstate.cpp: a fixed start for a random number, 0 = none [rig]
 #else                                    // not built on Linux
 static void gt5_rig_loaded(void) {}
 static void gt5_rig_pass(int) {}
+static int gt5_rig_stands(int) { return 0; }
+static int gt5_rig_seed(uint32_t, uint32_t*) { return 0; }
 #endif
 extern "C" void gt5_loadwait_pass(int held);          // gt5_loadwait.cpp: beats come faster while a load waits [fastload]
 extern "C" int cellGcm_fast_beat_on(void);            // cellGcmSys.c
@@ -436,6 +440,12 @@ void org_update(ppu_context* ctx)
         drain(ctx);
         return;
     }
+    if (s_rig.load(std::memory_order_relaxed) && gt5_rig_stands(s_holder && rd32(self + s_holder) != 0)) {
+        gt5_rig_pass(1);            // [rig] tests only: this tick is left out, the pictures go on
+        s_fz_passes = s_fz_passes + 1u;
+        s_last_start = s_last_end = s_debt = 0.0;
+        return;
+    }
     if (s_prio || s_prio_ab || s_prio_level) tick_prio_apply();
     unsigned long long c0 = 0, w0 = 0, c1 = 0, w1 = 0;
     const bool cyc = s_log || s_seg_ab;
@@ -589,6 +599,17 @@ extern "C" void gt5_ticks_wrap_for_governor(void)
     s_gov.store(true, std::memory_order_relaxed);
     ticks_refresh();
 }
+
+// [rig] wrap:random_seed in src/native/ppu_natives.txt: "a number from the clock to start a random number with", the one place in the
+// game where chance comes in. Tests only (GT5_RIG_SEED, @seed): then the caller and how often it asked decide instead.
+extern "C" int gt5_pre_random_seed(ppu_context* ctx)
+{
+    uint32_t seed = 0;
+    if (!gt5_rig_seed((uint32_t)ctx->lr, &seed)) return 0;
+    ctx->gpr[3] = seed;
+    return 1;
+}
+extern "C" void gt5_hook_random_seed(ppu_context*, uint64_t, uint64_t, uint64_t, uint64_t) {}
 
 // [rig] gt5_rigstate.cpp, when GT5_RIG=1 (from gt5_rig_loaded, at load): keep the update wrapped and hand each pass
 // to the rig's tick counter.

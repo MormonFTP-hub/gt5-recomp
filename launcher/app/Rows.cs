@@ -21,6 +21,7 @@ namespace Gt5Launcher
         public string Id = "", Place = "", Group = "", Kind = "choice", Key = "", Default = "", When = "", Source = "", Unit = "", On = "1", Off = "", Hint = "";
         public string[] Name = new string[0], GroupName = new string[0];
         public string[] Opens;                      // while it is on: the word on a button beside it (OpenParts.cs)
+        public string Of = "";                      // Place "parts": the id of the row this one is a part of
         public SetChoice[] Choices = new SetChoice[0];
         public int Order;
         public bool Live;
@@ -70,6 +71,8 @@ namespace Gt5Launcher
                 case "vulkanbuilt": return Game.VulkanBuilt(A.P);
                 case "monitors2": return Screens.All().Count > 1;
                 case "wide": { var s = Here(); return s.W * 9 > s.H * 16 + s.H / 4; }
+                case "triple": return Screens.Triple(Here());
+                case "turned": return S.Get("PS3_TRIPLE").Trim() == "1" && Screens.Triple(Here());
                 case "hdr": return Screens.Hdr(Here());
                 case "wheel": return A.Devices.Wheel;
                 case "sony": return A.Devices.Sony;

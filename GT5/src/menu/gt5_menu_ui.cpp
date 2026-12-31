@@ -11,9 +11,13 @@
 #include "gt5_menu_rows.h"
 #include "gt5_photo.h"
 #include "../gt5_passcard.h"
+#include "../gt5_classes.h"
 #include "../gt5_chat.h"
+#include "../gt5_racerules.h"
 #include "../gt5_chat_votes.h"
 #include "../gt5_telemetry.h"
+#include "../gt5_rewind.h"
+#include "../gt5_racesave.h"
 #include "../gt5_hud_layout.h"   // [hudlay]
 #include "../gt5_courselive.h"   // [road]
 
@@ -34,7 +38,6 @@ int cellPad_symbol_device(void);                             // libs/input/cellP
 int gt5_radar_read(struct Gt5Radar* out, float range_m);
 long long ps3_savedata_since_ms(void);                       // libs/system/cellSaveData.c
 int music_host_song(char* title, int title_cap, char* artist, int artist_cap, unsigned* age_ms);   // [song] libs/codec/music_host.c
-float ps3_display_aspect(void);                               // [song] the shape of the game's picture
 int gt5_menu_status_row(float* left, float* solid);           // [song] gt5_menufill.cpp: the menus' row at the top right
 int gt5_menu_loading(float* black);                            // [song] gt5_menufill.cpp: the short loading picture between two menus
 float gt5_race_gauges(void);                                  // [song] gt5_menufill.cpp: how solid the race display's gauges are
@@ -347,8 +350,8 @@ Press lead(ImDrawList* dl, const ImRect& box, const std::vector<Line>& lines, Li
         p.line = v->sel;
         p.clear = k.clear;
         if (click && s.changed && x > x_r + M(18)) { p.clear = true; click = false; }
-        if (s.arrows) p.dir = k.left_right ? k.left_right : click ? (x < (x_l + x_v) * 0.5f ? (x > x_l - M(40) ? -1 : 0) : 1) : k.enter ? 1 : 0;
-        p.enter = s.opens && (k.enter || click || (!s.arrows && k.left_right > 0));
+        if (s.arrows) p.dir = k.left_right ? k.left_right : click ? (x < (x_l + x_v) * 0.5f ? (x > x_l - M(40) ? -1 : 0) : 1) : k.enter && !s.opens ? 1 : 0;
+        p.enter = s.opens && (k.enter || (click && !p.dir) || (!s.arrows && k.left_right > 0));      // (both: the arrows change it, Enter or its name opens)
         p.add = k.add;
         if (!p.dir && !p.enter && !p.add && !p.clear) p.line = -1;
     }
@@ -378,6 +381,7 @@ Press lead(ImDrawList* dl, const ImRect& box, const std::vector<Line>& lines, Li
         const float used = put(dl, plain(), px, left, y, c32(kText), l.name.c_str(), 0, room);
         if (!l.sub.empty() && used + M(20) + wide_of(plain(), M(24), l.sub.c_str()) < room) put(dl, plain(), M(24), left + used + M(20), y, c32(kDim), l.sub.c_str());
         if (l.later) small_clock(dl, left + used + M(24), y, M(9), c32(kDim));
+        if (l.arrows && l.opens) chevron(dl, left + used + M(22), y, M(7), 1, c32(sel ? kText : kDim));
         const ImU32 arrow = c32(sel ? kText : kDim);
         if (l.arrows) { chevron(dl, x_l, y, M(8), -1, arrow); chevron(dl, x_r, y, M(8), 1, arrow); }
         else if (l.opens && !l.waiting) chevron(dl, x_r, y, M(8), 1, arrow);
@@ -400,14 +404,16 @@ struct {
     double at = -1.0;
     int lang = -1;
     RowFacts facts;
-    ListView view[PLACES];
-    std::string sel[PLACES];            // the picked row's id: rows come and go
+    ListView view[PLACES + 1];          // (the last: P_PARTS)
+    std::string sel[PLACES + 1];        // the picked row's id: rows come and go
+    const ListRow* whole = nullptr;     // SUB_PARTS: whose parts
     // A row whose change takes the picture a moment: written when the presses have come to an end.
     const ListRow* wait = nullptr;
     RowView wait_view;
     int wait_pick = -1;
     double wait_at = 0.0;
     bool changed = false;               // the picked row is one the player changed
+    const char* opens = "";             // ... the word for opening its parts, "" = it has none now
 } g_page;
 
 bool settles(const ListRow& r)
@@ -449,8 +455,13 @@ void open_sub(int sub)
         gt5_setting_stored("PS3_WHEEL_BUTTONS", b, sizeof b);
         gt5_setting_stored("PS3_WHEEL_PEDALS", p, sizeof p);
         gt5_wheel_parse(b, p, &ui.wheel);
+    } else if (sub == SUB_PARTS) {
+        g_page.view[P_PARTS] = ListView();
+        g_page.sel[P_PARTS].clear();
+        if (!g_page.whole) ui.sub = SUB_NONE;
     }
 }
+void open_parts(const ListRow* whole) { g_page.whole = whole; open_sub(SUB_PARTS); }
 // What a row without a value does, and the word in its value's place: the key that does the same.
 void act(const char* id)
 {
@@ -459,11 +470,14 @@ void act(const char* id)
     else if (!strcmp(id, "hudedit")) open_sub(SUB_HUD);
     else if (!strcmp(id, "shot")) { ui.shot_after = true; request_close(); }
     else if (!strcmp(id, "record")) { rec_switch(!rec_is_on()); request_close(); }
+    else if (!strcmp(id, "racesave")) { gt5_racesave_save(); request_close(); }
+    else if (!strcmp(id, "racego")) { gt5_racesave_go(); request_close(); }
 }
 std::string key_of(const char* id)
 {
     char b[64] = "";
     if (!strcmp(id, "record") && rec_is_on()) return T("On", "开");
+    if (!strcmp(id, "racego") && gt5_racesave_waiting()) return T("Waiting", "等待中");
     if (!strcmp(id, "shot")) { gt5_setting_str("GT5_SHOT_KEY", b, sizeof b); if (!b[0]) return "F8"; }
     else if (!strcmp(id, "record")) gt5_setting_str("GT5_REC_KEY", b, sizeof b);
     return !_stricmp(b, "none") ? "" : gt5_kb_pretty(b) ? gt5_kb_pretty(b) : b;
@@ -473,7 +487,7 @@ Press tab_page(ImDrawList* dl, const ImRect& box, const Keys& k)
 {
     settle(false);
     rows_look();
-    const int page = ui.page;
+    const int page = ui.sub == SUB_PARTS ? (int)P_PARTS : ui.page;
     std::vector<Line> lines;
     std::vector<const RowView*> of;
     ListView& view = g_page.view[page];
@@ -483,7 +497,7 @@ Press tab_page(ImDrawList* dl, const ImRect& box, const Keys& k)
     const int room_hz = stats_get(&now) && now.fg_full == 1 ? now.display_hz : 0;
     for (const RowView& v : g_page.rows) {
         const ListRow& r = *v.row;
-        if (r.place != page) continue;
+        if (r.place != page || (page == P_PARTS && strcmp(r.of, g_page.whole->id))) continue;
         if (page == P_ALL && r.group != group) {
             group = r.group;
             Line h;
@@ -502,7 +516,7 @@ Press tab_page(ImDrawList* dl, const ImRect& box, const Keys& k)
             l.value += std::string(" (") + no + ")";
         }
         l.arrows = r.kind == K_NUMBER || r.kind == K_TOGGLE || (r.kind == K_CHOICE && v.picks.size() > 1);
-        l.opens = r.kind == K_ACTION;
+        l.opens = r.kind == K_ACTION || *row_opens(v, g_page.lang);
         l.changed = v.changed;
         l.later = v.restart;
         l.ours = r.source != S_CONTROLLERS && r.source != S_LOOKS && r.source != S_HUD;
@@ -510,6 +524,8 @@ Press tab_page(ImDrawList* dl, const ImRect& box, const Keys& k)
         lines.push_back(l);
         of.push_back(&v);
     }
+    g_page.opens = "";
+    if (lines.empty() && page == P_PARTS) ui.sub = SUB_NONE;                // switched off from elsewhere
     const Press p = lead(dl, box, lines, &view, k, false);
     if (view.sel >= 0 && view.sel < (int)of.size() && of[(size_t)view.sel]) {
         const RowView& v = *of[(size_t)view.sel];
@@ -517,7 +533,9 @@ Press tab_page(ImDrawList* dl, const ImRect& box, const Keys& k)
         snprintf(ui.tv.focus_key, sizeof ui.tv.focus_key, "%s", v.row->id);
         if (g_page.wait && g_page.wait != v.row) settle(true);
         g_page.changed = v.changed || g_page.wait == v.row;
+        g_page.opens = row_opens(v, g_page.lang);
         if (p.line >= 0 && p.clear) { if (g_page.wait == v.row) g_page.wait = nullptr; if (v.changed) row_reset(v); }
+        else if (p.line >= 0 && p.enter && *g_page.opens) open_parts(v.row);
         else if (p.line >= 0 && p.enter) act(v.row->id);
         else if (p.line >= 0 && p.dir && v.row->kind == K_NUMBER) row_step_number(v, p.dir, k.held > 1.6f ? 5 : 1);
         else if (p.line >= 0 && p.dir && settles(*v.row)) {
@@ -859,6 +877,14 @@ void ui_goto(int page, int sub)
     g_page.sel[page].clear();
     if (sub != SUB_NONE) open_sub(sub);
 }
+void ui_goto_row(const char* id)
+{
+    const ListRow* const r = row_by_id(id);
+    const ListRow* const whole = r && r->of ? row_by_id(r->of) : nullptr;
+    if (!r) return;
+    ui_goto((whole ? whole : r)->place, SUB_NONE);
+    if (whole) open_parts(whole);
+}
 
 void ui_key_taken(const char* name)
 {
@@ -904,18 +930,28 @@ void ui_build(const PadEdges& pad)
         }
         if (k.tab) to = (ui.page + k.tab + PLACES) % PLACES;
     } else {
-        const float at = ui.sub == SUB_KEYS ? 0.0f : 1.0f;
-        put(dl, strong(), px, left, y, c32(kText), at == 0.0f ? T("Keyboard keys", "键盘按键") : T("Wheel", "方向盘"), 0, w - left * 2.0f);
+        std::string of;
+        if (ui.sub == SUB_PARTS) for (const RowView& v : g_page.rows) if (v.row == g_page.whole) of = v.name;
+        put(dl, strong(), px, left, y, c32(kText), ui.sub == SUB_PARTS ? of.c_str() : ui.sub == SUB_KEYS ? T("Keyboard keys", "键盘按键") : T("Wheel", "方向盘"), 0, w - left * 2.0f);
     }
 
     const float bottom = d.y - M(50);
     const ImRect box(ImVec2(0, M(129)), ImVec2(w, bottom - M(46)));
     rect_out(ui.tv.page, box.Min, box.Max);
     Cap clicked;
-    if (ui.sub == SUB_NONE) {
+    if (ui.sub == SUB_PARTS) {
         tab_page(dl, box, k);
-        Hint h[5] = { { CAP_TAB_L, CAP_TAB_R, T("Tab", "页面") }, { CAP_ARROWS, CAP_NONE, T("Change", "更改") } };
+        Hint h[3] = { { CAP_ARROWS, CAP_NONE, T("Change", "更改") } };
+        int n = 1;
+        if (g_page.changed) h[n++] = { CAP_CLEAR, CAP_NONE, T("Reset", "重置") };
+        h[n++] = { CAP_BACK, CAP_NONE, T("Back", "返回") };
+        clicked = hints_draw(dl, h, n, left, w - M(24), bottom);
+        if (k.back || clicked == CAP_BACK) { settle(true); ui.sub = SUB_NONE; }
+    } else if (ui.sub == SUB_NONE) {
+        tab_page(dl, box, k);
+        Hint h[6] = { { CAP_TAB_L, CAP_TAB_R, T("Tab", "页面") }, { CAP_ARROWS, CAP_NONE, T("Change", "更改") } };
         int n = 2;
+        if (*g_page.opens) h[n++] = { CAP_OK, CAP_NONE, g_page.opens };
         if (g_page.changed) h[n++] = { CAP_CLEAR, CAP_NONE, T("Reset", "重置") };
         h[n++] = { CAP_BACK, CAP_NONE, T("Close", "关闭") };
         h[n++] = { CAP_QUIT, CAP_NONE, T("Quit game", "退出游戏") };
@@ -1314,6 +1350,7 @@ void ui_build_shortcuts(const unsigned char* at)
         case SC_SHOT:      t = row("shot"); break;
         case SC_REC:       t = row("record"); break;
         case SC_AUTOPILOT: t = row("gt5_autopilot"); break;
+        case SC_REWIND:    t = gt5_rewind_here() ? T("Rewind", "倒带") : ""; break;
         default: break;
         }
         if (!t.empty()) lines.push_back({ k_order[i], pair ? k_order[i + 1] : -1, t });
@@ -1473,7 +1510,7 @@ void song_lamps(ImDrawList* dl, float x, float y, float w, float h, float t, ImU
 void song_canvas(float* u, float* top)                           // a pixel of the 1080 high canvas, and where the picture begins
 {
     const ImVec2 all = ImGui::GetIO().DisplaySize;
-    const float aspect = ps3_display_aspect(), high = aspect > 0.5f ? fminf(all.y, all.x / aspect) : all.y;
+    const float aspect = picture_shape(), high = aspect > 0.5f ? fminf(all.y, all.x / aspect) : all.y;
     *u = high / 1080.0f;
     *top = floorf((all.y - high) * 0.5f);
 }
@@ -1481,7 +1518,7 @@ void song_canvas(float* u, float* top)                           // a pixel of t
 float song_left(bool driving, float u)                           // the race display's left gauge: 33 in from the picture's edge
 {
     const ImVec2 all = ImGui::GetIO().DisplaySize;
-    const float aspect = ps3_display_aspect(), pic = aspect > 0.5f ? fminf(aspect * all.y, all.x) : all.x;
+    const float aspect = picture_shape(), pic = aspect > 0.5f ? fminf(aspect * all.y, all.x) : all.x;
     float x = (all.x - pic) * 0.5f + 33.0f * u;
     if (driving && pic > 1921.0f * u) {                          // wider than 16:9 the gauges are there only with GT5_HUD_WIDE
         const float gone = gt5_setting_is("GT5_HUD_WIDE", "1") ? 1.0f : gt5_setting_is("GT5_HUD_WIDE", "half") ? 0.5f : 0.0f;
@@ -1654,7 +1691,7 @@ void song_tab(ImDrawList* dl, float x, float y, float w, float u, float k)
 void song_bar(float k, float out, float t, float left)
 {
     const ImVec2 all = ImGui::GetIO().DisplaySize;
-    const float aspect = ps3_display_aspect() > 0.5f ? ps3_display_aspect() : all.x / all.y;
+    const float aspect = picture_shape() > 0.5f ? picture_shape() : all.x / all.y;
     const float high = fminf(all.y, all.x / aspect), u = high / 1080.0f, y = floorf((all.y - high) * 0.5f + 0.5f);
     const float edge = all.x * 0.5f - aspect * high * 0.5f, row = floorf(all.x * 0.5f + left * u + 0.5f);
     static float at = 0.0f;                                      // the row moves when the car or the menu changes: this glides along
@@ -1797,7 +1834,7 @@ void ui_build_song(bool driving)
             // Low at the left: beside the course map (as wide as the data above it), over the pedals' display and the player's
             // buttons. It slides out with them, gone by the time they have left the picture.
             const ImVec2 all = ImGui::GetIO().DisplaySize;
-            const float aspect = ps3_display_aspect() > 0.5f ? ps3_display_aspect() : all.x / all.y;
+            const float aspect = picture_shape() > 0.5f ? picture_shape() : all.x / all.y;
             const float high = fminf(all.y, all.x / aspect), u = high / 1080.0f;
             const float there = clampf((edge + aspect * 540.0f) / 464.0f, 0.0f, 1.0f);
             lit *= there * there;
@@ -1842,6 +1879,58 @@ void ui_build_passcard()
     y += s0.y + S(2);
     if (c.maker[0]) { dl->AddText(f, big, ImVec2(x + pad, y), a(kText), c.maker); y += s1.y + S(2); }
     if (name[0]) dl->AddText(f, base_px(), ImVec2(x + pad, y), a(kText), name, nullptr, most - 2.0f * pad);
+}
+
+// [classes] A, B, C; on the radar too: there the car's colour says the class, the marks at the rim how close it is.
+ImU32 class_colour(int c) { return c == 0 ? IM_COL32(222, 62, 54, 255) : c == 1 ? IM_COL32(52, 120, 214, 255) : IM_COL32(46, 158, 92, 255); }
+bool class_of_car(int entry, ImVec4* body)
+{
+    const int letter = entry >= 0 ? gt5_classes_letter((uint32_t)entry) : 0;
+    if (letter) *body = ImGui::ColorConvertU32ToFloat4(class_colour(letter - 'A'));
+    return letter != 0;
+}
+
+// ---- [classes] the place in the class ----------------------------------------------------------------------
+
+
+void ui_build_classes()
+{
+    Gt5ClassView v;
+    if (!gt5_classes_read(&v) || v.cls < 0) return;
+    const PortPlace p = port_place("class");
+    if (p.hidden) return;
+    const ImGuiIO& io = ImGui::GetIO();
+    ImDrawList* dl = ImGui::GetBackgroundDrawList();
+    PortFade fade(dl, p.alpha);
+    ImFont* const f = ImGui::GetFont();
+    const ImRect r = class_box(p, io.DisplaySize.x, io.DisplaySize.y);
+    const float px = laps_px(p), h = r.GetHeight(), round = S(6) * p.k;
+    const auto letter = [&](int c, float x, float y, float side) {
+        const char t[2] = { (char)('A' + c), 0 };
+        const float q = side * 0.74f;
+        const ImVec2 s = f->CalcTextSizeA(q, FLT_MAX, 0.0f, t);
+        dl->AddRectFilled(ImVec2(x, y), ImVec2(x + side, y + side), class_colour(c), round * 0.6f);
+        dl->AddText(f, q, ImVec2(floorf(x + (side - s.x) * 0.5f), floorf(y + (side - s.y) * 0.5f)), IM_COL32_WHITE, t);
+    };
+    char t[48];
+    snprintf(t, sizeof t, "%d / %d", v.place, v.of);
+    dl->AddRectFilled(r.Min, r.Max, IM_COL32(8, 10, 14, 165), round);
+    letter(v.cls, r.Min.x, r.Min.y, h);
+    dl->AddText(f, px, ImVec2(r.Min.x + h + S(10) * p.k, floorf(r.Min.y + (h - px) * 0.5f)), ImGui::GetColorU32(kText), t);
+    if (!v.lines) return;
+    // The result under it: one block a class.
+    const float row = floorf(px * 1.35f), side = floorf(px * 1.05f), w = px * 15.0f, x = r.Min.x, pad = S(10) * p.k;
+    float y = r.Max.y + S(8) * p.k;
+    dl->AddRectFilled(ImVec2(x, y), ImVec2(x + w, y + pad * 2.0f + row * (float)v.lines), IM_COL32(8, 10, 14, 196), round);
+    y += pad;
+    for (int i = 0; i < v.lines; i++, y += row) {
+        const Gt5ClassLine& l = v.line[i];
+        if (!i || v.line[i - 1].cls != l.cls) letter(l.cls, x + pad, y, side);
+        const ImU32 col = ImGui::GetColorU32(l.me ? kNext : kText);
+        snprintf(t, sizeof t, "%d", l.place);
+        dl->AddText(f, px, ImVec2(x + pad + side + S(12) * p.k, y), col, t);
+        dl->AddText(f, px, ImVec2(x + pad + side + S(12) * p.k + px * 1.5f, y), col, l.name);
+    }
 }
 
 // ---- [chat] what the stream's chat votes on --------------------------------------------------------------------
@@ -1901,6 +1990,27 @@ void ui_build_chat(const Gt5ChatShow& c)
         dl->AddRectFilled(ImVec2(x0, yb), ImVec2(x1, yb + S(3)), IM_COL32(255, 255, 255, 34), S(1.5f));
         if (c.votes[i] > 0) dl->AddRectFilled(ImVec2(x0, yb), ImVec2(x0 + (x1 - x0) * (float)c.votes[i] / (float)most, yb + S(3)), col(ahead ? kLive : kBlue), S(1.5f));
         y += line;
+    }
+}
+
+// ---- [rules] what a mod's race rules show (gt5_rules.cpp): a name and a number a line ----
+void ui_build_rules(const Gt5RulesShow& r, bool below)
+{
+    const ImGuiIO& io = ImGui::GetIO();
+    ImDrawList* dl = ImGui::GetBackgroundDrawList();
+    ImFont* const f = ImGui::GetFont();
+    const float big = base_px() * 1.1f, pad = S(14), line = big + S(8);
+    float w = S(150);
+    for (int i = 0; i < r.rows; i++)
+        w = fmaxf(w, f->CalcTextSizeA(big, FLT_MAX, 0.0f, r.name[i]).x + (r.num[i][0] ? S(18) + f->CalcTextSizeA(big, FLT_MAX, 0.0f, r.num[i]).x : 0.0f) + pad * 2.0f);
+    w = floorf(fminf(w, io.DisplaySize.x * 0.4f));
+    const float x = floorf(io.DisplaySize.x - S(16) - w), y0 = floorf(io.DisplaySize.y * (below ? 0.60f : 0.40f)), h = S(9) * 2.0f + line * (float)r.rows - S(8);
+    dl->AddRectFilled(ImVec2(x, y0), ImVec2(x + w, y0 + h), IM_COL32(8, 10, 14, 174), S(6));
+    dl->AddRectFilled(ImVec2(x, y0 + S(8)), ImVec2(x + S(3), y0 + h - S(8)), ImGui::GetColorU32(kNext));
+    float y = y0 + S(9);
+    for (int i = 0; i < r.rows; i++, y += line) {
+        dl->AddText(f, big, ImVec2(x + pad, y), ImGui::GetColorU32(r.num[i][0] ? kDim : kText), r.name[i]);
+        if (r.num[i][0]) dl->AddText(f, big, ImVec2(floorf(x + w - pad - f->CalcTextSizeA(big, FLT_MAX, 0.0f, r.num[i]).x), y), ImGui::GetColorU32(kText), r.num[i]);
     }
 }
 
@@ -2098,7 +2208,9 @@ void ui_build_radar(const RadarLook& look, bool on)
         for (int i = rd.count - 1; i >= 0; i--) {                  // the nearest drawn last, on top
             const Gt5RadarCar& o = rd.car[i];
             const float a = clampf((1.0f - o.dist / range_m) * 5.0f, 0.0f, 1.0f);   // fades over the outer fifth
-            car(ImVec2(c.x + o.right * k, c.y - o.ahead * k), o.dir_right, -o.dir_ahead, heat(radar_close(o)), a);
+            ImVec4 body = heat(radar_close(o));
+            class_of_car(o.entry, &body);
+            car(ImVec2(c.x + o.right * k, c.y - o.ahead * k), o.dir_right, -o.dir_ahead, body, a);
         }
         car(c, 0.0f, -1.0f, ImVec4(1.0f, 1.0f, 1.0f, 1.0f), 1.0f);   // the player's, pointing up
         dl->PopClipRect();
@@ -2129,6 +2241,7 @@ void ui_build_radar(const RadarLook& look, bool on)
         radar_fan(dl, c, atan2f(-o.ahead, o.right), 0.66f, R * (cross ? 1.0f : 0.7f),
                   ImVec4(hot_in.x, hot_in.y, hot_in.z, hot_in.w * s), ImVec4(hot_out.x, hot_out.y, hot_out.z, hot_out.w * s));
     }
+    bool classed = false;
     // The cars, the nearest drawn last, on top. Minimal: each on a dark box a little larger, to stand out on the road.
     const float ol = fmaxf(S(1.25f), 1.0f);
     for (int i = rd.count - 1; i >= 0; i--) {
@@ -2137,10 +2250,12 @@ void ui_build_radar(const RadarLook& look, bool on)
         const float a = clampf((1.0f - edge) * 5.0f, 0.0f, 1.0f);
         const ImVec2 p(c.x + o.right * k, c.y - o.ahead * k);
         radar_box(dl, p, o.dir_right, -o.dir_ahead, hl + ol, hw + ol, IM_COL32(10, 12, 16, (int)((cross ? 140.0f : 190.0f) * a)));
-        radar_box(dl, p, o.dir_right, -o.dir_ahead, hl, hw, cross ? IM_COL32(200, 205, 214, (int)(225.0f * a)) : IM_COL32(245, 246, 248, (int)(255.0f * a)));
+        ImVec4 body;
+        if (class_of_car(o.entry, &body)) classed = true, radar_box(dl, p, o.dir_right, -o.dir_ahead, hl, hw, ImGui::ColorConvertFloat4ToU32(ImVec4(body.x, body.y, body.z, a)));
+        else radar_box(dl, p, o.dir_right, -o.dir_ahead, hl, hw, cross ? IM_COL32(200, 205, 214, (int)(225.0f * a)) : IM_COL32(245, 246, 248, (int)(255.0f * a)));
     }
     radar_box(dl, c, 0.0f, -1.0f, hl + ol, hw + ol, IM_COL32(10, 12, 16, cross ? 140 : 190));   // the player's, pointing up
-    radar_box(dl, c, 0.0f, -1.0f, hl, hw, cross ? IM_COL32(255, 255, 255, 255) : ImGui::GetColorU32(kAccent));
+    radar_box(dl, c, 0.0f, -1.0f, hl, hw, cross || classed ? IM_COL32(255, 255, 255, 255) : ImGui::GetColorU32(kAccent));
     dl->PopClipRect();
 }
 }  // namespace gt5m

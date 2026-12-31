@@ -324,6 +324,12 @@ void gt5_auto_second(bool race, float of60, float full, float card, float thread
     // A race's first seconds are shaders and the start's cameras; what is held at 30 for a while says nothing.
     if (!race) { s_raced = 0; return; }
     if (++s_raced <= 8 || !s_begun || rsx_high_rate_stop()) return;
+    if (s_rule.relieve(of60, card)) {
+        apply();
+        s_unsaved = true;
+        fprintf(stderr, "[auto] in the race: the graphics card is behind 60 pictures a second, so the 3D view's lines are x%.3g from here\n", rsx_finer_factor(s_rule.finer(s_rule.p)));
+        return;
+    }
     s_rule.m.second(of60, full, card, gt5_governor_step() > 0 ? 1.0f : thread, pool);
 }
 

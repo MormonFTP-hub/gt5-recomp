@@ -11,12 +11,16 @@ Each is a card on the launcher's **Mods** page. All are off until you switch the
 
 **Career**
 
+- **Racing career:** Seasons, teams and rivals who remember you
+- **Championship maker:** Your races, your points, shared as a code
+- **Licence maker:** Your own tests, medals from your own times
 - **Race maker:** Your own races, in the game's menus
 - **Seasonal Events:** The online events, back and offline
 - **Rivals:** Beat twelve drivers, win their cars
 - **One-car run:** Ten wins in a row with one car
 - **Collections:** 33 garage goals, each with a prize
 - **Traffic:** A Nürburgring lap through slow cars
+- **Opponents that race:** They pass, defend and make mistakes
 - **Hard mode:** Opponents push harder in faster cars
 - **Hardcore career:** ABS only, no restarts, no selling
 - **Event editor:** Prizes, opponents and rules
@@ -28,9 +32,12 @@ Each is a card on the launcher's **Mods** page. All are off until you switch the
 
 - **Car editor:** Power, weight, gears and price
 - **Engine swaps:** Any car's engine in any other car
-- **Livery editor:** Paint numbers, stripes and shapes on cars
+- **Your own car:** A new car in the dealership
+- **Livery editor:** Paint your cars in 3D and share the result
 - **Original engine sounds:** Pick cars that keep their old sound
+- **Richer engine sounds:** Full throttle and lift-off sound different
 - **PSP cars:** Drive your PSP cars in GT Mode
+- **Sharper standard cars:** The old cars, redrawn from your own game
 - **Standard car cockpits:** A real cabin for 250 standard cars
 - **Headlights:** On whenever you like, and brighter
 - **Tyre grip:** More grip, or much less
@@ -44,23 +51,35 @@ Each is a card on the launcher's **Mods** page. All are off until you switch the
 - **Lap comparison:** See where you win or lose time
 - **HUD extras:** Pedals, lap difference, sectors and fuel
 - **Drift score:** Angle and points on any track
-- **Rain anywhere:** Drops and less grip on dry tracks
+- **Rain anywhere:** Puddles and less grip on every track
+- **Realistic tyres:** They heat up, wear down and lock flat
+- **Damage:** Bigger dents, parts that come off
+- **Wheel feel:** The force comes from the front tyres
 - **Stronger bumps:** Feel kerbs, bumps and hits more
+- **3D headphones:** Hear where the other cars are
 - **Detailed vibration:** Feel front and rear wheels, gears and hits
 - **Autopilot:** The AI drives your car
+- **Rewind:** Hold a button, the race runs backwards
+- **Save a race:** Stop in the middle, go on another day
+- **Car classes:** Fast and slow cars in one race, each class with its own winner
+- **Race rules:** Knockout, a power boost from the slipstream, or rules of your own
 - **Head tracking:** Look around by turning your head
 - **Telemetry:** For dashboards, shakers and motion seats
 
 **Look and sound**
 
+- **Time of day:** Every track at dawn, sunset or night
+- **Round trees:** Trees look full from every side
 - **HD textures:** Sharper textures, made on this PC
 - **Custom pictures:** Your photos in the game's menus
+- **Triple screens:** Each screen looks its own way, nothing is stretched
 - **Finer raindrops:** Sharp drops on the windscreen
 - **Dirt and scratches:** Choose how fast cars get dirty
 - **Menu style:** Bright, night or classic game menus
 - **Colours:** Vivid, warm, film, black and white
 - **Free camera:** Fly anywhere in races and replays
 - **Photo tools:** Blur, borders and picture shapes
+- **TV replays:** The camera finds the action
 - **HUD layout:** Drag every part where you want it
 - **Your music:** Songs from your own folders
 
@@ -110,15 +129,15 @@ says how to make one) travels as a zip with its `mod.json` in it. Two pages of t
   - When two mods that are on change the same thing (the same car value, event value, file or piece of the game's data), the
     higher one wins. The order is kept in `GT5\mods\order.txt` (one folder a line, top first). For the game's code the name
     first in the alphabet wins instead, whatever the order.
-- **Downloads:** the [GT5 Master Mod](GAME-VERSIONS.md#game-mods), the GT5 Sound Mod (**Get** shows its steps), the mods other
-  players have shared ([`mods-index.json`](../mods-index.json) in this repository) and [RPCS3's patches](#rpcs3-patches). **Install** downloads one mod's zip
+- **Downloads:** the [GT5 Master Mod](GAME-VERSIONS.md#game-mods), the GT5 Sound Mod (**Get** shows its steps), the mods, cars, liveries and
+  race rules other players have shared, the most liked first ([`mods-index.json`](../mods-index.json) in this repository), and [RPCS3's patches](#rpcs3-patches). **Install** downloads one mod's zip
   (https only), checks that it is exactly the file the list names (its size and SHA-256), keeps it in `downloads\mods` and
   installs it. To have your mod in the list, open a pull request
   ([MODDING.md, Getting your mod into the list](../MODDING.md#get-listed)) or post it in the Workshop Discord's #gt5-mods forum.
 
 Some of the cards make a mod: car stats, engine swaps, events, [races](#own-races), [a shuffled career](#career),
 [Seasonal Events](#seasonal-events), [tracks](#course-maker-tracks), HD textures,
-[pictures of your own](../MODDING.md#own-pictures) and liveries.
+[pictures of your own](../MODDING.md#own-pictures) and [liveries](#livery-editor).
 
 A mod with a `files` folder (its own copies of files of the game) is not carried in a zip: its folder is copied into `GT5\mods`
 by hand.
@@ -302,10 +321,25 @@ yet: a car in the game after its colour was changed, and 2.xx saves.
 - **Event editor** (Mods): prize money, experience, the opponents' skill, the catch-up and the start for every race at once, and
   for each A-Spec event of its own, with its laps. An event is called by its series and its place in it ("Beginner 2").
   An event's own choice counts before the one for every race. It is saved as the mod `event-changes`.
-- **Hard mode** pays an A-Spec race half as much again, **Brutal** twice as much; the **Hardcore career** pays half as much
-  again too. With both on, both count.
+- **Hard mode** brings the opponents' power up to your car's: on Hard by half of theirs at most, on **Brutal** by four fifths. Their
+  tyres are at least as soft as yours, on Hard one grade harder. Both are set when the race starts and stay the same to the finish. An A-Spec race pays half as much again, on Brutal twice as much; the
+  **Hardcore career** pays half as much again too. With both on, both count.
 - **Rivals**, **One-car run** and **Traffic** (Mods) stand behind the races of the first A-Spec event, Sunday Cup, while they are
   switched on. A beaten rival's car, and a stronger car for ten wins in a row, come once, under Gifts.
+- **Racing career** (Mods) is a second career beside the game's own: seasons of six to eight races, a points table with the same
+  eleven rivals, teams, sponsors, used cars and money of its own. The next race and a practice for it stand behind the races of the
+  same event; the car is lent for them, so your garage stays as it is. A race counts when it is finished. Its prize money and
+  experience are also paid in the game, like those of any event. The car of a title won comes into the save under Gifts, when you ask
+  for it.
+- When your game doesn't have a car or track of the career or championship at the moment (another game version, a car mod taken out), it
+  rests: its races leave the event and come back with the car. What you end is kept in `GT5\career\season\old` or `GT5\career\cup\old`.
+- **Championship maker** (Mods): up to twelve races, the car, the rivals' cars and the points, driven in the same event, and
+  paid like any other. One can be sent to others as a code (`GT5C-...`) or as a small file. Cars and tracks your release of the game doesn't have are named on its card.
+- **Licence maker** (Mods): up to eight tests, each with its own car and track, for a time or for a place. Drive a test for a time once
+  yourself: gold, silver and bronze follow from your best time. A test for a place has its own rivals, who can start some seconds before
+  you. A test can ask you to stay on the road, to hit nothing hard, or to drive without aids. The tests stand in the same event of the
+  game, in any order, and pay no money. A licence can be sent to others as a code (`GT5L-...`) or as a small file once every time in it
+  has been driven; who beats your time gets a star on the gold medal.
 - **Collections** (Mods): 33 goals for the garage. A goal lists its cars, those you have first, and what the others cost.
 - **Shuffled career** (Mods): the A-Spec and B-Spec events change places, among places with the same number of races
   and a required level close by (the same band of five levels). Every event keeps its own rules and is there
@@ -320,6 +354,124 @@ yet: a car in the game after its colour was changed, and 2.xx saves.
 Checked here, on copies of a 1.00 and a 2.11 save: New Game+ and the shuffled career's mod and prize cars; the shuffle itself
 against the game's own code and the 1.00 game's list of events. Not tried in the game yet: a career after New Game+ (the event list and its prizes), and
 a shuffled career.
+
+<a id="rewind"></a>
+## Rewind
+
+Hold the button and the race runs backwards at twice its speed, all cars with it, up to 20 seconds. Let go: the cars stand
+for half a second, then you drive on from there. As often as you like.
+
+- **Keyboard:** R, another key under **Settings** > **Controls** > **Keyboard keys**
+- **Controller:** hold Select, then L2. The card has two other buttons to choose from.
+- **Wheel:** none at first. **Settings** > **Controls** > **Wheel** > **More**, or `rewind=5` in `PS3_WHEEL_BUTTONS`
+
+It works in single and career races against the computer. Not online, in LAN play, in split screen, in time trials, drift trials and
+licence tests, nor with **Hardcore career**. It never goes back beyond a pit stop. A race that was wound back sets no lap or drift
+records in the port. The replay shows the race as you drove it, there and back.
+
+<a id="own-car"></a>
+## Your own car
+
+A new car in the dealership with its own name, maker, price and figures, and with a 3D model of your own if you have one:
+[Your own car](OWN-CAR.md).
+
+<a id="livery-editor"></a>
+## Livery editor
+
+Paint a car of the game in 3D and drive it. Launcher: **Mods** > **Livery editor** > **New livery**, then pick a car. The first time, the car is
+read from your game, which takes a moment.
+
+- **Layers:** ready designs, stripes, shapes, patterns, stickers, numbers, texts and your own pictures (PNG, JPG), up to 300 on one car. The list on the left is
+  their order, the top one lies above the others.
+- **Paint** at the foot of that list is the colour of the whole car. Without one the car keeps its own.
+- A layer lies on one side, on both sides, or goes right through the car. **Cut out** takes its shape out of the layers below.
+- **Save** puts the livery on the car. The game shows it from its next start. A car wears one livery at a time; the others are kept.
+- **⋯** on a livery: take it off, duplicate it, or use it for another car.
+- When the launcher closes over a livery you have not saved, the livery is on the Liveries page as **Not saved**.
+
+A few cars can't wear a livery. The launcher says so when you pick one.
+
+| | Mouse and keyboard | Controller |
+|---|---|---|
+| Turn the car | Drag beside the layers, `1` to `5` for five views | Cross until **The car** shows, then the D-pad |
+| Come closer | Wheel | |
+| Pick a layer | Click it on the car or in the list | L1, R1 |
+| Move, size, turn | Drag the layer, a corner, the red dot | Cross until it says so, then the D-pad |
+| Small steps | Arrows, `Ctrl` + arrows for the size | |
+| Above or below others | `]` and `[`, or drag it in the list | L1, R1 in the list |
+| Undo, redo | `Ctrl` + `Z`, `Ctrl` + `Y` | The two arrows at the top |
+| Copy, paste, duplicate | `Ctrl` + `C`, `V`, `D` | D-pad right in the list, **Duplicate** |
+| Group, ungroup | `Ctrl` + `G`, `Ctrl` + `Shift` + `G` | |
+| Delete | `Delete` | Square |
+| Save | `Ctrl` + `S` | **Save** |
+
+On an Xbox controller Cross is A, Square is X, and L1 and R1 are LB and RB. With the keyboard alone, `Enter` is Cross.
+
+**Share a livery:** **⋯** > **Share**, then one of these:
+
+- **Save picture:** a card with three photos of your car. The livery is inside the picture. Send it as a file: a chat that makes pictures smaller throws the livery away.
+- **Copy code:** one line of text, for a livery without pictures of your own.
+- **Save file:** a small `.gt5livery` file.
+
+Your own pictures travel along, layers you have hidden don't. Your name is on the card and in the livery; clear the field to leave it out.
+
+**Take one in:** **Open** on the Liveries page, or drop the picture or the file on it. You see the car first, and **Add** puts the livery on yours.
+
+Liveries made on a car's texture sheets go on working, and **⋯** at the top > **For a paint program** makes more of them:
+[MODDING.md, Liveries](../MODDING.md#liveries).
+
+<a id="save-a-race"></a>
+## Save a race
+
+Stop in the middle of a race, close the game, and go on another day from the same spot. Not with the Asian 2.01.
+
+1. In the race: **F1** > **All settings** > **Mods** > **Save this race**. It works in the pause too, but not in the pits or once a car has finished.
+2. Later: **F1** > **All settings** > **Mods** > **Go on with the saved race**. Then start that race again in the game's own menus: same event or track,
+   same laps, same car. The opponents are the ones you had.
+3. A second after you get the car the saved race takes its place. The cars stand for two seconds, then you drive on.
+
+One single race and one career race are kept, in `GT5\racesave`. Each save replaces the one before, and it stays there until then. The
+game's own save is neither read nor changed.
+
+What doesn't come back: dents and dirt on the cars, and the replay of what was driven before. A race that went on this way sets no lap or drift records in the
+port. A race saved before an update of the port can't be used after it, so finish it first. If the car or its settings
+have changed, or it is another race, the port says so and leaves the new race as it is.
+
+Not online, in LAN play, in split screen, in time trials, drift trials and licence tests, nor with **Hardcore career**.
+
+<a id="car-classes"></a>
+## Car classes
+
+Fast and slow cars in one race, and each class has its own winner. **All settings** > **Mods** > **Car classes**, from the next race.
+
+- The cars of the race are put into classes A, B and C by power for weight. Two groups of cars make two classes. Cars much alike make none, and nothing changes.
+- The running order names the cars with their class before them, such as **B: NSX Type R '02**.
+- Your place in the class stands under the position. **Move HUD parts** moves it.
+- On the radar the cars have the colour of their class: A red, B blue, C green.
+- At the finish a card shows the first three of each class and you.
+
+The [race maker](#own-races) has a race ready for it: **Two classes at Le Mans**. Or put some fast and some slow cars into a race of your own. The numbers are those of
+the standard cars; tuning parts don't count. The game's own results page, prizes and points go by the overall place.
+
+<a id="racing-opponents"></a>
+## Opponents that race
+
+The other drivers look for a gap, defend their place and make mistakes under pressure. **All settings** > **Mods** > **Opponents' driving**: **Relaxed**, **Normal** or
+**Strong**, also while you drive.
+
+- Every driver has a style: some brake late, some wait, some lose their nerve.
+- How fast their cars are is up to **Hard mode**. The two work together.
+- They drive the game's own way on gravel and snow, in rooms and in replays.
+
+<a id="damage"></a>
+## Damage
+
+Two settings under **All settings** > **Mods**, for every car in the race and also while you drive.
+
+- **Dents and loose parts**: **More** or **A lot**. Doors, bonnet, bumpers and exhaust come off after hard hits. Premium cars show the most, standard cars little.
+- **Mechanical damage**: a hard hit bends a wheel and costs engine power. **Light** wears off after about 20 seconds. **Strong** stays until the pit stop.
+
+Mechanical damage rests in licence tests, special events, time trials and rooms.
 
 <a id="car-collection"></a>
 ## All cars and used cars

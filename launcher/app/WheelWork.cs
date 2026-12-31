@@ -180,13 +180,13 @@ namespace Gt5Launcher
 
         // The buttons by their names (gears apart), as they are numbered on a wheel nobody set up: input_layer.c k_wheel_btn's order.
         public static readonly string[] Named = { "cross", "square", "circle", "triangle", "r1", "l1", "r2", "l2", "select", "start", "r3", "l3",
-            "plus", "minus", "dialcw", "dialccw", "enter", "ps", "songnext", "songprev", "up", "right", "down", "left" };
+            "plus", "minus", "dialcw", "dialccw", "enter", "ps", "songnext", "songprev", "rewind", "up", "right", "down", "left" };
         static readonly string[] Xbox = { "cross", "circle", "square", "triangle", "r1", "l1", "start", "select", "r3", "l3" };        // Logitech's G920 and G923 for Xbox
         string Usual(string name)
         {
             int n = Array.IndexOf(Named, name);
             if (Wheel != null && Wheel.Vid == 0x046D && (Wheel.Pid == 0xC262 || Wheel.Pid == 0xC26D || Wheel.Pid == 0xC26E)) n = n < 12 ? Array.IndexOf(Xbox, name) : n < 18 ? n + 7 : -1;
-            else if (n >= 12) n = n < 18 ? n + 7 : -1;       // behind the seven gears; the songs and the d-pad (its hat) have none
+            else if (n >= 12) n = n < 18 ? n + 7 : -1;       // behind the seven gears; the songs, the rewind and the d-pad (its hat) have none
             return n < 0 ? "" : (n + 1).ToString(CultureInfo.InvariantCulture);
         }
         static string Last(string words, string name)

@@ -87,7 +87,7 @@ Every mod is a card on the launcher's **Mods** page, off until you switch it on 
 - Not the game. You need your own disc dump; the game is built from it on your PC, and what is built must
   never be shared. A download that comes with the game in it (on Telegram, Bilibili, Baidu, Yandex or
   anywhere else) is not from this project.
-- Not complete. Most of the game works, but slower processors hold races below 60 frames a second
+- Not perfect. The career can be played from start to finish, but slower processors hold races below 60 frames a second
   ([Will it run on my PC?](docs/WILL-IT-RUN.md)), and a few freezes have no known cause yet
   ([known problems](STATUS.md#known-problems)).
 - Not made by, or with, Sony or Polyphony Digital.
@@ -244,7 +244,7 @@ Screen ([Two players](docs/CONTROLS.md#two-players)). Every key and setting: [Co
 
 ### Mouse steering
 
-**Settings** > **Controls** > **Mouse steering**: [Mouse steering](docs/CONTROLS.md#mouse-steering).
+**Settings** > **All settings** > **Controller** > **Mouse steering**: [Mouse steering](docs/CONTROLS.md#mouse-steering).
 
 <a id="stick-steering"></a>
 

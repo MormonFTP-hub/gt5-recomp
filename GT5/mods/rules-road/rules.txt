@@ -1,0 +1,9 @@
+# Stay on the road.
+let times = 0
+
+show "Off the road" times
+
+when off_road
+  times = times + 1
+  power 40% for 4 s
+  say "Off the road" for 2 s
