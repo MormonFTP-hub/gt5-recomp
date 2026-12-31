@@ -12,7 +12,8 @@ Run it with the install's own Python, from the GT5 folder:
 Commands:
   list                 Print the ghosts as JSON: slot, course, car, lap time, date, file.
   export SLOT FILE     Write one ghost to a small .gt5ghost file (the lap and what the game's list
-                       needs to show it).
+                       needs to show it). --name=NAME: with that name on it, "" for none.
+                       --check: not when the lap itself is on another track or in another car.
   import FILE          Add a ghost from such a file. Time Trial > Load Ghost Replay then offers it on that
                        course. system.db is copied to db\system.db.backup-<date>-<time> first (the newest
                        10 copies are kept). A ghost on a course this game doesn't have is refused.
@@ -195,14 +196,62 @@ def names(save):
     return courses, cars
 
 
+def helped_laps():
+    """{time in ms: the courses} of the laps the game marked in GT5/laps/laps.txt: a changed or own car (changed=1) or the autopilot (ai=1)."""
+    out = {}
+    for name in ("laps.old.txt", "laps.txt"):
+        try:
+            with open(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "laps", name), encoding="utf-8", errors="replace") as f:
+                lines = f.read(1 << 20).splitlines()
+        except OSError:
+            continue
+        for line in lines:
+            c = line.strip().split("\t")
+            if len(c) > 2 and c[1].isdigit() and ("changed=1" in c[2:] or "ai=1" in c[2:]):
+                out.setdefault(int(c[1]), set()).add(next((x[7:] for x in c[2:] if x.startswith("course=")), ""))
+    return out
+
+
+def helped(row, laps):
+    car = row.get("target_car_code")
+    if isinstance(car, int) and 0x720 <= car < 0x800 and car not in (0x7D0, 0x7D1):      # a car of the player's own (src/gt5_owncar.h)
+        return True
+    at = laps.get(row.get("best_time"))
+    return bool(at) and ("" in at or str(row.get("course_code")) in at)
+
+
 def describe(row, courses, cars):
     label, rev = courses.get(row.get("course_code"), ("", 0))
     car = row.get("target_car_code")
-    return {"course": course_title(label, rev, row.get("course_name") or ""), "course_label": label,
+    return {"course": course_title(label, rev, row.get("course_name") or ""), "course_label": label, "reverse": bool(rev),
             "course_code": row.get("course_code"),
             "car": cars.get(car) or ("car %s" % car if isinstance(car, int) and car >= 0 else ""),
             "car_code": car, "time": lap_text(row.get("best_time")), "time_ms": row.get("best_time"),
             "date": date_text(row.get("datetime"))}
+
+
+class BadGhost(Fail):
+    """The file is no good, whoever opens it (as opposed to something that went wrong here)."""
+
+
+def head_of(plain):
+    """(course code, [car codes]) from a replay's own header, or None when it isn't laid out as 1.xx and 2.xx write it."""
+    def u32(o):
+        return int.from_bytes(plain[o:o + 4], "big") if 0 <= o <= len(plain) - 4 else 0
+
+    n, table, size = u32(0x240), u32(0x244), u32(0x280) & 0xFFFF
+    course = u32(u32(0x208) + 0x28) << 32 | u32(u32(0x208) + 0x2C)
+    if course >> 32 != 41 or not 1 <= n <= 32 or size < 8:
+        return None
+    at = [u32(table + i * size + 4) for i in range(n)]
+    cars = [u32(o + 0x80) << 32 | u32(o + 0x84) for o in at]
+    return (course, cars) if all(0 < c < 1000000 for c in cars) else None
+
+
+def belongs(info, plain):
+    """False when the lap in the file was driven on another track or in another car than the file's list says."""
+    head = head_of(plain)
+    return head is None or (info["row"].get("course_code") == head[0] and info["row"].get("target_car_code") in head[1])
 
 
 def game_of(plain):
@@ -289,11 +338,22 @@ def pack_ghost(save, slot, args):
         raise Fail("The file of ghost %d does not open with this save's key." % slot)
     if len(plain) > MAX_REPLAY:
         raise Fail("Ghost %d is too large to be a one-lap ghost." % slot)
+    # --name: another name on the lap than the game wrote down, "" for none. The lap itself is what the game reads: where the name stands
+    # in there too it can't be taken out.
+    name = getattr(args, "name", None)
+    if name is not None:
+        old = row.get("target_name")
+        old = old.strip() if isinstance(old, str) else ""
+        if len(old) > 2 and old.lower() != "user" and old != name and (old.encode("utf-8") in plain or old.encode("utf-16-be") in plain):
+            raise Fail("This lap carries the driver's name and can't be passed on without it.")
+        row = dict(row, target_name=name)
     courses, cars = names(save)
     info = {"format": FORMAT, "version": FORMAT_VERSION, "game": game, "app_ver": app_version(save),
             "from_title_id": save.title_id, "size": len(plain), "sha256": hashlib.sha256(plain).hexdigest(),
             "row": {k: row.get(k) for k in ROW_KEEP}}
     info.update(describe(row, courses, cars))
+    if helped(row, helped_laps()):
+        info["changed"] = 1
     buf = io.BytesIO()
     with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
         z.writestr("ghost.json", json.dumps(info, indent=1, ensure_ascii=False))
@@ -306,31 +366,31 @@ def unpack_ghost(data):
     try:
         z = zipfile.ZipFile(io.BytesIO(data))
     except (zipfile.BadZipFile, ValueError):
-        raise Fail("That is not a ghost file.")
+        raise BadGhost("That is not a ghost file.")
     with z:
         members = {i.filename: i for i in z.infolist()}
         if "ghost.json" not in members or "replay.dat" not in members:
-            raise Fail("That is not a ghost file (ghost.json or replay.dat is missing).")
+            raise BadGhost("That is not a ghost file (ghost.json or replay.dat is missing).")
         if members["ghost.json"].file_size > MAX_JSON or members["replay.dat"].file_size > MAX_REPLAY:
-            raise Fail("That file is too large to be a ghost.")
+            raise BadGhost("That file is too large to be a ghost.")
         try:
             info = json.loads(z.read("ghost.json").decode("utf-8"))
             plain = z.read("replay.dat")
         except (zipfile.BadZipFile, zlib.error, EOFError, OSError, RuntimeError, NotImplementedError, ValueError):
-            raise Fail("The ghost file is damaged.")
+            raise BadGhost("The ghost file is damaged.")
     if not isinstance(info, dict) or info.get("format") != FORMAT or not isinstance(info.get("row"), dict):
-        raise Fail("That is not a ghost file.")
+        raise BadGhost("That is not a ghost file.")
     if not isinstance(info.get("version"), int) or info["version"] > FORMAT_VERSION:
         raise Fail("This ghost was made by a newer ghosts.py. Update the install, then try again.")
     if info.get("sha256") and hashlib.sha256(plain).hexdigest() != info["sha256"]:
-        raise Fail("The ghost file is damaged (its lap does not match its check sum).")
+        raise BadGhost("The ghost file is damaged (its lap does not match its check sum).")
     game = game_of(plain)
     if not game or game != info.get("game"):
-        raise Fail("The lap in that ghost file is not a GT5 replay.")
+        raise BadGhost("The lap in that ghost file is not a GT5 replay.")
     row = info["row"]
     for k in ("course_code", "target_car_code", "best_time"):
         if not isinstance(row.get(k), int):
-            raise Fail("The ghost file does not say which course or car the lap is on.")
+            raise BadGhost("The ghost file does not say which course or car the lap is on.")
     return info, plain
 
 
@@ -357,11 +417,13 @@ def cmd_list(args):
     if os.path.isfile(os.path.join(save.usrdir, "db", "system.db")):   # none before the game's first start; any other trouble is said
         rows = ghost_rows(save)
         courses, cars = names(save)
-    out = []
+    out, laps = [], helped_laps()
     for r in rows:
         path = local_path(save, r.get("filename"))
         e = {"slot": r.get("id"), "file": path, "file_exists": bool(path and os.path.isfile(path))}
         e.update(describe(r, courses, cars))
+        if helped(r, laps):
+            e["changed"] = True
         out.append(e)
     json.dump({"save": save.usrdir, "title_id": save.title_id, "game": this_game(save, args.eboot),
                "ghosts": out}, sys.stdout, indent=1, ensure_ascii=False)
@@ -404,6 +466,8 @@ def summary(info):
 def cmd_export(args):
     save = open_save(args)
     data, info = pack_ghost(save, parse_slot(args.slot), args)
+    if args.check and not belongs(*unpack_ghost(data)):
+        raise Fail("The lap of that ghost is not on the track or in the car the save's list says.")
     write_file(args.file, data)
     print("Exported %s to %s" % (summary(info), os.path.abspath(args.file)))
 
@@ -611,6 +675,9 @@ def main(argv=None):
         p = sub.add_parser(name)
         for a in params:
             p.add_argument(a)
+        if name == "export":
+            p.add_argument("--name")
+            p.add_argument("--check", action="store_true")
         p.set_defaults(fn=fn)
     # options are accepted before or after the command
     pre = argparse.ArgumentParser(add_help=False)

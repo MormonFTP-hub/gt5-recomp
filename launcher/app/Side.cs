@@ -251,12 +251,12 @@ namespace Gt5Launcher
     {
         public Nothing(string text, Btn b) : this(text, b, null) { }
         // art: a print above the words (Art.cs).
-        public Nothing(string text, Btn b, string art)
+        public Nothing(string text, Btn b, string art, Btn second = null)
         {
             VerticalAlignment = VerticalAlignment.Center; HorizontalAlignment = HorizontalAlignment.Center;
             if (art != null) Children.Add(new Print(332, 7, -1.6) { HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 0, 0, 26) }.With(art));
             var t = Ui.Label(text, art == null ? 15 : 17, art == null ? Ui.Dim : Ui.Text); t.TextWrapping = TextWrapping.Wrap; t.TextTrimming = TextTrimming.None; t.TextAlignment = TextAlignment.Center; t.MaxWidth = 460; Children.Add(t);
-            if (b != null) { b.Margin = new Thickness(0, 20, 0, 0); b.HorizontalAlignment = HorizontalAlignment.Center; Children.Add(b); }
+            if (b != null) { FrameworkElement e = b; if (second != null) { var two = new StackPanel { Orientation = Orientation.Horizontal }; second.Margin = new Thickness(8, 0, 0, 0); two.Children.Add(b); two.Children.Add(second); e = two; } e.Margin = new Thickness(0, 20, 0, 0); e.HorizontalAlignment = HorizontalAlignment.Center; Children.Add(e); }
         }
     }
 

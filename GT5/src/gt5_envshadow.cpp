@@ -139,6 +139,8 @@
 #include <string.h>
 
 #include "gt5_shadowgrid.h"
+#include "gt5_triple.h"
+#include "rsx_eyes.h"
 #include "ppu_context.h"
 
 extern "C" unsigned char* vm_base;
@@ -1231,7 +1233,7 @@ void envshadow_refresh()
     s_steady = steady;
     s_gov_set = gt5_setting_float("GT5_AUTO_DETAIL", 0.0) > 0.5 || gt5_setting_float("GT5_HEAVY_TRACKS", 0.0) >= 0.5;
     const bool want = rate != 1 || off || s_skip_test || s_probe || far_n != 1 || s_layer_probe ||
-                      (s_far_ab && s_layer_hook) || track || steady;
+                      (s_far_ab && s_layer_hook) || track || steady || gt5_triple_on();
     if (want && !s_shadow_opd) {
         static bool said;
         if (!said) { said = true; fprintf(stderr, "[envshadow] the shadow pass isn't found here: PS3_SHADOW_RATE ignored\n"); }
@@ -1378,11 +1380,18 @@ static void grid_write(uint32_t ea, const double* m) { for (int i = 0; i < 16; i
 // src/native/ppu_natives.txt (hook:shadow_fit): the game has fitted the layers of the shadow object r3.
 extern "C" void gt5_hook_shadow_fit(ppu_context*, uint64_t r3, uint64_t, uint64_t, uint64_t)
 {
-    if (!s_steady || !s_run_this || !grid_fine()) return;        // s_run_this: inside a run of the sun's pass
+    if (!s_run_this || s_obj_data_off == ~0u || !s_gl) return;   // s_run_this: inside a run of the sun's pass
+    // [triple] The layers belong to what the three screens show, not to the one wide picture the game fitted them to: ten times as wide.
+    rsx_eyes eyes;
+    double seen[16] = {};
+    const uint32_t seen_at = gt5_triple_on() ? rd32(s_gl + 0x11D8) : 0;       // the projection in force
+    if (heap_ptr(seen_at)) grid_read(seen_at, seen);
+    const bool triple = seen[0] != 0.0 && seen[11] != 0.0 && rsx_eyes_find((float)fabs(seen[0]), (float)fabs(seen[5]), &eyes);
+    if (!triple && (!s_steady || !grid_fine())) return;
     const uint32_t obj = (uint32_t)r3;
     const int count = s_run_impl ? (int)rd32(s_run_impl + 0x28) : 0;
     const uint32_t data = heap_ptr(obj) ? rd32(obj + s_obj_data_off) : 0;
-    if (count < 2 || count > kLayers || !heap_ptr(data) || !heap_ptr(data + (uint32_t)count * kBlock)) return;
+    if (count < (triple ? 1 : 2) || count > kLayers || !heap_ptr(data) || !heap_ptr(data + (uint32_t)count * kBlock)) return;
     static struct { uint32_t obj; gt5_shadow_grid g; } of[4];    // one for each shadow object: a second view has its own
     int at = 0;
     while (at < 4 && of[at].obj && of[at].obj != obj) at++;
@@ -1398,7 +1407,13 @@ extern "C" void gt5_hook_shadow_fit(ppu_context*, uint64_t r3, uint64_t, uint64_
         grid_read(blk + 0x50, r[done]);
         grid_read(blk + 0x90, light);
         if (!done) g.look(p[0], light, view);
-        if (!g.put(done, p[done], light, r[done], view, (int)rd32(blk + 0xEC), (int)rd32(blk + 0xF0))) break;
+        double ball[4];
+        if (triple) {                                            // the layer's nearest and farthest as that projection's depths
+            const double from = seen[14] / (rdf(blk) + seen[10]), to = seen[14] / (rdf(blk + 4) + seen[10]), mid[3] = { 0.0, 0.0, -0.5 * (from + to) };
+            if (!rsx_eyes_ball(&eyes, from, to, ball)) { g.why = "its distances make no sense"; break; }
+            g.tell(p[done], light, view, mid);
+        }
+        if (!g.put(done, p[done], light, r[done], view, (int)rd32(blk + 0xEC), (int)rd32(blk + 0xF0), triple ? ball : nullptr)) break;
     }
     static int said;
     if (done == count) {
@@ -1408,8 +1423,8 @@ extern "C" void gt5_hook_shadow_fit(ppu_context*, uint64_t r3, uint64_t, uint64_
         }
         if (!(said & 1)) {
             said |= 1;
-            fprintf(stderr, "[envshadow] steady shadows: %d layers on a grid of their own, matrices from %s, half a side %.1f %.1f %.1f m\n", count,
-                    g.space ? "the camera" : "the world", g.l[0].size, g.l[1].size, count > 2 ? g.l[2].size : 0.0);
+            fprintf(stderr, "[envshadow] steady shadows: %d layers on a grid of their own%s, matrices from %s, half a side %.1f %.1f %.1f m\n", count,
+                    triple ? " around the three screens" : "", g.space ? "the camera" : "the world", g.l[0].size, count > 1 ? g.l[1].size : 0.0, count > 2 ? g.l[2].size : 0.0);
         }
     } else if (g.space >= 0 && !(said & 2)) {
         said |= 2;

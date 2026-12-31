@@ -3,6 +3,7 @@
 //
 //   test_menu_pages <folder> <width> <height> [languages, "en,de"] [what, "graphics"]
 //
+// A size as wide as three screens side by side is taken for that (PS3_TRIPLE): the menu stands on the middle one.
 // Writes <folder>/<width>x<height>_<language>_<what>.png and one sheet per language with all of them side by side, small.
 // Built as test_menu_sdl.cpp is (test_menu_host.h).
 #include "test_menu_host.h"
@@ -95,6 +96,7 @@ int main(int argc, char** argv)
     if (argc < 4) return 2;
     dir = argv[1];
     W = (uint32_t)atoi(argv[2]); H = (uint32_t)atoi(argv[3]);
+    if (W * 10u >= H * 37u) g_test_shape = (float)W / (float)H;
     const std::string langs = argc > 4 ? argv[4] : "en,de,fr,es,it,pt-br,ru,zh-s";
     s_only = argc > 5 ? argv[5] : "";
     setvbuf(stdout, nullptr, _IONBF, 0);
@@ -109,7 +111,9 @@ int main(int argc, char** argv)
     setenv("LD_RES_TARGET", "auto", 1); setenv("PS3_SKIP_INTRO", "once", 1); setenv("PAD_BACKGROUND", "1", 1); setenv("GT5_LAUNCH_WINDOW", "borderless", 1);
 #endif
     gt5_settings_init("test_pages.bat");
+    gt5_hudlay_start();
     gt5_setting_set("GT5_MENU_HINT", "shown");
+    if (g_test_shape > 3.7f) gt5_setting_set("PS3_TRIPLE", "1");
     vulkan_start();
     gt5_menu_vk_init_info mi = {};
     mi.hwnd = win; mi.instance = inst; mi.physical_device = phys; mi.device = dev; mi.queue = queue; mi.queue_family = family;
@@ -126,6 +130,7 @@ int main(int argc, char** argv)
         f->vulkan = false; f->windows = true; f->made = 3;
         f->here = { 1, (int)W, (int)H, 240, true };
         f->screens = { f->here, { 2, 1920, 1080, 60, false } };
+        f->triple = g_test_shape > 3.7f;
     };
     gt5_menu_wheel w = {};
     w.connected = 1; w.devices = 3;
@@ -192,6 +197,32 @@ int main(int argc, char** argv)
         shoot("details");
         gt5_menu_notice(GT5_NOTICE_HUD, nullptr, nullptr, 0);
         gt5_setting_set("GT5_OSD", "");
+        // [classes] the place in the class while driving, the result at the finish
+        s_driving = 1;
+        Gt5ClassView& v = s_class_view;
+        v = {}; v.classes = 3; v.cls = 1; v.place = 3; v.of = 6;
+        s_radar_cars = 6;
+        for (const char* style : { "", "cross", "minimal" }) {
+            gt5_setting_set("GT5_HUD_RADAR", "1"); gt5_setting_set("GT5_HUD_RADAR_STYLE", style);
+            wait_ms(500); shoot((std::string("class") + style).c_str());
+        }
+        gt5_setting_set("GT5_HUD_RADAR", ""); gt5_setting_set("GT5_HUD_RADAR_STYLE", ""); s_radar_cars = 0;
+        static const char* const car[] = { "787B '91", "R92CP '92", "905 '92", "NSX Type R '02", "SKYLINE GT-R (R34) '02", "Integra TYPE R (DC2) '98", "Fiat 500 F '68", "Demio Sport '03", "Copen '02" };
+        for (int i = 0; i < 9; i++) { v.line[i].cls = i / 3; v.line[i].place = i % 3 + 1; v.line[i].me = i == 5; snprintf(v.line[i].name, sizeof v.line[i].name, "%s", car[i]); }
+        v.lines = 9;
+        wait_ms(200); shoot("class_result");
+        v = {};
+        // [rules] what a mod's race rules show and say, alone and with a vote of the chat
+        s_rules_show.rows = 3;
+        const char* const rule[3][2] = { { "Stay above (km/h)", "138" }, { "Lap to beat", "1:23.457" }, { "Seconds to spare", "2.4" } };
+        for (int i = 0; i < 3; i++) { snprintf(s_rules_show.name[i], sizeof s_rules_show.name[i], "%s", rule[i][0]); snprintf(s_rules_show.num[i], sizeof s_rules_show.num[i], "%s", rule[i][1]); }
+        gt5_menu_notice(GT5_NOTICE_SPOKEN, "\1Stay above 138 km/h", "\1Stay above 138 km/h", 4000);
+        wait_ms(300); shoot("class_rules");
+        gt5_menu_notice(GT5_NOTICE_SPOKEN, nullptr, nullptr, 0);
+        s_chat = {1, {0, 2, 4}, {3, 0, 1}, 0, 42.0f};
+        wait_ms(300); shoot("class_rules_chat");
+        s_chat = {}; s_rules_show = {};
+        s_driving = 0;
         ps3_ask q = {};
         q.what = PS3_ASK_NO_SPACE; q.buttons = PS3_ASK_OK; q.number = 34;
         const unsigned id = ps3_ask_open(&q);

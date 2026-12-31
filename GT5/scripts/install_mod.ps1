@@ -125,7 +125,9 @@ $gameRoot = Join-Path $Gt5 "hdd0\game"
 $games = @()
 if (Test-Path -LiteralPath $gameRoot) {
     $games = @(Get-ChildItem -LiteralPath $gameRoot -Directory | Where-Object {
-        $_.Name -match '^[A-Z]{4}\d{5}$' -and (Test-Path -LiteralPath (Join-Path $_.FullName "USRDIR\PDIPFS")) })
+        $pd = Join-Path $_.FullName "USRDIR\PDIPFS"               # (an empty one is no update: the port makes the folder too)
+        $_.Name -match '^[A-Z]{4}\d{5}$' -and (Test-Path -LiteralPath $pd) -and
+            (Get-ChildItem -LiteralPath $pd -Recurse -File -ErrorAction SilentlyContinue | Select-Object -First 1) })
 }
 
 # ---- Files in and out (see "Stopped at any moment" at the top) -------------------------------------------------
