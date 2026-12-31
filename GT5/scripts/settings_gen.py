@@ -23,13 +23,13 @@ LAUNCHER_TABLE = os.path.join(ROOT, "share_docs", "launcher", "app", "SettingsTa
 
 LANGS = ("en", "zh", "es", "pt-br", "fr", "it", "de", "ru")
 PAGES = ("graphics", "controls", "game")
-PLACES = PAGES + ("all", "none")
+PLACES = PAGES + ("all", "parts", "none")
 KINDS = ("toggle", "choice", "number", "text", "action")
 SOURCES = ("quality", "resolutions", "rates", "monitors", "languages", "controllers", "looks", "hud")
-WORDS = ("dx12", "vulkan", "fg3", "fg4", "rtx", "fsr", "xess", "smaa", "hdr", "monitors2", "wide", "wheel", "sony", "xbox", "windows")
+WORDS = ("dx12", "vulkan", "fg3", "fg4", "rtx", "fsr", "xess", "smaa", "hdr", "monitors2", "wide", "triple", "turned", "wheel", "sony", "xbox", "windows")
 FIELDS = {"key", "id", "place", "group", "name", "kind", "apply", "default", "when", "only", "found", "source", "values", "on", "off",
           "min", "max", "step", "shown", "unit", "old", "note", "host", "launcher",
-          "opens", "hint"}
+          "opens", "of", "hint"}
 RATES = ("30", "60", "120", "144", "165", "240", "display", "max")     # what GT5_SPEED takes (rsx_frame_rate.c)
 KEY_RE = re.compile(r"^[A-Z][A-Z0-9]*_[A-Z0-9_]*[A-Z0-9]$")
 # values that read the same everywhere: numbers with a unit, shapes, apertures, country codes
@@ -111,7 +111,7 @@ def load(path=REGISTRY, texts=TEXTS):
         need(s.get("source", SOURCES[0]) in SOURCES, "%s: source is one of %s" % (where, ", ".join(SOURCES)))
         need(s.get("only", "f1") in ("f1", "launcher"), "%s: only is \"f1\" or \"launcher\"" % where)
         for f, d in (("id", key.lower()), ("apply", "live"), ("default", ""), ("when", ""), ("only", ""), ("found", ""), ("source", ""),
-                     ("unit", ""), ("old", {}), ("note", ""), ("group", ""), ("name", ""), ("key", "")):
+                     ("unit", ""), ("old", {}), ("note", ""), ("group", ""), ("name", ""), ("key", ""), ("opens", ""), ("of", "")):
             s.setdefault(f, d)
         need(s["id"] not in ids, "%s: the id %s is there twice" % (where, s["id"]))
         ids[s["id"]] = s
@@ -119,12 +119,13 @@ def load(path=REGISTRY, texts=TEXTS):
         in_menu = s["place"] != "none"
         if in_menu:
             text(s["name"], where)
-            if s.get("opens"):
+            if s["opens"]:
                 need(s["kind"] == "toggle", "%s: opens is for a toggle" % where)
                 text(s["opens"], where)
             need((s["place"] == "all") == bool(s["group"]), "%s: a group is for place = all" % where)
             need(not s["group"] or s["group"] in reg["groups"], "%s: no group %s" % (where, s["group"]))
             need(not s["note"], "%s: a row in a menu needs no note" % where)
+            need((s["place"] == "parts") == bool(s["of"]), "%s: of is for place = parts" % where)
         else:
             need(s["note"], "%s: place = none needs a note for docs/SETTINGS.md" % where)
             need(key, "%s: place = none is for keys" % where)
@@ -148,6 +149,11 @@ def load(path=REGISTRY, texts=TEXTS):
                 v["sets"] += [k + "=" for k in reg["quality_clears"] if k not in named]
     need("quality" in ids, "there is no quality row")
     for s in reg["setting"]:
+        if s["of"]:                       # a part is there while its row is on
+            of = ids.get(s["of"])
+            need(of and of["kind"] == "toggle" and of["key"] and of["opens"], "%s: of: %s is not a switch that opens something" % (s["id"], s["of"]))
+            s["when"] = ("%s=%s %s" % (of["key"], of["on"], s["when"])).strip()
+    for s in reg["setting"]:
         for v in s["values"]:
             for x in v["sets"]:
                 need(x.split("=")[0] in keys, "%s: sets %s, which is not in the list" % (s["id"], x))
@@ -156,6 +162,9 @@ def load(path=REGISTRY, texts=TEXTS):
     for p in PAGES:
         n = sum(1 for s in reg["setting"] if s["place"] == p)
         need(n <= ROWS_ON_A_PAGE, "%s has %d rows; %d fit" % (p, n, ROWS_ON_A_PAGE))
+    for p in {s["of"] for s in reg["setting"]} - {""}:
+        n = sum(1 for s in reg["setting"] if s["of"] == p)
+        need(n <= ROWS_ON_A_PAGE, "the parts of %s are %d rows; %d fit" % (p, n, ROWS_ON_A_PAGE))
     spare = sorted(set(reg["text"]) - used)
     need(not spare, "settings_text.txt: nobody uses: " + ", ".join(spare))
     reg["key"], reg["id"] = keys, ids
@@ -163,12 +172,13 @@ def load(path=REGISTRY, texts=TEXTS):
 
 
 def rows(reg, f1):
-    """The rows of a menu in its order: the three pages, then All group by group."""
+    """The rows of a menu in its order: the three pages, then All group by group, then the parts of a row."""
     out = []
     for p in PAGES:
         out += [s for s in reg["setting"] if s["place"] == p]
     for g in reg["groups"]:
         out += [s for s in reg["setting"] if s["place"] == "all" and s["group"] == g]
+    out += [s for s in reg["setting"] if s["place"] == "parts"]
     return [s for s in out if s["only"] in ("", "f1" if f1 else "launcher")]
 
 
@@ -218,8 +228,10 @@ def launcher_table(reg):
             f += ["%s = %s" % (n, num(s[k])) for n, k in (("Min", "min"), ("Max", "max"), ("Step", "step"), ("Shown", "shown"))]
         if s["kind"] == "text":
             f += ["Max = " + num(s.get("max", 240)), "Hint = " + lit(s.get("hint", ""))]
-        if s.get("opens"):
+        if s["opens"]:
             f.append("Opens = " + names(s["opens"]))
+        if s["of"]:
+            f.append("Of = " + lit(s["of"]))
         if s["unit"]:
             f.append("Unit = " + lit(s["unit"].strip()))
         L.append("            new SetRow { " + ", ".join(f) + ",")
@@ -302,6 +314,7 @@ def menu_list(reg):
     L += ["    %s," % names(w) for w in reg["words"]]
     L += ["};", ""]
     table = []
+    whole = {s["of"] for s in rows(reg, True)}         # the rows that have parts; what else opens, only the launcher has
     for n, s in enumerate(rows(reg, True)):
         vals = "0, 0"
         if s["values"]:
@@ -314,11 +327,12 @@ def menu_list(reg):
         number = "0, 0, 0, 0"
         if s["kind"] == "number":
             number = ", ".join(num(s[k]) for k in ("min", "max", "step", "shown"))
-        table.append("    { %s, %s, P_%s, %d, K_%s, S_%s, %s, %s, %s, %s, %s, %s, %s, %s, %s }," % (
+        table.append("    { %s, %s, P_%s, %d, K_%s, S_%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s }," % (
             c_lit(s["id"]), c_lit(s["key"]), s["place"].upper(), reg["groups"].index(s["group"]) if s["group"] else -1, s["kind"].upper(),
             (s["source"] or "list").upper(), "true" if s["apply"] == "live" else "false", names(s["name"]),
             c_lit(s["when"]) if s["when"] else "0", "[] { return (bool)(%s); }" % s["found"] if s["found"] else "0",
-            c_lit(s.get("on", "")), c_lit(s.get("off", "")), number, c_lit(s["unit"]) if s["unit"] else "0", vals))
+            c_lit(s.get("on", "")), c_lit(s.get("off", "")), number, c_lit(s["unit"]) if s["unit"] else "0", vals,
+            names(s["opens"]) if s["id"] in whole else "{ 0 }", c_lit(s["of"]) if s["of"] else "0"))
     L += ["", "const ListRow k_rows[] = {"] + table + ["};", "", "}  // namespace gt5m"]
     return "\n".join(L) + "\n"
 
@@ -406,6 +420,9 @@ def doc_tables(reg):
     out = []
     pages = [("Graphics", [s for s in reg["setting"] if s["place"] == "graphics"]), ("Controls", [s for s in reg["setting"] if s["place"] == "controls"]),
              ("Game", [s for s in reg["setting"] if s["place"] == "game"])]
+    for s in [s for s in reg["setting"] if any(x["of"] == s["id"] for x in reg["setting"])]:
+        at = next(i for i, (_, those) in enumerate(pages) if s in those) if s["place"] != "all" else len(pages) - 1
+        pages.insert(at + 1, (s["name"], [x for x in reg["setting"] if x["of"] == s["id"]]))
     pages += [("All settings: " + g, [s for s in reg["setting"] if s["place"] == "all" and s["group"] == g]) for g in reg["groups"]]
     for title, those in pages:
         lines = []

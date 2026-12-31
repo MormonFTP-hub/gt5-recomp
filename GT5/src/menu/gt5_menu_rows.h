@@ -10,7 +10,7 @@
 namespace gt5m {
 
 enum { LANGS = 8 };                    // en, zh, es, pt-br, fr, it, de, ru
-enum Place { P_GRAPHICS, P_CONTROLS, P_GAME, P_ALL, PLACES };
+enum Place { P_GRAPHICS, P_CONTROLS, P_GAME, P_ALL, PLACES, P_PARTS = PLACES };   // the tabs; a row's own parts, on no tab
 enum RowKind { K_TOGGLE, K_CHOICE, K_NUMBER, K_TEXT, K_ACTION };
 enum RowSource { S_LIST, S_QUALITY, S_RESOLUTIONS, S_RATES, S_MONITORS, S_LANGUAGES, S_CONTROLLERS, S_LOOKS, S_HUD };
 
@@ -32,6 +32,8 @@ struct ListRow {
     const char* unit;
     const ListValue* values;
     int n;
+    const char* opens[LANGS];          // a row with parts: the word for opening them, while it is on
+    const char* of;                    // P_PARTS: the id of the row this one is a part of, 0: none
 };
 
 // What this PC and this game are (gt5_menu.cpp row_facts()).
@@ -44,6 +46,7 @@ struct RowFacts {
     std::string wheel, pad;            // the name of the one connected, "" = none
     bool sony = false;
     bool xbox = false;
+    bool triple = false;               // three screens side by side: a row of them, or one desktop as wide
     int card = 2;                      // the graphics card's class, 0 to 3 (gt5_auto.h)
     bool freecam = false, autopilot = false;
     std::string language = "en";       // the system's, as PS3_LANG names it
@@ -71,6 +74,7 @@ struct RowView {
 
 int         rows_count();
 const ListRow* row_by_id(const char* id);
+const char* row_opens(const RowView& v, int lang);   // "": nothing to open now
 const char* group_name(int group, int lang);
 const char* place_name(int place, int lang);
 const char* word_custom(int lang);

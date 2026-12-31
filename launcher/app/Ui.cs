@@ -31,6 +31,7 @@ namespace Gt5Launcher
                                      Knob = Fix(Rgb(0xB8B0A3)), Shade = Fix(Color.FromArgb(172, 8, 7, 6)), Glass = Fix(Color.FromArgb(205, 24, 22, 20)), Veil = Fix(Color.FromArgb(62, 0, 0, 0)), Veil2 = Fix(Color.FromArgb(110, 0, 0, 0)), Foot = Fix(Rgb(0x0D0C0B));
         public static readonly FontFamily Font = new FontFamily("Segoe UI Variable Text, Segoe UI, Microsoft YaHei UI");
         public static readonly FontFamily Sign = new FontFamily("Bahnschrift, Segoe UI, Microsoft YaHei UI");      // names and numbers: the letters of road signs
+        public static readonly FontFamily Top = new FontFamily("Arial, Segoe UI, Microsoft YaHei UI");           // the top bar's pages: moonphase's lettering
         public static readonly FontFamily Wide = new FontFamily("Segoe UI Variable Display, Segoe UI, Microsoft YaHei UI");
 
         public const double Col = 340;               // every value of a settings row: the same left and the same right edge
@@ -44,6 +45,18 @@ namespace Gt5Launcher
         }
         public static TextBlock Bold(string s, double size, Brush b) { var t = Label(s, size, b); t.FontWeight = FontWeights.SemiBold; return t; }
 
+        // The launcher's mark, drawn by moonphase: an outlined 5 and two triangles. In the units of that drawing, 200 high.
+        public static FrameworkElement Mark(double high)
+        {
+            var c = new Canvas { Width = 508, Height = 206 };
+            var f = new FormattedText("5", System.Globalization.CultureInfo.InvariantCulture, FlowDirection.LeftToRight, new Typeface(Top, FontStyles.Italic, FontWeights.Bold, FontStretches.Normal), 276, Text);
+            var g = f.BuildGeometry(new Point(0, 0)); var r = g.Bounds;
+            var at = new TransformGroup(); at.Children.Add(new TranslateTransform(-r.X, -r.Y)); at.Children.Add(new ScaleTransform(145 / r.Width, 198 / r.Height)); at.Children.Add(new TranslateTransform(3, 4));
+            c.Children.Add(new Path { Data = g, RenderTransform = at, Stroke = Text, StrokeThickness = 7, StrokeLineJoin = PenLineJoin.Round });
+            c.Children.Add(new Polygon { Points = new PointCollection { new Point(265, 4), new Point(157, 194), new Point(374, 194) }, Fill = Red, Stroke = Text, StrokeThickness = 7 });
+            c.Children.Add(new Polygon { Points = new PointCollection { new Point(288, 2), new Point(505, 2), new Point(396, 192) }, Fill = Fix(Rgb(0x2C5BC0)), Stroke = Text, StrokeThickness = 7 });
+            return new Viewbox { Height = high, Child = c, VerticalAlignment = VerticalAlignment.Center };
+        }
         public static TextBlock Big(string s, double size, Brush b) { var t = Label(s, size, b); t.FontFamily = Sign; t.FontStretch = FontStretches.Condensed; t.FontWeight = FontWeights.Bold; return t; }
 
         // A line drawing in a box of 16 x 16.
@@ -192,7 +205,7 @@ namespace Gt5Launcher
     {
         readonly TextBlock text;
         readonly TabLook look;
-        readonly Border bar;
+        readonly System.Windows.Shapes.Polygon bar;
         bool on;
         public string Id;
         public Tab(string id, string s, bool side) : this(id, s, side ? TabLook.Side : TabLook.Top) { }
@@ -203,9 +216,10 @@ namespace Gt5Launcher
             else if (l == TabLook.Label) { text = Ui.Label(s, 14, Paper.Cream); text.FontWeight = FontWeights.SemiBold; Height = 34; CornerRadius = new CornerRadius(17); Padding = new Thickness(15, 0, 15, 1); Child = text; Margin = new Thickness(0, 0, 8, 0); }
             else
             {
-                text = Ui.Big(s.ToUpper(System.Globalization.CultureInfo.CurrentCulture), 18.5, Ui.Text); Height = 40; Padding = new Thickness(13, 0, 13, 0);
+                text = Ui.Label(s.ToUpper(System.Globalization.CultureInfo.CurrentCulture), 15, Ui.Text); text.FontFamily = Ui.Top; text.FontWeight = FontWeights.Bold; Height = 60; Padding = new Thickness(12, 0, 12, 0);
                 var g = new Grid();
-                bar = new Border { Height = 3, Background = Ui.Text, CornerRadius = new CornerRadius(1.5), VerticalAlignment = VerticalAlignment.Bottom, Visibility = Visibility.Hidden };
+                bar = new System.Windows.Shapes.Polygon { Points = new PointCollection { new Point(0, 9), new Point(6.5, 0), new Point(13, 9) }, Fill = Ui.Text, HorizontalAlignment = HorizontalAlignment.Center,
+                                                          VerticalAlignment = VerticalAlignment.Bottom, Visibility = Visibility.Hidden };      // points at the open page
                 g.Children.Add(text); g.Children.Add(bar); Child = g;
             }
             Look();

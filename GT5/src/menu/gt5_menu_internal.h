@@ -7,6 +7,7 @@
 
 #include "imgui.h"
 #include "gt5_binds.h"
+#include "../gt5_tyres.h"   // [tyres] Gt5TyreShow
 #include "gt5_shortcuts.h"
 extern "C" int gt5_headlamps_power_found(void);   // gt5_headlamps.cpp: this version's lamps can be made stronger
 extern "C" volatile int g_pad_intercept;           // cellPad.c: a system dialog has the input
@@ -17,10 +18,11 @@ extern "C" volatile int g_pad_intercept;           // cellPad.c: a system dialog
 struct gt5_lang_table;   // gt5_lang_data.h
 
 struct Gt5ChatShow;                          // ../gt5_chat.h
+struct Gt5RulesShow;                         // ../gt5_racerules.h
 
 namespace gt5m {
 
-enum Sub { SUB_NONE = 0, SUB_KEYS = 1, SUB_WHEEL = 2, SUB_HUD = 3 };   // over the four pages: the key map, the wheel map, the HUD's parts
+enum Sub { SUB_NONE = 0, SUB_KEYS = 1, SUB_WHEEL = 2, SUB_HUD = 3, SUB_PARTS = 4 };   // over the four pages: the key map, the wheel map, the HUD's parts, a row's parts
 enum BindKind { BIND_NONE = 0, BIND_KEY_ROW, BIND_WHEEL_BUTTON, BIND_WHEEL_PEDAL };
 
 // What the pad did this frame, beyond the keys Dear ImGui has a name for here.
@@ -77,6 +79,7 @@ bool         stats_get(gt5_menu_stats* out);
 int          times_get(float* ms, int max);  // [ftimes] the last pictures' times, oldest first
 int          pc_busy();                      // how busy the PC's processor was since the last call, percent; -1 = not known
 ImFont*      strong_font();                  // the heavier of the menu's two
+float        picture_shape();                // width to height of the game's picture where the menu stands: on three screens the middle one's
 bool         wheel_get(gt5_menu_wheel* out);
 void         bind_begin(int kind, int row, bool add);
 void         bind_cancel();
@@ -143,6 +146,7 @@ void         core_rec_failed_folder();
 void         ui_opened();
 void         ui_closing();                   // what waits to be written is
 void         ui_goto(int page, int sub);     // tests
+void         ui_goto_row(const char* id);    // tests: the page a row is on
 void         ui_build(const PadEdges& pad);  // the menu, between NewFrame and Render
 void         ui_build_osd(bool details);     // the FPS counter
 bool         ui_osd_same(bool details);      // ... would look as it did when it was laid out last
@@ -157,6 +161,7 @@ void         ui_build_road();
 bool         ui_spoken_moves();                       // a card of somebody speaking is due or still coming in
 int          lang_column();                  // the menu's language as a column of gt5_menu_rows.h's names
 void         ui_build_car(bool inputs, bool delta);   // [carhud] the pedals and steering, the lap time difference
+void         ui_build_tyres(const Gt5TyreShow& t); // [tyres] the tyres' warmth across the tread, pressure, wear, flat spots (the same)
 void         ui_build_laps(bool sectors, bool fuel);  // [hudlay] sector times, fuel per lap (gt5_hud_edit_ui.h)
 // [radar] How the radar is drawn: the GT5_HUD_RADAR_* settings as gt5_menu.cpp reads them.
 struct RadarLook {
@@ -171,7 +176,9 @@ void         ui_build_radar(const RadarLook& look, bool on);   // [radar] the ca
 bool         ui_calls_due();                          // [spotter] [engineer] a light or a sentence to draw (gt5_spotter_ui.h)
 void         ui_build_calls();
 bool         ui_radar_fading();                       // still on the picture, a moment after the last one with it on
+void         ui_build_classes();             // [classes] the place in the class, and the result (gt5_classes.cpp)
 void         ui_build_passcard();            // [passcard] the car just overtaken, right (gt5_passcard.cpp)
+void         ui_build_rules(const ::Gt5RulesShow& r, bool below);   // [rules] the lines a mod's race rules show, right (below: under the chat's)
 void         ui_build_chat(const ::Gt5ChatShow& c);   // [chat] what the stream's chat votes on, right (gt5_chat.cpp)
 const int    kChatHud = 4;                   // chat::HUD
 bool         drift_hud_on();                 // [drift] GT5_HUD_DRIFT (gt5_drift_ui.cpp; reads it when the settings change)

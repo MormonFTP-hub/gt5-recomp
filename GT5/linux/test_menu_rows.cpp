@@ -22,10 +22,10 @@ static void check(const char* what, bool ok, const std::string& got = "")
 }
 
 #define FOUND(name) extern "C" int name(void) { return s_found; }
-FOUND(gt5_cardirt_found) FOUND(gt5_fineglass_found) FOUND(gt5_headlamps_power_found) FOUND(gt5_autopilot_found) FOUND(gt5_car_detail_found) FOUND(gt5_car_passes_found) FOUND(gt5_chasecam_found) FOUND(gt5_chaseswing_found) FOUND(gt5_hardmode_found) FOUND(gt5_hardcore_found) FOUND(gt5_headlamps_found) FOUND(gt5_headlamps_power_found) FOUND(gt5_stdcockpit_found) FOUND(gt5_cockpit_steady_found)
-FOUND(gt5_endurance_found) FOUND(gt5_engineer_found) FOUND(gt5_bumps_found) FOUND(gt5_rain_found) FOUND(gt5_envshadow_found) FOUND(gt5_freecam_found) FOUND(gt5_hud_found) FOUND(gt5_menufill_found) FOUND(gt5_mirror_found) FOUND(gt5_orbit_found)
-FOUND(gt5_outside_fov_found) FOUND(gt5_passcard_found) FOUND(gt5_passcard_rows_found) FOUND(gt5_radar_found) FOUND(gt5_skip_found) FOUND(gt5_sunglare_found)
-FOUND(gt5_headlamps_power_found) FOUND(gt5_pspcars_found) FOUND(gt5_telemetry_found) FOUND(gt5_telemetry_race_found) FOUND(gt5_units_found) FOUND(gt5_vibration_found) FOUND(gt5_world_detail_found) FOUND(gt5_world_shadow_found) FOUND(ps3_display_wide)
+FOUND(gt5_cardirt_found) FOUND(gt5_roundtrees_found) FOUND(gt5_fineglass_found) FOUND(gt5_headlamps_power_found) FOUND(gt5_autopilot_found) FOUND(gt5_car_detail_found) FOUND(gt5_car_passes_found) FOUND(gt5_chasecam_found) FOUND(gt5_chaseswing_found) FOUND(gt5_hardmode_found) FOUND(gt5_rival_found) FOUND(gt5_hardcore_found) FOUND(gt5_headlamps_found) FOUND(gt5_stdcockpit_found) FOUND(gt5_cockpit_steady_found)
+FOUND(gt5_endurance_found) FOUND(gt5_engineer_found) FOUND(gt5_bumps_found) FOUND(gt5_rain_found) FOUND(gt5_daylight_found) FOUND(gt5_room_found) FOUND(gt5_splitbots_found) FOUND(gt5_envshadow_found) FOUND(gt5_freecam_found) FOUND(gt5_hud_found) FOUND(gt5_menufill_found) FOUND(gt5_mirror_found) FOUND(gt5_skincar_found) FOUND(gt5_orbit_found) FOUND(gt5_wet_found) FOUND(gt5_damage_found) FOUND(gt5_damage_car_found) FOUND(gt5_director_found)
+FOUND(gt5_outside_fov_found) FOUND(gt5_passcard_found) FOUND(gt5_passcard_rows_found) FOUND(gt5_radar_found) FOUND(gt5_showcar_found) FOUND(gt5_racesave_found) FOUND(gt5_racesave_here) FOUND(gt5_racesave_there) FOUND(gt5_rewind_found) FOUND(gt5_skip_found) FOUND(gt5_sunglare_found) FOUND(gt5_tyrefeel_found) FOUND(gt5_tyres_found) FOUND(gt5_enginesound_found)
+FOUND(gt5_pspcars_found) FOUND(gt5_telemetry_found) FOUND(gt5_telemetry_race_found) FOUND(gt5_units_found) FOUND(gt5_vibration_found) FOUND(gt5_world_detail_found) FOUND(gt5_world_shadow_found) FOUND(ps3_display_wide)
 
 static RowFacts s_f;
 namespace gt5m {
@@ -75,7 +75,7 @@ int main(int argc, char** argv)
     // every page, as an install comes
     {
         std::vector<RowView> all = rows_now(s_f);
-        int n[PLACES] = {};
+        int n[PLACES + 1] = {};
         std::set<std::string> names;
         for (const RowView& v : all) {
             n[v.row->place]++;
@@ -188,16 +188,27 @@ int main(int argc, char** argv)
     put("GT5_MUSIC", "");
     check("no music of the player's own: no rows of it", !row("gt5_music_nonstop").row && !row("gt5_song_card").row && !row("gt5_music_nonstop_volume").row);
     put("GT5_MUSIC", "1");
-    check("nonstop music and the song card are off", says("gt5_music_nonstop") == "Off" && says("gt5_song_card") == "Off" && !row("gt5_music_nonstop_volume").row);
+    check("nonstop music is on, with its volume; the song card is off", says("gt5_music_nonstop") == "Everywhere" && says("gt5_song_card") == "Off" && says("gt5_music_nonstop_volume") == "70 %", says("gt5_music_nonstop"));
     press("gt5_music_nonstop", 1);
+    check("nonstop off: no volume of it", says("gt5_music_nonstop") == "As the game's options say" && !row("gt5_music_nonstop_volume").row, says("gt5_music_nonstop"));
     press("gt5_song_card", 1);
-    check("both on: the volume, and the card goes again", says("gt5_music_nonstop_volume") == "70 %" && says("gt5_song_card") == "Fades away", says("gt5_song_card"));
+    check("the card goes again", says("gt5_song_card") == "Fades away", says("gt5_song_card"));
     press("gt5_song_card", 1);
     check("the card stays", says("gt5_song_card") == "Stays on screen", says("gt5_song_card"));
     press("gt5_song_card", -1);
     press("gt5_music_nonstop", -1);
     press("gt5_song_card", -1);
     put("GT5_MUSIC", "");
+
+    // [revs] the car on show in the menus: off, and its two other rows come with it
+    check("engines in menus are off", says("gt5_revs") == "Off" && !row("gt5_revs_volume").row && !row("gt5_revs_lights").row);
+    press("gt5_revs", 1);
+    check("on: the volume and the headlights", stored("GT5_REVS") == "1" && says("gt5_revs_volume") == "70 %" && says("gt5_revs_lights") == "On", says("gt5_revs_volume"));
+    press("gt5_revs_lights", 1);
+    check("the headlights stay off", stored("GT5_REVS_LIGHTS") == "0" && says("gt5_revs_lights") == "Off", stored("GT5_REVS_LIGHTS"));
+    press("gt5_revs_lights", 1);
+    press("gt5_revs", -1);
+    check("off again", says("gt5_revs") == "Off" && !row("gt5_revs_lights").row);
 
     // Units
     check("Units: English is miles", says("units") == "mph, hp" && row("units").picks.size() == 4, list("units"));
@@ -268,6 +279,16 @@ int main(int argc, char** argv)
     put("PS3_MONITOR", "3");
     check("one that isn't there now: the main one", says("monitor") == "1: 3840 x 2160, 240 Hz", says("monitor"));
     put("PS3_MONITOR", "");
+    check("no three screens in a row: nothing about them", !row("ps3_triple").row && !row("ps3_triple_angle").row);
+    s_f.triple = true;
+    check("three: the switch, off", row("ps3_triple").row && says("ps3_triple") == "Off" && !row("ps3_triple_angle").row, says("ps3_triple"));
+    press("ps3_triple", 1);
+    check("on: their numbers", stored("PS3_TRIPLE") == "1" && says("ps3_triple_width") == "60 cm" && says("ps3_triple_distance") == "65 cm" &&
+          says("ps3_triple_angle") == "45°" && says("ps3_triple_bezel") == "20 mm", says("ps3_triple_angle"));
+    check("and no made pictures", !row("framegen").row);
+    put("PS3_TRIPLE", "");
+    check("off: they are back", row("framegen").row != nullptr);
+    s_f.triple = false;
     check("no DLSS, no FSR, no XeSS: no Upscaling", !row("upscaling").row, list("upscaling"));
     check("anti-aliasing is there", row("antialiasing").row != nullptr, list("antialiasing"));
     for (const char* v : {"xess_aa", "xess_q", "xess_b", "xess_p"}) gt5_setting_choice_enable("LD_AA", v, 1);
@@ -374,6 +395,20 @@ int main(int argc, char** argv)
     press("language", 1);
     check("another one, and the menu's own of older versions is gone", !stored("PS3_LANG").empty() && stored("GT5_MENU_LANG").empty(), stored("PS3_LANG"));
     put("PS3_LANG", "");
+
+    // the parts of a row: there while it is on, on no page of the four
+    const auto parts = [&] { int n = 0; for (const RowView& v : rows_now(s_f)) n += v.row->place == P_PARTS && !strcmp(v.row->of, "pad_ds_haptics"); return n; };
+    check("Detailed vibration off: no parts and nothing to open", parts() == 0 && !row("pad_hap_road").row && !*row_opens(row("pad_ds_haptics"), 0));
+    press("pad_ds_haptics", 1);
+    check("on: its seven parts, and the word that opens them", parts() == 7 && !strcmp(row_opens(row("pad_ds_haptics"), 0), "Adjust") && !*row_opens(row("music"), 0), std::to_string(parts()));
+    check("as they come: the engine and the slipstream off, the rest normal", says("pad_hap_engine") == "Off" && says("pad_hap_slipstream") == "Off" && says("pad_hap_road") == "Normal" && says("pad_hap_hits") == "Normal" && !row("pad_hap_road").changed, list("pad_hap_kerbs"));
+    press("pad_hap_road", 1); press("pad_hap_engine", 1); press("pad_hap_tyres", -1); press("pad_hap_tyres", -1);
+    check("one up, one up, two down", stored("PAD_HAP_ROAD") == "high" && stored("PAD_HAP_ENGINE") == "low" && stored("PAD_HAP_TYRES") == "off" && row("pad_hap_tyres").changed, stored("PAD_HAP_TYRES"));
+    for (const char* id : {"pad_hap_road", "pad_hap_engine", "pad_hap_tyres"}) row_reset(row(id));
+    check("and back", stored("PAD_HAP_ROAD").empty() && stored("PAD_HAP_ENGINE").empty() && stored("PAD_HAP_TYRES").empty());
+    put("PAD_HAP_ROAD", "normal"); put("PAD_HAP_ENGINE", "off");
+    check("by hand, spelt out", says("pad_hap_road") == "Normal" && says("pad_hap_engine") == "Off", says("pad_hap_road"));
+    put("PAD_HAP_ROAD", ""); put("PAD_HAP_ENGINE", "");
 
     // every row takes every press and says something; back at the first value nothing is set that wasn't
     for (int i = 0; i < 3; i++) {

@@ -60,6 +60,7 @@
 #include <time.h>
 #endif
 
+#include "gt5_deck_shadows.h"
 #include "gt5_telemetry.h"   // gt5_telemetry_found, gt5_car_state_fresh, gt5_car_state_read
 
 #include <atomic>   // [heavy] the track seen by the path hook (another thread)
@@ -947,9 +948,11 @@ void read_settings()
     double sp = gt5_setting_float("PS3_SHADOW_DIST", 100.0);
     if (!(sp == sp) || sp == 0.0) sp = 100.0;
     sp = sp < 10.0 ? 10.0 : (sp > 100.0 ? 100.0 : sp);
-    s_pl.shadow_dist = (float)(sp / 100.0);
     const double cc = gt5_setting_float("PS3_SHADOW_CASCADES", -1.0);
-    s_pl.layers = cc >= 0.0 && cc <= 8.0 ? (int)cc : -1;
+    int layers = cc >= 0.0 && cc <= 8.0 ? (int)cc : -1;
+    gt5_deck_shadows(&sp, &layers);
+    s_pl.shadow_dist = (float)(sp / 100.0);
+    s_pl.layers = layers;
     s_pl.no_car_shadow = gt5_setting_float("PS3_CAR_NO_SHADOW", 0.0) > 0.5 ? 1 : 0;
     const double nn = gt5_setting_float("PS3_CAR_SHADOW_NEAR", -1.0);
     int pn = (nn == nn && nn > -0.5) ? (int)lround(nn) : -1;

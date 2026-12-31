@@ -78,8 +78,50 @@ bash setup.sh --remove-mod          # takes the mod out again
 ```
 
 If an update doesn't install, the game goes back to the version it was at. Your save is backed up before a mod goes on
-or comes off. Going back to an older version, the Debug Cam add-on and the Sound mod are only in the Windows launcher
-so far. New on 16 Dec and not yet tried on a Linux PC: please report how it goes.
+or comes off. Going back to an older version is only in the Windows launcher. Not yet tried on a Linux PC: please report how
+it goes.
+
+<a id="linux-sound-mod"></a>
+
+**The GT5 Sound mod and the Debug Cam add-on** go on top of the Master Mod ([what they are](GAME-VERSIONS.md#sound-mod)). Nothing
+is built, and on a Steam Deck it works in Konsole without the box:
+
+```bash
+bash setup.sh --sound-mod ~/Downloads/<its zip>   # as you downloaded it, still packed; it takes the part for your game
+bash setup.sh --sound-mod off                     # the Master Mod's own files again; --sound-mod on: without the zip
+bash setup.sh --debug-cam                         # from the Master Mod's zip; --debug-cam off takes it off
+```
+
+One of the two can be on at a time. A Sound mod fits one version of the Master Mod, and the command says so if it isn't yours.
+It keeps a 0.4 GB copy, so you can delete the download. A Master Mod that was installed before may need to go in again for
+the Debug Cam: the command says that too. Cars that should keep the game's own engine sound: `export GT5_SOUND_ORIGINAL=<numbers>` in
+`GT5/settings.sh` ([how it works](GAME-VERSIONS.md#sound-mod)). The numbers are those the Windows launcher writes into
+`GT5\settings.bat`, or the sixth column of `GT5/mods/car_specs.txt`, which the game writes while a mod that changes cars is on.
+Not yet tried on a Linux PC or a Deck.
+
+<a id="linux-textures"></a>
+
+**HD textures:** a texture pack made for the same game works here as it is. Copy the `textures` folder from `GT5` on your Windows PC
+into `GT5` here with the file manager, or let setup do it:
+
+```bash
+bash setup.sh --textures <a pack's zip or folder, or a copied textures folder>
+bash setup.sh --textures off    # every pack out of use (GT5/textures/off); on: back again; list: what is there
+```
+
+- The game uses the files in `GT5/textures/replace` from its next start. `export PS3_TEX_REPLACE=0` in `GT5/settings.sh` turns them
+  off without moving anything.
+- Packs are made on Windows (launcher > Mods > HD textures). Start the current launcher there once before you copy an
+  older pack: it puts right what older versions made wrong. Only the folder's `replace` is needed. Such a pack holds the
+  game's own pictures, so it is for your own PCs only.
+- When a pack is bigger than the memory the graphics card has left, the port loads what fits and the rest stays the game's own;
+  files that haven't been drawn for a while make room. `export PS3_TEX_MB=2000` sets that room by hand, in MB. For a Steam Deck
+  take a pack at 2x.
+- With a pack in use, **Fast drawing** rests, so a processor that is only just quick enough draws fewer frames.
+- The `[texpack]` lines in `GT5/logs/play.err` say how many files were found and what was left out. `export PS3_TEX_DUMP=1` saves the
+  game's textures into `GT5/textures/dump`, as on Windows.
+
+Not yet tried on a real Deck or a Linux PC: please report how it goes, with `GT5/logs/play.err`.
 
 <a id="linux-menu"></a>
 

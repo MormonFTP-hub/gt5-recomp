@@ -54,7 +54,6 @@ namespace Gt5Launcher
         public IconBtn HelpBtn;
         public readonly Foot Foot;
         readonly Border toast; readonly TextBlock toastText; DispatcherTimer toastEnd;
-        TextBlock word5;
 
         public Shell(Hub a)
         {
@@ -66,10 +65,8 @@ namespace Gt5Launcher
             Title.Height = 60; Title.Background = Ui.Foot; Title.VerticalAlignment = VerticalAlignment.Top; Children.Add(Title);
             Foot = new Foot(this); Children.Add(Foot);
             Children.Add(Over);
-            var logo = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center, IsHitTestVisible = false, Margin = new Thickness(44, 0, 26, 0) };
-            logo.Children.Add(Ui.Big("GRAN TURISMO", 21, Ui.Text));
-            word5 = Ui.Big("5", 18, Paper.Ink); word5.HorizontalAlignment = HorizontalAlignment.Center;
-            logo.Children.Add(new Border { Width = 25, Height = 25, CornerRadius = new CornerRadius(12.5), Background = Paper.Cream, Margin = new Thickness(8, 0, 0, 0), Child = word5 });      // a start number
+            var logo = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center, IsHitTestVisible = false, Margin = new Thickness(34, 0, 40, 0) };      // as far from its edge as the cross from the other
+            logo.Children.Add(Ui.Mark(32));
             var left = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Left };
             Tabs.VerticalAlignment = VerticalAlignment.Center;
             left.Children.Add(logo); left.Children.Add(Tabs); Title.Children.Add(left);

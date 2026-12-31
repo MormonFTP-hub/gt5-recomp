@@ -47,9 +47,10 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include "native_v8.h"      /* a build without AVX2: the same code on two halves */
 
-#if !SPU_X86 || !defined(__AVX2__) || !defined(__FMA__) || !defined(SPU_X86_RZ_ALWAYS) || defined(SPU_X86_FAST_FLOAT)
-#error "native_w01606C00.c must be built like the lifted SPU code: -mavx2 -mfma -DSPU_X86_RZ_ALWAYS=1, no SPU_X86_FAST_FLOAT"
+#if !SPU_X86 || !(defined(__AVX2__) && defined(__FMA__) || defined(NATIVE_V8_HALVES)) || !defined(SPU_X86_RZ_ALWAYS) || defined(SPU_X86_FAST_FLOAT)
+#error "native_w01606C00.c must be built like the lifted SPU code: its processor flags, -DSPU_X86_RZ_ALWAYS=1, no SPU_X86_FAST_FLOAT"
 #endif
 
 /* Where the image has the three functions, the grid pass's constants and its tables (offsets from r126). The defaults

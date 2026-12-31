@@ -1,0 +1,9 @@
+# Ballast for the leader: 15 kg for every car behind you.
+let kilos = 0
+
+show "Ballast (kg)" kilos
+
+always
+  if place > 0
+    kilos = (cars - place) * 15
+    weight kilos

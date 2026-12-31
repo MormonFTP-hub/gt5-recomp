@@ -199,12 +199,16 @@ add_executable(gt5
     "${GT5_DIR}/src/gt5_hud.cpp"
     "${GT5_DIR}/src/gt5_hud_layout.cpp"
     "${GT5_DIR}/src/gt5_menufill.cpp"
+    "${GT5_DIR}/src/gt5_showcar.cpp"
     "${GT5_DIR}/src/gt5_spotter.cpp"
     "${GT5_DIR}/src/gt5_passcard.cpp"
+    "${GT5_DIR}/src/gt5_classes.cpp"
     "${GT5_DIR}/src/gt5_room.cpp"
     "${GT5_DIR}/src/gt5_party.cpp"
+    "${GT5_DIR}/src/gt5_league.cpp"
     "${GT5_DIR}/src/gt5_splitbots.cpp"
     "${GT5_DIR}/src/gt5_chat.cpp"
+    "${GT5_DIR}/src/gt5_rules.cpp"
     "${GT5_DIR}/src/gt5_units.cpp"
     "${GT5_DIR}/src/gt5_telemetry.cpp"
     "${GT5_DIR}/src/gt5_freecam.cpp"
@@ -216,17 +220,24 @@ add_executable(gt5
     "${GT5_DIR}/src/gt5_raceroom.cpp"
     "${GT5_DIR}/src/gt5_scenery.cpp"
     "${GT5_DIR}/src/gt5_unpack.cpp"
+    "${GT5_DIR}/src/gt5_skincar.cpp"
     "${GT5_DIR}/src/gt5_modelfirst.cpp"
     "${GT5_DIR}/src/gt5_padmap.cpp"
     "${GT5_DIR}/src/gt5_glyphs.cpp"
     "${GT5_DIR}/src/gt5_moddata.cpp"
     "${GT5_DIR}/src/gt5_carstats.cpp"
+    "${GT5_DIR}/src/gt5_triple.cpp"
     "${GT5_DIR}/src/gt5_stdcockpit.cpp"
     "${GT5_DIR}/src/gt5_headlamps.cpp"
+    "${GT5_DIR}/src/gt5_daylight.cpp"
+    "${GT5_DIR}/src/gt5_wet.cpp"
+    "${GT5_DIR}/src/gt5_roundtrees.cpp"
     "${GT5_DIR}/src/gt5_cardirt.cpp"
     "${GT5_DIR}/src/gt5_chaseswing.cpp"
     "${GT5_DIR}/src/gt5_vibration.cpp"
     "${GT5_DIR}/src/gt5_grip.cpp"
+    "${GT5_DIR}/src/gt5_tyres.cpp"
+    "${GT5_DIR}/src/gt5_enginesound.cpp"
     "${GT5_DIR}/src/gt5_discord.cpp"
     "${GT5_DIR}/src/gt5_dashboard.cpp"
     "${GT5_DIR}/src/gt5_lapline.cpp"
@@ -236,6 +247,9 @@ add_executable(gt5
     "${GT5_DIR}/src/gt5_modevents.cpp"
     "${GT5_DIR}/src/gt5_career.cpp"
     "${GT5_DIR}/src/gt5_hardmode.cpp"
+    "${GT5_DIR}/src/gt5_damage.cpp"
+    "${GT5_DIR}/src/gt5_director.cpp"
+    "${GT5_DIR}/src/gt5_rival.cpp"
     "${GT5_DIR}/src/gt5_hardcore.cpp"
     "${GT5_DIR}/src/gt5_endurance.cpp"
     "${GT5_DIR}/src/gt5_pspcars.cpp"
@@ -245,6 +259,8 @@ add_executable(gt5
     "${GT5_DIR}/src/gt5_ehcatch.cpp"
     "${GT5_DIR}/src/gt5_lobbycar.cpp"
     "${GT5_DIR}/src/gt5_listwait.cpp"
+    "${GT5_DIR}/src/gt5_jobwait.cpp"
+    "${GT5_DIR}/src/gt5_carahead.cpp"
     "${GT5_DIR}/src/gt5_ringwait.cpp"
     "${GT5_DIR}/src/gt5_guestcopy.cpp"
     "${GT5_DIR}/src/gt5_poolmarks.cpp"
@@ -257,6 +273,11 @@ add_executable(gt5
     "${GT5_DIR}/src/gt5_purecall.cpp"
     "${GT5_DIR}/src/gt5_replayend.cpp"
     "${GT5_DIR}/src/gt5_sessionwait.cpp"
+    "${GT5_DIR}/src/gt5_disccopy.cpp"
+    "${GT5_DIR}/src/gt5_rewind.cpp"
+    "${GT5_DIR}/src/gt5_racesave.cpp"
+    "${GT5_DIR}/src/gt5_owncar.cpp"
+    "${GT5_DIR}/src/gt5_openroof.cpp"
     "${GT5_DIR}/src/gt5_rain.cpp"
     "${GT5_DIR}/src/gt5_onemake.cpp"
     "${GT5_DIR}/src/gt5_find.cpp"
@@ -483,6 +504,13 @@ gt5_spu_profile("${GT5_DIR}" ${SPU_JOB_SOURCES})
 # (scripts/spu_native_patch.py), so no re-lift is needed and every caller is unchanged.
 set(GT5_NATIVE_AVX2_ONLY native_w018CAD00.c native_cad00.c native_w01606C00.c native_w0163C080.c native_w01603480.c
     native_grass.c native_trees.c)
+# On two halves below avx2 (src/native/native_v8.h), as in the Windows build; OFF: left out there, their jobs lifted.
+option(GT5_NATIVE_BELOW_AVX2 "the drawing jobs' native code on processors without AVX2 too" ON)
+if(GT5_CPU STREQUAL "avx2" OR GT5_NATIVE_BELOW_AVX2)
+    set(GT5_NATIVE_GEOMETRY ON)
+else()
+    set(GT5_NATIVE_GEOMETRY OFF)
+endif()
 set(GT5_NATIVE_DIR "${GT5_DIR}/src/native")
 # Direct branches (scripts/spu_native_patch.py --direct-bi, src/native/gt5_direct_bi.c): in the lifted code of
 # every WWS job and of the WWS job manager, a branch or call to a register holding one of the image's own
@@ -513,8 +541,8 @@ endif()
 if(EXISTS "${GT5_NATIVE_DIR}/natives.txt" AND SPU_JOB_SOURCES)
     find_program(GT5_PYTHON NAMES python python3 HINTS "${GT5_DIR}/../venv/bin")
     set(_nat_list "${GT5_NATIVE_DIR}/natives.txt")
-    if(NOT GT5_CPU STREQUAL "avx2")
-        # Below avx2: a copy of the list with the lines of the natives written in AVX2 made comments, so their
+    if(NOT GT5_NATIVE_GEOMETRY)
+        # GT5_NATIVE_BELOW_AVX2=OFF: a copy of the list with the lines of the drawing jobs' natives made comments, so their
         # functions stay lifted (wgen_gen.py reads natives.txt itself and calls those functions by name either way).
         set(_nat_list "${CMAKE_BINARY_DIR}/natives_${GT5_CPU}.txt")
         set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${GT5_NATIVE_DIR}/natives.txt")
@@ -532,7 +560,7 @@ if(EXISTS "${GT5_NATIVE_DIR}/natives.txt" AND SPU_JOB_SOURCES)
         file(WRITE "${_nat_list}.tmp" "${_nat_text}")
         configure_file("${_nat_list}.tmp" "${_nat_list}" COPYONLY)
         string(REPLACE ";" ", " _nat_avx2 "${GT5_NATIVE_AVX2_ONLY}")
-        message(STATUS "Native SPU:      ${GT5_CPU} build: ${_nat_avx2} left out (AVX2), their functions lifted")
+        message(STATUS "Native SPU:      ${GT5_CPU} build: ${_nat_avx2} left out (GT5_NATIVE_BELOW_AVX2=OFF), their functions lifted")
     endif()
     file(STRINGS "${_nat_list}" _nat_lines REGEX "^[A-Za-z0-9]")
     # The same functions in the job images of the other game versions, which natives.txt does not name: native_ports.py
@@ -686,7 +714,12 @@ if(EXISTS "${GT5_NATIVE_DIR}/natives.txt" AND SPU_JOB_SOURCES)
                 string(APPEND _nat_defs "${_nat_stats}")
             endif()
             if(_src STREQUAL "native_w01603480.c")   # it calls gt5_fineglass.cpp, whose setting is in the menu then
-                set_source_files_properties("${GT5_DIR}/src/gt5_fineglass.cpp" PROPERTIES COMPILE_DEFINITIONS GT5_FINE_GLASS_JOB)
+                if(GT5_CPU STREQUAL "avx2")
+                    set_source_files_properties("${GT5_DIR}/src/gt5_fineglass.cpp" PROPERTIES COMPILE_DEFINITIONS GT5_FINE_GLASS_JOB)
+                else()   # its AVX2 part on two halves (native_v8.h), with this processor's own flags
+                    set_source_files_properties("${GT5_DIR}/src/gt5_fineglass.cpp" PROPERTIES COMPILE_DEFINITIONS "GT5_FINE_GLASS_JOB;GT5_HALVES"
+                        COMPILE_OPTIONS "${GT5_CPU_SPU_FLAGS};-ffp-contract=off")
+                endif()
             endif()
             # -fdeclspec: native_common.h and native_w0163C080.c align their tables with __declspec(align(16)),
             # which clang takes off Windows only with this (the Windows build compiles them as they are).

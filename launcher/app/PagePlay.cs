@@ -212,7 +212,7 @@ namespace Gt5Launcher
             back.Children.Clear();
             var plain = new LinearGradientBrush(Ui.Rgb(0x1B1F28), Ui.Rgb(0x0B0C0F), new Point(0.2, 0), new Point(0.8, 1)); plain.Freeze();
             back.Children.Add(new Border { Background = plain });
-            if (f == "") { Put(Art.Picture("home" + sig), true); return; }
+            if (f == "") { var game = RealArt.Home(sig); if (game != null) Put(game); else Put(Art.Picture("home" + sig), true); return; }
             if (Ui.Still) { Put(Load(f, 1680)); return; }
             var ui = Dispatcher;
             var th = new Thread(delegate ()

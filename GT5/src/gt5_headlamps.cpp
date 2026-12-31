@@ -16,7 +16,8 @@
 // So nothing in the track's files forbids the lamps. What this does: the answer "automatic" becomes low or high beam by that
 // same bit, for the car a player drives (bit 51 of the double word at +8 of the car's record, which only that car has; read in a
 // race of twelve on 1.00) or for all. The captured state is not touched, so nothing of it is saved or sent to others; a replay is
-// drawn the same way and shows the lamps too. An event that sets the lamps itself keeps its own.
+// drawn the same way and shows the lamps too. An event that sets the lamps itself keeps its own (the Lupo Cup by day: lit on the PS3 too),
+// except with "Off", which turns every answer into "off", in a replay as well (LeshaSche, #264).
 // Seen: with low beam as the answer, all cars of a wet race at High Speed Ring drive with their lamps on (2.11).
 //
 // PS3_HEADLIGHT_POWER (percent, 100 = the game's): what the lamps throw on the road, walls and trees. The scene's added-light pass
@@ -34,12 +35,13 @@ extern "C" void ps3_on_loaded(void (*fn)(void));
 extern "C" int gt5_ppu_hook_in_build(const char* name, unsigned* addr, int* how);   // gt5_carstats.cpp
 extern "C" volatile unsigned g_gt5_settings_gen;
 extern "C" int gt5_setting_int(const char* key, int def);
+extern "C" int gt5_daylight_dark(void);                                            // gt5_daylight.cpp: night by "Time of day" on a track with one light
 
 namespace {
 
 uint32_t s_state_at;       // where a car's captured state keeps the double word with the mode (read from the game's code); 0 = not this copy
 int s_beam_bit;            // the bit of it for the high beam
-int s_want;                // 0 the game's, 1 the player's car, 2 all cars
+int s_want;                // 0 the game's, 1 the player's car, 2 all cars, 3 no car
 unsigned s_gen = ~0u;
 bool s_said;
 
@@ -105,13 +107,21 @@ extern "C" void gt5_hook_car_light_mode(ppu_context* ctx, uint64_t r3, uint64_t,
     if (g_gt5_settings_gen != s_gen) {
         s_gen = g_gt5_settings_gen;
         const int v = gt5_setting_int("PS3_HEADLIGHTS", 0);
-        s_want = v == 1 || v == 2 ? v : 0;
+        s_want = v >= 1 && v <= 3 ? v : 0;
         s_said = false;
     }
-    if (!s_want || !s_state_at || (uint32_t)ctx->gpr[3] != 0 || !guest((uint32_t)r3)) return;
+    if (s_want == 3) {
+        if (!s_state_at || (uint32_t)ctx->gpr[3] == 1) return;
+        if (!s_said) fprintf(stderr, "[headlights] off for all cars (the game's own answer was %u)\n", (unsigned)ctx->gpr[3]);
+        s_said = true;
+        ctx->gpr[3] = 1;
+        return;
+    }
+    const int want = gt5_daylight_dark() ? 2 : s_want;       // [daylight] the game has no measure of the light there: all cars
+    if (!want || !s_state_at || (uint32_t)ctx->gpr[3] != 0 || !guest((uint32_t)r3)) return;
     const uint32_t state = rd32((uint32_t)r3 + 0x14);
     if (!guest(state)) return;
-    if (s_want == 1) {
+    if (want == 1) {
         const uint32_t car = rd32((uint32_t)r3 + 8);
         if (!guest(car) || !(rd64(car + 8) >> 51 & 1)) return;
     }
@@ -119,6 +129,6 @@ extern "C" void gt5_hook_car_light_mode(ppu_context* ctx, uint64_t r3, uint64_t,
     ctx->gpr[3] = high ? 4 : 3;
     if (!s_said) {
         s_said = true;
-        fprintf(stderr, "[headlights] on for %s: automatic becomes %s beam\n", s_want == 1 ? "the player's car" : "all cars", high ? "high" : "low");
+        fprintf(stderr, "[headlights] on for %s: automatic becomes %s beam\n", want == 1 ? "the player's car" : "all cars", high ? "high" : "low");
     }
 }
