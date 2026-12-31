@@ -1,6 +1,6 @@
 // test_passcard.cpp - gt5_passcard.cpp without the game: when a change of places is an overtake, the cards one after the other, what it
 // finds in a real executable given as argument, and how it asks the game for a car's name (stand-ins for the game's two functions).
-// Build: clang++ -std=c++17 -I../src -I<ps3recomp>/runtime/ppu test_passcard.cpp ../src/gt5_passcard.cpp ../src/gt5_find.cpp
+// Build: clang++ -std=c++17 -I../src -I<ps3recomp>/runtime/ppu test_passcard.cpp ../src/gt5_passcard.cpp ../src/gt5_classes.cpp ../src/gt5_find.cpp
 // Run: test_passcard, or once per executable: test_passcard <EBOOT.elf>. Exit 0 = all right.
 #include <stdint.h>
 #include <stdio.h>
@@ -27,7 +27,8 @@ extern "C" {
 unsigned char* vm_base;
 Entry function_table[3];
 uint64_t function_table_count = 3;
-int gt5_setting_bool(const char*, int) { return s_set; }
+static int s_classes;
+int gt5_setting_bool(const char* k, int) { return strcmp(k, "GT5_CLASSES") ? s_set : s_classes; }
 static int s_cars;
 int gt5_setting_is(const char* k, const char* v) { return s_cars && !strcmp(k, "GT5_HUD_NAMES") && !strcmp(v, "cars"); }
 int gt5_hud_rows_found(void) { return 0; }
@@ -45,6 +46,7 @@ int gt5_telemetry_race_cars(uint32_t, uint64_t* car, int max)
     return n;
 }
 int rsx_replay_on(void) { return s_replay; }
+int gt5_rewind_going(void) { return 0; }
 void gt5_passcard_start(void);
 void gt5_passcard_race_enter(ppu_context* ctx, uint32_t organizer);
 int gt5_hook_note(void) { return 0; }

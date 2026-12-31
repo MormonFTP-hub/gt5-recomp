@@ -1,0 +1,9 @@
+# English | Chinese | Spanish | Portuguese | French | Italian | German | Russian
+Surprises | 意外惊喜 | Sorpresas | Surpresas | Surprises | Sorprese | Überraschungen | Сюрпризы
+Every 40 seconds something else happens for a while | 每 40 秒来点新花样 | Cada 40 segundos pasa algo distinto durante un rato | A cada 40 segundos acontece algo diferente | Toutes les 40 secondes, il se passe autre chose | Ogni 40 secondi succede qualcosa di diverso | Alle 40 Sekunden passiert für kurze Zeit etwas anderes | Каждые 40 секунд ненадолго что-то меняется
+Mirror world | 镜像世界 | Mundo en espejo | Mundo espelhado | Monde en miroir | Mondo allo specchio | Spiegelwelt | Зеркальный мир
+HUD off | HUD 关闭 | HUD desactivado | HUD desligado | HUD désactivé | HUD spento | HUD aus | HUD выключен
++300 kg | +300 公斤 | +300 kg | +300 kg | +300 kg | +300 kg | +300 kg | +300 кг
+Power +30% | 动力 +30% | Potencia +30 % | Potência +30% | Puissance +30 % | Potenza +30% | Leistung +30 % | Мощность +30 %
+Power -30% | 动力 -30% | Potencia -30 % | Potência -30% | Puissance -30 % | Potenza -30% | Leistung -30 % | Мощность -30 %
+Camera turned | 视角偏转 | Cámara girada | Câmera virada | Caméra tournée | Visuale ruotata | Kamera gedreht | Камера повёрнута

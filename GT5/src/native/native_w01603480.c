@@ -46,8 +46,9 @@
 #include <stdlib.h>
 #include <string.h>
 #pragma clang fp contract(off)
-#if !defined(__AVX2__) || !defined(__FMA__)
-#error "native_w01603480.c must be built like the lifted SPU code of an avx2 build: -mavx2 -mfma"
+#include "native_v8.h"      /* a build without AVX2: the same code on two halves */
+#if !(defined(__AVX2__) && defined(__FMA__) || defined(NATIVE_V8_HALVES))
+#error "native_w01603480.c must be built like the lifted SPU code: its processor flags"
 #endif
 
 /* where the function and its first constant are (another image's: native_ports.py) */
