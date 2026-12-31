@@ -407,6 +407,8 @@ part take a car label instead of a number:
 - `gearbox`: that car's gearbox (its ratios, its final drive and the range of its Max Speed setting), for each of the
   car's gearboxes the other car has too. With `engine`: an engine that makes its power at 8,000 rpm is no faster in a car
   geared for 5,000. The launcher's **Engine swaps** writes it along.
+- `weight` and `front_weight`: **Engine swaps** also writes what the car weighs with the other engine and how much of it is on the
+  front wheels. The game doesn't say what an engine weighs, so both are worked out from its size and its turbo. Type your own to change them.
 - `engine_sound`: only the engine sound number (`ENGINE+0:u32`, the first word of the row) becomes the
   other car's. With `engine`, the car's own label keeps its own sound; alone, it gives a car another car's
   sound and nothing else. The game builds a car's engine sound from this word of the engine row the car
@@ -743,14 +745,14 @@ the game, no pictures taken from elsewhere, and no car makers' or sponsors' logo
 |---|---|---|---|
 | Racing liveries | Yes, as **Liveries** (section 2): your PNG over a car's texture, shared as a zip of your own pictures. Racing cars (Super GT among them) and standard cars carry their whole livery in textures. | A paint program with layers and PNG export; the template from **New livery**; the game, to look at the car. | A picture of where each part of a texture lands on the car (today: paint, **Make liveries**, look at it in the garage or Photo Mode). Which car a texture belongs to is noted on Europe 1.00 and 2.11 and the American 2.11 only. Liveries and theme packs are not in **Find mods** yet: share the zips in the Workshop Discord's #gt5-mods forum. |
 | A season's pack (several cars' liveries, menu pictures, music) | Yes, as a **theme pack** (section 2). | As above, for each car. | The same. A theme replaces textures for everyone who installs it; it can't add a car's name or a new team to the game's texts without a `files` mod (section 3, **Files**). |
-| New cars | No. | A 3D model, its textures, numbers for the car database, a sound. | The game's car model format (model containers that start with `MDL3`) is not worked out here: no reader, no writer, no exporter from a 3D program. A mod's `files` folder can stand in for a car's model files by their paths (the game keeps them under `car/hq`, `car/race` and `car/interior`, the wheels under `wheel/hq` and `wheel/race`), but streamed files like these are experimental (`GT5_MODS_STREAM=1`) and untried with models. A car of its own also needs a row in the car database and in the dealers' lists, which no one has tried to add: the car-stats part (section 3) changes the numbers of cars the game has, it doesn't add cars. So for now a "new car" could only take an existing car's place, once the format is known. |
-| Tuner parts (body kits, wings, wheels) | Only their numbers: a car-stats mod can give a car a tuned car's power, weight, gears and downforce (section 3). | For looks: the same as a new car. | GT5 has no slot for a body kit: a kit is a different model of the car, so it waits for the model format, as above. Its wheel and parts shops have fixed lists in the game's tables; adding to them has not been tried. A tuner's livery over one of the game's own tuner cars works today as a livery. |
+| New cars | Yes, as **Your own car**: a folder with a `car.txt` and a `body.glb` ([docs/OWN-CAR.md](docs/OWN-CAR.md)). The car stands in the dealership beside the game's own and takes no car's place. | A 3D program that exports glTF (Blender): a body of up to 30,000 triangles in metres, materials with the right names, pictures as PNG. A small picture of the car and a badge as PNG. The numbers for `car.txt`. | A cabin of its own (the cockpit view shows the donor's), wheels of its own, damage, parts that open or move, and a sound made from your recordings (today: another car's sound, or a finished `.esgx` file). |
+| Race rules (knockout, boosts, penalties) | Yes, as **Race rules**: a short text file says what happens in a race and when ([docs/RACE-RULES.md](docs/RACE-RULES.md)). | A text editor. A saved file counts at once, also in a race. | Sounds, weather and the opponents' cars can't be changed by a rule. |
+| Tuner parts (body kits, wings, wheels) | Only their numbers: a car-stats mod can give a car a tuned car's power, weight, gears and downforce (section 3). | For looks: the same as a new car. | GT5 has no slot for a body kit: a kit is a different model of the car, so for now a car with a body kit is a new car, as above. Its wheel and parts shops have fixed lists in the game's tables; adding to them has not been tried. A tuner's livery over one of the game's own tuner cars works today as a livery. |
 
 **The order that would help most.** 1) A picture of each texture's place on the car (a template with the
 car's outline), so livery work needs fewer trips into the game. 2) Liveries and theme packs in the shared
-list, with the same pinned downloads as mods. 3) The car model format: reading a model, then writing one,
-then a model of the same car changed and put back through a `files` mod. Only after that new cars and body
-kits. If you know the format, or a tool that reads it, say so in the
+list, with the same pinned downloads as mods. 3) For new cars: a cabin and wheels of
+their own, then body kits. If you know the format, or a tool that reads it, say so in the
 [discussions](https://github.com/MormonFTP-hub/gt5-recomp/discussions).
 
 ## Ideas people would like

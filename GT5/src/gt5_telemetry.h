@@ -16,6 +16,7 @@ enum {
     GT5T_DISTANCE = 1u << 8,     // lap_distance_m: this lap was followed from its start
     GT5T_WHEELS = 1u << 9,       // slip_brake, slip_drive, wheel_ms
     GT5T_TYRES = 1u << 10,       // tyre_left, tyre_heat (read while the phone dashboard is on)
+    GT5T_TYRES_LIVE = 1u << 11,  // [tyres] tyre_strip, tyre_bar, tyre_flat (GT5_TYRES=1, in a race that has them)
 };
 
 typedef struct Gt5CarState {
@@ -77,6 +78,10 @@ typedef struct Gt5CarState {
                                // right, rear left, rear right; the sign of the road's speed under it)
     float tyre_left[4];        // [dash] GT5T_TYRES: what is left of each tyre, 1 new .. 0 worn, as the race display's bars
     float tyre_heat[4];        // its warmth as the race display colours it: up to 80 cold, 120 just right, 150 too hot
+    float tyre_strip[4][3];    // [tyres] GT5T_TYRES_LIVE: degrees Celsius inside, middle and outside on the tread
+    float tyre_zone[4][3];     // the same as tyre_heat has it
+    float tyre_bar[4];         // its pressure, bar
+    float tyre_flat[4];        // the deepest flat spot, mm
 } Gt5CarState;
 
 #ifdef __cplusplus
@@ -100,6 +105,7 @@ typedef struct Gt5RadarCar {
     float ahead, right;            // metres from the middle of the player's car: + ahead of it, + to its right
     float dir_ahead, dir_right;    // which way that car points, a unit vector in the same frame (0,1 = as the player)
     float dist;                    // metres, sqrt(ahead^2 + right^2)
+    int32_t entry;                 // its entry in the race's car list
 } Gt5RadarCar;
 
 typedef struct Gt5Radar {
@@ -161,6 +167,30 @@ typedef struct Gt5RaceView {
 extern "C" {
 #endif
 int gt5_race_view_read(Gt5RaceView* out);            // 0: not driving, nobody asked, or no race data here
+#ifdef __cplusplus
+}
+#endif
+
+// ---- [rival] every car of the race for gt5_rival.cpp, asked from the game's own race step (nothing is locked, nothing has to be on) ----
+#define GT5_RACE_FIELD_MAX 32
+typedef struct Gt5RaceFieldCar {
+    uint32_t phys;                 // its physics block, 0: it doesn't read
+    int32_t ghost;                 // 1: it can't be touched
+    int32_t lap;                   // as Gt5CarState.lap
+    int32_t finished;
+} Gt5RaceFieldCar;
+typedef struct Gt5RaceField {
+    int32_t cars, type, online;    // type: 0 a race, 1 a time trial, 2 a drift trial; online: others drive
+    int32_t laps;                  // 0: not a race by laps
+    uint32_t course;               // the course code's number, 0 not known
+    uint32_t times[2];             // the mark of a career race (gt5_career.h unpack)
+    Gt5RaceFieldCar car[GT5_RACE_FIELD_MAX];
+} Gt5RaceField;
+#ifdef __cplusplus
+extern "C" {
+#endif
+int gt5_race_field_found(void);                      // 1: it can be read in this executable
+int gt5_race_field(Gt5RaceField* out);               // 0: no race
 #ifdef __cplusplus
 }
 #endif

@@ -79,6 +79,7 @@ import os
 import re
 import sqlite3
 import sys
+import time
 import zlib
 from pathlib import Path
 
@@ -890,7 +891,14 @@ def write_file(path, data):
     tmp = path.with_name(path.name + ".writing")
     with open(tmp, "wb") as f:
         f.write(data)
-    os.replace(tmp, path)
+    for wait in (0.05, 0.1, 0.2, 0.4, 0.8, 0):                           # held for a moment by a virus scanner, a sync program or the game
+        try:
+            os.replace(tmp, path)
+            return
+        except PermissionError:
+            if not wait:
+                raise
+            time.sleep(wait)
 
 
 def game_running():

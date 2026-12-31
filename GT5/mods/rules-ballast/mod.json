@@ -1,0 +1,6 @@
+{
+  "name": "rules-ballast",
+  "title": "Ballast for the leader",
+  "description": "15 kg for every car behind you",
+  "default": false
+}

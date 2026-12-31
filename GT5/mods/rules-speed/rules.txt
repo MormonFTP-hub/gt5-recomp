@@ -1,0 +1,19 @@
+# Don't slow down. The limit is a part of the highest speed of this race, and grows with every lap.
+let top = 0
+let limit = 0
+let armed = 0
+
+show "Stay above (km/h)" limit if armed
+
+always
+  top = max(top, speed)
+  limit = round(top * min(0.2 + 0.03 * lap, 0.5))
+
+when not armed and speed > limit * 1.3 and speed > 60 km/h
+  armed = 1
+  say "Stay above {limit} km/h"
+
+when armed and speed < limit for 1 s
+  armed = 0
+  power 25% for 8 s
+  say "Too slow"

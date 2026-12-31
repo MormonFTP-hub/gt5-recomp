@@ -71,6 +71,7 @@ goto :eof
 #   GT5_INSTALL_WINVER=<x.y.z> act as if Windows were that version (6.1.7601 is Windows 7)
 #   GT5_INSTALL_CFA=1          act as if Windows' Controlled folder access were on
 #   GT5_INSTALL_NOWRITE=1      act as if the install folder couldn't be written to
+#   GT5_INSTALL_NOAHEAD=1      one thing after the other: nothing is copied or converted during the downloads
 #   GT5_INSTALL_NOTOOL=<names> act as if those Windows programs were missing (robocopy, cmd)
 #   GT5_INSTALL_UISCALE=<k>    draw the window at that scale (1.5 = 150 %)
 #   GT5_INSTALL_AUTOGO=1       the window fills in the two choices and presses Install itself
@@ -544,9 +545,9 @@ function Get-PcProblem {
 # How long the install's own work takes on this PC (converting and building the game, copying it, the launcher and
 # its parts), in minutes rounded to 5; 0 when it can't tell. The downloads come on top. The same model as
 # GT5\scripts\update_estimate.py, which takes over once Python is here (setup.ps1's GT5_ESTIMATE line): the
-# development PC's times (an i9-14900KF: the full build about 4,200 compile-seconds, linking 80 s, converting about
+# development PC's times (an i9-14900KF: the full build about 2,600 compile-seconds, linking 20 s, converting about
 # 4 minutes), scaled by a short single-thread loop timed here (0.142 s there, in a function as here) and shared among this PC's cores, with
-# the build's jobs as scripts\build.cmd sets them (one per thread, at most one per 2 GB of memory). A guess.
+# the build's jobs as scripts\build_run.ps1 sets them (one per thread, as far as the memory goes). A guess.
 function Get-InstallMinutes {
     try {
         $best = 1e9
@@ -562,9 +563,9 @@ function Get-InstallMinutes {
         if ($threads -lt 1) { $threads = [Environment]::ProcessorCount }
         if ($cores -lt 1) { $cores = [math]::Max(1, [int]($threads / 2)) }
         $ram = [double](Get-CimInstance Win32_ComputerSystem -ErrorAction Stop).TotalPhysicalMemory
-        $jobs = if ("$env:GT5_JOBS" -match '^\d+$' -and [int]$env:GT5_JOBS -gt 0) { [int]$env:GT5_JOBS } else { [math]::Min($threads, [math]::Max(1, [math]::Floor($ram / 2GB))) }
+        $jobs = if ("$env:GT5_JOBS" -match '^\d+$' -and [int]$env:GT5_JOBS -gt 0) { [int]$env:GT5_JOBS } else { [math]::Min($threads, [math]::Max(1, [math]::Max([math]::Floor($ram / 2GB), [math]::Floor(($ram / 1GB - 3.2) / 0.65)))) }
         $par = [math]::Min($jobs, $cores + 0.3 * [math]::Max(0, $threads - $cores))
-        $build = 4200 / $speed / [math]::Max(1, $par * 0.7) + 80 / $speed + 20
+        $build = 2600 / $speed / [math]::Max(1, $par * 0.7) + 20 / $speed + 20
         $lpar = [math]::Min(16, $cores + 0.3 * [math]::Max(0, $threads - $cores))
         $lift = (80 + 170 * 16 / [math]::Max(1, $lpar)) / $speed
         $other = 240 + 90 / $speed
@@ -734,6 +735,7 @@ function Note([string]$t) {
     Say "  $t" "Yellow"
 }
 function Exit-Engine([int]$code) {
+    Stop-Ahead
     if ($script:Mounted) { Dismount-Iso $script:Mounted; $script:Mounted = $null }
     if ($script:LogW) { try { $script:LogW.Dispose() } catch {} }
     exit $code
@@ -1457,6 +1459,84 @@ function Read-SetupLine($sp, [string]$l) {
     return $false
 }
 
+# ---- What is done during the downloads (ahead.ps1) -------------------------------------------------------
+# Copying the game and converting its code need no compiler: on a first install ahead.ps1 does both while the compiler
+# tools are still coming. The steps below wait for what is under way there, and do what it didn't get done. A step's
+# own part never depends on it: without it (or after it failed) everything goes the way it always did.
+$script:Ahead = $null
+function Start-Ahead([string]$base, $game, [string]$vfsGame) {
+    $ps1 = Join-Path $base "ahead.ps1"
+    if ($env:GT5_INSTALL_NOAHEAD -or $env:GT5_INSTALL_NOBUILD -or -not $game.Ok -or -not (Test-Path -LiteralPath $ps1)) { return }
+    if (-not (Select-String -LiteralPath (Join-Path $base "setup.ps1") -Pattern '[switch]$Convert' -SimpleMatch -Quiet)) { return }
+    $src = $game.Ps3Game
+    if ($game.Iso) {
+        $m = Mount-Iso $game.Iso
+        if (-not $m) { return }              # step 4 says so
+        if ($m.Ours) { Set-Mounted $game.Iso }
+        $src = Find-Ps3Game $m.Root
+    }
+    if (-not $src) { return }
+    $copy = $true
+    try { $copy = ((Resolve-Path -LiteralPath $src).Path.TrimEnd('\') -ne [IO.Path]::GetFullPath($vfsGame).TrimEnd('\')) } catch {}
+    $a = @{ Proc = $null; Dir = (Join-Path $base ".gt5\ahead"); Copy = $copy; Bytes = 0.0; Pos = [long]0; Rest = "" }
+    if ($copy) {
+        $a.Bytes = [double](Get-ChildItem -LiteralPath $src -Recurse -File -ErrorAction SilentlyContinue | Measure-Object Length -Sum).Sum
+        Set-Mark $base "game-partial"
+    }
+    Remove-Item -LiteralPath $a.Dir -Recurse -Force -ErrorAction SilentlyContinue
+    $list = @("-NoProfile", "-ExecutionPolicy", "Bypass", "-File", $ps1, "-Base", $base, "-Parent", "$PID")
+    if ($copy) { $list += @("-Src", $src) }
+    try {
+        $psi = New-Object Diagnostics.ProcessStartInfo (Join-Path $PSHOME "powershell.exe")
+        $psi.Arguments = Join-Args $list; $psi.WorkingDirectory = $base
+        $psi.UseShellExecute = $false; $psi.CreateNoWindow = $true
+        $a.Proc = [Diagnostics.Process]::Start($psi)
+        $script:Ahead = $a
+        Say "  Meanwhile: $(if ($copy) { 'copying the game and ' })converting its code"
+    } catch { Say "  ahead.ps1 didn't start ($($_.Exception.Message))" }
+}
+function Stop-Ahead {
+    $a = $script:Ahead; $script:Ahead = $null
+    if (-not $a -or $a.Proc.HasExited) { return }
+    & taskkill.exe /T /F /PID $a.Proc.Id 2>&1 | Out-Null
+    try { [void]$a.Proc.WaitForExit(5000) } catch {}
+}
+# The exit code of a part that has ended ("copied", "converted"), else $null.
+function Get-AheadCode([string]$what) {
+    try { return [int]([IO.File]::ReadAllText((Join-Path $script:Ahead.Dir "$what.txt"))) } catch { return $null }
+}
+# Until that part has ended (or ahead.ps1 is gone); $tick every half second. The part's exit code, or $null.
+function Wait-Ahead([string]$what, [scriptblock]$tick) {
+    while ($true) {
+        $gone = $script:Ahead.Proc.HasExited
+        $c = Get-AheadCode $what
+        if ($null -ne $c -or $gone) { return $c }
+        if ($tick) { & $tick | Out-Null }
+        Start-Sleep -Milliseconds 500
+    }
+}
+# What setup.ps1 has said there since the last look: into this step's bar and the log, as if it ran here.
+function Read-AheadLog($sp) {
+    $a = $script:Ahead
+    try {
+        $f = New-Object IO.FileStream((Join-Path $a.Dir "setup.log"), [IO.FileMode]::Open, [IO.FileAccess]::Read, [IO.FileShare]::ReadWrite)
+        try {
+            $n = [int][math]::Min(4MB, $f.Length - $a.Pos)
+            if ($n -le 0) { return }
+            [void]$f.Seek($a.Pos, [IO.SeekOrigin]::Begin)
+            $b = New-Object byte[] $n; $n = $f.Read($b, 0, $n)
+        } finally { $f.Dispose() }
+    } catch { return }
+    # Whole lines only: the end of a line (and of a letter of several bytes) may not be written yet.
+    $k = [Array]::LastIndexOf($b, [byte]10, $n - 1)
+    if ($k -lt 0) { return }
+    $a.Pos += $k + 1
+    foreach ($l in ($Utf8.GetString($b, 0, $k + 1) -split "`r?`n")) {
+        if (-not $l.Trim() -or $l -match 'already generated and current') { continue }
+        if (-not (Read-SetupLine $sp $l)) { Say $l }
+    }
+}
+
 # =====================================================================================================
 # The install itself
 # =====================================================================================================
@@ -1658,6 +1738,8 @@ function Invoke-Install {
         $pcNote = Use-GoodProcessors -Base $base -Py $ownPy
         if ($pcNote) { Say "  $pcNote" }
     }
+    $vfsGame = Join-Path $gt5 "vfs\PS3_GAME"
+    if (-not $dest.Existing -and (Test-Path -LiteralPath $ownPy)) { Start-Ahead $base $game $vfsGame }
     if ($needTc) {
         $tc = Find-Toolchain $base
         if (-not $tc) {
@@ -1709,14 +1791,33 @@ function Invoke-Install {
     # job it couldn't before (the compiler's, on a PC that had none).
     if ((Get-Command Use-GoodProcessors -ErrorAction SilentlyContinue) -and (Test-Path -LiteralPath $ownPy)) {
         $pcNow = Use-GoodProcessors -Base $base -Py $ownPy
-        if ($pcNow -and $pcNow -ne $pcNote) { Say "  $pcNow" }
+        if ($pcNow -and $pcNow -ne $pcNote) {
+            Say "  $pcNow"
+            # A processor that calculates wrongly had a part in what was converted meanwhile: once more, without it.
+            if ($script:Ahead) { Stop-Ahead; Remove-Item -LiteralPath (Join-Path $gt5 "analysis\lift_stamp.txt") -Force -ErrorAction SilentlyContinue }
+        }
     }
     Step-End "done" "Ready"
 
     # ---- 4. The game files ------------------------------------------------------------------------------
     Step-Start 4 "A few minutes, once (about 17 GB)."
-    $vfsGame = Join-Path $gt5 "vfs\PS3_GAME"
-    if ($game.Ok) {
+    $got = $false
+    if ($script:Ahead -and $script:Ahead.Copy) {
+        $gb = [math]::Round($script:Ahead.Bytes / 1GB, 1)
+        Set-Now "Copying your game ($gb GB)"
+        $code = Wait-Ahead "copied" {
+            $cpid = 0; try { $cpid = [int]([IO.File]::ReadAllText((Join-Path $script:Ahead.Dir "copy.pid"))) } catch {}
+            $r = if ($cpid) { (Get-CimInstance Win32_Process -Filter "ProcessId=$cpid" -ErrorAction SilentlyContinue).ReadTransferCount }
+            if ($r -and $script:Ahead.Bytes -gt 0) { Set-Pct ([math]::Min(99.5, 100.0 * $r / $script:Ahead.Bytes)) ("{0:N1} of {1:N1} GB" -f ($r / 1GB), $gb) }
+        }
+        $got = ($null -ne $code -and $code -ge 0 -and $code -lt 8)
+        if (-not $got) { Say "  The copy made during the downloads ended with code $($code): copying again." }
+    }
+    if ($got) {
+        if ($script:Mounted) { Dismount-Iso $script:Mounted; Set-Mounted $null }
+        Clear-Mark $base "game-partial"
+        Step-End "done" "Done"
+    } elseif ($game.Ok) {
         $src = $null
         if ($game.Iso) {
             Set-Now "Opening your game"
@@ -1757,6 +1858,12 @@ function Invoke-Install {
     $elf = Join-Path $gt5 "input\EBOOT.elf"
     $needElf = -not (Test-Path -LiteralPath $elf) -or [bool]$game.Ok
     Step-Start 5 "Under a minute."
+    if ($script:Ahead) {
+        # Unlocked there, from the game picked now; what is converted right now reads it, so it isn't written again.
+        Set-Now "Unlocking EBOOT.BIN" "A few seconds."
+        while (-not (Test-ElfFile $elf) -and -not $script:Ahead.Proc.HasExited -and $null -eq (Get-AheadCode "converted")) { Start-Sleep -Milliseconds 500 }
+        if (Test-ElfFile $elf) { $needElf = $false; Say "  EBOOT.elf SHA-1 $((Get-FileHash -LiteralPath $elf -Algorithm SHA1).Hash)" }
+    }
     if (-not $needElf) { Step-End "skip" "Done" } else {
         $bin = Join-Path $vfsGame "USRDIR\EBOOT.BIN"
         New-Item -ItemType Directory -Force (Split-Path $elf) | Out-Null
@@ -1779,6 +1886,14 @@ function Invoke-Install {
     $sp = New-SetupState
     # Before the game's code: the tools' own source, the Python packages, FFmpeg.
     Set-Part 0 $sp.Gen0 60 "Checking"
+    if ($script:Ahead) {
+        $spA = New-SetupState
+        $code = Wait-Ahead "converted" { Read-AheadLog $spA }
+        Read-AheadLog $spA
+        Stop-Ahead
+        # Done there: what is left for setup.ps1 now is a look at everything. Not done: it converts the code itself.
+        if ($code -eq 0) { Set-Part 97 100 40 "Checking" } else { Say "  The conversion made during the downloads ended with code $($code): once more."; Set-Part 0 $sp.Gen0 60 "Checking" }
+    }
     $setupArgs = @(); if ($env:GT5_INSTALL_NOBUILD) { $setupArgs += "-NoBuild" }
     $code = Invoke-Ps (Join-Path $base "setup.ps1") $setupArgs -Dir $base -OnLine { param($l) Read-SetupLine $sp $l }
     if ($code -ne 0) {

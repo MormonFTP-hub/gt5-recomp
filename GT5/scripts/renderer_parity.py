@@ -66,6 +66,8 @@ LINUX_FACTS = {
     "PS3_HEADLIGHT_POWER": ("build option GT5_PPU_NATIVE", "gt5_pre_addlight_gain (wrap:addlight_gain, gt5_headlamps.cpp)"),
     "GT5_PSP_CARS": ("build option GT5_PPU_NATIVE", "gt5_hook_script_read (hook:script_read, gt5_pspcars.cpp)"),
     "PS3_HEADLIGHTS": ("build option GT5_PPU_NATIVE", "gt5_hook_car_light_mode (hook:car_light_mode, gt5_headlamps.cpp)"),
+    "PS3_DAYLIGHT": ("build option GT5_PPU_NATIVE", "gt5_hook_haze_make, gt5_pre_exposure_update, gt5_pre_scene_update (gt5_daylight.cpp)"),
+    "GT5_WET": ("build option GT5_PPU_NATIVE", "gt5_hook_road_water, gt5_hook_ground_search (gt5_wet.cpp)"),
     "PS3_CHASE_MOVE": ("build option GT5_PPU_NATIVE", "the spring changed in gt5_pre_chase_follow (wrap:chase_follow, gt5_chaseswing.cpp)"),
     "GT5_HARD_MODE": ("build option GT5_PPU_NATIVE", "gt5_pre_race_reserve (wrap:race_reserve, gt5_hardmode.cpp)"),
     "GT5_HARDCORE": ("build option GT5_PPU_NATIVE", "gt5_hook_modfile_load (wrap:modfile_load, gt5_modfiles.cpp)"),

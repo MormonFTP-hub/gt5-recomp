@@ -1,0 +1,27 @@
+# Surprises.
+let pick = 0
+let was = 9
+
+every 40 s
+  pick = floor(random(0, 6))
+  if pick == was
+    pick = mod(pick + 1, 6)
+  was = pick
+  if pick == 0
+    say "Mirror world"
+    mirror for 15 s
+  if pick == 1
+    say "HUD off"
+    nohud for 15 s
+  if pick == 2
+    say "+300 kg"
+    weight 300 kg for 15 s
+  if pick == 3
+    say "Power +30%"
+    power 130% for 15 s
+  if pick == 4
+    say "Power -30%"
+    power 70% for 15 s
+  if pick == 5
+    say "Camera turned"
+    view 30 for 15 s
