@@ -205,8 +205,8 @@ def build(rt=None):
         for f in ("source", "unit"):
             if s[f]:
                 r[f] = s[f]
-        if s["group"]:
-            r["group"] = names(gen, reg, s["group"])
+        if s["group"] or s["of"]:
+            r["group"] = names(gen, reg, s["group"] or reg["id"][s["of"]]["name"])
         if s["kind"] == "toggle":
             r["on"], r["off"] = s["on"], s["off"]
         elif s["kind"] == "number":
@@ -222,7 +222,8 @@ def build(rt=None):
 
     pages = []
     for id, name in (("graphics", "Graphics"), ("controls", "Controls"), ("game", "Game"), ("all", "All")):
-        rows = [row(s) for s in gen.rows(reg, False) if s["place"] == id and s["kind"] != "action"]
+        # (the parts of a row: under its name at the end of the long list)
+        rows = [row(s) for s in gen.rows(reg, False) if s["place"] in ((id, "parts") if id == "all" else (id,)) and s["kind"] != "action"]
         pages.append({"id": id, "name": names(gen, reg, name), "rows": [r for r in rows if r]})
     pages[0]["rows"].insert(0, DECK)
     game = pages[2]["rows"]

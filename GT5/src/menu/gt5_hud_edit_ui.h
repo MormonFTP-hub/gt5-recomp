@@ -8,6 +8,7 @@
 // a 16:9 picture, so about): GT5's pause screen, which the menu opens in a race, may hide the display itself meanwhile.
 
 extern "C" float ps3_display_aspect(void);
+extern "C" int ps3_display_triple(float* hidden);
 extern "C" uint32_t gt5_hud_pieces_reach(void);   // gt5_hud.cpp: the pieces of the game's this executable lets us reach
 
 namespace {
@@ -51,6 +52,14 @@ struct PortFade {
     }
 };
 
+float wide_shift()
+{
+    if (!ps3_display_wide() || ps3_display_triple(nullptr)) return 0.0f;      // on three screens it stays on the middle one
+    const int pc = gt5_setting_is("GT5_HUD_WIDE", "1") ? 100 : gt5_setting_is("GT5_HUD_WIDE", "half") ? 50 : 0;
+    const float beyond = floorf((1080.0f * ps3_display_aspect() - 1920.0f) * 0.5f);
+    return beyond > 0.0f ? floorf(beyond * (float)pc / 100.0f) : 0.0f;
+}
+
 // The boxes the port's pieces take (window pixels), as they are drawn. pedals: bottom right; delta: top centre, under
 // the lap time; drift: beside the mirror; sectors and fuel: bottom left, above GT5's digital row.
 // Moved as far as the player likes, but kept on the picture.
@@ -91,6 +100,20 @@ ImRect laps_box(const PortPlace& p, float W, float H, const char* sample, bool l
     const ImVec2 pd(S(12) * p.k, S(6) * p.k);
     const float w = ts.x + pd.x * 2.0f, h = ts.y + pd.y * 2.0f;
     return kept_on(S(24) + p.dx, H * 0.84f - h - (low ? 0.0f : S(39)) + p.dy, w, h, W, H);
+}
+
+// The tyres of GT5_TYRES: at the right, above GT5's digital row.
+ImRect tread_box(const PortPlace& p, float W, float H)
+{
+    const float w = S(134) * p.k, h = S(86) * p.k;
+    return kept_on(W - S(24) - w + p.dx, H * 0.84f - h + p.dy, w, h, W, H);
+}
+
+// [classes] The player's class and place in it: under GT5's own position and lap.
+ImRect class_box(const PortPlace& p, float W, float H)
+{
+    const float px = laps_px(p), w = px * 6.4f, h = px + S(12) * p.k, side = fmaxf(0.0f, (W - H * 16.0f / 9.0f) * 0.5f);
+    return kept_on(side - wide_shift() * H / 1080.0f + H * 0.037f + p.dx, H * 0.142f + p.dy, w, h, W, H);
 }
 
 // The radar as the settings have it now (gt5_menu.cpp reads the same for drawing it).
@@ -223,6 +246,52 @@ bool drift_placed(float* k, float* alpha)
     return !p.hidden;
 }
 
+// [tyres] The player's four tyres as they lie under the car: the warmth of the tread's inside, middle and outside in the colours of the game's
+// own gauge (blue cold, white right, red hot), beside it what is left of it, then its degrees and its pressure. A flat spot: a yellow
+// foot under the tyre, longer the deeper it is.
+void ui_build_tyres(const Gt5TyreShow& t)
+{
+    const PortPlace p = port_place("tread");
+    if (p.hidden) return;
+    const ImGuiIO& io = ImGui::GetIO();
+    ImDrawList* dl = ImGui::GetBackgroundDrawList();
+    PortFade fade(dl, p.alpha);
+    const ImRect r = tread_box(p, io.DisplaySize.x, io.DisplaySize.y);
+    const float k = p.k, one = fmaxf(floorf(S(1) * k), 1.0f);
+    dl->AddRectFilled(r.Min, r.Max, IM_COL32(8, 10, 14, 165), S(6) * k);
+    const float tw = floorf(S(7) * k) * 3.0f, th = floorf(S(33) * k), bar = fmaxf(floorf(S(3) * k), 2.0f), mid = floorf((r.Min.x + r.Max.x) * 0.5f);
+    ImGui::PushFont(nullptr, floorf(base_px() * 0.80f * k));
+    const float line = ImGui::GetTextLineHeight();
+    for (int i = 0; i < 4; i++) {
+        const bool right = (i & 1) != 0;
+        const float x = right ? mid + floorf(S(5) * k) : mid - floorf(S(5) * k) - tw, y = floorf(r.Min.y + S(7) * k) + (i >= 2 ? th + floorf(S(6) * k) : 0.0f);
+        for (int j = 0; j < 3; j++) {
+            const float g = t.zone[i][right ? j : 2 - j];            // the inside is the side to the car's middle
+            const float cold[3] = { 47, 127, 208 }, good[3] = { 232, 237, 242 }, hot[3] = { 225, 34, 43 };
+            const float f = g < 120.0f ? clampf((g - 80.0f) / 40.0f, 0.0f, 1.0f) : clampf((g - 120.0f) / 30.0f, 0.0f, 1.0f);
+            int c[3];
+            for (int q = 0; q < 3; q++) c[q] = (int)(g < 120.0f ? cold[q] + (good[q] - cold[q]) * f : good[q] + (hot[q] - good[q]) * f);
+            const float sw = tw / 3.0f;
+            dl->AddRectFilled(ImVec2(x + sw * (float)j, y), ImVec2(x + sw * (float)(j + 1) - (j < 2 ? one : 0.0f), y + th), IM_COL32(c[0], c[1], c[2], 255), j == 1 ? 0.0f : S(3) * k,
+                              j == 0 ? ImDrawFlags_RoundLeft : j == 2 ? ImDrawFlags_RoundRight : ImDrawFlags_RoundNone);
+        }
+        const float left = clampf(1.0f - t.worn[i], 0.0f, 1.0f), bx = right ? x + tw + floorf(S(3) * k) : x - floorf(S(3) * k) - bar;
+        dl->AddRectFilled(ImVec2(bx, y), ImVec2(bx + bar, y + th), IM_COL32(255, 255, 255, 45));
+        dl->AddRectFilled(ImVec2(bx, y + th * (1.0f - left)), ImVec2(bx + bar, y + th), left < 0.3f ? ImGui::GetColorU32(kNext) : IM_COL32(255, 255, 255, 220));
+        if (t.flat[i] > 0.12f) {
+            const float half = floorf(tw * 0.5f * clampf(0.35f + 0.35f * t.flat[i], 0.35f, 1.0f)), cx = x + floorf(tw * 0.5f);
+            dl->AddRectFilled(ImVec2(cx - half, y + th), ImVec2(cx + half, y + th + fmaxf(floorf(S(2.5f) * k), 2.0f)), IM_COL32(255, 196, 40, 255));
+        }
+        char deg[16], press[16];
+        snprintf(deg, sizeof deg, "%.0f\xc2\xb0", (t.strip[i][0] + t.strip[i][1] + t.strip[i][2]) / 3.0f);
+        snprintf(press, sizeof press, "%.1f", t.bar[i]);
+        const float edge = right ? bx + bar + floorf(S(4) * k) : bx - floorf(S(4) * k), top = y + (th - 2.0f * line) * 0.5f;
+        dl->AddText(ImVec2(right ? edge : edge - ImGui::CalcTextSize(deg).x, top), ImGui::GetColorU32(kText), deg);
+        dl->AddText(ImVec2(right ? edge : edge - ImGui::CalcTextSize(press).x, top + line), ImGui::GetColorU32(kDim), press);
+    }
+    ImGui::PopFont();
+}
+
 // [hudlay] Sector times (bottom left) and fuel per lap (bottom left), while the player drives; GT5_HUD_SECTORS,
 // GT5_HUD_FUEL. The lap's numbers are followed whenever either is on.
 void ui_build_laps(bool sectors, bool fuel)
@@ -325,6 +394,8 @@ const char* piece_label(int i)
         { "drift", "Drift score", "漂移得分" },
         { "splits", "Sector times", "分段时间" },
         { "fuelinfo", "Fuel per lap", "每圈油耗" },
+        { "tread", "Realistic tyres", "真实轮胎" },
+        { "class", "Class", "组别" },
     };
     const Gt5HudPieceInfo* in = gt5_hudlay_info(i);
     if (!in) return "";
@@ -353,14 +424,6 @@ int wide_side(const char* key)
     for (const char* k : right) if (!strcmp(k, key)) return 1;
     return 0;
 }
-float wide_shift()
-{
-    if (!ps3_display_wide()) return 0.0f;
-    const int pc = gt5_setting_is("GT5_HUD_WIDE", "1") ? 100 : gt5_setting_is("GT5_HUD_WIDE", "half") ? 50 : 0;
-    const float beyond = floorf((1080.0f * ps3_display_aspect() - 1920.0f) * 0.5f);
-    return beyond > 0.0f ? floorf(beyond * (float)pc / 100.0f) : 0.0f;
-}
-
 // A piece of the game's: the one it sits in (the times for the list of drivers, the digital row for its parts), or -1.
 int parent_piece(const Gt5HudPieceInfo* in)
 {
@@ -397,6 +460,8 @@ bool piece_box(int i, ImRect* out)
         else if (!strcmp(in->key, "lapdiff")) *out = delta_box(p, W, H, "+0.00");
         else if (!strcmp(in->key, "splits")) *out = laps_box(p, W, H, k_sectors_sample, false);
         else if (!strcmp(in->key, "fuelinfo")) *out = laps_box(p, W, H, "Fuel 100 %   9.9 % a lap   about 99 laps", true);
+        else if (!strcmp(in->key, "tread")) *out = tread_box(p, W, H);
+        else if (!strcmp(in->key, "class")) *out = class_box(p, W, H);
         else if (!strcmp(in->key, "radar")) {
             ImVec2 c; float R;
             radar_placed(radar_look_now(), p, W, H, &c, &R);

@@ -44,7 +44,7 @@ namespace Gt5Launcher
             // Without a word: only what isn't on the other three pages. The search looks everywhere.
             foreach (var r in looked.Trim() == "" ? Rest() : Everything())
             {
-                string g = r.Place == "all" ? T.Of(r.GroupName) : T.Get("set." + r.Place);
+                string g = r.Place == "all" ? T.Of(r.GroupName) : r.Place == "parts" ? Whole(r) : T.Get("set." + r.Place);
                 if (looked.Trim() != "" && !Matches(r, looked, g)) continue;
                 if (g != group) { side.Head(g); group = g; }
                 Add(r);
@@ -54,9 +54,11 @@ namespace Gt5Launcher
         {
             var l = new List<SetRow>();
             foreach (string p in Parts) if (p != "all") l.AddRange(A.Rows.Of(p));
-            l.AddRange(Rest()); l.AddRange(A.Rows.Of("all").FindAll(OfMods));
+            l.AddRange(A.Rows.Of("parts")); l.AddRange(Rest()); l.AddRange(A.Rows.Of("all").FindAll(OfMods));
             return l;
         }
+        // A part of a row stands under that row's name.
+        static string Whole(SetRow part) { return T.Of(Array.Find(SettingsTable.Rows, delegate (SetRow r) { return r.Id == part.Of; }).Name); }
         // A mod's settings are on its card (Gallery.cs); only the search finds them here too.
         static bool OfMods(SetRow r) { return r.GroupName.Length > 0 && r.GroupName[0] == "Mods"; }
         List<SetRow> Rest()

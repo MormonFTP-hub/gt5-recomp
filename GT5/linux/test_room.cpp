@@ -84,6 +84,9 @@ int gt5_pre_photo_path(ppu_context*);
 void gt5_party_run(double, const Here&) {}                                   // test_party_room.cpp
 void gt5_party_packet(int, In&, uint32_t, const char*, double) {}
 extern "C" int gt5_party_wanted(void) { return 0; }
+extern "C" int gt5_league_wanted(void) { return 0; }                             // test_league_file.cpp
+void gt5_league_run(double) {}
+void gt5_league_packet(room::In&) {}
 extern "C" int gt5_party_listens(void) { return 0; }
 
 static int s_bad;

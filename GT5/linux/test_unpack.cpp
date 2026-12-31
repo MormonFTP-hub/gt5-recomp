@@ -7,6 +7,7 @@
 #include <random>
 #include <vector>
 
+extern "C" void gt5_skincar_seen(const unsigned char*, size_t) {}
 extern "C" { unsigned char* vm_base; static int s_off; int gt5_setting_is(const char*, const char*) { return s_off; } }
 static int s_bad, s_n;
 static void check(const char* what, bool ok, double v) { s_n++; if (!ok) { s_bad++; printf("  WRONG %s (%.6g)\n", what, v); } }

@@ -541,10 +541,34 @@ Yes: **Settings** > **All settings** > **HUD**, or the same place in the F1 menu
   (`GT5_ENGINEER_VOICE=voice` or `both`) has them spoken, in the menus' language if Windows has a voice for it, else in
   English. They wait until you are off the brakes. Linux: on screen only. Not on the Asian 2.01 game.
 
+**Richer engine sounds** (All settings > Mods; `GT5_ENGINE_SOUND=1`): your car and the ones near it sound different with the throttle open
+and shut. The sound is made while you play, from the game's own engine sounds: thin ones get the beat of their cylinders, a V8 burbles, a
+turbo whistles and lets off its air. Tuned exhausts crackle when you lift off, standard ones don't. It changes at once and off is GT5's own
+sound.
+
+**Realistic tyres** (All settings > Mods; `GT5_TYRES=1`): from the next race on every car's tyres have a warmth of their own, inside, middle
+and outside. Cold ones hold less, the right warmth is what GT5's own tyres hold, too hot ones slide and wear faster. They wear by what
+they do (**Tyre wear**: off, or up to ten times as fast), a locked wheel gets a flat spot that you feel and hear, the pressure follows the
+warmth, and the driving line takes rubber while loose bits of it lie beside. A race that wears tyres shows ours in GT5's own display
+and the AI goes to the pits by it. The small display at the right shows each tyre from above with its degrees and its pressure in bar;
+the bar beside it is what is left, a yellow foot under it a flat spot. `GT5_HUD_TYRES=0` hides it. The phone dashboard and GT7 telemetry
+get the warmth too. Licence tests, special events, time trials, drift trials, online races and LAN play keep the original tyres, and laps driven with these are marked like laps with another grip.
+
+**Time of day** (All settings > Mods; `PS3_DAYLIGHT=dawn`, `morning`, `noon`, `evening`, `dusk`, `night`, `pass` or an hour such as `21.5`): the
+light, the sky and the haze of that hour on every track, also on those GT5 has by day only. It changes at once, in the middle of a race too.
+At night all cars have their lamps on, and lamps stand along the road: where the road goes is learnt from the first car that drives a whole
+lap, and kept in the folder `daylight`. **The day goes by** starts in the late afternoon, an hour a minute. The shadows of trees and
+buildings are part of the tracks, so they keep their direction. Tracks with a day and night of their own show the hour with GT5's own night.
+Off: **Original**.
+
 **Rain on any track** (All settings > Mods; `GT5_RAIN=rain` or `changing`): from the next race on it rains on the tracks GT5 keeps dry, with
-drops on the glass and less grip for everybody. **May rain** starts on a dry road and rain comes and goes. The sky and the road's look
-stay the track's own: GT5 has a grey sky and a shiny road only for its wet tracks. A replay keeps the weather. Races with weather of their own, online
-races, time trials, drift trials and overtaking challenges stay as they are.
+drops on the glass and less grip for everybody. **May rain** starts on a dry road and rain comes and goes. A replay keeps the weather.
+Races with weather of their own, online races, time trials, drift trials and overtaking challenges stay as they are.
+
+**Puddles and wet roads** (All settings > Mods; `GT5_WET`, on unless `0`): when it rains on a track GT5 keeps dry, the road gets wet, puddles
+fill where the ground is low, and the sky turns grey. After the rain the road dries first where the cars drive. How wet it is comes from
+GT5's own weather, and nothing changes in how the cars drive. The tracks that GT5 made wet itself keep its own look, and tracks with a day and
+night of their own keep their sky. Off: a wet road looks dry, only the drops on the glass show the rain.
 
 Sector times, overtaken cars, the cars' names, the drift score, the radar and the spotter don't work on the Asian 2.01 game. The tyres' wear
 and temperatures are in GT5's own tyre display, which can be moved and sized like the rest ([below](#hud-layout)).
@@ -678,6 +702,10 @@ console's output has that many channels, as a PS3 on a surround receiver would: 
 for those speakers, and the PC gets all of them. Set your speakers up in Windows first (Sound settings > your
 output > Speaker setup). If the output has fewer channels than you chose, the sound is mixed down for it
 (7.1 to 5.1, or to stereo).
+
+**3D headphones** (`PS3_AUDIO_CHANNELS=headphones`) has the game mix for 5.1 and lets you hear each of those speakers from its own
+direction: a car behind you is heard behind you. It is for headphones only; on speakers take Stereo. Turn off any other 3D sound for
+headphones (Windows Sonic, Dolby Atmos, the headset's own), or the two add up.
 
 The game's own Sound options have a speaker setting too. As far as the game's code reads, with **7.1** it puts
 sound on the back speakers only when that setting includes them; otherwise it mixes for 5.1 and the back

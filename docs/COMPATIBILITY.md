@@ -40,8 +40,9 @@ Master Mod are added from the launcher.
 | Mod | Works? | Notes |
 |---|---|---|
 | [GT5 Master Mod](https://gt5mm.gt-mod.site/) (Nenkai and ddm) | Yes, on update 2.11 | One button: launcher > **Mods** > **GT5 Master Mod** ([how](GAME-VERSIONS.md#game-mods)). Runs here on the European copy; raced by players on the North American one. Copying it in by hand broke several installs in November: use the button. Runs on the Japanese one; Asia: not tried. |
-| Master Mod's Debug Cam add-on | A switch on the Mods page | From the mod's own zip. No player has said how it went. |
-| [GT5 Sound mod](https://www.gtplanet.net/forum/downloads/gran-turismo-5-sound-mod.7146/) (Lunard) | Yes, on Master Mod 2.0.1 | Confirmed by players, with your own music in the shops too. One Sound mod version fits one Master Mod version ([how](GAME-VERSIONS.md#sound-mod)). |
+| Master Mod's Debug Cam add-on | A switch on the Mods page | From the mod's own zip. No player has said how it went. Linux: [one command](LINUX.md#linux-sound-mod), not yet tried. |
+| [GT5 Sound mod](https://www.gtplanet.net/forum/downloads/gran-turismo-5-sound-mod.7146/) (Lunard) | Yes, on Master Mod 2.0.1 | Confirmed by players, with your own music in the shops too. One Sound mod version fits one Master Mod version ([how](GAME-VERSIONS.md#sound-mod)). Linux: [one command](LINUX.md#linux-sound-mod), not yet tried. |
+| HD texture packs | Yes, with DirectX 12 and Vulkan | Made on your own PC, or a pack of pictures players made ([how](../MODDING.md#2-textures-and-hd-texture-packs)). On Linux and the Steam Deck: [copy the folder](LINUX.md#linux-textures), not yet tried there. |
 | RPCS3's community patches | Turned into mods under Mods > Downloads | Each patch is matched to your game's code by its hash; only the ones that fit are offered ([RPCS3 patches](MODS-AND-SAVES.md#rpcs3-patches)). Not every patch has been tried. |
 | `half-rate` (comes with the port) | Yes | Used by **Frame rate** 30. |
 | `unlock-fps` (comes with the port) | Experimental, off | Europe 1.00 only. For more than 60 in races use Graphics > **Frame rate** instead: with this mod some menus can run too fast. Turn it off if the LAN room list doesn't scroll. |

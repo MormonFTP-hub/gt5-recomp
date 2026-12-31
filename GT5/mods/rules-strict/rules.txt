@@ -1,0 +1,21 @@
+# Three strikes. A hit or a trip off the road is a strike and costs five seconds of power; with the third the race is over for you.
+let strikes = 0
+let free = 5
+let out = 0
+
+show "Strikes, 3 at most" strikes
+
+start
+  say "Three strikes and you are out"
+
+always
+  if (touched or off_road) and race_time > free and not out
+    free = race_time + 5
+    strikes = strikes + 1
+    if strikes < 3
+      power 30% for 5 s
+      say "Strike {strikes}" for 3 s
+    else
+      out = 1
+      power 15%
+      say "Disqualified" for 8 s

@@ -129,6 +129,7 @@ static void ppc_run(uint32_t pc, ppu_context* c)
             else if (kind == 1) r[a] = q & mask64(0, m6);
             else if (kind == 2) r[a] = q & mask64(m6, 63 - sh);
             else if (kind == 3) { const uint64_t m = mask64(m6, 63 - sh); r[a] = (q & m) | (r[a] & ~m); }
+            else if ((w >> 1 & 15) == 8) r[a] = rot(r[t], (unsigned)r[b]) & mask64(m6, 63);        // by a register
             else ok = false;
             rc(r[a]);
             break;

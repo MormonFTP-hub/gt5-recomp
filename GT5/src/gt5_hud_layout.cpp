@@ -67,6 +67,8 @@ const Gt5HudPieceInfo k_pieces[] = {
     { "drift", "Drift score", GT5_HUDP_PORT, nullptr, { nullptr, nullptr }, 0.5f, 0.0f, 0, 0, 0, 0 },
     { "splits", "Sector times", GT5_HUDP_PORT, nullptr, { nullptr, nullptr }, 0.0f, 0.0f, 0, 0, 0, 0 },
     { "fuelinfo", "Fuel per lap", GT5_HUDP_PORT, nullptr, { nullptr, nullptr }, 0.0f, 0.0f, 0, 0, 0, 0 },
+    { "tread", "Realistic tyres", GT5_HUDP_PORT, nullptr, { nullptr, nullptr }, 1.0f, 1.0f, 0, 0, 0, 0 },
+    { "class", "Class", GT5_HUDP_PORT, nullptr, { nullptr, nullptr }, 0.0f, 0.0f, 0, 0, 0, 0 },
 };
 const int kN = (int)(sizeof k_pieces / sizeof k_pieces[0]);
 static_assert(sizeof k_pieces / sizeof k_pieces[0] <= HUDLAY_PIECES_MAX, "too many pieces for the header");
@@ -81,7 +83,7 @@ const Builtin k_builtin[] = {
       "dials = 555, 5, 80, 100\nspeed = 645, 0, 100, 100\n" },
     { "photo", "Photo",
       "position = hide\ntimes = hide\nlaptime = hide\nmap = hide\ndials = hide\nrow = hide\n"
-      "radar = hide\ninputs = hide\nlapdiff = hide\ndrift = hide\nsplits = hide\nfuelinfo = hide\nmessages = hide\n" },
+      "radar = hide\ninputs = hide\nlapdiff = hide\ndrift = hide\nsplits = hide\nfuelinfo = hide\ntread = hide\nclass = hide\nmessages = hide\n" },
     { "widecentre", "Wide centre",
       "position = 160, 0, 100, 100\ntimes = -160, 0, 100, 100\nmap = 160, 0, 100, 100\ndials = 0, 0, 90, 100\n"
       "tyres = 160, 0, 100, 100\nfuel = 160, 0, 100, 100\npedals = 160, 0, 100, 100\nspeed = 160, 0, 100, 100\n"

@@ -1,0 +1,6 @@
+{
+  "name": "rules-strict",
+  "title": "Three strikes",
+  "description": "A hit or a trip off the road is a strike; the third ends your race",
+  "default": false
+}

@@ -1,0 +1,4 @@
+# English | Chinese | Spanish | Portuguese | French | Italian | German | Russian
+Stay on the road | 别冲出赛道 | No te salgas de la pista | Fique na pista | Restez sur la piste | Resta in pista | Auf der Strecke bleiben | Не вылетайте с трассы
+All four wheels off, and the power is gone for four seconds | 四轮离开路面，动力减弱四秒 | Con las cuatro ruedas fuera, menos potencia durante cuatro segundos | Quatro rodas fora, e menos potência por quatro segundos | Quatre roues dehors : moins de puissance pendant quatre secondes | Quattro ruote fuori: meno potenza per quattro secondi | Alle vier Räder daneben: vier Sekunden weniger Leistung | Все четыре колеса вне трассы — четыре секунды без мощности
+Off the road | 冲出赛道 | Fuera de la pista | Fora da pista | Hors piste | Fuori pista | Neben der Strecke | Вне трассы
