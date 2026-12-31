@@ -34,7 +34,7 @@ const int kPicW = 192, kPicH = 108;      // the card's picture: 16 : 9, as the a
 const int kPicBytes = kPicW * kPicH * 2, kPiece = 1024, kPieces = (kPicBytes + kPiece - 1) / kPiece;   // 41
 const int kMaxPacket = 1200;
 
-enum Type : uint8_t { HELLO = 1, ASK = 2, PIECE = 3, PLACE = 4, STATE = 5 };
+enum Type : uint8_t { HELLO = 1, ASK = 2, PIECE = 3, PLACE = 4, STATE = 5, LEAGUE = 6 };
 
 struct Card {
     char name[kNameMax + 1] = {};        // the player's ID in the room

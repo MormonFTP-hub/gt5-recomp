@@ -75,6 +75,7 @@ extern "C" void ppu_register_function(uint64_t addr, void (*fn)(ppu_context*));
 extern "C" PPU_THREAD_LOCAL void (*g_trampoline_fn)(void*);
 extern "C" float ps3_display_aspect(void);
 extern "C" int ps3_display_wide(void);
+extern "C" int ps3_display_triple(float* hidden);   // [triple] three screens: the race display stays on the middle one
 // The settings registry (ps3recomp runtime/settings/gt5_settings.h).
 extern "C" int gt5_setting_is(const char* key, const char* value);
 extern "C" void gt5_settings_on_change(const char* key,
@@ -924,7 +925,7 @@ void menus_start()
 
 void wide_refresh()
 {
-    const int want = gt5_setting_is("GT5_HUD_WIDE", "1") ? 100 : gt5_setting_is("GT5_HUD_WIDE", "half") ? 50 : 0;
+    const int want = ps3_display_triple(nullptr) ? 0 : gt5_setting_is("GT5_HUD_WIDE", "1") ? 100 : gt5_setting_is("GT5_HUD_WIDE", "half") ? 50 : 0;
     if (!want && !s_face_wrapped) return;   // the game as it is
     if (s_wide_missing) {
         static bool said;

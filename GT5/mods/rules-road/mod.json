@@ -1,0 +1,6 @@
+{
+  "name": "rules-road",
+  "title": "Stay on the road",
+  "description": "All four wheels off, and the power is gone for four seconds",
+  "default": false
+}

@@ -205,14 +205,14 @@ namespace Gt5Launcher
         // The whole new file next to the old one, then in its place in one step (as the game's own menu writes it,
         // gt5_settings.c): the PC going off or a full drive while it is written leaves the old settings, not an empty file.
         [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)] static extern bool MoveFileEx(string from, string to, int flags);
-        public static void WriteWhole(string path, string text)
+        public static void WriteWhole(string path, string text) { WriteWhole(path, new UTF8Encoding(false).GetBytes(text)); }
+        public static void WriteWhole(string path, byte[] b)
         {
             string tmp = path + "." + Process.GetCurrentProcess().Id + ".tmp";
             try
             {
                 using (var f = new FileStream(tmp, FileMode.Create, FileAccess.Write, FileShare.None))
                 {
-                    byte[] b = new UTF8Encoding(false).GetBytes(text);
                     f.Write(b, 0, b.Length);
                     f.Flush(true);
                 }

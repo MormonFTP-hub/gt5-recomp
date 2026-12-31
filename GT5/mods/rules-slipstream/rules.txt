@@ -1,0 +1,15 @@
+# Slipstream boost. Close behind a car it fills, on your own it empties.
+let full = 0
+
+show "Slipstream (%)" round(full)
+
+always
+  if ahead < 20 m and speed > 80 km/h
+    full = min(full + 25 * dt, 100)
+  else
+    full = max(full - 10 * dt, 0)
+
+when full >= 100
+  full = 0
+  power 140% for 4 s
+  say "Boost" for 2 s

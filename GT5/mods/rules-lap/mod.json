@@ -1,0 +1,6 @@
+{
+  "name": "rules-lap",
+  "title": "Beat your best lap",
+  "description": "Five seconds to spare: a slower lap takes from them, a faster one adds",
+  "default": false
+}

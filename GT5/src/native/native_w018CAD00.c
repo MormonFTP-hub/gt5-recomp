@@ -68,6 +68,7 @@
 #else
 #  include <sched.h>
 #endif
+#include "native_v8.h"      /* a build without AVX2: the same code on two halves */
 
 #ifdef NATIVE_HOOKED
 SPU_SV void gt5_w018CAD00_spu_func_0000AB00_orig_sv(spu_context* ctx);
@@ -2520,7 +2521,7 @@ NV_INL __m256i nv_in_two(__m256i x, const int kind, __m256 a, __m256 b)
         return _mm256_add_epi32(m, _mm256_andnot_si256(z, _mm256_set1_epi32(0x38000000)));
     }
     __m256 v = _mm256_fmadd_ps(_mm256_cvtepi32_ps(x), a, b);
-    __asm__("vaddps %2, %1, %0" : "=x"(v) : "x"(v), "x"(_mm256_setzero_ps()));     /* spu__x8_flush */
+    v = v8_plus_zero(v);
     return _mm256_castps_si256(v);
 }
 NV_INL void nv_in_loop(const uint8_t* s, uint32_t step, uint8_t* d, uint32_t dstep, uint32_t count, const int kind, const int two, const uint8_t* s2,
@@ -2583,7 +2584,7 @@ static int nv_in(spu_context* ctx, const int kind)
             x = _mm256_and_si256(_mm256_sllv_epi32(x, _mm256_broadcastsi128_si256(_mm_setr_epi32(21, 10, 0, 32))),
                                  _mm256_broadcastsi128_si256(_mm_setr_epi32((int)0xFFE00000u, (int)0xFFE00000u, (int)0xFFC00000u, 0)));
             __m256 f = _mm256_fmadd_ps(_mm256_mul_ps(_mm256_cvtepi32_ps(x), k2), a2, b2);
-            __asm__("vaddps %2, %1, %0" : "=x"(f) : "x"(f), "x"(_mm256_setzero_ps()));     /* spu__x8_flush */
+            f = v8_plus_zero(f);
             _mm256_storeu_si256((__m256i*)(d + 16u * i), nv_bsw2(_mm256_castps_si256(f)));
         }
         for (; i < count; i++) {
@@ -2693,7 +2694,7 @@ static int nb_run(spu_context* ctx, int kind)
             __m256i x = _mm256_shuffle_epi8(nv_ld2(s + at[v], s + at[v + 1u]), pat[v >> 1]);
             x = _mm256_add_epi32(_mm256_slli_epi32(_mm256_srlv_epi32(_mm256_sllv_epi32(x, up[v >> 1]), down), 2), base);
             __m256 f = _mm256_fmadd_ps(_mm256_castsi256_ps(x), a, b);
-            __asm__("vaddps %2, %1, %0" : "=x"(f) : "x"(f), "x"(_mm256_setzero_ps()));     /* spu__x8_flush */
+            f = v8_plus_zero(f);
             _mm256_storeu_si256((__m256i*)(d + 16u * v), nv_bsw2(_mm256_castps_si256(f)));
         }
     }

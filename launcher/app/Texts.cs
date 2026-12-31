@@ -109,6 +109,7 @@ namespace Gt5Launcher
             { "h.back", new[] { "Back to {0}", "回到 {0}", "Volver a {0}", "Voltar para {0}", "Revenir à {0}", "Torna alla {0}", "Zurück zu {0}", "Вернуться к {0}" } },
             { "h.tests", new[] { "Test builds", "测试版", "Versiones de prueba", "Versões de teste", "Versions de test", "Versioni di prova", "Testversionen", "Тестовые сборки" } },
             { "h.folders", new[] { "Folders", "文件夹", "Carpetas", "Pastas", "Dossiers", "Cartelle", "Ordner", "Папки" } },
+            { "h.edits", new[] { "Undo my changes to the port", "撤销我对移植版文件的修改", "Deshacer mis cambios en el port", "Desfazer minhas mudanças no port", "Annuler mes modifications", "Annulla le mie modifiche al port", "Eigene Änderungen verwerfen", "Отменить мои изменения порта" } },
             { "h.reset", new[] { "Reset settings", "重置设置", "Restablecer ajustes", "Redefinir ajustes", "Réinitialiser les réglages", "Ripristina impostazioni", "Einstellungen zurücksetzen", "Сбросить настройки" } },
             { "f.game", new[] { "Game", "游戏", "Juego", "Jogo", "Jeu", "Gioco", "Spiel", "Игра" } },
             { "f.shots", new[] { "Screenshots", "截图", "Capturas", "Capturas", "Captures", "Screenshot", "Screenshots", "Скриншоты" } },
@@ -515,6 +516,7 @@ namespace Gt5Launcher
             { "sv.u.sold", new[] { "Sold", "已售", "Vendido", "Vendido", "Vendue", "Venduta", "Verkauft", "Продана" } },
             { "sv.u.next", new[] { "Next day", "下一天", "Día siguiente", "Próximo dia", "Jour suivant", "Giorno dopo", "Nächster Tag", "Следующий день" } },
             { "sv.a.trial", new[] { "Time trial", "计时赛", "Contrarreloj", "Contrarrelógio", "Contre-la-montre", "Prova a tempo", "Zeitfahren", "Заезд на время" } },
+            { "sv.a.cup", new[] { "Monthly cup", "月度杯赛", "Copa del mes", "Copa do mês", "Coupe du mois", "Coppa del mese", "Monatspokal", "Кубок месяца" } },
             { "sv.a.notrial", new[] { "None right now.", "目前没有。", "Ahora no hay ninguna.", "Nenhum no momento.", "Aucun en ce moment.", "Nessuna al momento.", "Gerade keins.", "Сейчас нет." } },
             { "sv.a.link", new[] { "Link Discord", "关联 Discord", "Vincular Discord", "Vincular Discord", "Lier Discord", "Collega Discord", "Discord verbinden", "Связать с Discord" } },
             { "sv.a.linkcode", new[] { "Type /link in #gt5-laps", "在 #gt5-laps 中输入 /link", "Escribe /link en #gt5-laps", "Digite /link em #gt5-laps", "Tapez /link dans #gt5-laps", "Scrivi /link in #gt5-laps", "/link in #gt5-laps eingeben", "Ввести /link в #gt5-laps" } },
@@ -705,6 +707,7 @@ namespace Gt5Launcher
             { "pk.prev", new[] { "Previous song", "上一首", "Canción anterior", "Música anterior", "Titre précédent", "Brano precedente", "Voriger Titel", "Предыдущая песня" } },
             { "pk.radar", new[] { "Radar", "雷达", "Radar", "Radar", "Radar", "Radar", "Radar", "Радар" } },
             { "pk.spot", new[] { "Spotter", "语音提示", "Observador", "Observador", "Spotter", "Spotter", "Spotter", "Споттер" } },
+            { "pk.rewind", new[] { "Rewind", "倒带", "Rebobinar", "Rebobinar", "Rembobiner", "Riavvolgi", "Zurückspulen", "Перемотка назад" } },
             { "pk.shot", new[] { "Screenshot", "截图", "Captura de pantalla", "Captura de tela", "Capture d'écran", "Screenshot", "Screenshot", "Скриншот" } },
             { "none", new[] { "None", "无", "Ninguno", "Nenhum", "Aucun", "Nessuno", "Keine", "Нет" } },
             { "b.import", new[] { "Import", "导入", "Importar", "Importar", "Importer", "Importa", "Importieren", "Импорт" } },
@@ -1052,12 +1055,12 @@ namespace Gt5Launcher
         public static string Get(string key)
         {
             string[] v;
-            if (All.TryGetValue(key, out v) || Cards.TryGetValue(key, out v)) return Of(v);
+            if (All.TryGetValue(key, out v) || Cards.TryGetValue(key, out v) || Racing.TryGetValue(key, out v) || Races.TryGetValue(key, out v)) return Of(v);
             lock (Missing) Missing.Add(key);
             return key;
         }
-        public static bool Has(string key) { return All.ContainsKey(key) || Cards.ContainsKey(key); }
-        public static string English(string key) { string[] v; return All.TryGetValue(key, out v) || Cards.TryGetValue(key, out v) ? v[0] : ""; }
+        public static bool Has(string key) { return All.ContainsKey(key) || Cards.ContainsKey(key) || Racing.ContainsKey(key) || Races.ContainsKey(key); }
+        public static string English(string key) { string[] v; return All.TryGetValue(key, out v) || Cards.TryGetValue(key, out v) || Racing.TryGetValue(key, out v) || Races.TryGetValue(key, out v) ? v[0] : ""; }
         // The one of several languages' words that fits; an empty one: English.
         public static string Of(string[] v)
         {

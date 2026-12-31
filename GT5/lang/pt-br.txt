@@ -241,3 +241,24 @@ Cat and mouse	Gato e rato
 Engineer	Engenheiro
 New best	Novo recorde
 Drift score	Pontos de drift
+Realistic tyres	Pneus realistas
+Class	Classe
+Rewind	Rebobinar
+This race sets no records	Esta corrida não vale recordes
+This race can't be saved now	Não dá para salvar a corrida agora
+Works from the next race on	Funciona a partir da próxima corrida
+Race saved	Corrida salva
+The race wasn't saved: the disk didn't take it	A corrida não foi salva: o disco não aceitou
+Now start that race again	Agora comece essa corrida de novo
+That race was saved with another version	Essa corrida foi salva com outra versão
+No race is saved	Nenhuma corrida salva
+The saved race can't be read	Não dá para ler a corrida salva
+Not the saved race: a car isn't as it was	Não é a corrida salva: um carro está diferente
+This isn't the saved race	Esta não é a corrida salva
+The saved race goes on	A corrida salva continua
+No longer waiting for the saved race	A corrida salva não é mais esperada
+Waiting	Aguardando
+Your car's model is ready. The car has it from the next start	O modelo do seu carro está pronto. O carro o terá a partir do próximo início
+A car's body.glb can't be used. The reason is in GT5\\owncars	O body.glb de um carro não pode ser usado. O motivo está em GT5\\owncars
+Wheel and engine damaged	Roda e motor danificados
+Damage repaired	Danos reparados
