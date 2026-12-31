@@ -120948,7 +120948,7 @@ new file mode 100644
 +const gt5_upscale_api* gt5_smaa_get(void) { return 0; }
 +#endif
 diff --git a/libs/network/sysNet.c b/libs/network/sysNet.c
-index 87595f3779116d2001cd933cfef242a1aa51f597..91a8c7bc8dcf6fd884d857e3f800c3b2e47130dd 100644
+index 87595f3779116d2001cd933cfef242a1aa51f597..124c5bf0358f01ce2155f94fe68ae31d09578aa9 100644
 --- a/libs/network/sysNet.c
 +++ b/libs/network/sysNet.c
 @@ -50,6 +50,7 @@
@@ -121418,7 +121418,30 @@ index 87595f3779116d2001cd933cfef242a1aa51f597..91a8c7bc8dcf6fd884d857e3f800c3b2
      return 0;
  }
  
-@@ -602,10 +947,71 @@ static void trace(const char* op, int32_t s, int n, const struct sockaddr_in* a)
+@@ -566,6 +911,22 @@ static int host_recv_flags(int32_t flags)
+     return f;
+ }
+ 
++/* A datagram longer than the title's buffer: the console (BSD) fills the
++ * buffer, drops the rest and returns the buffer's size. Windows fills it too,
++ * but calls that an error (WSAEMSGSIZE). GT5 looks with one byte
++ * (MSG_PEEK | MSG_DONTWAIT) whether another packet waits and takes them all
++ * while the answer is yes; with the error it took one a picture, and a race
++ * with three players, two packets a picture for everyone, ran seconds behind. */
++static int host_dgram_len(int n, uint32_t len)
++{
++#ifdef _WIN32
++    if (n == HOST_SOCKET_ERROR && WSAGetLastError() == WSAEMSGSIZE) return (int)len;
++#else
++    (void)len;
++#endif
++    return n;
++}
++
+ /* PS3_NET_TRACE=1: log every packet sent and every one received (not the
+  * empty polls), with its peer. How a title's own session handshake is seen. */
+ static int net_trace(void)
+@@ -602,10 +963,71 @@ static void trace(const char* op, int32_t s, int n, const struct sockaddr_in* a)
             op, s, ip, a ? ntohs(a->sin_port) : 0, n, err);
  }
  
@@ -121490,7 +121513,7 @@ index 87595f3779116d2001cd933cfef242a1aa51f597..91a8c7bc8dcf6fd884d857e3f800c3b2
      int n = send(s_sockets[s].host_fd, GUEST_PTR(EA(buf), const char*), (int)len, PS3_NET_HOST_SEND_FLAGS);
      if (net_trace()) trace("send", s, n, NULL);
      return n == HOST_SOCKET_ERROR ? host_fail() : n;
-@@ -617,23 +1023,118 @@ int32_t sys_net_bnet_sendto(int32_t s, const void* buf, uint32_t len, int32_t fl
+@@ -617,23 +1039,119 @@ int32_t sys_net_bnet_sendto(int32_t s, const void* buf, uint32_t len, int32_t fl
      (void)tolen;
      struct sockaddr_in a;
      if (!valid_socket(s)) return fail(SYS_NET_EBADF);
@@ -121607,12 +121630,14 @@ index 87595f3779116d2001cd933cfef242a1aa51f597..91a8c7bc8dcf6fd884d857e3f800c3b2
 +    }
 +    if (lan_dgram(s)) return sys_net_bnet_recvfrom(s, buf, len, flags, NULL, NULL);   /* opened there */
      if (would_block(s, flags, POLLIN)) return fail(SYS_NET_EWOULDBLOCK);
-     int n = recv(s_sockets[s].host_fd, GUEST_PTR(EA(buf), char*), (int)len, host_recv_flags(flags));
+-    int n = recv(s_sockets[s].host_fd, GUEST_PTR(EA(buf), char*), (int)len, host_recv_flags(flags));
++    int n = host_dgram_len(recv(s_sockets[s].host_fd, GUEST_PTR(EA(buf), char*), (int)len,
++                                host_recv_flags(flags)), len);
 +    if (n > 0) ps3net_rx_count = ps3net_rx_count + 1u;   /* [idle] */
      if (net_trace() && n != HOST_SOCKET_ERROR) trace("recv", s, n, NULL);
      return n == HOST_SOCKET_ERROR ? host_fail() : n;
  }
-@@ -645,6 +1146,8 @@ int32_t sys_net_bnet_recvfrom(int32_t s, void* buf, uint32_t len, int32_t flags,
+@@ -645,6 +1163,8 @@ int32_t sys_net_bnet_recvfrom(int32_t s, void* buf, uint32_t len, int32_t flags,
      socklen_t alen;
      int n;
      if (!valid_socket(s)) return fail(SYS_NET_EBADF);
@@ -121621,7 +121646,7 @@ index 87595f3779116d2001cd933cfef242a1aa51f597..91a8c7bc8dcf6fd884d857e3f800c3b2
  
      /* psnr's own packets (probe replies, peers' punches) are consumed here;
       * the title only ever sees its own traffic. */
-@@ -652,9 +1155,47 @@ int32_t sys_net_bnet_recvfrom(int32_t s, void* buf, uint32_t len, int32_t flags,
+@@ -652,9 +1172,47 @@ int32_t sys_net_bnet_recvfrom(int32_t s, void* buf, uint32_t len, int32_t flags,
          if (would_block(s, flags, POLLIN)) return fail(SYS_NET_EWOULDBLOCK);
          memset(&a, 0, sizeof(a));
          alen = sizeof(a);
@@ -121654,8 +121679,8 @@ index 87595f3779116d2001cd933cfef242a1aa51f597..91a8c7bc8dcf6fd884d857e3f800c3b2
 +                continue;
 +            }
 +        } else {
-+            n = recvfrom(s_sockets[s].host_fd, GUEST_PTR(EA(buf), char*), (int)len,
-+                         host_recv_flags(flags), (struct sockaddr*)&a, &alen);
++            n = host_dgram_len(recvfrom(s_sockets[s].host_fd, GUEST_PTR(EA(buf), char*), (int)len,
++                                        host_recv_flags(flags), (struct sockaddr*)&a, &alen), len);
 +            if (n == HOST_SOCKET_ERROR) return host_fail();
 +            if (bind_ip(NULL) && !s_sockets[s].stream && !s_sockets[s].p2p &&
 +                lan_dgram_is_ours(GUEST_PTR(EA(buf), const uint8_t*), n)) {
@@ -121672,7 +121697,7 @@ index 87595f3779116d2001cd933cfef242a1aa51f597..91a8c7bc8dcf6fd884d857e3f800c3b2
          if (s_sockets[s].p2p && n > 0) {
              uint32_t un = (uint32_t)n;
              uint16_t port = ntohs(a.sin_port);
-@@ -663,14 +1204,151 @@ int32_t sys_net_bnet_recvfrom(int32_t s, void* buf, uint32_t len, int32_t flags,
+@@ -663,14 +1221,151 @@ int32_t sys_net_bnet_recvfrom(int32_t s, void* buf, uint32_t len, int32_t flags,
              n = (int)un;                      /* possibly a peer's, unwrapped */
              a.sin_port = htons(port);
          }
@@ -121824,7 +121849,7 @@ index 87595f3779116d2001cd933cfef242a1aa51f597..91a8c7bc8dcf6fd884d857e3f800c3b2
  /* ---------------------------------------------------------------------------
   * Socket options
   * -----------------------------------------------------------------------*/
-@@ -739,6 +1417,8 @@ int32_t sys_net_bnet_setsockopt(int32_t s, int32_t level, int32_t optname,
+@@ -739,6 +1434,8 @@ int32_t sys_net_bnet_setsockopt(int32_t s, int32_t level, int32_t optname,
           * dropped; map them when a title's traffic depends on one. */
          printf("[sys_net] setsockopt(%d, level %d, 0x%X) ignored\n", s, level, (unsigned)optname);
      }
@@ -121833,7 +121858,7 @@ index 87595f3779116d2001cd933cfef242a1aa51f597..91a8c7bc8dcf6fd884d857e3f800c3b2
      return ret == HOST_SOCKET_ERROR ? host_fail() : 0;
  }
  
-@@ -827,6 +1507,9 @@ static int run_poll(const int32_t* gfd, const short* gev, short* grev, int n, in
+@@ -827,6 +1524,9 @@ static int run_poll(const int32_t* gfd, const short* gev, short* grev, int n, in
      for (int i = 0; i < n; i++) {
          grev[i] = 0;
          if (!valid_socket(gfd[i])) { grev[i] = SYS_NET_POLLNVAL; nval++; continue; }
@@ -121843,7 +121868,7 @@ index 87595f3779116d2001cd933cfef242a1aa51f597..91a8c7bc8dcf6fd884d857e3f800c3b2
          hp[nh].fd = s_sockets[gfd[i]].host_fd;
          hp[nh].events = 0;
          if (gev[i] & SYS_NET_POLLIN)  hp[nh].events |= POLLIN;
-@@ -989,6 +1672,19 @@ uint32_t sys_net_bnet_gethostbyname(const char* name)
+@@ -989,6 +1689,19 @@ uint32_t sys_net_bnet_gethostbyname(const char* name)
      uint32_t h = scratch(&s_hostent_ea, HOSTENT_SCRATCH);
      struct addrinfo hints, *res = NULL;
      if (!host || !h) return 0;
@@ -121863,7 +121888,7 @@ index 87595f3779116d2001cd933cfef242a1aa51f597..91a8c7bc8dcf6fd884d857e3f800c3b2
  
      memset(&hints, 0, sizeof(hints));
      hints.ai_family = AF_INET;
-@@ -1083,6 +1779,9 @@ void ps3_net_host_register(unsigned int (*guest_alloc)(unsigned int size, unsign
+@@ -1083,6 +1796,9 @@ void ps3_net_host_register(unsigned int (*guest_alloc)(unsigned int size, unsign
      };
      s_alloc = guest_alloc;
      net_startup();
@@ -187195,3 +187220,48 @@ index 0cda949f88d14ec8f1ab0a82bc6cb876234ca03e..f8c065a3ac6a50a297e38b01a7db9857
      return 0;
  #else
      const long N = 2000000;
+diff --git a/libs/network/tests/test_sys_net.c b/libs/network/tests/test_sys_net.c
+index e9f78886acbe79b8fa26270ee86ba0b49c302fa7..dcb2c62c0bf0571ee25819c25e6c01318b26c8c9 100644
+--- a/libs/network/tests/test_sys_net.c
++++ b/libs/network/tests/test_sys_net.c
+@@ -23,6 +23,12 @@ int  spu_coh_is_reserved(uint32_t addr) { (void)addr; return 0; }
+ void spu_lockline_lock(void) {}
+ void spu_lockline_unlock(void) {}
+ void spu_coh_notify_write(uint32_t addr) { (void)addr; }
++void spu_lockline_lock_span(uint32_t ea, uint32_t size) { (void)ea; (void)size; }
++void spu_lockline_unlock_span(uint32_t ea, uint32_t size) { (void)ea; (void)size; }
++void spu_coh_notify_write_ppu(uint32_t addr) { (void)addr; }
++void spu_coh_ppu_after(uint32_t addr) { (void)addr; }
++unsigned char g_vm_page_bitmap[65536 / 8];
++volatile int g_vm_pages_exact;
+ void ps3_ww_report_inline(uint32_t addr, uint64_t val, int width) { (void)addr; (void)val; (void)width; }
+ static uint16_t s_p2p_port = 36658;
+ uint16_t np_psnr_p2p_port(void) { return s_p2p_port; }
+@@ -140,6 +146,27 @@ int main(void)
+     assert(memcmp(vm_base + BUF, "hello", 5) == 0);
+     assert(vm_read32(ADDR_B + 4) == LOOP);
+ 
++    /* A packet longer than the buffer: the buffer is filled and its size
++     * returned, no error (Windows says WSAEMSGSIZE). GT5's receive loop looks
++     * with one byte whether another packet waits: three sent, three taken. */
++    memset(vm_base + BUF, 'x', 120);
++    for (int i = 0; i < 3; i++) assert(call("sendto", b, BUF, 120, 0, ADDR_A, 16) == 120);
++    assert(C3("socketpoll", POLLFD, 1, 1000) == 1);
++    {
++        int taken = 0;
++        do {
++            assert(call("recvfrom", a, BUF, 1500, SYS_NET_MSG_DONTWAIT, ADDR_B, LEN) == 120);
++            taken++;
++        } while (call("recv", a, BUF, 1, SYS_NET_MSG_PEEK | SYS_NET_MSG_DONTWAIT, 0, 0) == 1);
++        assert(taken == 3);
++    }
++    memcpy(vm_base + BUF, "longer", 6);
++    assert(call("sendto", b, BUF, 6, 0, ADDR_A, 16) == 6);
++    memset(vm_base + BUF, 0, 16);
++    vm_write32(LEN, 16);
++    assert(call("recvfrom", a, BUF, 4, 0, ADDR_B, LEN) == 4);          /* the rest is gone */
++    assert(!memcmp(vm_base + BUF, "long\0", 5) && vm_read32(ADDR_B + 4) == LOOP);
++
+     /* Nothing queued: SO_NBIO and MSG_DONTWAIT both give -1 / EWOULDBLOCK (35). */
+     assert((uint32_t)call("recvfrom", a, BUF, 64, SYS_NET_MSG_DONTWAIT, 0, 0) == 0x80010223u);
+     assert(errno_cell() == SYS_NET_EWOULDBLOCK);
