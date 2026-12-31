@@ -1,0 +1,6 @@
+{
+  "name": "rules-surprise",
+  "title": "Surprises",
+  "description": "Every 40 seconds something else happens for a while",
+  "default": false
+}

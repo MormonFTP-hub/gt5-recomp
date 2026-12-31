@@ -39,6 +39,7 @@ int gt5_ppu_hook_in_build(const char* name, unsigned* addr, int*) { if (addr) *a
 int gt5_view_turn_found(void) { return 1; }
 int s_career;
 int gt5_career_race(void) { return s_career; }
+float gt5_hard_engine(uint32_t, uint32_t) { return 1.0f; }   // gt5_hardmode.cpp
 void gt5_view_turn_wanted(void) {}
 int rsx_replay_on(void) { return s_replay; }
 }
@@ -48,13 +49,13 @@ static std::string notice() { std::lock_guard<std::mutex> lk(s_notice_m); std::s
 // ---- the made-up race ----------------------------------------------------------------------------------------------
 static const uint32_t kCar = 0x100000, kP = 0x110000, kS = 0x120000, kOther = 0x130000, kP2 = 0x140000;
 static Gt5CarState s_st;
-static Gt5ChatRace s_race = {kP, 0, 0, 0};
+static Gt5ChatRace s_made = {kP, 0, 0, 0};
 static void put32(uint32_t ea, uint32_t v) { v = __builtin_bswap32(v); memcpy(vm_base + ea, &v, 4); }
 static void step(double s = 0.2)
 {
     chat_test_ahead = chat_test_ahead + s;
     s_st.lap_time_ms += (uint32_t)(s * 1000.0);
-    gt5_chat_update(&s_st, &s_race);
+    gt5_chat_update(&s_st, &s_made);
 }
 static void drive(double s) { for (double t = 0.0; t < s; t += 0.2) step(); }
 // Real time for what goes through the network; the race stands still in it, as in a very long picture.
@@ -176,14 +177,14 @@ int main(int argc, char** argv)
     // where the car or everything stays as it is
     const auto votes_only = [](unsigned may, const char* what) {
         s_st.lap_time_ms = 0;
-        step();
+        drive(1.0);                                                       // (half a second to tell a new race from the line)
         bool ok = true;
         for (int k = 0; k < 8; k++) { while (show().phase != 1) step(); const Gt5ChatShow v = show(); for (int e : v.choice) ok = ok && (e < 0 || (may >> e & 1u)); drive(100.0); }
         check(ok, what);
     };
-    s_race.type = 1; votes_only(chat::kOnView, "a time trial: the view only");
-    s_race.type = 0; s_race.alone = 1; votes_only(chat::kOnView, "alone on the track: the view only");
-    s_race.alone = 0;
+    s_made.type = 1; votes_only(chat::kOnView, "a time trial: the view only");
+    s_made.type = 0; s_made.alone = 1; votes_only(chat::kOnView, "alone on the track: the view only");
+    s_made.alone = 0;
     s_career = 1; votes_only(chat::kOnView, "a rival's race or the one-car run: the view only"); s_career = 0;
     set("LD_FRAMEGEN", "1"); votes_only(chat::kOnCar | 1u << chat::HUD | 1u << chat::CAMERA, "with frame generation: no mirror"); set("LD_FRAMEGEN", "");
     const auto win = [&line](int e) {      // e is on
@@ -206,17 +207,17 @@ int main(int argc, char** argv)
     g_gt5_hud_hidden = 0; step(); drive(31.0);
     check(own(), "... and on again by the player's own key: it stays");
     check(win(chat::HEAVY), "heavy");
-    s_race.online = 1; step();
+    s_made.online = 1; step();
     check(own() && !show().phase, "a race with other people: nothing, at once");
     drive(300.0);
     check(own() && !show().phase, "... and no votes");
-    s_race.online = 0;
+    s_made.online = 0;
     check(win(chat::MIRROR), "mirror");
     s_st.finished = 1; step();
     check(own() && !show().phase, "after the finish: nothing");
     s_st.finished = 0;
     check(win(chat::POWER), "power");
-    s_st.lap_time_ms = 0; step();
+    s_st.lap_time_ms = 0; drive(1.0);                                    // (half a second to tell it from the line)
     check(own() && !show().phase, "a race from the start again: nothing, the votes begin anew");
     check(win(chat::CAMERA), "camera");
     s_replay = 1; step();

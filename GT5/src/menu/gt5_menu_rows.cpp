@@ -131,6 +131,8 @@ bool Look::holds(const std::string& w)
     if (w == "hdr") return key_here("LD_HDR") && can("LD_HDR", "1");
     if (w == "monitors2") return f.screens.size() > 1;
     if (w == "wide") return f.here.w * 9 > f.here.h * 16 + f.here.h / 4;
+    if (w == "triple") return f.triple;
+    if (w == "turned") return f.triple && one_of(get("PS3_TRIPLE"), "1");
     if (w == "wheel") return !f.wheel.empty();
     if (w == "sony") return f.sony;
     if (w == "xbox") return f.xbox;

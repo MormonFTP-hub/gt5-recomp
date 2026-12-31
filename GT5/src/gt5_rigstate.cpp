@@ -63,6 +63,9 @@
 //   world            NEW (version 3). The player's car and every other car in the world (position, front, right,
 //                    race entry), as gt5_telemetry.cpp's radar reads them (gt5_radar_world), for rig.py's driver: it
 //                    keeps the other cars' tracks as the road to follow.
+//   scene            NEW (version 5). What gt5_rigscene.h's lines do: the camera at a place, the race held at a tick, the
+//                    game's random numbers from a fixed start. For night.py: the same picture on two nights.
+// GT5_RIG_SEED=<n> the fixed start for the random numbers from the first one on (gt5_rigscene.h, @seed).
 #ifndef _WIN32
 #error gt5_rigstate.cpp is Windows only (ship.ps1 $notOnLinux)
 #endif
@@ -87,6 +90,7 @@
 
 #include "ppu_context.h"
 #include "gt5_telemetry.h"
+#include "gt5_rigscene.h"
 
 extern "C" unsigned char* vm_base;
 extern "C" void ppu_register_function(uint64_t addr, void (*fn)(ppu_context*));
@@ -99,6 +103,62 @@ extern "C" volatile long g_gt5_hud_hidden;              // menu/gt5_menu.cpp: [h
 extern "C" int gt5_freecam_state(void);                 // gt5_freecam.cpp: 0 off, 1 asked for, 2 on
 extern "C" void gt5_ticks_wrap_for_rig(void);           // gt5_ticks.cpp
 extern "C" int gt5_setting_set(const char* key, const char* value);   // runtime/settings/gt5_settings.c
+extern "C" int gt5_freecam_set(int on);                                // gt5_freecam.cpp
+extern "C" int gt5_freecam_pose(double pose[7]);
+extern "C" void gt5_freecam_driver(int (*fn)(double now_s, double pose[7]));
+extern "C" int gt5_ppu_hook_in_build(const char* name, unsigned* addr, int* how);   // gt5_carstats.cpp
+
+// ---- the scene (gt5_rigscene.h) ----
+static rigscene::Hold s_scene_hold;
+static rigscene::Seeds s_scene_seeds;
+static std::mutex s_place_mx;
+static double s_place[7];
+static bool s_placed = false;
+static uint32_t s_scene_done = 0, s_scene_bad = 0;       // lines taken, lines not understood (the writer's thread)
+
+// The free camera asks once a frame, under its own lock.
+static int place_drive(double, double pose[7])
+{
+    std::lock_guard<std::mutex> lk(s_place_mx);
+    if (!s_placed) return 0;
+    memcpy(pose, s_place, sizeof s_place);
+    return 1;
+}
+
+static void scene_line(const char* line)
+{
+    const rigscene::Cmd c = rigscene::parse(line);
+    switch (c.kind) {
+    case rigscene::PLACE: {
+        {
+            std::lock_guard<std::mutex> lk(s_place_mx);
+            memcpy(s_place, c.p, sizeof s_place);
+            s_placed = true;
+        }
+        gt5_freecam_driver(place_drive);
+        gt5_freecam_set(1);
+        break;
+    }
+    case rigscene::PLACE_OFF: {
+        {
+            std::lock_guard<std::mutex> lk(s_place_mx);
+            s_placed = false;
+        }
+        gt5_freecam_set(0);
+        gt5_freecam_driver(nullptr);
+        break;
+    }
+    case rigscene::HOLD: case rigscene::STEP: case rigscene::GO: s_scene_hold.ask(c); break;
+    case rigscene::HUD: InterlockedExchange(&g_gt5_hud_hidden, c.n ? 0 : 1); break;
+    case rigscene::SEED: s_scene_seeds.set(c.n); break;
+    default:
+        s_scene_bad++;
+        fprintf(stderr, "[rig] not understood: %s\n", line);
+        return;
+    }
+    s_scene_done++;
+    fprintf(stderr, "[rig] %s\n", line);
+}
 
 // GT5_RIG_SET=<file>: settings changed while the game runs, "KEY=VALUE" a line, each new line once. Not stored anywhere: for two
 // pictures of the same paused frame with one setting different (rig.py's step set:KEY=VALUE).
@@ -116,6 +176,7 @@ static void rig_set_poll()
         if (!n || line[n - 1] != '\n') break;             // still being written
         done += (long)n;
         line[strcspn(line, "\r\n")] = 0;
+        if (line[0] == '@') { scene_line(line); continue; }
         char* const v = strchr(line, '=');
         if (!v || v == line) continue;
         *v = 0;
@@ -215,7 +276,13 @@ struct RigShared {
     // version 4: the port's own switches, for rig.py's steps (its keys: F7, F6)
     int32_t hud_hidden;          // 1100  1: the HUD is switched off (g_gt5_hud_hidden: F7 or the Game page's row)
     int32_t freecam;             // 1104  the free camera (F6): 0 off, 1 asked for, 2 on (gt5_freecam_state)
-    uint32_t reserved[30];       // 1108
+    // version 5: the scene (gt5_rigscene.h)
+    uint32_t scene;              // 1108  bits: 1 the race stands, 2 the camera stands at a place, 4 fixed random numbers, 8 this copy can
+    uint32_t scene_done;         // 1112  @ lines done
+    uint32_t scene_bad;          // 1116  @ lines not understood
+    uint32_t clock_ms;           // 1120  the race's clock by its ticks (from the start signal; a replay's from its first picture)
+    float cam[7];                // 1124  the free camera: x y z (y up), yaw pitch roll, field of view (zeros: off)
+    uint32_t reserved[19];       // 1152
 };
 #pragma pack(pop)
 static_assert(offsetof(RigShared, host_ms) == 24 && offsetof(RigShared, phase_ms) == 72, "layout");
@@ -228,13 +295,14 @@ static_assert(offsetof(RigShared, gpb) == 736 && offsetof(RigShared, gpb_seq) ==
 static_assert(offsetof(RigShared, window_ptr) == 788 && offsetof(RigShared, car_update) == 792, "layout");
 static_assert(offsetof(RigShared, me_pos) == 812 && offsetof(RigShared, entry) == 840, "layout");
 static_assert(offsetof(RigShared, world_pos) == 844 && offsetof(RigShared, world_entry) == 1036, "layout");
-static_assert(offsetof(RigShared, hud_hidden) == 1100 && offsetof(RigShared, reserved) == 1108, "layout");
+static_assert(offsetof(RigShared, hud_hidden) == 1100 && offsetof(RigShared, scene) == 1108, "layout");
+static_assert(offsetof(RigShared, cam) == 1124 && offsetof(RigShared, reserved) == 1152, "layout");
 static_assert(sizeof(RigShared) <= 4096, "layout");
 
 namespace {
 
 // 2: gpb, gpb_seq, window_ptr; 3: car_update .. world_entry; 4: hud_hidden, freecam, and paused read whatever the car
-const uint32_t kMagic = 0x52355447u, kVersion = 4;
+const uint32_t kMagic = 0x52355447u, kVersion = 5;
 // A slow frame (seconds, on a loaded PC) is not the end of the race: the car's data, the cars around it and the race
 // view are held until this many frames have been put on the display without them (the game's own clock, not the
 // host's: in run 204707 the phase went racing -> race_stopped -> menu and back every few seconds at 0-30 fps).
@@ -1266,6 +1334,16 @@ void writer()
         }
         w.hud_hidden = g_gt5_hud_hidden ? 1 : 0;
         w.freecam = gt5_freecam_state();
+        {
+            double cam[7] = {0, 0, 0, 0, 0, 0, 0};
+            const bool there = gt5_freecam_pose(cam) != 0;
+            for (int k = 0; k < 7; k++) w.cam[k] = there ? (float)cam[k] : 0.0f;
+            static const bool can_seed = gt5_ppu_hook_in_build("random_seed", nullptr, nullptr) != 0;
+            w.scene = (s_scene_hold.holding() ? 1u : 0u) | (there && s_placed ? 2u : 0u) | (s_scene_seeds.base() ? 4u : 0u) | (can_seed ? 8u : 0u);
+            w.scene_done = s_scene_done;
+            w.scene_bad = s_scene_bad;
+            w.clock_ms = s_scene_hold.at_ms();
+        }
         if (fresh) {
             have_car = true;
             car_frame = w.frames;
@@ -1477,6 +1555,7 @@ extern "C" void gt5_rig_loaded(void)
     s_mem = new std::atomic<uint8_t>[1u << 20]();   // 1 MB: one byte per guest 4 KB page (see committed)
     find_pages();
     s_paths_on.store(true);
+    if (const char* e = getenv("GT5_RIG_SEED")) s_scene_seeds.set((uint32_t)strtoul(e, nullptr, 0));
     gt5_ticks_wrap_for_rig();
     std::thread(writer).detach();
     fprintf(stderr, "[rig] state feed on: shared memory Local\\gt5_rig_%lu, %u bytes, version %u%s\n",
@@ -1489,6 +1568,39 @@ extern "C" void gt5_rig_pass(int held)
     s_ticks.fetch_add(1, std::memory_order_relaxed);
     if (!held) s_race_ticks.fetch_add(1, std::memory_order_relaxed);
     s_held.store(held ? 1 : 0, std::memory_order_relaxed);
+}
+
+// gt5_ticks.cpp, before each tick (held = a menu or a transition holds the Organizer): 1 = leave it out, the race stands (gt5_rigscene.h).
+// The clock is counted here: the race's ticks since the player's lap clock began to run, 50/3 ms each, as the game counts them.
+extern "C" int gt5_rig_stands(int held)
+{
+    static uint32_t n = 0;
+    static bool replay = false;
+    if (held) { n = 0; replay = false; s_scene_hold.pass(false, 0); return 0; }
+    const bool stood = s_scene_hold.holding();
+    bool race = stood;
+    if (!stood) {
+        Gt5CarState st;
+        const long long age = gt5_race_view_age_ms();
+        const bool car = gt5_car_state_read(&st) && (st.valid & GT5T_LAP);
+        const bool view = age >= 0 && age < 500;
+        race = car || view;
+        if (!race || replay == car) n = 0;                          // neither, or the one took over from the other
+        replay = !car;
+        if (car && st.lap <= 1 && st.lap_time_ms == 0) n = 0;       // before the start signal
+    }
+    const uint32_t ms = (uint32_t)((uint64_t)n * 50 / 3);
+    if (s_scene_hold.pass(race, ms)) return 1;
+    if (race) n++;
+    return 0;
+}
+
+// The game starts a random number from its clock (gt5_ticks.cpp's gt5_pre_random_seed; site = where in its code): ours instead?
+extern "C" int gt5_rig_seed(uint32_t site, uint32_t* seed)
+{
+    if (!s_scene_seeds.base()) return 0;
+    *seed = s_scene_seeds.next(site);
+    return 1;
 }
 
 // gt5_modfiles.cpp's path hook asks this first (one load when the rig is off).

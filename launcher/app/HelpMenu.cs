@@ -20,6 +20,7 @@ namespace Gt5Launcher
             l.Add(new Entry(T.Get("h.version"), delegate { OpenParts.Open(A, "version"); }));
             string before = A.Up.Before();
             if (before != "") l.Add(new Entry(string.Format(T.Get("h.back"), Updater.Say(before)), delegate { s.Ask(string.Format(T.Get("h.back"), Updater.Say(before)), null, T.Get("b.ok"), T.Get("b.cancel"), delegate { A.Up.Run("-Back"); }, null); }));
+            if (A.Up.Edited()) l.Add(new Entry(T.Get("h.edits"), delegate { s.Ask(T.Get("h.edits"), null, T.Get("b.ok"), T.Get("b.cancel"), delegate { A.Mods.Build("-Original"); }, null); }));
             l.Add(new Entry(T.Get("h.tests"), delegate { A.TestBuilds = !A.TestBuilds; }, delegate { return T.Get(A.TestBuilds ? "on" : "off"); }));
             l.Add(null);
             l.Add(new Entry(T.Get("h.folders"), delegate { Folders(s); }));
