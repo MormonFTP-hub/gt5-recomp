@@ -340,6 +340,26 @@ namespace Gt5Launcher
             foreach (var s in all) if (s.Main) return s;
             return all.Count > 0 ? all[0] : new Screen1 { N = 1, W = 1920, H = 1080, Hz = 60, Main = true };
         }
+        // Three screens side by side from this one on: three equal ones, or one desktop as wide (the game's own rule: libs/video/display_aspect.c).
+        public static bool Triple(Screen1 at)
+        {
+            if (at.W * 10 >= at.H * 37) return true;
+            var all = All(); bool laid = false; foreach (var s in all) if (s.X != 0 || s.Y != 0) laid = true;
+            if (!laid) { int x = 0; foreach (var s in all) { s.X = x; x += s.W; } foreach (var s in all) if (s.N == at.N) at = s; }      // (screens of a test have no places)
+            foreach (var m in all)
+            {
+                if (m.W <= m.H || m.W != at.W || m.H != at.H) continue;
+                bool l = false, r = false, in3 = m.N == at.N;
+                foreach (var s in all)
+                {
+                    if (s.N == m.N || s.W != m.W || s.H != m.H || Math.Abs(s.Y - m.Y) > m.H / 20) continue;
+                    if (Math.Abs(s.X + s.W - m.X) <= m.W / 50) { l = true; in3 |= s.N == at.N; }
+                    if (Math.Abs(m.X + m.W - s.X) <= m.W / 50) { r = true; in3 |= s.N == at.N; }
+                }
+                if (l && r && in3) return true;
+            }
+            return false;
+        }
         // The one the game will open on: the chosen monitor, else the main one.
         public static Screen1 Chosen(string monitor)
         {

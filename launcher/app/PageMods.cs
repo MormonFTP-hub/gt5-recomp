@@ -87,7 +87,7 @@ namespace Gt5Launcher
             tools.Children.Add(new Btn(T.Get("mk.sets"), Look2.Plain, delegate { ModSets.Open(Shell); }) { Margin = new Thickness(0, 0, 10, 0) }); tools.Children.Add(new Btn(T.Get("m.add"), Look2.Plain, M.Add));
             IconBtn dots = null; dots = new IconBtn(Ui.Dots, T.Get("more"), 38, delegate { Rect r = Ui.Where(dots, Shell); Shell.OpenMenu(new Rect(r.Right - 260, r.Top, 260, r.Height), 260, new[] { new Entry(T.Get("mk.again"), M.Build) }); }) { Margin = new Thickness(6, 0, -6, 0) };
             tools.Children.Add(dots); side.List.Children.Add(tools);
-            string ver, game = M.GameModName(out ver); var l = M.List(); var packs = M.Packs(); var themes = M.Themes();
+            string ver, game = M.GameModName(out ver); var l = M.List().FindAll(delegate (ModInfo m) { return !RaceRules.Comes(m) || M.IsOn(m); }); var packs = M.Packs(); var themes = M.Themes();
             var ons = Gallery.Of(A, "all", "").FindAll(delegate (ModCard c) { return c.Folder == null && Gallery.IsOn(A, c) == true; });
             if (game == "" && l.Count == 0 && packs.Count == 0 && themes.Count == 0 && ons.Count == 0)
             {
@@ -127,7 +127,7 @@ namespace Gt5Launcher
 
         void One(ModInfo m, int i, int n)
         {
-            string under = Under(M.Broken(m) ? T.Get("m.broken") : !M.Fits(m) ? T.Get("m.other") : "", m.Version, m.Source == "rpcs3" ? "RPCS3" : "", m.Author, m.Cars ? T.Get("ml.cars") : "", m.Events ? T.Get("ml.events") : "", m.Files ? T.Get("ml.files") : "", m.Code ? T.Get("ml.code") : "");
+            string under = Under(M.Broken(m) ? T.Get("m.broken") : !M.Fits(m) ? T.Get("m.other") : "", m.Version, m.Source == "rpcs3" ? "RPCS3" : "", m.Author, OwnCars.Is(m.Dir) ? T.Get("g.owncar") : RaceRules.Is(m.Dir) ? T.Get("g.rules") : m.Cars ? T.Get("ml.cars") : "", m.Events ? T.Get("ml.events") : "", m.Files ? T.Get("ml.files") : "", m.Code ? T.Get("ml.code") : "");
             Value v;
             if (M.NeedsBuild(m)) v = new Buttons(new Btn(T.Get("b.build"), Look2.Plain, M.Build));
             else { var s = new Switch(M.IsOn(m)); s.Changed += delegate (bool on) { M.Set(m, on); }; v = s; }
@@ -204,9 +204,10 @@ namespace Gt5Launcher
                 var e = x; string name = Mods.Of(e, "name", 48), title = Mods.Of(e, "title", 80), by = Mods.Of(e, "author", 60), page = Mods.Of(e, "page", 300);
                 if (!Fits(title, name, by, Mods.Of(e, "description", 300))) continue;
                 bool newer; var h = M.Here(e, out newer);
-                Value v = Get(h != null && !newer, name, T.Get(h != null ? "b.update" : "b.install"), delegate { M.Get(e); });
+                string kind = ModTools.Str(e, "kind"); int likes = Js.Int(e, "likes", 0);
+                Value v = Get(h != null && !newer, name, T.Get(kind == "livery" ? "b.open" : h != null ? "b.update" : "b.install"), delegate { M.Get(e); });
                 if (Mods.Https(page)) v = new WithMenu(v, delegate { return new[] { new Entry(T.Get("b.website"), delegate { Hub.Open(page); }) }; });
-                side.Add(new ArtRow(title != "" ? title : name, Under(Mods.Of(e, "description", 300), by, Mods.Of(e, "version", 20)), v, null, null, Shell) { Id = "get " + name });
+                side.Add(new ArtRow(title != "" ? title : name, Under(Mods.Of(e, "description", 300), by, Mods.Of(e, "version", 20), likes > 0 ? likes.ToString(CultureInfo.InvariantCulture) + " \u2665" : ""), v, kind == "car" ? "owncar" : kind == "" ? null : kind, M.IndexPicture(e), Shell) { Id = "get " + name });
             }
             bool head = false;
             foreach (var x in M.PatchList)
@@ -258,6 +259,8 @@ namespace Gt5Launcher
                 case "engine-swap": return delegate { EngineSwaps.Open(p.Shell); };
                 case "event-changes": return delegate { EventChanges.Open(p.Shell); };
             }
+            if (OwnCars.Is(m.Dir)) return delegate { OwnCars.Edit(p.Shell, m, delegate { }); };
+            if (RaceRules.Is(m.Dir)) return delegate { RaceRules.Open(p.Shell); };
             if (m.Folder.StartsWith("race-", StringComparison.OrdinalIgnoreCase)) return delegate { if (!RaceMaker.Edit(p.Shell, m)) p.A.Say(T.Get("m.broken")); };
             return null;
         }

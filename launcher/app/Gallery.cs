@@ -2,6 +2,7 @@
 // large, its settings, and the button for its window. A new one is one entry in All, its two texts in TextsMods.cs and its picture.
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
@@ -38,12 +39,16 @@ namespace Gt5Launcher
 
         static readonly List<ModCard> list = new List<ModCard>
         {
+            Win("season", "career", delegate (Page p) { Season.Open(p.Shell); }),
+            Win("cup", "career", delegate (Page p) { CupMaker.Open(p.Shell); }),
+            Win("licence", "career", delegate (Page p) { LicenceMaker.Open(p.Shell); }),
             Win("races", "career", delegate (Page p) { RaceMaker.Open(p.Shell); }),
             Win("seasonal", "career", delegate (Page p) { Seasonal.Open(p.Shell); }),
             Win("rivals", "career", delegate (Page p) { Rivals.Open(p.Shell); }),
             Win("onecar", "career", delegate (Page p) { OneCarRun.Open(p.Shell); }),
             Win("collections", "career", delegate (Page p) { Collections.Open(p.Shell); }),
             Win("traffic", "career", delegate (Page p) { Traffic.Open(p.Shell); }),
+            Set("racers", "career", "normal", "GT5_RIVAL"),
             Set("hardmode", "career", null, "GT5_HARD_MODE"),
             Set("hardcore", "career", null, "GT5_HARDCORE"),
             new ModCard { Id = "events", Page = "career", Facts = Later, Folder = "event-changes", Open = delegate (Page p) { EventChanges.Open(p.Shell); } },
@@ -53,9 +58,12 @@ namespace Gt5Launcher
 
             new ModCard { Id = "carstats", Page = "cars", Facts = Later, Folder = "car-stats", Open = delegate (Page p) { CarStats.Open(p.Shell); } },
             new ModCard { Id = "engines", Page = "cars", Facts = Later, Folder = "engine-swap", Open = delegate (Page p) { EngineSwaps.Open(p.Shell); } },
+            new ModCard { Id = "owncar", Page = "cars", Facts = Later, Has = delegate { return OwnCars.May(); }, Open = delegate (Page p) { OwnCars.Open(p.Shell); } },
             Win("livery", "cars", delegate (Page p) { Liveries.Open(p.Shell); }),
             new ModCard { Id = "sounds", Page = "cars", Has = delegate (Hub A) { return A.Mods.Sounds == "on" || A.Mods.Sounds == "off"; }, Open = delegate (Page p) { EngineSounds.Open(p.Shell); } },
+            Set("enginesound", "cars", null, "GT5_ENGINE_SOUND"),
             new ModCard { Id = "psp", Page = "cars", Keys = new[] { "GT5_PSP_CARS" }, Open = delegate (Page p) { PspCars.Open(p.Shell); } },
+            new ModCard { Id = "stdcars", Page = "cars", Facts = Later, Keys = new[] { "GT5_SHARP_CARS" }, Has = delegate (Hub A) { return A.S.Get("LD_TEX_DETAIL").Trim() == ""; } },
             Set("cockpits", "cars", null, "GT5_STD_COCKPIT"),
             Set("headlights", "cars", null, "PS3_HEADLIGHTS", "PS3_HEADLIGHT_POWER"),
             Set("grip", "cars", null, "grip"),
@@ -67,24 +75,38 @@ namespace Gt5Launcher
             Win("laps", "drive", delegate (Page p) { LapCompare.Open(p.Shell); }),
             Set("meters", "drive", null, "GT5_HUD_METER", "GT5_HUD_INPUTS", "GT5_HUD_DELTA", "GT5_HUD_SECTORS", "GT5_HUD_FUEL", "GT5_HUD_OVERTAKE", "GT5_HUD_NAMES"),
             Set("drift", "drive", null, "GT5_HUD_DRIFT"),
-            Set("weather", "drive", "rain", "GT5_RAIN"),
+            Set("weather", "drive", "rain", "GT5_RAIN", "GT5_WET"),
+            Set("tyres", "drive", null, "GT5_TYRES", "GT5_TYRE_WEAR", "GT5_HUD_TYRES"),
+            Set("damage", "drive", "1", "GT5_DAMAGE", "GT5_DAMAGE_CAR"),
+            new ModCard { Id = "wheelfeel", Page = "drive", On = "tyres", Keys = new[] { "PS3_WHEEL_FEEL", "PS3_WHEEL_FFB" }, Has = delegate (Hub A) { return A.Devices.Wheel; } },
             Set("bumps", "drive", "200", "GT5_BUMPS"),
+            new ModCard { Id = "headphones", Page = "drive", Facts = Later, Keys = new[] { "PS3_AUDIO_CHANNELS" } },
             Set("feel", "drive", "1", "PAD_DS_HAPTICS"),
             Key("autopilot", "drive", "=F1"),
+            Set("rewind", "drive", null, "GT5_REWIND", "GT5_REWIND_PAD"),
+            Set("racesave", "drive", null, "GT5_RACE_SAVE"),
+            Set("classes", "drive", null, "GT5_CLASSES"),
+            new ModCard { Id = "rules", Page = "drive", Facts = Later, Open = delegate (Page p) { RaceRules.Open(p.Shell); } },
             Set("headtrack", "drive", "1", "PS3_HEADTRACK"),
             Set("telemetry", "drive", null, "GT5_TELEMETRY"),
 
+            Set("daylight", "look", "evening", "PS3_DAYLIGHT"),
             Win("hd", "look", delegate (Page p) { HdTextures.Open(p.Shell); }),
             Win("pictures", "look", delegate (Page p) { OwnPictures.Open(p.Shell); }),
+            new ModCard { Id = "triple", Page = "look", Facts = Later, Keys = new[] { "PS3_TRIPLE", "PS3_TRIPLE_WIDTH", "PS3_TRIPLE_DISTANCE", "PS3_TRIPLE_ANGLE", "PS3_TRIPLE_BEZEL" }, Has = delegate (Hub A) { return A.Rows.There("triple"); } },
             Set("glass", "look", null, "GT5_FINE_GLASS"),
             Set("dirt", "look", null, "GT5_CAR_DIRT", "GT5_DIRT_LIMIT", "GT5_CAR_MARKS"),
             Set("menus", "look", "night", "GT5_MENU_STYLE"),
             Set("colours", "look", null, "GT5_LOOK", "GT5_LOOK_BRIGHT", "GT5_LOOK_CONTRAST", "GT5_LOOK_COLOUR", "GT5_LOOK_WARM", "GT5_LOOK_SHARPEN"),
             Key("freecam", "look", "=F6"),
             Key("photo", "look", "=F6", "=F1"),
+            Set("director", "look", null, "GT5_DIRECTOR"),
             Key("hudedit", "look", "=F1"),
             Set("music", "look", null, "GT5_MUSIC", "GT5_MUSIC_SHUFFLE", "GT5_MUSIC_NONSTOP", "GT5_SONG_CARD"),
 
+            new ModCard { Id = "ranked", Page = "online", Has = Ranked, Open = delegate (Page p) { Online(p, "races"); } },
+            new ModCard { Id = "worldtimes", Page = "online", Has = Ranked, Open = delegate (Page p) { Online(p, "times"); } },
+            new ModCard { Id = "clubs", Page = "online", Has = Ranked, Open = delegate (Page p) { Online(p, "clubs"); } },
             Win("parties", "online", delegate (Page p) { Online(p, "parties"); }),
             Win("lan", "online", delegate (Page p) { Online(p, "lan"); }),
             new ModCard { Id = "playercard", Page = "online", Keys = new[] { "GT5_ROOM_CARD" }, Open = delegate (Page p) { PlayerCard.Open(p.Shell); } },
@@ -106,15 +128,45 @@ namespace Gt5Launcher
             new ModCard { Id = "video", Page = "extra", Facts = new[] { "=F9" }, Open = delegate (Page p) { VerticalVideo.Open(p.Shell); } },
         };
         // What most players ask for: first on the page.
-        static readonly string[] liked = { "master", "tracks", "hd", "parties", "engines", "livery", "races", "split", "hardmode", "music", "cockpits", "rivals" };
+        static readonly string[] liked = { "master", "season", "tracks", "hd", "parties", "engines", "owncar", "livery", "races", "split", "hardmode", "music", "cockpits", "rivals" };
         public static List<ModCard> Liked(Hub A)
         {
-            var l = new List<ModCard>(); foreach (string id in liked) { var c = list.Find(delegate (ModCard x) { return x.Id == id; }); if (c != null && c.Has(A)) l.Add(c); } return l;
+            var l = new List<ModCard>(); foreach (string id in liked) { var c = list.Find(delegate (ModCard x) { return x.Id == id; }); if (c != null && May(A, c)) l.Add(c); } return l;
         }
         public static ModCard By(string id) { return list.Find(delegate (ModCard c) { return c.Id == id; }); }
         public static ModCard Called(string name) { return list.Find(delegate (ModCard c) { return c.Name == name; }); }
+        static bool Ranked(Hub A) { return A.League.On; }
         static bool Master(Hub A) { string v; return A.Mods.GameModName(out v) == "GT5 Master Mod"; }
         static void Online(Page p, string part) { p.Shell.CloseAll(); p.Shell.Go("online"); ((PageOnline)p.Shell.PageOf("online")).Open(part); }
+
+        // Whether it is shown. Not where this version of the game lacks all its card would set: the game says at each start what works
+        // (logs\features.txt, gt5_features.cpp). A list older than the game it speaks of counts for nothing.
+        static bool May(Hub A, ModCard c)
+        {
+            if (!c.Has(A)) return false;
+            var works = Works(A.P); bool lacks = false; bool on;
+            foreach (string k in c.Keys) if (works.TryGetValue(k, out on)) { if (on) return true; lacks = true; }
+            return !lacks;
+        }
+        static Dictionary<string, bool> works1 = new Dictionary<string, bool>(); static string worksOf = "";
+        static Dictionary<string, bool> Works(Paths p)
+        {
+            string file = Path.Combine(p.Logs, "features.txt");
+            try
+            {
+                DateTime at = File.GetLastWriteTimeUtc(file); string key = file + "|" + at.Ticks; if (key == worksOf) return works1;
+                var d = new Dictionary<string, bool>();
+                if (File.Exists(file) && at >= File.GetLastWriteTimeUtc(p.Exe) && at >= File.GetLastWriteTimeUtc(p.Elf))
+                    foreach (string line in File.ReadAllLines(file))
+                    {
+                        string[] f = line.Split('\t'); if (f.Length < 6 || f[0] != "feature" || (f[2] != "works" && f[2] != "missing")) continue;
+                        bool on; foreach (string k in f[5].Split(',')) if (k != "") { d.TryGetValue(k, out on); d[k] = on || f[2] == "works"; }
+                    }
+                works1 = d; worksOf = key;
+            }
+            catch (Exception) { }                                         // (the game writes it this moment)
+            return works1;
+        }
 
         // The cards of one page ("all": of each), that fit the words looked for.
         public static List<ModCard> Of(Hub A, string page, string looked)
@@ -122,7 +174,7 @@ namespace Gt5Launcher
             var l = new List<ModCard>(); string[] w = BigList.Plain(looked).Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries);
             foreach (var c in list)
             {
-                if ((page != "all" && w.Length == 0 && c.Page != page) || !c.Has(A)) continue;
+                if ((page != "all" && w.Length == 0 && c.Page != page) || !May(A, c)) continue;
                 string all = BigList.Plain(c.Name + " " + c.Line + " " + T.English("g." + c.Id) + " " + T.English("g." + c.Id + ".l")); bool ok = true;
                 foreach (string s in w) if (all.IndexOf(s, StringComparison.Ordinal) < 0) ok = false;
                 if (ok) l.Add(c);

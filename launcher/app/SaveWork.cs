@@ -100,6 +100,7 @@ namespace Gt5Launcher
                 case "nosave": return T.Get("sv.none");
                 case "backup": return T.Get("save.nobackup");
                 case "busy": return T.Get("e.busy");
+                case "locked": return T.Get("ssn.f.locked");
                 case "tool": return T.Get("t.missing");
                 case "half": case "in_use": case "last": case "full": case "server": case "refused": case "code": case "file": case "release": case "taken": case "name": case "space":
                 case "notbackup": case "othergame": case "cars": case "nolicences": case "nothere": case "again": case "missing": case "course":
@@ -122,6 +123,7 @@ namespace Gt5Launcher
         }
 
         // For the pictures and the tests: answers out of a file, "script command" -> what it says.
+        public void Give(string key, string json) { Canned("", new string[0]); canned[key] = ModTools.Json(json); }
         Answer Canned(string script, IList<string> args)
         {
             if (canned == null)

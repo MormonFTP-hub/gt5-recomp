@@ -53,6 +53,21 @@ int main()
     // the menu opens and closes with Select down: nothing until it is up
     at(on, SEL, 8); at(on, SEL, 8, false); at(on, SEL, 8); is("not before it is up", seen(SEL), SEL); at(on, SEL | RIGHT, 8); is("no act then", r.act, 0);
     at(on, 0, 8); is("no press then", r.press, 0); at(on, SEL, 8); at(on, SEL | LEFT, 8); is("and works again", r.act, SC_SONG_PREV); at(on, 0, 8);
+
+    // the rewind's button: held, not pressed
+    const ShortcutMap back = shortcut_map("", "L2"), both = shortcut_map("l2:hud,l1:rewind", "l2"), none = shortcut_map("1", "none");
+    enum { L2 = 1 << 8 };
+    is("the rewind alone", back.on, 1); is("on L2", back.at[8], SC_REWIND); is("and nothing else", back.at[5] | back.at[12], 0);
+    is("before the list's", both.at[8], SC_REWIND); is("not by the list", both.at[10], SC_RADAR); is("no button: the list as it is", none.on && !none.at[8], 1);
+    is("no rewind, no shortcuts", shortcut_map("", nullptr).on || shortcut_map("", "none").on || shortcut_map("", "start").on, 0);
+    h = ShortcutHand();
+    at(back, L2, 8); is("the brake alone", seen(L2), L2); at(back, L2 | SEL, 8); is("held before: the brake it stays", seen(L2 | SEL), L2); is("no rewind", r.back, 0); at(back, 0, 600);
+    at(back, SEL, 8); at(back, SEL | L2, 8); is("back", r.back, 1); is("the game sees nothing", seen(SEL | L2), 0); is("no press", r.act, 0);
+    at(back, SEL | L2, 2000); is("still", r.back, 1); is("no list over it", r.list, 0);
+    at(back, L2, 8); is("Select let go: still", r.back, 1); is("and hidden", seen(L2), 0);
+    at(back, 0, 8); is("let go", r.back, 0); is("Select wasn't pressed", r.press, 0);
+    at(back, SEL, 8); at(back, SEL | L2, 8); at(back, SEL | L2, 8, false); is("the menu opens: no longer", r.back, 0); at(back, SEL | L2, 8); is("nor when it closes", r.back, 0); is("hidden until it is up", seen(L2), 0);
+    at(back, 0, 8); at(back, SEL, 8); at(back, 0, 50); is("a short press of Select is the game's", seen(0), SEL); at(back, 0, 200);
     printf("%d wrong\n", wrong);
     return wrong != 0;
 }

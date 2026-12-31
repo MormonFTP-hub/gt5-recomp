@@ -802,9 +802,10 @@ namespace Gt5Launcher
             // install.log: GT5-Installer.bat's own log, copied here when an install stops or ends.
             // install_mod*.log: a mod, its add-on (the GT5 Sound mod) and taking them out (#170: the Sound mod went on after
             // a game update had gone over the Master Mod, and no log in the report said when).
+            // my-edits.log, my-edits-ps3recomp.log: what this PC changed in the port's own files and in ps3recomp (update.ps1).
             foreach (var n in new[] { "launcher.log", "update.log", "prepare.log", "game_version.log", "install_pkg.log",
                                       "master_mod.log", "install_mod.log", "install_mod-addon.log", "install_mod-remove.log",
-                                      "setup.log", "setup-back.log", "version_change.log", "install.log" })
+                                      "setup.log", "setup-back.log", "version_change.log", "install.log", "my-edits.log", "my-edits-ps3recomp.log" })
             {
                 string f = Path.Combine(p.Logs, n);
                 if (File.Exists(f)) add(n + ".txt", Tail(f, 1500));

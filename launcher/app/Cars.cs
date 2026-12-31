@@ -18,7 +18,7 @@ namespace Gt5Launcher
     class Car
     {
         public string Label = "", Model = "", Name = "", Full = "", Maker = "", Sound = "", Drive = "", Size = "", Cylinders = "", Breath = "";
-        public double Ps, Kgfm, Rpm, Kg; public int Code, Year, Level, Price;
+        public double Ps, Kgfm, Rpm, Kg, Front; public int Code, Year, Level, Price;
         public double[] At, Torque;                  // the engine's curve: rpm, kgfm
         // Horsepower for each ton: what decides who is faster.
         public double Strength { get { return Ps > 0 && Kg > 0 ? Ps * 1000 / Kg : 0; } }
@@ -60,7 +60,7 @@ namespace Gt5Launcher
                     string[] q = c[18].Split(' '); x.At = new double[q.Length]; x.Torque = new double[q.Length];
                     for (int i = 0; i < q.Length; i++) { string[] v = q[i].Split(':'); if (v.Length == 2) { x.At[i] = Num(v[0]); x.Torque[i] = Num(v[1]) / 100; } }
                 }
-                if (c.Length > 19) x.Model = c[19].Trim();
+                if (c.Length > 19) x.Model = c[19].Trim(); if (c.Length > 20) x.Front = Num(c[20]);
                 Take(x);
             }
             foreach (string l in Lines("car_specs.txt"))
@@ -160,6 +160,15 @@ namespace Gt5Launcher
         public int Child { get { return kid; } }                     // the game's own process, started below: -1 none
         volatile int kid = -1;
 
+        // Only the models of these cars, for the livery editor (liveries\.cars\<number>\race). then: when it has ended, whatever came of it.
+        string cars = ""; Action after;
+        public void Fetch(List<string> models, Action then)
+        {
+            if (A.Look || On || A.Busy || A.Game.State != GameState.Idle || A.Game.Running() != null) { A.Later(then); return; }
+            tried = false; cars = string.Join(" ", models.ToArray()); after = then; Start(); if (pr != null) return; cars = ""; after = null; A.Later(then);
+        }
+        void Ended() { cars = ""; var a = after; after = null; if (a == null) return; tried = false; a(); }
+
         public void Start()
         {
             if (A.Look || On) return;
@@ -172,19 +181,19 @@ namespace Gt5Launcher
                 var psi = new ProcessStartInfo(A.P.Exe, "--collect-shaders") { WorkingDirectory = g, UseShellExecute = false, CreateNoWindow = true, WindowStyle = ProcessWindowStyle.Hidden, RedirectStandardOutput = true, RedirectStandardError = true };
                 var e = psi.EnvironmentVariables;
                 e["GT5_LISTS"] = "1"; e["PS3_VFS_ROOT"] = Path.Combine(g, "vfs"); e["PS3_HDD0_ROOT"] = Path.Combine(g, "hdd0"); e["PS3_HDD1_ROOT"] = Path.Combine(g, "hdd1"); e["PS3_DEV_FLASH"] = Path.Combine(g, "dev_flash");
-                e["PS3_TITLE"] = "Gran Turismo 5"; e["PS3_VERBOSE"] = "0"; e["SPU_DMA_REPEAT_SECS"] = "100000"; e["SPURS_EXTRA_SPUS"] = "2"; e["GCM_PARK_GRACE_MS"] = "600000"; e["PS3_EDAT_STRICT"] = "1";
+                e["PS3_TITLE"] = "Gran Turismo 5"; e["PS3_VERBOSE"] = "0"; e["SPU_DMA_REPEAT_SECS"] = "100000"; e["SPURS_EXTRA_SPUS"] = "2"; e["GCM_PARK_GRACE_MS"] = "600000"; e["PS3_EDAT_STRICT"] = "1"; if (cars != "") e["GT5_CAR_FILES"] = cars;
                 var p = new Process { StartInfo = psi, EnableRaisingEvents = true };
                 p.OutputDataReceived += delegate (object s, DataReceivedEventArgs d)
                 {
                     var c = (d.Data ?? "").Split(' '); double n, of;
                     if (c.Length == 3 && c[0] == "GT5_FILES" && double.TryParse(c[1], NumberStyles.Float, CultureInfo.InvariantCulture, out n) && double.TryParse(c[2], NumberStyles.Float, CultureInfo.InvariantCulture, out of) && of > 0) A.Later(delegate { if (pr == p) { Part = Math.Min(1, n / of); Moved(); } });
                 };
-                p.Exited += delegate { A.Later(delegate { if (pr != p) return; pr = null; kid = -1; Part = -1; Over(); Moved(); }); };
+                p.Exited += delegate { A.Later(delegate { if (pr != p) return; pr = null; kid = -1; Part = -1; Over(); Moved(); Ended(); }); };
                 p.Start(); pr = p; kid = p.Id; string log = Path.Combine(A.P.Logs, "cars.log");
                 ThreadPool.QueueUserWorkItem(delegate { try { using (var f = File.Create(log)) p.StandardError.BaseStream.CopyTo(f); } catch { } });
                 try { p.PriorityClass = ProcessPriorityClass.BelowNormal; } catch { }
                 p.BeginOutputReadLine();
-                ProblemReport.Log(A.P, "cars: the lists of the game's cars are being made");
+                ProblemReport.Log(A.P, "cars: " + (cars == "" ? "the lists of the game's cars are being made" : "read from the disc for a livery: " + cars));
             }
             catch { pr = null; kid = -1; Part = -1; }
         }
@@ -202,7 +211,7 @@ namespace Gt5Launcher
         public void Stop()
         {
             var p = pr; pr = null; if (p == null) return; kid = -1;
-            tried = false; Part = -1;
+            tried = false; Part = -1; cars = ""; if (after != null) { A.Later(after); after = null; }
             try { if (!p.HasExited) { var k = new ProcessStartInfo("taskkill.exe", "/T /F /PID " + p.Id) { CreateNoWindow = true, UseShellExecute = false }; Process.Start(k).WaitForExit(5000); p.WaitForExit(5000); } } catch { }
         }
     }
