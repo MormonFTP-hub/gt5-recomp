@@ -1,0 +1,21 @@
+# Knockout. After every lap the last places are out; after the last lap only the first is left.
+let seen = 1
+let safe = 99
+let out = 0
+
+show "Through up to place" safe if laps > 1 and not out
+
+start
+  if laps < 2
+    say "Knockout needs two laps or more"
+
+always
+  if laps > 1 and lap > seen and not out
+    if place > safe
+      out = 1
+      power 30%
+      say "Out after lap {seen}" for 6 s
+    else
+      say "Through"
+  seen = max(lap, 1)
+  safe = max(cars - round((cars - 1) * min(seen, laps) / laps), 1)

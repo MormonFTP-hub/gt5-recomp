@@ -16,6 +16,7 @@
 #include "imgui_internal.h"
 #include "gt5_lang_data.h"
 #include "../gt5_telemetry.h"
+#include "../gt5_rewind.h"
 
 #include <math.h>
 #include <stdio.h>
@@ -165,7 +166,10 @@ void ui_build_drift()
         track(st.host_time);
         if (d.last_t <= 0.0 || st.host_time - d.last_t > 3.0) d.here_at = st.host_time;
         const float dt = d.last_t > 0.0 ? (float)(st.host_time - d.last_t) : 0.0f;
-        gt5drift::step(d.score, a, st.speed_ms, dt, st.host_time);
+        const float best = d.score.best;
+        if (gt5_rewind_going()) { const int banked = d.score.banked; d.score = gt5drift::Score(); d.score.best = best; d.score.banked = banked; }   // [rewind] the run is off
+        else gt5drift::step(d.score, a, st.speed_ms, dt, st.host_time);
+        if (d.score.best > best && gt5_rewound_now()) { d.score.best = best; d.score.record = false; }        // and no best in such a race
         d.last_t = st.host_time;
         d.last_seq = st.seq;
         if (d.score.drifting || d.score.run > 0.0f) d.busy_at = st.host_time;

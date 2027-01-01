@@ -1,4 +1,5 @@
-// Online: the open parties or the one this PC is in, LAN play, and the player (name, race code).
+// Online: the ranked races with their times and clubs (PageRaces.cs, PageTimes.cs, PageClubs.cs), the open parties or the one this PC is
+// in, LAN play, and the player (name, race code).
 using System;
 using System.Collections.Generic;
 using System.Globalization;
@@ -10,13 +11,17 @@ namespace Gt5Launcher
     class PageOnline : Page
     {
         const string Where = "Online Race  ›  LAN Battle";
-        Side side; string code = "...", list = "";
+        Side side; string code = "...", list = ""; PageRaces races; PageTimes times; PageClubs clubs;
         Party P { get { return A.Party; } }
         public Side Side { get { return side; } }
+        public PageRaces Races { get { return races; } }
+        public PageTimes Times { get { return times; } }
+        public PageClubs Clubs { get { return clubs; } }
+        static bool Ranked(string part) { return part == "races" || part == "times" || part == "clubs"; }
         public void Open(string part) { side.Open(part); Look(); }
 
-        public override void Shown() { if (side == null) Make(); side.Open(side.At != "" ? side.At : "parties"); Look(); }
-        public override void Hidden() { P.Watched = false; }
+        public override void Shown() { if (side == null) Make(); side.Open(side.At != "" ? side.At : A.League.On ? "races" : "parties"); Look(); }
+        public override void Hidden() { P.Watched = false; A.League.Watched = false; }
         public override void Refresh() { if (side == null || side.At == "" || Shell.At != "online") return; if (side.At == "parties") Parties1(); else side.Again(); }
         public override Stop First() { return side == null ? null : side.First(); }
         public override bool Back() { return side.Back(); }
@@ -24,17 +29,37 @@ namespace Gt5Launcher
         void Make()
         {
             side = Side.OfPage("online", T.Get("tab.online")); Children.Add(side);
-            foreach (string p in new[] { "parties", "lan", "player" }) side.Part(p, T.Get("on." + p));
-            side.Whole = delegate (string id) { return id == "player" || A.Lan.Ready() ? null : A.Busy ? new Nothing(T.Get("st.install"), null) : new Nothing(T.Get("on.need"), new Btn(T.Get("b.install"), Look2.Main, A.Mods.GetMaster), "master"); };
-            side.Fill = delegate (string id) { if (id == "lan") LanRows(); else if (id == "player") PlayerRows(); else if (P.In) Members(); else Parties(); };
-            side.Top = delegate (string id) { return id != "parties" ? null : P.In ? InTop() : ListTop(); };
+            races = new PageRaces(this); times = new PageTimes(this); clubs = new PageClubs(this);
+            foreach (string p in A.League.On ? new[] { "races", "times", "clubs", "parties", "lan", "player" } : new[] { "parties", "lan", "player" }) side.Part(p, T.Get("on." + p));
+            side.Whole = delegate (string id) { return id == "player" || Ranked(id) || A.Lan.Ready() ? null : A.Busy ? new Nothing(T.Get("st.install"), null) : new Nothing(T.Get("on.need"), new Btn(T.Get("b.install"), Look2.Main, A.Mods.GetMaster), "master"); };
+            side.Fill = delegate (string id) { if (id == "races") races.Fill(); else if (id == "times") times.Fill(); else if (id == "clubs") clubs.Fill(); else if (id == "lan") LanRows(); else if (id == "player") PlayerRows(); else if (P.In) Members(); else Parties(); };
+            side.Top = delegate (string id) { return id == "races" ? races.Top() : id == "times" ? times.Top() : id == "clubs" ? clubs.Top() : id != "parties" ? null : P.In ? InTop() : ListTop(); };
             foreach (var t in side.Tabs) t.Click += Look;
-            P.Changed += delegate { if (side != null && Shell != null && Shell.PageOf("online") == this && Shell.At == "online" && side.At == "parties") Parties1(); };
+            P.Changed += delegate { if (side != null && Shell != null && Shell.PageOf("online") == this && Shell.At == "online" && side.At == "parties") Parties1(); else if (Here && side.At == "races" && A.League.At != "") Again(); };
+            A.League.Changed += delegate { if (Here && (side.At == "races" || side.At == "clubs")) Again(); };
+            A.League.Result += delegate (string race, string k) { if (Shell == null) return; if (Shell.Layers == 0) LeagueSheets.Result(Shell, race, k); };
+        }
+        bool Here { get { return side != null && Shell != null && Shell.PageOf("online") == this && Shell.At == "online" && Shell.Layers == 0; } }
+        // The same part with what is known now; the keys and the place in it stay.
+        public void Again()
+        {
+            if (side == null || !Ranked(side.At) || Shell == null || Shell.At != "online") return;
+            var s = Shell; Row at = s.Current as Row; string id = at == null ? null : at.Id; bool inside = s.Layers == 0 && s.Current != null && s.Current != side.Tab && !(s.Current is Tab), keys = s.ByKeys; double off = side.Scroll == null ? 0 : side.Scroll.View.VerticalOffset;
+            side.Open(side.At); if (off > 0 && side.Scroll != null) side.Scroll.View.ScrollToVerticalOffset(off); if (!inside) return;
+            foreach (var e in side.List == null ? new UIElement[0] : (System.Collections.IEnumerable)side.List.Children) { var r = e as Row; if (r != null && id != null && r.Id == id) { s.Put(r, keys); return; } }
+            s.Put(side.First(), keys);
+        }
+        // What a race asks for: the mod that LAN play comes with, and a name.
+        public void Racer(Action then)
+        {
+            if (!A.Look && !A.Lan.Ready()) { if (!A.Busy) Shell.Ask(T.Get("on.need"), null, T.Get("b.install"), T.Get("b.cancel"), A.Mods.GetMaster, null); else Shell.Say(T.Get("st.install")); return; }
+            Named(then);
         }
         void Look()
         {
             P.Watched = side.At == "parties" && A.Lan.Ready() && !P.In;
             if (P.Watched) { P.Watch(); P.Ask(); }
+            A.League.Watched = Ranked(side.At); if (A.League.Watched) A.League.Ask(false);
             if (side.At == "player") ModSets.Ask(A, new[] { "code" }, delegate (Dictionary<string, object> r) { Code(ModTools.Str(r, "text"), ModTools.Str(r, "code")); });
         }
         public void Code(string text, string its) { list = text; code = its; if (side.At == "player") side.Again(); }
@@ -143,7 +168,7 @@ namespace Gt5Launcher
             {
                 var m = new List<Entry>(); if (P.Checking == -1 && P.Members.Count > 2) m.Add(new Entry(T.Get("on.check"), P.CheckHost));
                 m.Add(new Entry(T.Get("on.slip"), delegate { PinkSlip.Open(Shell); })); m.Add(new Entry(T.Get("on.leave"), P.Leave));
-                Rect r = Ui.Where(more, Shell); Shell.OpenMenu(new Rect(r.Right - 220, r.Top, 220, r.Height), 220, m);
+                Rect r = Ui.Where(more, Shell); Shell.OpenMenu(Ui.Ends(r, 220), 220, m);
             });
             return Bar(P.Name, true, PageMods.Under(P.Code, P.Cruise ? T.Get("on.cruise") : "", P.Checking >= 0 ? string.Format(T.Get("on.checking"), P.Checking) : ""),
                        more, new Btn(T.Get("on.invite"), P.Members.Count < 2 ? Look2.Main : Look2.Plain, Invite));
@@ -217,8 +242,9 @@ namespace Gt5Launcher
         void PlayerMore()
         {
             var S = A.S;
-            var show = new OnOff(!P.Hidden, T.Get("on"), T.Get("off")); show.S.Changed += delegate (bool b) { S.Set("GT5_PARTY_HIDE_NAME", b ? "" : "1"); A.Saved("GT5_PARTY_HIDE_NAME"); };
+            var show = new OnOff(!P.Hidden, T.Get("on"), T.Get("off")); show.S.Changed += delegate (bool b) { S.Set("GT5_PARTY_HIDE_NAME", b ? "" : "1"); A.Saved("GT5_PARTY_HIDE_NAME"); if (A.League.On && A.League.Known) A.League.Sign(delegate { }); };
             side.Add("show", T.Get("on.show"), null, show);
+            if (A.League.On && A.League.Known) side.Add("data", T.Get("lg.p.data"), null, new Buttons(new Btn(T.Get("lg.p.delete"), Look2.Plain, delegate { Shell.Ask(T.Get("lg.p.sure"), T.Get("lg.p.kept"), T.Get("lg.p.delete"), T.Get("b.cancel"), delegate { A.League.Forget(delegate { Shell.Say(T.Get("lg.p.gone")); if (side.At == "player") side.Again(); }); }, null); })));
             if (!ModTools.Ready(A.P, A.Script("mod_profile.py")) && !A.Look) return;
             side.Add("code", T.Get("on.racecode"), code, new Buttons(new Btn(T.Get("b.copy"), Look2.Plain, delegate { Copy(list); }),
                                                                   new Btn(T.Get("on.compare"), Look2.Plain, Compare)));

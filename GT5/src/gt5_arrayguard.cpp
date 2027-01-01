@@ -251,5 +251,30 @@ extern "C" int gt5_pre_array_resize(ppu_context* ctx)
 
 extern "C" void gt5_hook_array_resize(ppu_context*, uint64_t, uint64_t, uint64_t, uint64_t) {}
 
+// Lists of bits (a player's crash as a race started, #266; US 1.00, 31 Dec 2026): a part of the game that ranks up to N things by their
+// strength (0x008E4DD0; by its sums of squares the sound's voices [I]) keeps which of them count in lists of bits, 64 to a word (begin at
+// this+8, end at this+0xC). "All bits off" (Europe 1.00 0x00BE698C) and "only those that are in the other list too" (0x00BE6B10) go up to
+// `end - 8` [V]. In that log the list had begin = end = 0: end - 8 is 0xFFFFFFF8, and the loop writes zeros from address 0 through all of
+// the memory [V]. Why it had no room is not known: right before it eight words went to an SPU thread 0, which isn't one, so what it belongs
+// to was taken down or not made yet [I]. A list without room has nothing to switch off: the function is left out for it. The steps after it
+// (0x00BE6BD8 "the next one that is on") count from the list's size and find nothing then [V: read, not run].
+static int no_room(ppu_context* ctx, const char* what)
+{
+    const uint32_t self = (uint32_t)ctx->gpr[3];
+    if (!on() || !ok(self, 16) || rd32(self + 12) >= 8) return 0;
+    static std::atomic<int> said{0};
+    const int n = said.fetch_add(1, std::memory_order_relaxed);
+    if (n < 4)
+        fprintf(stderr, "[array-guard] a list of bits without room was to be changed (%s; list 0x%08X, %u bits, begin 0x%08X, end 0x%08X, asked by"
+                        " 0x%08X, thread %u): left out, the game would write through all of its memory\n",
+                what, self, rd32(self), rd32(self + 8), rd32(self + 12), (uint32_t)ctx->lr, (unsigned)ctx->thread_id);
+    ctx->gpr[3] = self;                             // both give the list back
+    return 1;
+}
+extern "C" int gt5_pre_bits_clear(ppu_context* ctx) { return no_room(ctx, "all off"); }
+extern "C" int gt5_pre_bits_and(ppu_context* ctx) { return no_room(ctx, "only those of another list"); }
+extern "C" void gt5_hook_bits_clear(ppu_context*, uint64_t, uint64_t, uint64_t, uint64_t) {}
+extern "C" void gt5_hook_bits_and(ppu_context*, uint64_t, uint64_t, uint64_t, uint64_t) {}
+
 // For the in-game menu / logs: whether the guard is on.
 extern "C" int gt5_array_guard_on(void) { return on() ? 1 : 0; }

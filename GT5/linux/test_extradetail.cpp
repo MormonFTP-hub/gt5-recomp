@@ -6,6 +6,7 @@
 // Build: clang++ -std=c++17 -I../src -I<runtime>/runtime/ppu test_extradetail.cpp ../src/gt5_extradetail.cpp
 // ../src/gt5_shadowreach.cpp test_function_table.o (test_function_table.c, as C); run: test_extradetail [EBOOT.elf...], one process for each file. Exit 0 = all right.
 #include "../src/gt5_carlod.cpp"
+void (*g_gt5_triple_larger)(float);          // gt5_triple.cpp [triple]
 
 #include "../src/gt5_extradetail.h"
 
@@ -65,6 +66,13 @@ void (*g_gt5_busiest)(double);
 }
 static int s_raced;
 static float s_busy_seen, s_far_wanted = 1.0f;
+extern "C" int gt5_daylight_wanted(void) { return 0; }                              // gt5_daylight.cpp, test_daylight.cpp
+extern "C" void gt5_daylight_course(uint32_t, uint32_t) {}
+extern "C" void gt5_daylight_track_ready(void (*)(void)) {}
+extern "C" void gt5_daylight_second(int, float, float) {}
+extern "C" int gt5_wet_wanted(void) { return 0; }                                   // gt5_wet.cpp, test_wet.cpp
+extern "C" void gt5_wet_second(int, float, float) {}
+extern "C" void gt5_roundtrees_second(int, float, float) {}                         // gt5_roundtrees.cpp, test_roundtrees.cpp
 void gt5_auto_second(bool race, float, float, float, float busy, float) { s_raced += race; s_busy_seen = busy; }   // gt5_auto.cpp, test_auto.cpp
 int gt5_auto_beat(void) { return 0; }
 void gt5_autorate_beat(void) {}

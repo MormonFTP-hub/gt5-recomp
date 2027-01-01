@@ -68,7 +68,7 @@ doing its old job. On Linux, put `export PS3_KEYS="..."` in `GT5/settings.sh`.
 
 The port's own keys are there too: the settings in the game (F1), the free camera (F6), hiding the
 HUD (F7), a screenshot (F8), the next song (F5) and the previous song (Shift+F5, your own music only). The radar, the
-spotter and the autopilot have no key unless you choose one.
+spotter and the autopilot have no key unless you choose one. While [Rewind](MODS-AND-SAVES.md#rewind) is on, R is its key.
 
 - **Buttons:** `cross` `circle` `square` `triangle` `l1` `r1` `l2` `r2` `l3` `r3` `start` `select`, the d-pad
   `up` `down` `left` `right`, and full stick pushes `lstick_up` `lstick_down` `lstick_left` `lstick_right`
@@ -102,6 +102,7 @@ a button. Held a moment longer, Select shows the list on the screen.
 | L1 | Radar | `radar` |
 | R1 | Screenshot | `screenshot` |
 | R3 | Record video | `record` |
+| L2, held | [Rewind](MODS-AND-SAVES.md#rewind), while it is on | |
 
 A short press of Select alone still changes the view, once you let go.
 
@@ -118,7 +119,7 @@ A wheel has its own buttons for the songs: **Settings** > **Controls** > **Wheel
 
 ## Mouse steering
 
-**Settings** > **Controls** > **Mouse steering** (`PS3_MOUSE_STEER=1`).
+**Settings** > **All settings** > **Controller** > **Mouse steering** (`PS3_MOUSE_STEER=1`).
 In races, move the mouse to steer: **left button throttle, right button brake, middle button straightens
 the wheel**. The cursor is hidden and kept in the window while you steer; Alt+Tab frees it. At the menus
 the mouse clicks OK (left) and Back (right) and the wheel scrolls (`PS3_MOUSE_MENU=0` turns that off). The
@@ -198,8 +199,8 @@ left one. Most controllers have a smaller motor on the right, which feels more l
 
 ## Detailed vibration
 
-GT5 asks a controller for one vibration level, on its large motor only. With **Settings** > **All settings** >
-**Controller** > **Detailed vibration** (`PAD_DS_HAPTICS=1`) the controller plays what the car does instead, on both
+GT5 asks a controller for one vibration level, on its large motor only. With **Settings** > **Controls** >
+**Detailed vibration** (`PAD_DS_HAPTICS=1`) the controller plays what the car does instead, on both
 motors:
 
 - **Right motor, the light one: the front wheels.** Bumps, kerbs and grass under them, and a front that pushes wide.
@@ -207,7 +208,10 @@ motors:
 - **Kerbs** are separate beats, quicker the faster you drive. **Grass and sand** are an uneven rumble.
 - **A locked wheel** stutters. **Gear changes** are a knock on the right, **hits** a thud on the left.
 
-A car that rolls quietly is still. **Vibration** makes it weaker or stronger. Nothing vibrates in menus, while the race
+**Adjust** sets how strong each part is: engine, road, kerbs, tyres, gear changes, hits and landings, slipstream. In
+the F1 menu Enter or Cross opens the same list. The engine and the slipstream come switched off.
+
+A car that rolls quietly is still. **Vibration** makes it all weaker or stronger. Nothing vibrates in menus, while the race
 is paused, in replays and while the autopilot drives. In split screen only player 1's controller does this.
 
 <a id="dualsense-haptics"></a>
@@ -240,8 +244,8 @@ race is paused and in replays.
 ## Xbox trigger vibration
 
 The triggers of an Xbox One or Series controller have motors of their own. With **Settings** > **All settings** > **Controller** >
-**Trigger vibration** (`PAD_XB_TRIGGERS=1`, Windows) the brake trigger beats when a tyre locks or ABS works, and the throttle trigger
-hums when the driven wheels spin. **Vibration** makes it weaker or stronger. It needs throttle and brake on the triggers and one
+**Trigger vibration** (`PAD_XB_TRIGGERS=1`, Windows) the brake trigger beats when a tyre locks or ABS works. The throttle trigger
+starts just before the driven wheels spin and grows with the wheelspin, knocks at a gear change and beats at the shift light. **Vibration** makes it weaker or stronger. It needs throttle and brake on the triggers and one
 Xbox controller.
 
 <a id="input-profiles"></a>
@@ -332,6 +336,12 @@ dial, and Enter and PS not at all. To use them, set **Settings** > **All setting
 **Driving Force GT** (`PS3_WHEEL_MODEL=dfgt`); the clutch and the H-shifter
 then do nothing, as on a real Driving Force GT. Each click of the dial is one step.
 
+<a id="wheel-feel"></a>**Wheel feel** (**Settings** > **All settings** > **Wheel**; Windows): **Original** is the force the game makes. **From the tyres**
+(`PS3_WHEEL_FEEL=tyres`) works it out from the front tyres' own side force, up to 1000 times a second: it builds up with the bend and
+gets lighter a little before the front slides, a flat spot knocks once a turn. It is meant for a G29 as well as for a 25 Nm base; **Wheel
+force** is the one strength for both. For the first bends after a start the original force plays, until the port knows which way your
+wheel turns, and it fades out at once when the game pauses.
+
 Everything can also be set by a line in `GT5\settings.bat`:
 
 | Problem | Fix |
@@ -347,7 +357,7 @@ Everything can also be set by a line in `GT5\settings.bat`:
 | A pedal does nothing or the wrong thing | `set "PS3_WHEEL_TRACE=1"`, see which axis moves in `play.err`, then e.g. `set "PS3_WHEEL_PEDALS=throttle=Y,brake=RZ,clutch=Z"` (`inv` reverses one: `brake=RZinv`) |
 | No clutch pedal | `set "PS3_WHEEL_PEDALS=throttle=Y,brake=RZ,clutch=none"` (usually detected automatically) |
 | Throttle and brake on one axis, swapped | `set "PS3_WHEEL_PEDALS=throttle=Yinv"` |
-| Buttons wrong or missing | `set "PS3_WHEEL_BUTTONS=cross=1,circle=3,start=10"` with the numbers Windows' `joy.cpl` shows. Names: cross square circle triangle r1 l1 r2 l2 select start r3 l3 gear1..gear6 gearr plus minus dialcw dialccw enter ps up down left right, throttle / brake / clutch to use a button as a pedal, and songnext / songprev for the next and previous song of your own music (enter, ps, and plus, minus and the dial as such, only with `PS3_WHEEL_MODEL=dfgt`) |
+| Buttons wrong or missing | `set "PS3_WHEEL_BUTTONS=cross=1,circle=3,start=10"` with the numbers Windows' `joy.cpl` shows. Names: cross square circle triangle r1 l1 r2 l2 select start r3 l3 gear1..gear6 gearr plus minus dialcw dialccw enter ps up down left right, throttle / brake / clutch to use a button as a pedal, songnext / songprev for the next and previous song of your own music, and rewind for [Rewind](MODS-AND-SAVES.md#rewind) (enter, ps, and plus, minus and the dial as such, only with `PS3_WHEEL_MODEL=dfgt`) |
 | +, -, the red dial or Enter do nothing | `set "PS3_WHEEL_MODEL=dfgt"`: the game is shown a Driving Force GT, which has them (no clutch or H-shifter then) |
 | No H-shifter, need reverse | `set "PS3_WHEEL_BUTTONS=gearr=6"` (manual gearbox: hold it with a little throttle) |
 | Don't use the wheel | `set "PS3_WHEEL=off"` |

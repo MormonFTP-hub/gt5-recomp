@@ -178,6 +178,7 @@ Opacity	Непрозрачность
 Shown	Показывать
 Off	Выкл.
 Reset all	Сбросить всё
+Undo reset all	Отменить сброс
 Move	Двигать
 Done	Готово
 Photo saved	Фото сохранено
@@ -241,3 +242,26 @@ Cat and mouse	Кошки-мышки
 Engineer	Инженер
 New best	Новый рекорд
 Drift score	Очки дрифта
+Realistic tyres	Реалистичные шины
+Class	Класс
+Rewind	Перемотка назад
+This race sets no records	Рекорды в этой гонке не засчитываются
+This race can't be saved now	Сейчас гонку нельзя сохранить
+Works from the next race on	Сработает со следующей гонки
+Race saved	Гонка сохранена
+The race wasn't saved: the disk didn't take it	Гонка не сохранена: не удалось записать на диск
+Now start that race again	Теперь начните ту гонку заново
+That race was saved with another version	Та гонка сохранена в другой версии
+No race is saved	Нет сохранённой гонки
+The saved race can't be read	Сохранённую гонку не удаётся прочитать
+Not the saved race: a car isn't as it was	Это не та гонка: одна из машин другая
+This isn't the saved race	Это не сохранённая гонка
+The saved race goes on	Сохранённая гонка продолжается
+No longer waiting for the saved race	Сохранённая гонка больше не ожидается
+Waiting	Ожидание
+Your car's model is ready. The car has it from the next start	Модель вашей машины готова. Машина получит её со следующего запуска
+A car's body.glb can't be used. The reason is in GT5\\owncars	body.glb машины не подходит. Причина — в GT5\\owncars
+The open roofs are ready. The cars have them from the next start	Открытые крыши готовы. Машины получат их со следующего запуска
+An open roof could not be made. The reason is in GT5\\openroofs	Не удалось открыть крышу. Причина — в GT5\\openroofs
+Wheel and engine damaged	Повреждены колесо и мотор
+Damage repaired	Повреждения исправлены

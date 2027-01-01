@@ -61,7 +61,7 @@ namespace Gt5Launcher
             b = new Btn(T.Get("sv.h.add"), look, delegate
             {
                 Rect r = Ui.Where(b, S);
-                S.OpenMenu(new Rect(r.Right - 220, r.Top, 220, r.Height), 220, new[] {
+                S.OpenMenu(Ui.Ends(r, 220), 220, new[] {
                     new Entry(T.Get("gr.mine"), Mine),
                     new Entry(T.Get("sv.code"), delegate { Codes.Ask(S, T.Get("sv.h.add"), delegate (string c) { Take("code", c); }); }),
                     new Entry(T.Get("rm.load"), delegate { string f = Files2.One(File1); if (f != null) Take("file", f); }) });

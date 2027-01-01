@@ -47,7 +47,7 @@ v1.0.0 came before all five conditions for a 1.0 were met. Where they stand:
 
 | Condition | Today |
 |---|---|
-| Every mode playable to the end of the career on the European, North American and Asian copies, with no known freeze | Open. A few freezes have [no known cause](../STATUS.md#known-problems). |
+| Every mode playable to the end of the career on the European, North American and Asian copies, with no known freeze | Nearly. A player finished every A-Spec, B-Spec and DLC event from a new save (v1.4.1). A few freezes have [no known cause](../STATUS.md#known-problems). |
 | A full 16-car race at 60 on a common 6-core processor with one of the Detail steps | Open. An i5-9400F reached about 55 with the lighter settings before v1.0.0; not measured again yet. |
 | The installer works the first time on a fresh Windows 10 or 11 PC | For most players. Single reports are open. |
 | Everything on by default has been played in a race | Open for the newest parts ([what waits for a player's word](../STATUS.md#confirmed)). |
@@ -63,13 +63,9 @@ None of this is in a release yet, and none of it has a date.
 
 | | |
 |---|---|
-| **Your own cars** | One folder per car, and the car gets its own place in the dealership. Started. |
-| **Saving in the middle of a race** | Built, not tried in the game yet. |
-| **Three screens** | Built, not tried in the game yet. |
-| **Time of day on any track** | Built, not tried in the game yet. |
-| **A career of your own**, with seasons and licence tests | Built, not tried in the game yet. |
+| **Your own 3D tracks** | A track made as a 3D model becomes one of the game's. Built, not tried in the game yet. |
+| **More than 16 cars in a race** | Started. |
 | **VR** | Only the drawing part exists. It needs a player with a headset to try it. |
-| **Your own 3D tracks** | After the cars. |
 | **Ray tracing, Android, macOS** | Later. |
 
 Cars and tracks that you share must be your own work, or shared with their maker's permission.

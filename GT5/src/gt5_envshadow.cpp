@@ -74,6 +74,15 @@
 //   (Europe 1.00 and 2.11). Left out, the cube keeps the faces of its last run (INFERRED).
 //   The env pass's level of detail is already a setting: carlod's PS3_WORLD_DETAIL scales lodEnv too.
 //
+// [turns] In races and replays the six faces take turns (gt5_reflectturns.h has the rules and the reasons) where they are drawn
+//   at four times the console's size (High, Ultra, Automatic when it chose those), or when PS3_ENVMAP_RATE asks for fewer
+//   redraws: that one leaves out whole runs otherwise, one dear picture and one cheap one in turn. Two more build-time
+//   wraps: env_face, the function that clears one face and draws the scenes into it (r7 = the face; only the face loop calls it),
+//   and env_mip, which draws a face's smaller levels from it (r4 = the face; 1 in r3 = go on with the next one). A face that is
+//   left out keeps its surface, smaller levels and all; both renderers copy a face into the cube only when it was drawn into.
+//   LD_REFLECT_CHEAP: 1 (default) this and the renderers' half of it (rsx_shade_rate.h: one colour for 2 x 2 points of such a
+//   face), 0 neither, 2 only the turns, 3 only the colours. PS3_AB_WHAT=reflectcheap: on and off in turn.
+//
 // [far] PS3_SHADOW_FAR_RATE=N (2..4; 1 = off, the default), overhaul job `shadow` (wip_v0102\overhaul\shadow\DESIGN.md
 //   section 2): the layer around the camera is drawn every run, each farther layer on every Nth run only (the layers
 //   take turns). PassShadowBase slot 2 draws the layers count-1 down to 0 into bands of one depth map; per layer it
@@ -122,6 +131,14 @@
 //   Tests: PS3_AB_PERIOD=<s> PS3_AB_WHAT=farrate alternates the far rate (the setting, or 2) and every layer each run
 //   inside one race ("[ab] on|off" lines).
 //
+// [sliver] A track without layers (Tsukuba) has one map, fitted to what its casters and the next 30 m of the view have in common (1.00
+//   0x0096900C). As the last caster leaves the view, or the first one comes into it, that is a strip centimetres wide for two to four
+//   pictures, and the map's places on the ground around it lie thousands of maps away. AganArya007's AMD card drew the whole ground in
+//   shadow in those (31 Dec 2026; seen at the first hairpin, alone or in first place, as another car in view keeps the box large). Such a
+//   fit now counts as what comes right after it: nothing to draw (the game's own byte for that, and its "no shadow map" texture). The
+//   measure: how much further apart two points get across the map than along its depth, 20 to 60 as a rule, 100 to 2,000 in those
+//   pictures. The matrices turn with the camera, lengths of their rows don't. rsx_fp_decompiler.c [far-off] is the shaders' half.
+//
 // Settings: PS3_SHADOW_RATE (1..8), PS3_ENVMAP_RATE (1..8, where the wrap line applies): at most 60/N runs a second;
 // PS3_SHADOW_CASCADES=0: sun shadows off; PS3_TRACK_SHADOWS=1: [track]. They are read again when they change (the
 // settings' callbacks, and the shadow wrapper looks at the settings' change counter once a frame: the runtime keeps only
@@ -138,7 +155,11 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "gt5_reflectturns.h"
 #include "gt5_shadowgrid.h"
+extern "C" unsigned cellGcm_flip_serial(void);
+#include "gt5_triple.h"
+#include "rsx_eyes.h"
 #include "ppu_context.h"
 
 extern "C" unsigned char* vm_base;
@@ -166,6 +187,9 @@ extern "C" int gt5_ppu_hook_in_build(const char* name, unsigned* addr, int* how)
 extern "C" int ps3_ab_on(const char* what);   // PS3_AB_PERIOD / PS3_AB_WHAT (sys_ppu_thread.c): -1 = not listed
 extern "C" uint32_t cellGcm_flip_present_count(void);   // cellGcmSys.c: frames put on the display (any renderer)
 extern "C" unsigned gt5_highfps_serial(void);           // gt5_highfps.cpp: this picture's number above 60 a second, else 0
+extern "C" long long gt5_race_view_age_ms(void);        // gt5_freecam.cpp: since a race or a replay was drawn; below 0: not known
+extern "C" int rsx_refl_choice(const char* setting);    // libs/video/rsx_frame_rate.h: LD_REFLECTIONS as a scale, 0 = Automatic
+extern "C" int rsx_auto_reflections(void);              // ... and what Automatic has it at
 
 namespace {
 
@@ -303,7 +327,7 @@ bool s_probe;
 volatile bool s_track;                 // [track] PS3_TRACK_SHADOWS=1 and the scenery's pass is found
 volatile bool s_gov_set;               // [track][gov] automatic detail or lighter heavy tracks is set
 double s_env_last;
-long s_n_shadow_run, s_n_shadow_skip, s_n_env_run, s_n_env_skip, s_n_shadow_kept, s_n_shadow_off;
+long s_n_shadow_run, s_n_shadow_skip, s_n_env_run, s_n_env_skip, s_n_env_face, s_n_shadow_kept, s_n_shadow_off;
 unsigned s_gen_seen;                   // g_gt5_settings_gen when the settings were last read
 
 // [ctx] The context words a run may leave changed: impl+0x18 (the shadow object) to +0x4F (fade values). Not +0x60
@@ -630,14 +654,14 @@ void probe_line(ppu_context* ctx)
     const uint32_t c = (uint32_t)ctx->gpr[4];
     const uint32_t impl = heap_ptr(c) ? rd32(c) : 0;
     fprintf(stderr, "[envshadow-probe] shadow passes run %ld, left out %ld (map put back %ld), off %ld | env cubes run"
-                    " %ld, left out %ld | context cascades %d | between redraws: context put back %ld"
+                    " %ld, left out %ld, sides drawn %ld | context cascades %d | between redraws: context put back %ld"
                     " (its shadow object was 0 in %ld), sampler held another texture %ld | pass objects %d | scenery's"
                     " pass left out %ld\n",
-            s_n_shadow_run, s_n_shadow_skip, s_n_shadow_kept, s_n_shadow_off, s_n_env_run, s_n_env_skip,
+            s_n_shadow_run, s_n_shadow_skip, s_n_shadow_kept, s_n_shadow_off, s_n_env_run, s_n_env_skip, s_n_env_face,
             heap_ptr(impl) ? (int)rd32(impl + 0x28) : -1, s_n_ctx_put, s_n_ctx_was0, s_n_tex_differs, s_n_runs,
             s_n_lv_skip);
     s_n_lv_skip = 0;
-    s_n_shadow_run = s_n_shadow_skip = s_n_env_run = s_n_env_skip = s_n_shadow_kept = s_n_shadow_off = 0;
+    s_n_shadow_run = s_n_shadow_skip = s_n_env_run = s_n_env_skip = s_n_env_face = s_n_shadow_kept = s_n_shadow_off = 0;
     s_n_ctx_put = s_n_ctx_was0 = s_n_tex_differs = 0;
 }
 
@@ -871,6 +895,60 @@ void layers_run_end()
     s_run_layer = -1;
 }
 
+// GT5_SHADOW_ONE_LOG=<file> (tests): the one map of a track without layers, after each run of the pass: "ONE1", the picture's number, the
+// object's size, 0, the object (its boxes at +0xF0, +0x1D4 set = nothing to draw, its matrices), the camera's view, the projection in force.
+FILE* s_one_log = [] { const char* const e = getenv("GT5_SHADOW_ONE_LOG"); return e && *e ? fopen(e, "wb") : (FILE*)nullptr; }();
+void one_log(uint32_t obj)
+{
+    enum { kSize = 0xC00 };
+    static uint32_t v[4 + kSize / 4 + 32];
+    v[0] = 0x31454E4Fu; v[1] = cellGcm_flip_serial(); v[2] = kSize; v[3] = 0;
+    for (uint32_t i = 0; i < kSize / 4; i++) v[4 + i] = rd32(obj + 4 * i);
+    const uint32_t proj = s_gl ? rd32(s_gl + 0x11D8) : 0;
+    for (uint32_t i = 0; i < 16; i++) { v[4 + kSize / 4 + i] = s_gl ? rd32(s_gl + 0xC00 + 4 * i) : 0; v[20 + kSize / 4 + i] = heap_ptr(proj) ? rd32(proj + 4 * i) : 0; }
+    fwrite(v, 1, sizeof v, s_one_log);
+}
+
+// [sliver] Behind a run of the pass on a track without layers.
+uint32_t s_one_flag;                   // the object's "nothing to draw" byte, 0 = not found
+uint32_t s_one_mat;                    // the casters' matrix in it
+bool s_one_held;                       // 2.xx: the object (pass + 0x20) holds the address of the block these two lie in
+
+void find_one_map(uint32_t code)
+{
+    for (uint32_t ea = code; ea < code + 0xC00 && !s_one_flag; ea += 4) {
+        const uint32_t w = rd32(ea);
+        if ((w & 0xFC00FFFFu) == 0x880001D4u) { s_one_flag = 0x1D4; s_one_mat = 0; s_one_held = false; break; }   // lbz rX,0x1D4(rY)
+        const uint32_t t = call_target(ea);
+        // lwz r9,0(r3); addis r9,r9,1; lbz r3,F(r9); blr, and 0x14 before it the matrix's: lwz r3,0(r3); addis r3,r3,1; addi r3,r3,F + 4
+        if (!t || !in_image(t - 0x14) || rd32(t) != 0x81230000u || rd32(t + 4) != 0x3D290001u || rd32(t + 8) >> 16 != 0x8869u ||
+            rd32(t + 12) != 0x4E800020u) continue;
+        const uint32_t f = 0x10000u + (uint32_t)(int32_t)(int16_t)(rd32(t + 8) & 0xFFFFu);
+        if (rd32(t - 0x14) != 0x80630000u || rd32(t - 0x10) != 0x3C630001u || (rd32(t - 0xC) & 0xFFFFu) != ((f + 4) & 0xFFFFu)) continue;
+        s_one_flag = f; s_one_mat = f + 4; s_one_held = true;
+    }
+}
+
+void sliver_look(const ppu_context* ctx, uint32_t pass)
+{
+    if (!s_one_flag || !s_tex_none || !s_tex_set_fn || !heap_ptr(pass)) return;
+    const uint32_t at = s_one_held ? rd32(pass + 0x20) : pass + 0x20;
+    if (!heap_ptr(at) || vm_base[at + s_one_flag]) return;
+    double n[4] = {};
+    for (uint32_t c = 0; c < 3; c++)
+        for (uint32_t k = 0; k < 4; k++) { const double x = rdf(at + s_one_mat + c * 16 + k * 4); n[k] += x * x; }
+    const double across = sqrt(fmax(n[0], n[1])), along = sqrt(n[3]);
+    if (across < 120.0 * along || along < 1e-3) {
+        if (across == across && along == along && across < 1e6) return;      // as it should be, or a straight projection
+    }
+    wr8(at + s_one_flag, 1);
+    set_shadow_tex(ctx, s_tex_none);
+    static uint32_t times;
+    if (++times == 1 || times == 100)
+        fprintf(stderr, "[envshadow] the sun's one shadow map was a strip (%.0f times as fine across as along): no shadow from it in that picture"
+                        " (%s)\n", along > 0.0 ? across / along : 0.0, times == 1 ? "said once" : "100 times so far");
+}
+
 // PassShadow::render(this r3, context r4). Left out: return (it returns nothing; its own early return when the
 // context has no scene, 0x0093925C -> 0x00939AD8, does the same), after the sampler is set as the pass would.
 void shadow_render(ppu_context* ctx)
@@ -936,8 +1014,13 @@ void shadow_render(ppu_context* ctx)
     uint32_t before[kCtxWords];
     if (impl) ctx_read(impl, before);
     layers_run_start(ctx);            // [far] [layers] (reads r3 / r4: before the call)
+    const uint32_t pass = (uint32_t)ctx->gpr[3];
     s_shadow_fn(ctx);
     drain(ctx);
+    if (s_run_impl && !rd32(s_run_impl + 0x28)) {
+        if (s_one_log && heap_ptr(pass)) one_log(pass + 0x20);
+        sliver_look(ctx, pass);
+    }
     layers_run_end();
     if (lv && s_run_kept) s_lv_next = LvNext{lv, false, s_run_kept};   // [track][far]
     if (r) {
@@ -1146,6 +1229,7 @@ bool find_shadow_pass()
     find_shadow_tex(bcode, btoc);   // [steady] [off]
     find_layer_getter(bcode);       // [far] [layers]
     find_lv_pass(bopd_found, bcode);   // [track]
+    find_one_map(code);             // [sliver]
     if (s_probe || gt5_ppu_hook_in_build("shadow_fit", &s_fit_addr, &s_fit_how)) find_space_bits(bcode, btoc);   // [grid]
     s_shadow_opd = opd;
     s_shadow_code = code;
@@ -1229,9 +1313,9 @@ void envshadow_refresh()
     // [grid]
     const bool steady = gt5_setting_float("PS3_SHADOW_STEADY", 1.0) > 0.5 && s_fit_addr && s_obj_data_off != ~0u && s_gl && s_shadow_opd;
     s_steady = steady;
-    s_gov_set = gt5_setting_float("GT5_AUTO_DETAIL", 0.0) > 0.5 || gt5_setting_float("GT5_HEAVY_TRACKS", 0.0) >= 0.5;
+    s_gov_set = gt5_setting_float("GT5_AUTO_DETAIL", 1.0) > 0.5 || gt5_setting_float("GT5_HEAVY_TRACKS", 0.0) >= 0.5;
     const bool want = rate != 1 || off || s_skip_test || s_probe || far_n != 1 || s_layer_probe ||
-                      (s_far_ab && s_layer_hook) || track || steady;
+                      (s_far_ab && s_layer_hook) || track || steady || gt5_triple_on() || (s_one_flag && tex_ok);
     if (want && !s_shadow_opd) {
         static bool said;
         if (!said) { said = true; fprintf(stderr, "[envshadow] the shadow pass isn't found here: PS3_SHADOW_RATE ignored\n"); }
@@ -1375,14 +1459,38 @@ static bool grid_fine()
 }
 static void grid_read(uint32_t ea, double* m) { for (int i = 0; i < 16; i++) { const uint32_t w = rd32(ea + 4 * i); float f; memcpy(&f, &w, 4); m[i] = f; } }
 static void grid_write(uint32_t ea, const double* m) { for (int i = 0; i < 16; i++) { const float f = (float)m[i]; uint32_t w; memcpy(&w, &f, 4); wr32(ea + 4 * i, w); } }
+// GT5_SHADOW_FIT_LOG=<file> (tests): every fit of the sun's layers as the game made it, one record a run of the pass: "FIT1", the picture's
+// number, the count of layers, their data's blocks, the camera's view and the projection in force. Read by wip_v0102/deck1221/tools/shadowfit.py.
+static void fit_log(uint32_t data, int count)
+{
+    static FILE* const f = [] { const char* const e = getenv("GT5_SHADOW_FIT_LOG"); return e && *e ? fopen(e, "wb") : nullptr; }();
+    if (!f) return;
+    uint32_t head[4] = { 0x31544946u, cellGcm_flip_serial(), (uint32_t)count, 0u };
+    fwrite(head, 4, 4, f);
+    float v[64];
+    auto put = [&](uint32_t ea, int n) { for (int i = 0; i < n; i++) { const uint32_t w = heap_ptr(ea) || ea == s_gl + 0xC00 ? rd32(ea + 4 * i) : 0u; memcpy(&v[i], &w, 4); } fwrite(v, 4, n, f); };
+    for (int k = 0; k < count; k++) put(data + (uint32_t)k * kBlock, 64);
+    put(s_gl + 0xC00, 16);
+    put(rd32(s_gl + 0x11D8), 16);
+}
 // src/native/ppu_natives.txt (hook:shadow_fit): the game has fitted the layers of the shadow object r3.
 extern "C" void gt5_hook_shadow_fit(ppu_context*, uint64_t r3, uint64_t, uint64_t, uint64_t)
 {
-    if (!s_steady || !s_run_this || !grid_fine()) return;        // s_run_this: inside a run of the sun's pass
+    if (!s_run_this || s_obj_data_off == ~0u || !s_gl) return;   // s_run_this: inside a run of the sun's pass
+    {   const int n = s_run_impl ? (int)rd32(s_run_impl + 0x28) : 0;
+        const uint32_t at = heap_ptr((uint32_t)r3) ? rd32((uint32_t)r3 + s_obj_data_off) : 0;
+        if (n > 0 && n <= kLayers && heap_ptr(at) && heap_ptr(at + (uint32_t)n * kBlock)) fit_log(at, n); }
+    // [triple] The layers belong to what the three screens show, not to the one wide picture the game fitted them to: ten times as wide.
+    rsx_eyes eyes;
+    double seen[16] = {};
+    const uint32_t seen_at = gt5_triple_on() ? rd32(s_gl + 0x11D8) : 0;       // the projection in force
+    if (heap_ptr(seen_at)) grid_read(seen_at, seen);
+    const bool triple = seen[0] != 0.0 && seen[11] != 0.0 && rsx_eyes_find((float)fabs(seen[0]), (float)fabs(seen[5]), &eyes);
+    if (!triple && (!s_steady || !grid_fine())) return;
     const uint32_t obj = (uint32_t)r3;
     const int count = s_run_impl ? (int)rd32(s_run_impl + 0x28) : 0;
     const uint32_t data = heap_ptr(obj) ? rd32(obj + s_obj_data_off) : 0;
-    if (count < 2 || count > kLayers || !heap_ptr(data) || !heap_ptr(data + (uint32_t)count * kBlock)) return;
+    if (count < (triple ? 1 : 2) || count > kLayers || !heap_ptr(data) || !heap_ptr(data + (uint32_t)count * kBlock)) return;
     static struct { uint32_t obj; gt5_shadow_grid g; } of[4];    // one for each shadow object: a second view has its own
     int at = 0;
     while (at < 4 && of[at].obj && of[at].obj != obj) at++;
@@ -1398,7 +1506,13 @@ extern "C" void gt5_hook_shadow_fit(ppu_context*, uint64_t r3, uint64_t, uint64_
         grid_read(blk + 0x50, r[done]);
         grid_read(blk + 0x90, light);
         if (!done) g.look(p[0], light, view);
-        if (!g.put(done, p[done], light, r[done], view, (int)rd32(blk + 0xEC), (int)rd32(blk + 0xF0))) break;
+        double ball[4];
+        if (triple) {                                            // the layer's nearest and farthest as that projection's depths
+            const double from = seen[14] / (rdf(blk) + seen[10]), to = seen[14] / (rdf(blk + 4) + seen[10]), mid[3] = { 0.0, 0.0, -0.5 * (from + to) };
+            if (!rsx_eyes_ball(&eyes, from, to, ball)) { g.why = "its distances make no sense"; break; }
+            g.tell(p[done], light, view, mid);
+        }
+        if (!g.put(done, p[done], light, r[done], view, (int)rd32(blk + 0xEC), (int)rd32(blk + 0xF0), triple ? ball : nullptr)) break;
     }
     static int said;
     if (done == count) {
@@ -1408,8 +1522,8 @@ extern "C" void gt5_hook_shadow_fit(ppu_context*, uint64_t r3, uint64_t, uint64_
         }
         if (!(said & 1)) {
             said |= 1;
-            fprintf(stderr, "[envshadow] steady shadows: %d layers on a grid of their own, matrices from %s, half a side %.1f %.1f %.1f m\n", count,
-                    g.space ? "the camera" : "the world", g.l[0].size, g.l[1].size, count > 2 ? g.l[2].size : 0.0);
+            fprintf(stderr, "[envshadow] steady shadows: %d layers on a grid of their own%s, matrices from %s, half a side %.1f %.1f %.1f m\n", count,
+                    triple ? " around the three screens" : "", g.space ? "the camera" : "the world", g.l[0].size, count > 1 ? g.l[1].size : 0.0, count > 2 ? g.l[2].size : 0.0);
         }
     } else if (g.space >= 0 && !(said & 2)) {
         said |= 2;
@@ -1419,15 +1533,81 @@ extern "C" void gt5_hook_shadow_fit(ppu_context*, uint64_t r3, uint64_t, uint64_
 
 extern "C" int gt5_auto_scenery(void);                 // gt5_auto.cpp: Automatic wants the whole track in the reflections
 
+namespace {
+gt5_reflect_turns s_turns;
+bool s_env_in;                             // inside the reflection pass (the drawing thread's, as all of these)
+unsigned s_env_faces = gt5_reflect_turns::ALL;     // the faces it draws this time
+
+// Do the faces take turns now? -1: they would, but this is the other half of a comparison.
+int turns_wanted()
+{
+    static const bool there = gt5_ppu_hook_in_build("env_face", nullptr, nullptr) && gt5_ppu_hook_in_build("env_mip", nullptr, nullptr);
+    static const int mode = [] { const char* const e = getenv("LD_REFLECT_CHEAP"); return e && *e ? atoi(e) : 1; }();
+    static const char* const every = getenv("GT5_HIGH_REFLECT");
+    if (!there || mode <= 0 || mode == 3 || (every && *every == '1')) return 0;
+    static unsigned gen = ~0u;
+    static int scale;                      // 0: Automatic
+    if (gen != g_gt5_settings_gen) {
+        gen = g_gt5_settings_gen;
+        char v[16] = "";
+        gt5_setting_str("LD_REFLECTIONS", v, sizeof v);
+        scale = rsx_refl_choice(v);
+    }
+    if (s_env_rate <= 1 && (scale ? scale : rsx_auto_reflections()) < 4) return 0;
+    const long long age = gt5_race_view_age_ms();
+    if (age < 0 || age >= 250) return 0;
+    return ps3_ab_on("reflectcheap") ? 1 : -1;
+}
+}  // namespace
+
+// [turns] One face, and its smaller levels. Non-zero = left out.
+extern "C" int gt5_pre_env_face(ppu_context* ctx)
+{
+    const unsigned face = (uint32_t)ctx->gpr[7];
+    if (!s_env_in || face > 5) return 0;
+    if (s_env_faces >> face & 1) { s_n_env_face++; return 0; }
+    return 1;
+}
+extern "C" void gt5_hook_env_face(ppu_context*, uint64_t, uint64_t, uint64_t, uint64_t) {}
+extern "C" int gt5_pre_env_mip(ppu_context* ctx)
+{
+    const unsigned face = (uint32_t)ctx->gpr[4];
+    if (!s_env_in || face > 5 || (s_env_faces >> face & 1)) return 0;
+    ctx->gpr[3] = 1;                       // done: 0 would end the loop over the faces
+    return 1;
+}
+extern "C" void gt5_hook_env_mip(ppu_context*, uint64_t, uint64_t, uint64_t, uint64_t) {}
+
 // [env] src/native/ppu_natives.txt (wrap:env_render) puts these around the lifted DynamicEnvMapRender slot 0, so the
 // per-view render's direct call comes here first. Non-zero = left out: the function returns nothing, and its own
 // early return (no scene) leaves everything as it was too.
-extern "C" int gt5_pre_env_render(ppu_context*)
+extern "C" int gt5_pre_env_render(ppu_context* ctx)
 {
+    s_env_in = true;
+    s_env_faces = gt5_reflect_turns::ALL;
     static bool said;                // proof in a player's log that the build-time wrap is in their build
     if (!said && s_env_rate > 1) {
         said = true;
         fprintf(stderr, "[envshadow] the reflection pass is wrapped in this build\n");
+    }
+    if (const int turns = turns_wanted()) {
+        const uint32_t at = (uint32_t)ctx->gpr[3] + 0x14;          // where the cube is, set just before (1.00 0x00934C28)
+        const float pos[3] = {rdf(at), rdf(at + 4), rdf(at + 8)};
+        const int was = s_turns.now;
+        const double t = now_s();
+        const unsigned faces = s_turns.run(t, pos, s_env_rate, gt5_highfps_serial());
+        static int told;
+        if (turns > 0 && (!told || s_turns.now != was) && told < 6) {
+            told++;
+            fprintf(stderr, "[envshadow] the cars' reflections: their six sides take turns, each drawn in every %s picture (LD_REFLECT_CHEAP=0: all six in every one)\n",
+                    s_turns.now == 0 ? "second" : s_turns.now == 1 ? "third" : s_turns.now == 2 ? "fourth" : "sixth");
+        }
+        if (turns > 0) {
+            s_env_faces = faces;
+            s_env_last = t;
+            s_n_env_run++;
+            return 0;
+        }
     }
     // [highfps] Above 60 pictures a second the cube needs no more redraws than a game at 60 gives it: six views of the
     // track less in the pictures between. Decided once a picture (split screen has the pass twice in one), and never two
@@ -1447,15 +1627,15 @@ extern "C" int gt5_pre_env_render(ppu_context*)
                 fprintf(stderr, "[envshadow] above 60 pictures a second: the cars' reflections are redrawn at 50 to 95 of them\n");
             }
         }
-        if (!run) { s_n_env_skip++; return 1; }
+        if (!run) { s_n_env_skip++; s_env_in = false; return 1; }
         s_n_env_run++;
         return 0;
     }
-    if (!due(&s_env_last, s_env_rate)) { s_n_env_skip++; return 1; }
+    if (!due(&s_env_last, s_env_rate)) { s_n_env_skip++; s_env_in = false; return 1; }
     s_n_env_run++;
     return 0;
 }
-extern "C" void gt5_hook_env_render(ppu_context*, uint64_t, uint64_t, uint64_t, uint64_t) {}
+extern "C" void gt5_hook_env_render(ppu_context*, uint64_t, uint64_t, uint64_t, uint64_t) { s_env_in = false; }
 
 // [scenery] LD_REFLECTIONS=8 (Ultra; on Automatic gt5_auto.h says when): the whole track in the cars' reflections (JohnnyGusta, 30 Dec 2026: on GT5's own tracks
 // buildings jump into the bonnet and far scenery is missing there; on tracks brought over from GT4 all of it is there).

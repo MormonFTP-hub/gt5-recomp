@@ -12,20 +12,21 @@
 
 namespace gt5m {
 
-enum Shortcut { SC_NONE, SC_SONG_NEXT, SC_SONG_PREV, SC_LIGHTS_UP, SC_LIGHTS_DOWN, SC_FREECAM, SC_HUD, SC_RADAR, SC_SHOT, SC_REC, SC_SPOTTER, SC_AUTOPILOT, SC_KINDS };
-static const char* const k_sc_word[SC_KINDS] = { "none", "songnext", "songprev", "lightsup", "lightsdown", "freecam", "hud", "radar", "screenshot", "record", "spotter", "autopilot" };
+enum Shortcut { SC_NONE, SC_SONG_NEXT, SC_SONG_PREV, SC_LIGHTS_UP, SC_LIGHTS_DOWN, SC_FREECAM, SC_HUD, SC_RADAR, SC_SHOT, SC_REC, SC_SPOTTER, SC_AUTOPILOT, SC_REWIND, SC_KINDS };
+static const char* const k_sc_word[SC_KINDS] = { "none", "songnext", "songprev", "lightsup", "lightsdown", "freecam", "hud", "radar", "screenshot", "record", "spotter", "autopilot", "rewind" };
 // CELL_PAD_CTRL_*, by bit
 static const char* const k_sc_button[16] = { "select", "l3", "r3", "start", "up", "right", "down", "left", "l2", "r2", "l1", "r1", "triangle", "circle", "cross", "square" };
 enum { SC_SELECT = 1 << 0, SC_START = 1 << 3 };
 enum { SC_TAP_MS = 450, SC_PRESS_MS = 130 };      // held longer than the first it was no press; how long the game then sees one
 
 struct ShortcutMap { bool on = false; unsigned char at[16] = {}; };
+inline bool sc_is(const char* text, const char* word) { while (*text && tolower((unsigned char)*text) == *word) text++, word++; return !*text && !*word; }
 
-inline ShortcutMap shortcut_map(const char* text)
+inline ShortcutMap shortcut_list(const char* text)
 {
     ShortcutMap m;
     if (!text) return m;
-    const auto is = [text](const char* word) { const char* p = text; while (*p && tolower((unsigned char)*p) == *word) p++, word++; return !*p && !*word; };
+    const auto is = [text](const char* word) { return sc_is(text, word); };
     if (is("") || is("0") || is("off") || is("no") || is("none")) return m;
     m.on = true;
     m.at[5] = SC_SONG_NEXT; m.at[7] = SC_SONG_PREV; m.at[4] = SC_LIGHTS_UP; m.at[6] = SC_LIGHTS_DOWN;
@@ -43,8 +44,17 @@ inline ShortcutMap shortcut_map(const char* text)
         if (*p) p++;
         for (int b = 0; b < 16; b++)
             if (!strcmp(w[0], k_sc_button[b]) && !((SC_SELECT | SC_START) >> b & 1))
-                for (int k = 0; k < SC_KINDS; k++) if (!strcmp(w[1], k_sc_word[k])) m.at[b] = (unsigned char)k;
+                for (int k = 0; k < SC_REWIND; k++) if (!strcmp(w[1], k_sc_word[k])) m.at[b] = (unsigned char)k;
     }
+    return m;
+}
+// rewind: the button that winds the race back while it is held (GT5_REWIND_PAD), null while there is no rewind. It is there without
+// the others too, and has its button before them.
+inline ShortcutMap shortcut_map(const char* text, const char* rewind = nullptr)
+{
+    ShortcutMap m = shortcut_list(text);
+    for (int b = 0; rewind && b < 16; b++)
+        if (sc_is(rewind, k_sc_button[b]) && !((SC_SELECT | SC_START) >> b & 1)) { m.on = true; m.at[b] = SC_REWIND; }
     return m;
 }
 
@@ -53,8 +63,9 @@ struct ShortcutHand {
     bool wait = false;                           // down, but not to be looked at until it is up again
     unsigned long long t0 = 0, press_until = 0;
     unsigned short was = 0, shut = 0;            // the last report; the buttons that are the port's until they are up
+    unsigned short back = 0;                     // the one of them that winds the race back, Select or not, until it is up
 };
-struct ShortcutStep { unsigned short hide = 0, press = 0; int act = SC_NONE; bool list = false; };
+struct ShortcutStep { unsigned short hide = 0, press = 0; int act = SC_NONE; bool list = false, back = false; };
 
 // One report of the controller. can: the game has it (no menu, no dialog in front).
 inline ShortcutStep shortcut_step(ShortcutHand& h, const ShortcutMap& m, unsigned short buttons, unsigned long long now, bool can)
@@ -64,7 +75,8 @@ inline ShortcutStep shortcut_step(ShortcutHand& h, const ShortcutMap& m, unsigne
     const bool down = (buttons & SC_SELECT) != 0;
     h.was = buttons;
     h.shut &= buttons;
-    if (!m.on || !can) { h.held = false; h.press_until = 0; h.wait = down; r.hide = m.on ? h.shut : (unsigned short)0; return r; }
+    h.back &= buttons;
+    if (!m.on || !can) { h.held = false; h.back = 0; h.press_until = 0; h.wait = down; r.hide = m.on ? h.shut : (unsigned short)0; return r; }
     if (h.wait && !down) h.wait = false;
     if (down && !h.held && !h.wait) { h.held = true; h.used = false; h.t0 = now; }
     if (h.held && down) {
@@ -75,14 +87,16 @@ inline ShortcutStep shortcut_step(ShortcutHand& h, const ShortcutMap& m, unsigne
             if (!m.at[b]) continue;
             h.used = true;
             h.shut |= (unsigned short)(1 << b);
-            r.act = m.at[b];
+            if (m.at[b] == SC_REWIND) h.back |= (unsigned short)(1 << b);
+            else r.act = m.at[b];
         }
-        r.list = now - h.t0 >= SC_TAP_MS;
+        r.list = now - h.t0 >= SC_TAP_MS && !h.back;
     } else if (h.held) {
         h.held = false;
         if (!h.used && now - h.t0 < SC_TAP_MS) h.press_until = now + SC_PRESS_MS;
     }
     r.hide |= h.shut;
+    r.back = h.back != 0;
     if (now < h.press_until) r.press = SC_SELECT;
     return r;
 }

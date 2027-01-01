@@ -35,6 +35,7 @@
 #include "gt5_find.h"
 #include "gt5_memroom.h"
 #include "gt5_memwatch.h"
+#include "gt5_roundtrees_api.h"
 #include "ppu_context.h"
 
 extern "C" uint8_t* vm_base;
@@ -518,6 +519,38 @@ bool gt5_memwatch_gfx_heap(uint32_t heap, uint32_t* used, uint32_t* largest)
     if (s.ok) { *used = (uint32_t)s.used; *largest = s.big; }
     return s.ok;
 }
+uint32_t gt5_memwatch_scene_of(uint32_t ea)
+{
+    if (!on()) return 0;
+    uint32_t best = 0, least = 0xFFFFFFFFu;
+    std::lock_guard<std::mutex> g(s_lock);
+    for (int i = 0, n = s_heaps.load(std::memory_order_relaxed); i < n; i++) {
+        const uint32_t h = s_heap[i].ea.load(std::memory_order_relaxed);
+        if (!h || s_heap[i].kind != SCENE) continue;
+        const uint32_t lo = rd32(h + 4), hi = rd32(h + 8);
+        if (in_ram(lo) && in_ram(hi) && ea >= lo && ea < hi && hi - lo < least) { best = h; least = hi - lo; }       // one may lie in a piece of another
+    }
+    return best;
+}
+uint32_t gt5_memwatch_for_scene(uint32_t heap, uint32_t size, uint32_t align, uint32_t spare)
+{
+    const Calls* const c = on() ? calls() : nullptr;
+    if (!c || !heap || !size || gt5_memroom_heap() < 384u << 20) return 0;             // a full heap makes the game wait for ever
+    const uint32_t big = gt5_memwatch_largest();
+    if (big < spare || big - spare < size) return 0;
+    t_inside++;
+    const uint32_t p = (uint32_t)ppu_guest_call_ct(c->alloc, c->toc, align < 16 ? 16 : align, size, 0, 0, 0, 0, 0, 0);
+    t_inside--;
+    if (!p) return 0;
+    const Lent l = {p, heap, false, 0, size};
+    {
+        std::lock_guard<std::mutex> g(s_lock);
+        const int n = s_lents.load(std::memory_order_relaxed);
+        if (n < kLent) { s_lent[n] = l; s_lents.store(n + 1, std::memory_order_release); return p; }
+    }
+    give_back(l);
+    return 0;
+}
 void gt5_memwatch_numbers(gt5_memwatch_state* s)
 {
     s->main_used = s_last_main.used; s->main_size = s_last_main.size; s->gfx_used = s_last_gfx.used; s->gfx_size = s_last_gfx.size;
@@ -527,8 +560,11 @@ void gt5_memwatch_numbers(gt5_memwatch_state* s)
 // ---- the hooks (after the game's function; pre: before it) ---------------------------------------------------------------------
 
 // The main heap: r3 its manager, r4 alignment, r5 size -> r3. The callers hold its lock.
+static std::atomic<uint32_t> s_main_heap{0};
+extern "C" uint32_t gt5_main_heap(void) { return s_main_heap.load(std::memory_order_relaxed); }   // its manager, 0: not seen yet (gt5_rewind.cpp)
 extern "C" void gt5_hook_mem_main(ppu_context* ctx, uint64_t r3, uint64_t r4, uint64_t r5, uint64_t)
 {
+    if (__builtin_expect(s_main_heap.load(std::memory_order_relaxed) != (uint32_t)r3, 0)) s_main_heap.store((uint32_t)r3, std::memory_order_relaxed);
     if (!on()) return;
     if (!s_main.load(std::memory_order_relaxed)) { s_main.store((uint32_t)r3, std::memory_order_relaxed); start(); }
     if (__builtin_expect((uint32_t)ctx->gpr[3] != 0, 1)) return;
@@ -553,7 +589,7 @@ extern "C" int gt5_pre_mem_scene_free(ppu_context* ctx)
 extern "C" void gt5_hook_mem_scene_free(ppu_context*, uint64_t, uint64_t, uint64_t, uint64_t) {}
 // A scene ends or begins: what the graphics side keeps of models (rsx_scene.h) is recorded again, other things will lie there.
 extern "C" void rsx_scene_forget(uint32_t ea, uint32_t size);
-extern "C" int gt5_pre_mem_scene_end(ppu_context* ctx) { rsx_scene_forget(0, 0); gt5_raceroom_ended((uint32_t)ctx->gpr[3]); if (on()) ended((uint32_t)ctx->gpr[3], false); return 0; }
+extern "C" int gt5_pre_mem_scene_end(ppu_context* ctx) { rsx_scene_forget(0, 0); gt5_raceroom_ended((uint32_t)ctx->gpr[3]); gt5_roundtrees_ended((uint32_t)ctx->gpr[3]); if (on()) ended((uint32_t)ctx->gpr[3], false); return 0; }
 extern "C" void gt5_hook_mem_scene_end(ppu_context*, uint64_t, uint64_t, uint64_t, uint64_t) {}
 // The same for a scene's graphics heap.
 extern "C" void gt5_hook_mem_gfx(ppu_context* ctx, uint64_t r3, uint64_t r4, uint64_t r5, uint64_t)

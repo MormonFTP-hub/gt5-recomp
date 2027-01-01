@@ -67,6 +67,8 @@ const Gt5HudPieceInfo k_pieces[] = {
     { "drift", "Drift score", GT5_HUDP_PORT, nullptr, { nullptr, nullptr }, 0.5f, 0.0f, 0, 0, 0, 0 },
     { "splits", "Sector times", GT5_HUDP_PORT, nullptr, { nullptr, nullptr }, 0.0f, 0.0f, 0, 0, 0, 0 },
     { "fuelinfo", "Fuel per lap", GT5_HUDP_PORT, nullptr, { nullptr, nullptr }, 0.0f, 0.0f, 0, 0, 0, 0 },
+    { "tread", "Realistic tyres", GT5_HUDP_PORT, nullptr, { nullptr, nullptr }, 1.0f, 1.0f, 0, 0, 0, 0 },
+    { "class", "Class", GT5_HUDP_PORT, nullptr, { nullptr, nullptr }, 0.0f, 0.0f, 0, 0, 0, 0 },
 };
 const int kN = (int)(sizeof k_pieces / sizeof k_pieces[0]);
 static_assert(sizeof k_pieces / sizeof k_pieces[0] <= HUDLAY_PIECES_MAX, "too many pieces for the header");
@@ -81,7 +83,7 @@ const Builtin k_builtin[] = {
       "dials = 555, 5, 80, 100\nspeed = 645, 0, 100, 100\n" },
     { "photo", "Photo",
       "position = hide\ntimes = hide\nlaptime = hide\nmap = hide\ndials = hide\nrow = hide\n"
-      "radar = hide\ninputs = hide\nlapdiff = hide\ndrift = hide\nsplits = hide\nfuelinfo = hide\nmessages = hide\n" },
+      "radar = hide\ninputs = hide\nlapdiff = hide\ndrift = hide\nsplits = hide\nfuelinfo = hide\ntread = hide\nclass = hide\nmessages = hide\n" },
     { "widecentre", "Wide centre",
       "position = 160, 0, 100, 100\ntimes = -160, 0, 100, 100\nmap = 160, 0, 100, 100\ndials = 0, 0, 90, 100\n"
       "tyres = 160, 0, 100, 100\nfuel = 160, 0, 100, 100\npedals = 160, 0, 100, 100\nspeed = 160, 0, 100, 100\n"
@@ -306,14 +308,38 @@ extern "C" void gt5_hudlay_edit(int i, const Gt5HudEdit* e)
 
 extern "C" void gt5_hudlay_reset(int i)
 {
+    char was[2048] = "";
     {
         std::lock_guard<std::mutex> lk(s_mx);
+        if (i < 0) write_own_locked(was, sizeof was);
         for (int k = 0; k < kN; k++)
             if (i < 0 || k == i) s_own_set[k] = 0;
         combine();
     }
+    if (was[0]) gt5_setting_set("GT5_HUD_LAYOUT_WAS", was);      // one press too many took a player's whole evening of placing: it can come back
     store_own();
     tell();
+}
+
+extern "C" int gt5_hudlay_can_undo(void)
+{
+    char was[2048];
+    gt5_setting_str("GT5_HUD_LAYOUT_WAS", was, sizeof was);
+    return was[0] != 0;
+}
+
+// The places before the last "all back", and those of now in their stead: a second call changes them again.
+extern "C" void gt5_hudlay_undo(void)
+{
+    char was[2048], now[2048];
+    gt5_setting_str("GT5_HUD_LAYOUT_WAS", was, sizeof was);
+    if (!was[0]) return;
+    {
+        std::lock_guard<std::mutex> lk(s_mx);
+        write_own_locked(now, sizeof now);
+    }
+    gt5_setting_set("GT5_HUD_LAYOUT", was);                      // its change call loads it
+    gt5_setting_set("GT5_HUD_LAYOUT_WAS", now);
 }
 
 extern "C" void gt5_hudlay_listen(void (*fn)(void))

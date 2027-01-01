@@ -43,7 +43,7 @@ namespace Gt5Launcher
         static Dictionary<string, object> Sub(Dictionary<string, object> d, string k) { return d != null && d.ContainsKey(k) ? d[k] as Dictionary<string, object> : null; }
 
         bool Alive { get { try { return link != null && !link.HasExited; } catch { return false; } } }
-        public bool In { get { string st = Str(Status, "state"); return (A.Look || Alive) && (st == "running" || st == "starting"); } }
+        public bool In { get { string st = Str(Status, "state"); return (A.Look || Alive || making) && (st == "running" || st == "starting"); } }
         public bool Ready { get { return In && Str(Status, "state") == "running"; } }
         public bool CanKick { get { return Ready && Yes(Status, "can_kick"); } }
         public string Name { get { return Str(Status, "party"); } }
@@ -155,7 +155,7 @@ namespace Gt5Launcher
         void Start(List<string> args)
         {
             if (A.Look || Alive || leaving) return;
-            if (!File.Exists(LinkExe)) { Error = T.Get("on.nolink"); Changed(); return; }
+            if (!File.Exists(LinkExe)) { Made(args); return; }
             try
             {
                 Directory.CreateDirectory(Dir);
@@ -166,6 +166,35 @@ namespace Gt5Launcher
             }
             catch (Exception e) { link = null; Status = null; Error = e.Message; }
             Changed();
+        }
+        // GT5Link.exe is gone (an antivirus took it): made again from launcher\GT5Link.cs, as build-launcher.ps1 does, and the party goes on.
+        bool making, dropped;             // dropped: left again while it was being made
+        List<string> due;                // what to start once it is there: the last thing asked for
+        void Made(List<string> args)
+        {
+            due = args; dropped = false; Error = ""; Status = Starting(); Changed();
+            if (making) return;
+            making = true;
+            var d = Dispatcher.CurrentDispatcher;
+            ThreadPool.QueueUserWorkItem(delegate
+            {
+                try { MakeLink(); Thread.Sleep(1500); } catch { }        // (what takes it away does so at once)
+                d.BeginInvoke(new Action(delegate
+                {
+                    making = false; Status = null;
+                    if (leaving || dropped) { Changed(); return; }
+                    if (File.Exists(LinkExe)) Start(due); else { Error = T.Get("on.nolink"); Changed(); }
+                }));
+            });
+        }
+        static void MakeLink()
+        {
+            string src = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "launcher", "GT5Link.cs"), net = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "Microsoft.NET");
+            string csc = Path.Combine(net, @"Framework64\v4.0.30319\csc.exe");
+            if (!File.Exists(csc)) csc = Path.Combine(net, @"Framework\v4.0.30319\csc.exe");
+            if (!File.Exists(src) || !File.Exists(csc)) return;
+            using (var p = Process.Start(new ProcessStartInfo(csc, "/nologo /target:exe /optimize+ /codepage:65001 /out:" + Quote(LinkExe) + " /r:System.Web.Extensions.dll " + Quote(src)) { UseShellExecute = false, CreateNoWindow = true, WorkingDirectory = Path.GetDirectoryName(src) }))
+                p.WaitForExit(60000);
         }
         static Dictionary<string, object> Starting() { return new Dictionary<string, object> { { "state", "starting" } }; }
         Process Launch(string args)
@@ -285,6 +314,7 @@ namespace Gt5Launcher
         public void Leave()
         {
             if (leaving || A.Look) return;
+            if (making) { dropped = true; Status = null; Changed(); return; }
             leaving = true;
             try { File.WriteAllText(At("link.quit"), "quit"); } catch { }
             var pr = link;

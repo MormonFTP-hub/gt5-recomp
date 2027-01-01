@@ -129,6 +129,7 @@ static void ppc_run(uint32_t pc, ppu_context* c)
             else if (kind == 1) r[a] = q & mask64(0, m6);
             else if (kind == 2) r[a] = q & mask64(m6, 63 - sh);
             else if (kind == 3) { const uint64_t m = mask64(m6, 63 - sh); r[a] = (q & m) | (r[a] & ~m); }
+            else if ((w >> 1 & 15) == 8) r[a] = rot(r[t], (unsigned)r[b]) & mask64(m6, 63);        // by a register
             else ok = false;
             rc(r[a]);
             break;
@@ -188,7 +189,7 @@ static void ppc_run(uint32_t pc, ppu_context* c)
             case 1014: memset(vm_base + (ix & ~127u), 0, 128); break;     // dcbz
             case 20: r[t] = rd(ix); break;                          // lwarx, stwcx.: one thread
             case 150: wr(ix, (uint32_t)r[t]); set_cr(0, 0); break;
-            case 598: break;                                        // sync
+            case 598: case 854: break;                              // sync, eieio
             case 19: r[t] = c->cr; break;                           // mfcr, mtcrf
             case 144: for (int i = 0; i < 8; i++) if (w >> (19 - i) & 1) c->cr = (c->cr & ~(0xFu << (28 - 4 * i))) | ((uint32_t)r[t] & 0xFu << (28 - 4 * i)); break;
             default: ok = false;

@@ -1,0 +1,15 @@
+# An invented car. What each line does: docs/OWN-CAR.md. A line with # at the start counts for nothing.
+donor = _500_f_68
+name = Wobbleton 42 Coupe '71
+short = Wobbleton 42
+maker = Wobbleton Motor Works
+country = GB
+year = 1971
+level = 0
+price = 14200
+power = 62
+torque = 9.1
+weight = 640
+# The example's body is drawn by scripts\car_example.py in this size. Your own car has a body.glb in its folder instead.
+example_body = 1.84 0.234 1.40 1.40
+text = A small coupe for narrow roads. It exists only here.

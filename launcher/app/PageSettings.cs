@@ -36,6 +36,7 @@ namespace Gt5Launcher
 
         public void Find() { Open("all"); if (find != null) { Shell.Put(find, false); find.Box.Focus(); find.Box.SelectAll(); } }
         public void Open(string id) { side.Open(id); }
+        public ScrollViewer Lines { get { return side.Scroll.View; } }
 
         void Fill(string id)
         {
@@ -44,19 +45,28 @@ namespace Gt5Launcher
             // Without a word: only what isn't on the other three pages. The search looks everywhere.
             foreach (var r in looked.Trim() == "" ? Rest() : Everything())
             {
-                string g = r.Place == "all" ? T.Of(r.GroupName) : T.Get("set." + r.Place);
+                string g = r.Place == "all" ? T.Of(r.GroupName) : r.Place == "parts" ? Whole(r) : T.Get("set." + r.Place);
                 if (looked.Trim() != "" && !Matches(r, looked, g)) continue;
                 if (g != group) { side.Head(g); group = g; }
                 Add(r);
+            }
+            bool head = false;
+            foreach (string k in A.S.ByHand())
+            {
+                string key = k; if (!Matches(k + " " + A.S.Get(k) + " " + T.Get("set.byhand"), looked)) continue;
+                if (!head) { side.Head(T.Get("set.byhand")); head = true; }
+                side.Add(new Row(k, null, new Fact(A.S.Get(k))) { Id = k, Changed = true, Undo = delegate { A.S.V.Remove(key); A.Saved(key); side.Again(); } });
             }
         }
         List<SetRow> Everything()
         {
             var l = new List<SetRow>();
             foreach (string p in Parts) if (p != "all") l.AddRange(A.Rows.Of(p));
-            l.AddRange(Rest()); l.AddRange(A.Rows.Of("all").FindAll(OfMods));
+            l.AddRange(A.Rows.Of("parts")); l.AddRange(Rest()); l.AddRange(A.Rows.Of("all").FindAll(OfMods));
             return l;
         }
+        // A part of a row stands under that row's name.
+        static string Whole(SetRow part) { return T.Of(Array.Find(SettingsTable.Rows, delegate (SetRow r) { return r.Id == part.Of; }).Name); }
         // A mod's settings are on its card (Gallery.cs); only the search finds them here too.
         static bool OfMods(SetRow r) { return r.GroupName.Length > 0 && r.GroupName[0] == "Mods"; }
         List<SetRow> Rest()
@@ -71,6 +81,10 @@ namespace Gt5Launcher
         {
             string all = T.Of(r.Name) + " " + (r.Name.Length > 0 ? r.Name[0] : "") + " " + group + " " + (r.GroupName.Length > 0 ? r.GroupName[0] : "");
             foreach (var c in r.Choices) all += " " + T.Of(c.Name) + " " + (c.Name.Length > 0 ? c.Name[0] : "");
+            return Matches(all, words);
+        }
+        static bool Matches(string all, string words)
+        {
             all = BigList.Plain(all);
             foreach (string w in BigList.Plain(words).Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries)) if (all.IndexOf(w, StringComparison.Ordinal) < 0) return false;
             return true;

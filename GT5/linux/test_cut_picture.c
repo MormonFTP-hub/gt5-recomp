@@ -68,6 +68,17 @@ int main(void)
     for (int i = 0; i < 100; i++) rsx_dark_picture_sample(&k, &e, 80.0f, f++, 1);
     rsx_dark_picture_sample(&k, &e, 0.0f, f++, 1); rsx_dark_picture_sample(&k, &e, 80.0f, f++, 1);
     ok(k.n == 1, "a replay: nothing said");
+    /* the same for the picture the window gets, while the 3D picture stays light */
+    static rsx_dark_shown w; int lines = 0;
+    for (int i = 0; i < 100; i++, f++) {
+        rsx_dark_note* t = rsx_dark_note_of(&w, f);
+        t->scene = 82.0f; t->step = i != 90; t->offset = 0x880000u; t->drawn = f; t->n = 2; t->k[0][0] = i == 90 ? 0.0f : 1.0f;
+        lines += rsx_dark_shown_sample(&w, i == 90 || i == 91 ? 0.0f : 95.0f, f, 0);
+        if (i == 91) ok(!lines, "the window's picture is black: waits for the end");
+        if (i == 92) ok(lines == 1 && w.at[(f - 2u) % 16u].frame == f - 2u && !w.at[(f - 2u) % 16u].step, "light again: one line, with its picture's notes");
+    }
+    ok(lines == 1 && w.d.n == 1, "and no other");
+    ok(rsx_dark_note_of(&w, f)->scene < 0.0f && !rsx_dark_note_of(&w, f)->n, "a new picture starts with empty notes");
     printf(s_bad ? "FAILED: %d\n" : "all right\n", s_bad);
     return s_bad != 0;
 }

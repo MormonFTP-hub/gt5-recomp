@@ -169,6 +169,24 @@ namespace Gt5Launcher
             return l.ToArray();
         }
 
+        // What only stands in the file, with no row in any menu: a tester's switch, or a choice of an older version. (#260: one of those held
+        // FSR at another version for weeks, and nobody could see it.) Names and folders the launcher looks after itself aren't among them.
+        static readonly string[] Cared = { "GT5_LAUNCHER_", "GT5_LAN", "GT5_LINK", "GT5_LOBBY", "GT5_LEAGUE", "GT5_PART", "GT5_MOD_", "GT5_MUSIC", "GT5_AUTO_DETAIL_FIRST", "GT5_CARS", "GT5_GHOSTS",
+            "GT5_SYNCED", "GT5_DLSS_SDK", "GT5_TEXPACK_", "PS3_WHEEL_", "PAD_STICK_" };
+        static readonly string[] RowLess = { "GT5_FSR_UP_VERSION", "LD_DLSS_SCALE", "LD_TEX_FILTER", "LD_CONV_FILTER", "LD_HDR_PEAK", "LD_SHADERS", "LD_FILL", "LD_RES_FILL", "LD_FRAMEGEN_FILL",
+            "PS3_ENVMAP_RATE", "PS3_WORLD_ROUGHEST", "PS3_SPIN_SLEEP", "PS3_YIELD_NAP", "PAD_RUMBLE_BOTH", "GT5_COOL", "GT5_BACKGROUND" };
+        public List<string> ByHand()
+        {
+            var l = new List<string>();
+            foreach (var kv in V)
+            {
+                if (kv.Value == "" || Always(kv.Key)) continue;
+                bool known = Place(kv.Key) >= 0;
+                if (known ? Array.IndexOf(RowLess, kv.Key) < 0 : Array.Exists(Cared, delegate (string m) { return kv.Key.StartsWith(m, StringComparison.OrdinalIgnoreCase); })) continue;
+                l.Add(kv.Key);
+            }
+            l.Sort(StringComparer.Ordinal); return l;
+        }
         static bool Managed(string k) { return Place(k) >= 0 || Always(k); }
 
         // Takes in what was edited by hand since the last read or write: a key the launcher changed keeps
@@ -205,14 +223,14 @@ namespace Gt5Launcher
         // The whole new file next to the old one, then in its place in one step (as the game's own menu writes it,
         // gt5_settings.c): the PC going off or a full drive while it is written leaves the old settings, not an empty file.
         [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)] static extern bool MoveFileEx(string from, string to, int flags);
-        public static void WriteWhole(string path, string text)
+        public static void WriteWhole(string path, string text) { WriteWhole(path, new UTF8Encoding(false).GetBytes(text)); }
+        public static void WriteWhole(string path, byte[] b)
         {
             string tmp = path + "." + Process.GetCurrentProcess().Id + ".tmp";
             try
             {
                 using (var f = new FileStream(tmp, FileMode.Create, FileAccess.Write, FileShare.None))
                 {
-                    byte[] b = new UTF8Encoding(false).GetBytes(text);
                     f.Write(b, 0, b.Length);
                     f.Flush(true);
                 }

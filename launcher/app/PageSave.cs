@@ -98,7 +98,7 @@ namespace Gt5Launcher
             var p = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center }; IconBtn dots = null;
             p.Children.Add(new CardBtn(T.Get("sv.backup"), BackUp) { Margin = new Thickness(0, 0, 10, 0) });
             p.Children.Add(new Btn(T.Get("sv.edit"), Look2.Light, delegate { SaveEdit.Open(Shell, null); }));
-            dots = new IconBtn(Ui.Dots, T.Get("more"), 34, delegate { Rect r = Ui.Where(dots, Shell); Shell.OpenMenu(new Rect(r.Right - 220, r.Top, 220, r.Height), 220, m); }) { Margin = new Thickness(8, 0, 0, 0) };
+            dots = new IconBtn(Ui.Dots, T.Get("more"), 34, delegate { Rect r = Ui.Where(dots, Shell); Shell.OpenMenu(Ui.Ends(r, 220), 220, m); }) { Margin = new Thickness(8, 0, 0, 0) };
             p.Children.Add(dots); return p;
         }
         // No save yet: the game makes one, or it comes from somewhere else.

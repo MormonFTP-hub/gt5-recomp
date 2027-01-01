@@ -21,6 +21,7 @@
 #include "gt5_chat_net.h"
 #include "gt5_chat.h"
 #include "gt5_chat_votes.h"
+#include "gt5_newrace.h"
 
 #include <stdlib.h>
 
@@ -47,6 +48,8 @@ int gt5_ppu_hook_in_build(const char* name, unsigned* addr, int* how);     // gt
 int gt5_view_turn_found(void);                                              // gt5_cockpit.cpp
 void gt5_view_turn_wanted(void);
 int gt5_career_race(void);                                                  // gt5_career.cpp
+float gt5_hard_engine(uint32_t engine, uint32_t state);                     // gt5_hardmode.cpp: an opponent's in Hard mode, else 1
+float gt5_damage_engine(uint32_t state);                                    // gt5_damage.cpp: less after a hit, else 1
 int rsx_replay_on(void);
 }
 
@@ -72,8 +75,7 @@ bool s_lan, s_ghosts;
 std::mutex s_m;                                           // the rounds
 chat::Rounds s_rounds{std::random_device{}() * 0x9E3779B97F4A7C15ull ^ (uint64_t)std::chrono::steady_clock::now().time_since_epoch().count()};
 double s_last = -1.0;                                     // the last update of the car
-int32_t s_lap;
-uint32_t s_lap_ms;
+Gt5NewRace s_race;
 int s_applied = -1;                                       // the effect the game has now
 bool s_hud_ours;
 std::atomic<bool> s_busy{false};                          // s_applied >= 0, for gt5_chat_frame
@@ -102,17 +104,27 @@ void flag(volatile long* f, long v)
 #endif
 }
 
+struct Rules { float power = 1.0f, kilos = 0.0f, turn = 0.0f; bool mirror = false, nohud = false; } s_rules;     // [rules] what a mod's rules add
+
+// Under s_m: what the chat has chosen and what the rules say, on the car and the picture.
+void put_on()
+{
+    const int e = s_applied;
+    s_torque.store((e == chat::POWER ? kMore : e == chat::SLOW ? kLess : 1.0f) * s_rules.power, std::memory_order_relaxed);
+    s_kilos.store((e == chat::HEAVY ? kKilos : 0.0f) + s_rules.kilos, std::memory_order_relaxed);
+    s_turn.store((e == chat::CAMERA ? kTurn : 0.0f) + s_rules.turn, std::memory_order_relaxed);
+    const bool nohud = e == chat::HUD || s_rules.nohud;
+    if (nohud && !g_gt5_hud_hidden) { flag(&g_gt5_hud_hidden, 2);   /* not the pause screen */ s_hud_ours = true; }
+    if (!nohud && s_hud_ours) { if (g_gt5_hud_hidden) flag(&g_gt5_hud_hidden, 0); s_hud_ours = false; }
+    flag(&g_gt5_mirror_view, e == chat::MIRROR || s_rules.mirror ? 1 : 0);
+}
+
 // Under s_m. e: the effect the game should have from now on, -1 none.
 void apply(int e)
 {
     if (e == s_applied) return;
-    s_torque.store(e == chat::POWER ? kMore : e == chat::SLOW ? kLess : 1.0f, std::memory_order_relaxed);
-    s_kilos.store(e == chat::HEAVY ? kKilos : 0.0f, std::memory_order_relaxed);
-    s_turn.store(e == chat::CAMERA ? kTurn : 0.0f, std::memory_order_relaxed);
-    if (e == chat::HUD && !g_gt5_hud_hidden) { flag(&g_gt5_hud_hidden, 2); s_hud_ours = true; }   // 2: not the pause screen (gt5_menu.h)
-    if (e != chat::HUD && s_hud_ours) { if (g_gt5_hud_hidden) flag(&g_gt5_hud_hidden, 0); s_hud_ours = false; }
-    flag(&g_gt5_mirror_view, e == chat::MIRROR ? 1 : 0);
     s_applied = e;
+    put_on();
     s_busy.store(e >= 0, std::memory_order_relaxed);
 }
 
@@ -308,12 +320,7 @@ extern "C" void gt5_chat_update(const Gt5CarState* st, const Gt5ChatRace* r)
         apply(-1);
         return;
     }
-    // Another race, or this one from the start: the lap or its time is behind where it was. (A lap's time starts again with the next.)
-    if (st->valid & GT5T_LAP) {
-        if (st->lap < s_lap || (st->lap == s_lap && st->lap_time_ms + 1000 < s_lap_ms)) s_rounds.reset();
-        s_lap = st->lap;
-        s_lap_ms = st->lap_time_ms;
-    }
+    if ((st->valid & GT5T_LAP) && s_race.look(now, st->lap, st->lap_time_ms, false)) s_rounds.reset();
     const double dt = s_last >= 0.0 && now - s_last < kStopped ? now - s_last : 0.0;
     s_last = now;
     s_phys.store(r->phys, std::memory_order_relaxed);
@@ -354,15 +361,36 @@ extern "C" int gt5_chat_car_changed(uint32_t ms)
     return at >= 0 && (int64_t)(now_s() * 1000.0) - at <= (int64_t)ms + 1000 ? 1 : 0;
 }
 
+extern "C" void gt5_effects_rules(const Gt5ChatRace* r, float power, float kilos, float turn, int mirror, int nohud)
+{
+    std::lock_guard<std::mutex> lk(s_m);
+    const unsigned can = r ? can_now(*r) : 0;
+    const bool car = (can & chat::kOnCar) == chat::kOnCar && (power != 1.0f || kilos != 0.0f);
+    Rules n;
+    if (car) { n.power = power; n.kilos = kilos; }
+    if (can >> chat::CAMERA & 1u) n.turn = turn;
+    n.mirror = mirror && (can >> chat::MIRROR & 1u);
+    n.nohud = nohud && (can >> chat::HUD & 1u);
+    if (car) {
+        s_phys.store(r->phys, std::memory_order_relaxed);
+        s_car_ms.store((int64_t)(now_s() * 1000.0), std::memory_order_relaxed);
+    }
+    if (n.power == s_rules.power && n.kilos == s_rules.kilos && n.turn == s_rules.turn && n.mirror == s_rules.mirror && n.nohud == s_rules.nohud) return;
+    s_rules = n;
+    put_on();
+}
+
 extern "C" float gt5_chat_view_turn(void) { return s_turn.load(std::memory_order_relaxed); }
 
-// What an engine gives (r5: whose, 0 or a place of the caller's when it is only asked): the torque in f1.
-extern "C" void gt5_hook_engine_torque(ppu_context* ctx, uint64_t, uint64_t, uint64_t r5, uint64_t)
+// What an engine (r3) gives (r5: whose, 0 or a place of the caller's when it is only asked): the torque in f1.
+extern "C" void gt5_hook_engine_torque(ppu_context* ctx, uint64_t r3, uint64_t, uint64_t r5, uint64_t)
 {
-    const float k = s_torque.load(std::memory_order_relaxed);
+    float k = gt5_hard_engine((uint32_t)r3, (uint32_t)r5) * gt5_damage_engine((uint32_t)r5);
+    if (const float mine = s_torque.load(std::memory_order_relaxed); mine != 1.0f) {
+        const uint32_t p = s_phys.load(std::memory_order_relaxed);
+        if (p && (uint32_t)r5 == p + kEngineState) k *= mine;
+    }
     if (k == 1.0f) return;
-    const uint32_t p = s_phys.load(std::memory_order_relaxed);
-    if (!p || (uint32_t)r5 != p + kEngineState) return;
     if (ctx->fpr[1] > 0.0) ctx->fpr[1] = (double)(float)(ctx->fpr[1] * k);      // the engine's braking stays
 }
 
@@ -386,6 +414,6 @@ extern "C" void gt5_hook_car_mass(ppu_context*, uint64_t r3, uint64_t, uint64_t,
     if (!first) return;
     for (uint32_t ea = p + first; ea <= p + first + 4; ea += 4) {
         const float m = rdf(ea);
-        if (m > 50.0f && m < 20000.0f) wrf(ea, m + kg);
+        if (m > 50.0f && m < 20000.0f) wrf(ea, m + kg > 0.5f * m ? m + kg : 0.5f * m);        // (a kart weighs less than a rule may take off)
     }
 }

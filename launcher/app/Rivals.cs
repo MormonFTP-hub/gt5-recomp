@@ -92,20 +92,25 @@ namespace Gt5Launcher
     // A driver by the helmet: two colours, a pattern and the number.
     class Helmet : FrameworkElement
     {
-        static readonly int[][] Paint = {      // shell, second colour, the card behind; in the order of the rivals
+        static readonly int[][] Paint = {      // shell, second colour, the card behind, the pattern; in the order of the rivals, then of the season's drivers (DRIVERS in career_season_data.py)
             new[] { 0xF2E6CC, 0x2F7F79, 0x24504D, 0 }, new[] { 0xF0B429, 0x20242C, 0x5A4413, 1 }, new[] { 0xF5F5F2, 0xC8202B, 0x4A1F24, 2 }, new[] { 0x1F5A3C, 0xF2E6CC, 0x17382A, 0 },
             new[] { 0xE98BA5, 0xFFFFFF, 0x55303C, 3 }, new[] { 0x2B4C8C, 0xF2E6CC, 0x1C2D50, 1 }, new[] { 0x3E9BD1, 0xF0B429, 0x1C435A, 2 }, new[] { 0x20242C, 0xE2622B, 0x4B2716, 3 },
-            new[] { 0xFFFFFF, 0x6A4BA3, 0x33274C, 0 }, new[] { 0xB9BEC6, 0x20242C, 0x33383F, 1 }, new[] { 0xC8202B, 0xF0B429, 0x4A171C, 2 }, new[] { 0x14161B, 0xD9B45B, 0x2B2618, 0 } };
+            new[] { 0xFFFFFF, 0x6A4BA3, 0x33274C, 0 }, new[] { 0xB9BEC6, 0x20242C, 0x33383F, 1 }, new[] { 0xC8202B, 0xF0B429, 0x4A171C, 2 }, new[] { 0x14161B, 0xD9B45B, 0x2B2618, 0 },
+            new[] { 0x7A3B2E, 0xF2D9B8, 0x3A2019, 1 }, new[] { 0xDDE6EE, 0x2B6CB0, 0x20344A, 3 }, new[] { 0xF26B4E, 0xFFF3DF, 0x55261C, 0 }, new[] { 0x2F3E46, 0x84C7A1, 0x1D282D, 2 }, new[] { 0xFFD8E2, 0xB03060, 0x4B2130, 1 }, new[] { 0x4E7A3E, 0xF4C95D, 0x26391F, 3 },
+            new[] { 0xFAFAF5, 0x111111, 0x3B3B38, 3 }, new[] { 0x5C3D8A, 0xF0B429, 0x2C1D42, 2 }, new[] { 0x9FD6D2, 0xC8202B, 0x25494A, 1 }, new[] { 0xC9A227, 0xF8F1DC, 0x4A3B10, 0 }, new[] { 0x1B2A49, 0xE24E42, 0x121B2F, 2 }, new[] { 0xF4E9CD, 0x9C4A1A, 0x4A2D18, 1 },
+            new[] { 0x0E7C7B, 0xF4F1DE, 0x0B4342, 3 }, new[] { 0xEDEDED, 0xF26B21, 0x4D2A15, 0 }, new[] { 0x6B2737, 0xE8C7C8, 0x35141C, 0 }, new[] { 0xB7D968, 0x25331A, 0x33401F, 2 }, new[] { 0x3C4F9A, 0xFFFFFF, 0x202B55, 3 }, new[] { 0xFFB08A, 0x3A2E39, 0x54362A, 1 } };
+        static readonly int[] Own = { 0xFFFFFF, 0xD6372A, 0x6E1D16, 2 };                 // 0: the player's, without a number
+        static int[] Of(int n) { return n < 1 ? Own : Paint[(n - 1) % Paint.Length]; }
         static readonly Geometry Shell1 = Geometry.Parse("M10,60 C4,30 24,7 54,7 C80,7 95,24 96,47 L96,50 L66,50 C59,50 56,56 58,62 L64,80 C65,86 61,90 55,90 L28,90 C18,90 12,76 10,60 Z"),
             Jaw = Geometry.Parse("M61,71 L95,71 L90,84 C88,89 84,91 78,91 L57,91 C63,90 65,86 64,80 Z"), Glass = Geometry.Parse("M96,50 L66,50 C59,50 56,56 58,62 L61,71 L95,71 C97,64 97,57 96,50 Z"),
             Shine = Geometry.Parse("M67,54 L93,54 L92.5,57 L64,57 C64,55.5 65,54 67,54 Z");
         readonly int n; readonly string number; readonly bool pale;
         static Brush B(int c) { var b = new SolidColorBrush(Ui.Rgb(c)); b.Freeze(); return b; }
-        public static Brush Back(int n) { return B(Paint[(n - 1) % Paint.Length][2]); }
-        public Helmet(int n, double size, bool pale) { this.n = (n - 1) % Paint.Length; number = n.ToString(CultureInfo.InvariantCulture); this.pale = pale; Width = Height = size; IsHitTestVisible = false; if (pale) Opacity = 0.5; }
+        public static Brush Back(int n) { return B(Of(n)[2]); }
+        public Helmet(int n, double size, bool pale) { this.n = n; number = n < 1 ? "" : n.ToString(CultureInfo.InvariantCulture); this.pale = pale; Width = Height = size; IsHitTestVisible = false; if (pale) Opacity = 0.5; }
         protected override void OnRender(DrawingContext g)
         {
-            int[] p = Paint[n]; Brush a = B(p[0]), b = B(p[1]); g.PushTransform(new ScaleTransform(Width / 100, Height / 100));
+            int[] p = Of(n); Brush a = B(p[0]), b = B(p[1]); g.PushTransform(new ScaleTransform(Width / 100, Height / 100));
             g.DrawGeometry(a, null, Shell1); g.PushClip(Shell1);
             if (p[3] == 0) g.DrawGeometry(b, null, Geometry.Parse("M0,42 C20,28 60,24 100,36 L100,46 C60,35 24,38 0,54 Z"));
             else if (p[3] == 1) { g.DrawGeometry(b, null, Geometry.Parse("M38,0 L52,0 L30,100 L16,100 Z")); g.DrawGeometry(b, null, Geometry.Parse("M57,0 L62,0 L40,100 L35,100 Z")); }
@@ -113,6 +118,7 @@ namespace Gt5Launcher
             else for (int y = 0; y < 3; y++) for (int x = 0; x < 13; x++) if ((x + y) % 2 == 0) g.DrawRectangle(b, null, new Rect(x * 8, 22 + y * 7, 8, 7));
             g.DrawGeometry(new LinearGradientBrush(Color.FromArgb(0, 0, 0, 0), Color.FromArgb(90, 0, 0, 0), 70), null, Shell1); g.Pop();
             g.DrawGeometry(a, null, Jaw); g.DrawGeometry(new SolidColorBrush(Color.FromArgb(70, 0, 0, 0)), null, Jaw); g.DrawGeometry(B(0x15181E), null, Glass); g.DrawGeometry(new SolidColorBrush(Color.FromArgb(120, 255, 255, 255)), null, Shine);
+            if (number == "") { g.Pop(); return; }
             g.DrawEllipse(Brushes.White, null, new Point(33, 62), 15, 15);
             var t = new FormattedText(number, CultureInfo.InvariantCulture, FlowDirection.LeftToRight, new Typeface(new FontFamily("Segoe UI"), FontStyles.Normal, FontWeights.Bold, FontStretches.Normal), number.Length > 1 ? 17 : 21, B(0x14161B), 1.0);
             g.DrawText(t, new Point(33 - t.Width / 2, 62 - t.Height / 2)); g.Pop();

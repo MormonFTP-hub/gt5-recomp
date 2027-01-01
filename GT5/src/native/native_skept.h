@@ -116,7 +116,7 @@ extern uint32_t rsx_kept_pictures(void);
 
 enum { SKN_ASKED, SKN_KEPT, SKN_SAME, SKN_RECORD, SKN_NO, SKN_NEW, SKN_PIECES, SKN_DEPTH, SKN_MIXED, SKN_COPY, SKN_BARE, SKN_ROWS, SKN_FULL,
        SKN_MODELS, SKN_WHOLE, SKN_EMPTY, SKN_LISTED, SKN_LEARNED, SKN_ODD, SKN_ONE, SKN_PASS, SKN_HIDDEN, SKN_PUT, SKN_CAR, SKN_PLANE, SKN_TAUGHT, SKN_INONE, SKN_UNSEEN, SKN_REST, SKN_LEFT, SKN_OLD,
-       SKN_LOOSE, SKN_N };
+       SKN_LOOSE, SKN_GAME, SKN_WHY, SKN_N = SKN_WHY + 7 };      /* GAME: parts of models that are the program's own for now (skm_dear); WHY: what most of their recordings were for */
 static long long skept_n[SKN_N];
 static int skept_mode = -1;
 typedef struct { uint8_t b[20]; } skept_row;      /* as it stands in the command: where to, four words */
@@ -178,6 +178,7 @@ typedef struct {
     uint32_t gen, wait, lacks;                    /* gen: goes up when a part's key changes; wait: no list for the renderer before this picture;
                                                    * lacks: there are parts without a key */
     uint32_t cost, rest, old;                     /* is it worth it (skm_dear)? old: it is off because it isn't; rest: for how many pictures */
+    uint32_t why[7];                              /* ... and what it was for: SKN_WHY's seven */
     skm_one* one[2];                              /* [1]: standing where the track stands. Both change under skm_lock only */
     uint32_t gone;                                /* taken out of the table: another job may still be at it, but one[] stays empty (skm_lock) */
     skm_plan* plan;                               /* its script moves matrices */
@@ -501,7 +502,7 @@ SG_FN int skept_never(spu_context* ctx)
 }
 /* It has no shader or material (yet). If it isn't in the picture either, it may just not be loaded. */
 SG_FN int skept_bare(spu_context* ctx) { return sk.force ? skept_plain(ctx) : skept_never(ctx); }
-static void skm_dear(skm_list* l, uint32_t w);
+static void skm_dear(skm_list* l, uint32_t w, uint32_t why);
 /* Was this key there in the picture before (or in this one already)? */
 static int skept_again(uint64_t h)
 {
@@ -832,7 +833,7 @@ static __attribute__((noinline)) int skept_part_(spu_context* ctx, uint32_t sp, 
     const uint32_t st = SKEPT_STATE, cm = SKEPT_CMD, fr = sp - 0x100u;
     skm_part* const pp = sk.pp;
     sk.c[SKN_ASKED] += !sk.force;
-    if (sk.old) return skept_plain(ctx);                                                          /* (a model that isn't worth it) */
+    if (sk.old) { sk.c[SKN_GAME] += !sk.force; return skept_plain(ctx); }                          /* (a model that isn't worth it) */
     if (pp && ((!sk.box && !sk.force) || pp->state == SKP_NEVER)) { SKEPT_WHY_TOO(SKN_ODD); sk.odd = 1; }     /* the list would have left it out */
     if (kind == 4u || kind == 6u) { SKEPT_WHY(SKN_DEPTH); return skept_never(ctx); }                 /* (4: nothing is drawn; 6: with what the pass has set) */
     const int thin = kind == 3u && q0;            /* a shadow map's solid part: the program for depth alone */
@@ -948,7 +949,7 @@ static __attribute__((noinline)) int skept_part_(spu_context* ctx, uint32_t sp, 
         skept_forget(ctx, fr, thin ? 0u : v->bit ^ 1u);
         sk.rec = 1; sk.key = h; skept_plain(ctx);
         sk.c[SKN_RECORD]++; sk.c[SKN_HIDDEN] += (uint32_t)sk.force;
-        if (sk.cur) skm_dear(sk.cur, 1u);
+        if (sk.cur) skm_dear(sk.cur, 1u, !pp || pp->state != SKP_KNOWN ? 0u : pp->data != w.data ? 1u : pp->vhash != v->vhash ? 2u : pp->cars != cars ? 3u : pp->key != h ? 4u : 5u);
         return 0;
     }
     sk.c[SKN_CAR] += (uint32_t)(car && !sk.force);
@@ -1020,7 +1021,7 @@ static void skm_put(uint64_t id, const skm_part* p, uint32_t n, uint32_t off, ui
     skm_list* const l = (skm_list*)malloc(sizeof *l + n * sizeof *p);
     if (!l) return;
     l->id = id; l->n = n; l->used = now; l->turn = 1; l->off = off; l->z1 = z1; l->w120 = w120; l->one[0] = l->one[1] = NULL; l->gone = 0;
-    l->gen = l->wait = l->lacks = l->vain = l->cost = l->rest = l->old = 0; l->plan = NULL;
+    l->gen = l->wait = l->lacks = l->vain = l->cost = l->rest = l->old = 0; l->plan = NULL; memset(l->why, 0, sizeof l->why);
     if (pl && n) {
         const size_t z = sizeof *pl + pl->n * sizeof pl->s[0];
         if (!(l->plan = (skm_plan*)malloc(z))) { free(l); return; }
@@ -1054,14 +1055,18 @@ static void skm_put(uint64_t id, const skm_part* p, uint32_t n, uint32_t off, ui
 #ifndef SKM_DEAR
 #define SKM_DEAR(parts) (16u + 6u * (parts))
 #endif
-static void skm_dear(skm_list* l, uint32_t w)
+static void skm_dear(skm_list* l, uint32_t w, uint32_t why)
 {
     const uint32_t c = __atomic_add_fetch(&l->cost, w, __ATOMIC_RELAXED);
+    __atomic_add_fetch(&l->why[why], w, __ATOMIC_RELAXED);
     if ((int32_t)c < (int32_t)SKM_DEAR(l->n) || l->off) return;
     l->rest = !l->rest ? 600u : l->rest < 9600u ? 2u * l->rest : l->rest;
     l->old = 1; l->cost = 0;
     __atomic_store_n(&l->off, rsx_kept_pictures() | 1u, __ATOMIC_RELEASE);
     sk.c[SKN_OLD]++;
+    uint32_t most = 0;
+    for (uint32_t i = 1; i < 7u; i++) if (l->why[i] > l->why[most]) most = i;
+    sk.c[SKN_WHY + most]++;
 }
 
 /* A script as it was looked through once: hash: its bytes; var: the values it asks its instance for. */
@@ -1683,7 +1688,7 @@ static __attribute__((noinline)) skm_one* skept_make(spu_context* ctx, uint32_t 
             o->seg[g].key = sk_mix(sk_mix(o->seg[g].key, o->ver), pl ? o->vver : 0u) | 1u;
             ok = rsx_scene_model_put(o->seg[g].key, t, o->seg[g].n, o->n_pass, o->seg[g].n_own);
             sk.c[SKN_PUT] += (uint32_t)(ok != 0);
-            if (ok && !pl) skm_dear(l, 1u + o->seg[g].n / 4u);
+            if (ok && !pl) skm_dear(l, 1u + o->seg[g].n / 4u, 6u);
         }
     }
     free(q); free(set); free(nm); free(kp);
@@ -2039,10 +2044,12 @@ SG_COLD void skept_print(void)
     if (!d[SKN_ASKED] && !d[SKN_MODELS]) return;
     fprintf(stderr, "[scene-job] %s: %lld parts: %lld kept (%lld with their neighbour's values), %lld recorded, %lld as before (%lld of cars, their job draws them, %lld of cars at a plane, "
             "%lld new, %lld refused, %lld whose data changes too often, %lld mixed, %lld depth only, %lld without a shader, %lld too many values); values made %lld times, %lld for copies of a program; "
-            "parts of cars: %lld kept, %lld written unseen for their job; models: %lld, %lld from their list (%lld parts) and %lld with nothing in the picture, %lld as one command (%lld times the pass; %lld parts in them and %lld that weren't to be seen, %lld times others stood between), %lld learned, %lld given to the renderer, %lld taken back, %lld parts recorded unseen; left to the game: %lld parts that can't be recorded, %lld models that cost more than they save\n",
+            "parts of cars: %lld kept, %lld written unseen for their job; models: %lld, %lld from their list (%lld parts) and %lld with nothing in the picture, %lld as one command (%lld times the pass; %lld parts in them and %lld that weren't to be seen, %lld times others stood between), %lld learned, %lld given to the renderer, %lld taken back, %lld parts recorded unseen; left to the game: %lld parts that can't be recorded, %lld models that cost more than they save, %lld parts of such (most of it for: %lld parts not seen before, %lld another material or texture, "
+            "%lld another shader or value, %lld a car's pose, %lld the pass, %lld the same recorded again, %lld put together again)\n",
             SG_IMG_NAME, d[SKN_ASKED], d[SKN_KEPT], d[SKN_SAME], d[SKN_RECORD], d[SKN_ASKED] - d[SKN_KEPT] - d[SKN_RECORD], d[SKN_PIECES], d[SKN_PLANE],
             d[SKN_NEW], d[SKN_NO], d[SKN_REST], d[SKN_MIXED], d[SKN_DEPTH], d[SKN_BARE], d[SKN_FULL], d[SKN_ROWS], d[SKN_COPY],
-            d[SKN_CAR], d[SKN_TAUGHT], d[SKN_MODELS], d[SKN_WHOLE], d[SKN_LISTED], d[SKN_EMPTY], d[SKN_ONE], d[SKN_PASS], d[SKN_INONE], d[SKN_UNSEEN], d[SKN_LOOSE], d[SKN_LEARNED], d[SKN_PUT], d[SKN_ODD], d[SKN_HIDDEN], d[SKN_LEFT], d[SKN_OLD]);
+            d[SKN_CAR], d[SKN_TAUGHT], d[SKN_MODELS], d[SKN_WHOLE], d[SKN_LISTED], d[SKN_EMPTY], d[SKN_ONE], d[SKN_PASS], d[SKN_INONE], d[SKN_UNSEEN], d[SKN_LOOSE], d[SKN_LEARNED], d[SKN_PUT], d[SKN_ODD], d[SKN_HIDDEN], d[SKN_LEFT], d[SKN_OLD], d[SKN_GAME],
+            d[SKN_WHY], d[SKN_WHY + 1], d[SKN_WHY + 2], d[SKN_WHY + 3], d[SKN_WHY + 4], d[SKN_WHY + 5], d[SKN_WHY + 6]);
     fflush(stderr);
 }
 SG_FN void skept_begin(void)

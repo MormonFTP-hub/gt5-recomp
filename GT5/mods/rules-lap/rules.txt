@@ -1,0 +1,23 @@
+# Beat your best lap. The first lap sets the time.
+let spare = 5
+let goal = 0
+let old = 0
+let out = 0
+
+show "Lap to beat" time goal if goal > 0 and not out
+show "Seconds to spare" spare if goal > 0 and not out
+
+always
+  if last_lap > 0 and last_lap != old and not out
+    old = last_lap
+    if goal == 0
+      goal = last_lap
+    else
+      spare = min(spare + goal - last_lap, 10)
+      goal = min(goal, last_lap)
+      if spare < 0
+        out = 1
+        power 30%
+        say "Out of time" for 6 s
+      else
+        say "{spare:1} s to spare"

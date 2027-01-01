@@ -1,0 +1,6 @@
+{
+  "name": "rules-knockout",
+  "title": "Knockout",
+  "description": "After every lap the last ones are out",
+  "default": false
+}

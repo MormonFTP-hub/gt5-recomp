@@ -21,8 +21,11 @@
 #include "../gt5_auto.h"          // the card's class
 #include "../gt5_hud_layout.h"
 #include "../gt5_passcard.h"
+#include "../gt5_classes.h"
 #include "../gt5_chat.h"
+#include "../gt5_racerules.h"
 #include "../gt5_telemetry.h"
+#include "../gt5_rewind.h"
 #include "gt5_look_dx12.h"
 #include "gt5_cover.h"
 #include "gt5_photo.h"   // [photo] [campath]
@@ -54,6 +57,10 @@ extern "C" int gt5_race_shown(void);      // gt5_autopilot.cpp
 extern "C" int gt5_hud_on_screen(void);   // gt5_hud.cpp: the race display is there
 extern "C" int gt5_party_blind(void);     // gt5_party.cpp: 1 no radar now
 extern "C" long long gt5_race_view_age_ms(void);   // gt5_freecam.cpp: since a race's camera drew, below 0 = never
+extern "C" int ps3_display_triple(float* hidden);             // libs/video/display_aspect.h, all three
+extern "C" void ps3_display_full(void* monitor, int rect[4]);
+extern "C" int ps3_display_triple_could(void* monitor);
+extern "C" float ps3_display_aspect(void);
 extern "C" int rsx_replay_on(void);       // rsx_frame_rate.c: 1 a replay, 0 not, -1 can't tell
 volatile long g_gt5_hud_hidden;      // gt5_menu.h: [hudoff] the HUD switched off (its key); never saved
 volatile long g_gt5_hud_menu;        // ... the game shows a menu of its own over a race
@@ -156,6 +163,7 @@ struct State {
     struct Still { bool still = false; int osd = 0; unsigned long long notes = 0; unsigned gen = 0, w = 0, h = 0; int cw = 0, ch = 0; float px = 0.0f;
                    bool operator==(const Still&) const = default; } laid;
     bool hud_inputs = false, hud_delta = false;   // [carhud] GT5_HUD_INPUTS, GT5_HUD_DELTA: the pedals, the lap time difference
+    bool hud_tyres = false;                       // [tyres] GT5_HUD_TYRES, with GT5_TYRES=1
     bool hud_sectors = false, hud_fuel = false;   // [hudlay] GT5_HUD_SECTORS, GT5_HUD_FUEL: sector times, fuel per lap
     bool hud_off = false;                         // HUD: Off
     bool radar_keep = false;                      // [radar] GT5_HUD_RADAR_KEEP: with the HUD hidden too
@@ -212,6 +220,8 @@ struct State {
     int ap_vk = 0;                        // [autopilot] GT5_AUTOPILOT_KEY, no key unless set
     int radar_vk = 0, spotter_vk = 0;     // [radarkey] GT5_RADAR_KEY, GT5_SPOTTER_KEY, no key unless set
     char ap_key[32] = "";                 //             its name, for the notice
+    int rewind_vk = 0, rewind_down = 0;   // [rewind] GT5_REWIND_KEY (R unless set), 0 = none; the key held now
+    unsigned rewind_pads = 0;             //          the controllers that hold its button
     int shot_vk = VK_F8;                  // [shot] GT5_SHOT_KEY, 0 = none
     volatile LONG shot_want = 0;          //        asked for: the renderer takes it with its next picture
     ULONGLONG shot_tick = 0;              //        when it was asked for
@@ -448,6 +458,21 @@ void refresh_settings()
         };
         s.radar_vk = own("GT5_RADAR_KEY", 0);
         s.spotter_vk = own("GT5_SPOTTER_KEY", s.radar_vk);
+        // [rewind] GT5_REWIND_KEY: R unless set, "none" = no key, by the same rules. Only while there is a rewind.
+        gt5_setting_str("GT5_REWIND_KEY", b, sizeof b);
+        const bool off = !_stricmp(b, "none") || !strcmp(b, "0") || !gt5_rewind_found() || !gt5_setting_bool("GT5_REWIND", 0);
+        int rk = off ? 0 : b[0] ? gt5_kb_vk(b) : 0;
+        if (!off && !rk) { rk = 'R'; snprintf(b, sizeof b, "R"); }
+        for (const int t : { s.menu_vk, s.freecam_vk, s.hud_vk, s.shot_vk, s.rec_vk, s.ap_vk, s.music_vk, s.musicprev_vk, s.radar_vk, s.spotter_vk, (int)VK_F11, (int)VK_ESCAPE })
+            if (rk == t) rk = 0;
+        if (rk && key_in_game_map(b)) rk = 0;
+        if (rk != s.rewind_vk || (!off && !rk)) {
+            static char s_said[sizeof b];
+            if (!rk && !off && strcmp(s_said, b)) fprintf(stderr, "[rewind] no key: %s is taken (another of the port's keys, or one you drive with in PS3_KEYS); GT5_REWIND_KEY can name another\n", b[0] ? b : "it");
+            snprintf(s_said, sizeof s_said, "%s", rk || off ? "" : b);
+            if (rk) fprintf(stderr, "[rewind] its key: %s\n", b);
+        }
+        s.rewind_vk = rk;
         snprintf(s.music_key, sizeof s.music_key, "%s", mk ? name : "");
     }
     s.rec_max_min = gt5_setting_int("GT5_REC_MAX_MIN", 0);
@@ -460,7 +485,10 @@ void refresh_settings()
     {   // [shortcuts]
         char list[256];
         gt5_setting_str("GT5_PAD_SHORTCUTS", list, sizeof list);
-        const ShortcutMap m = shortcut_map(list);
+        char back[24];                    // [rewind] GT5_REWIND_PAD: L2 unless set, with Select
+        gt5_setting_str("GT5_REWIND_PAD", back, sizeof back);
+        const bool rewind = gt5_rewind_found() && gt5_setting_bool("GT5_REWIND", 0);
+        const ShortcutMap m = shortcut_map(list, !rewind ? nullptr : back[0] ? back : "l2");
         AcquireSRWLockExclusive(&s.feed_lock);
         s.sc_map = m;
         ReleaseSRWLockExclusive(&s.feed_lock);
@@ -476,6 +504,7 @@ void refresh_settings()
     s.hud_delta = gt5_setting_bool("GT5_HUD_DELTA", 0) != 0;
     s.hud_sectors = gt5_setting_bool("GT5_HUD_SECTORS", 0) != 0;   // [hudlay]
     s.hud_fuel = gt5_setting_bool("GT5_HUD_FUEL", 0) != 0;
+    s.hud_tyres = gt5_setting_bool("GT5_TYRES", 0) != 0 && gt5_setting_bool("GT5_HUD_TYRES", 1) != 0;   // [tyres]
     {   // [radar] the radar: on, how far it looks, where, how big, which look
         gt5_setting_str("GT5_HUD_RADAR", b, sizeof b);
         s.hud_off = gt5_setting_is("GT5_HUD_THEME", "photo") != 0;
@@ -651,10 +680,18 @@ void mods_event(ImGuiIO& io)
     io.AddKeyEvent(ImGuiMod_Alt, (GetKeyState(VK_MENU) & 0x8000) != 0);
 }
 
-// The menu is laid out in the window's pixels: the mouse's position is the menu's.
+// [triple] Three screens side by side in one window: how much of its width is left of the middle one. 0: one screen.
+float side_screen(float width)
+{
+    float hidden = 0.0f;
+    if (!ps3_display_triple(&hidden)) return 0.0f;
+    return floorf(width * (0.5f - 0.5f / (3.0f + 2.0f * hidden)));
+}
+
+// The menu is laid out in the window's pixels: the mouse's position is the menu's. [triple] In the middle one of three screens, from its left edge.
 void mouse_pos_event(ImGuiIO& io, LPARAM lp)
 {
-    const ImVec2 to((float)(short)LOWORD(lp), (float)(short)HIWORD(lp));
+    const ImVec2 to((float)(short)LOWORD(lp) - side_screen((float)s.client_w), (float)(short)HIWORD(lp));
     if (to.x == io.MousePos.x && to.y == io.MousePos.y) { io.AddMousePosEvent(to.x, to.y); return; }   // Windows says so again when a window changes: no hand on it
     io.AddMousePosEvent(to.x, to.y);
     ui.keyboard_last = ui.pad_last = false;
@@ -920,7 +957,8 @@ bool setting_switch(const char* key, const char* was_key, const char* first)
 }
 void radar_switch()
 {
-    if (setting_switch("GT5_HUD_RADAR", "GT5_RADAR_WAS", "1")) gt5_menu_notice(GT5_NOTICE_HUD, "Radar on", "雷达已开启", 2000);
+    // Not chosen before: only with a car near. Somebody who wants it all the time picks that once, and the key keeps it (LeshaSche, #269).
+    if (setting_switch("GT5_HUD_RADAR", "GT5_RADAR_WAS", "near")) gt5_menu_notice(GT5_NOTICE_HUD, "Radar on", "雷达已开启", 2000);
     else gt5_menu_notice(GT5_NOTICE_HUD, "Radar off", "雷达已关闭", 2000);
 }
 void spotter_switch()
@@ -988,6 +1026,8 @@ void fc_frame()
     update_captured();
 }
 
+void rewind_let_go() { if (s.rewind_down) { s.rewind_down = 0; gt5_rewind_button(0, 0); } }   // [rewind] the key
+
 void set_open(bool open)
 {
     if (!s.inited || ui.open == open) return;
@@ -995,6 +1035,7 @@ void set_open(bool open)
     if (!open) ui_closing();
     ui.open = open;
     if (open) {
+        rewind_let_go();
         s.fc_keys = 0;                          // [freecam] the keys go to the menu now
         gt5_freecam_keys(0);
         ui_opened();
@@ -1076,6 +1117,7 @@ void window_to_monitor()
         r.left = mi.rcWork.left + (aw - ww) / 2; r.top = mi.rcWork.top + (ah - wh) / 2;
         r.right = r.left + ww; r.bottom = r.top + wh;
     }
+    else { int at[4]; ps3_display_full(to, at); r = { at[0], at[1], at[2], at[3] }; }   // [triple] the monitor, or the three
     SetWindowPos(s.hwnd, nullptr, r.left, r.top, r.right - r.left, r.bottom - r.top, SWP_NOZORDER | SWP_NOACTIVATE);
     if (zoomed) ShowWindow(s.hwnd, SW_MAXIMIZE);
     fprintf(stderr, "[win] the window goes to the monitor at %ld,%ld\n", mi.rcMonitor.left, mi.rcMonitor.top);
@@ -1099,8 +1141,9 @@ void window_apply(bool mode_changed, bool monitor_changed)
         s.windowed_place.length = sizeof s.windowed_place;
         s.have_windowed_place = GetWindowPlacement(s.hwnd, &s.windowed_place) != 0;
         SetWindowLongPtrW(s.hwnd, GWL_STYLE, (style & ~(LONG_PTR)WS_OVERLAPPEDWINDOW) | WS_POPUP);
-        SetWindowPos(s.hwnd, nullptr, mi.rcMonitor.left, mi.rcMonitor.top, mi.rcMonitor.right - mi.rcMonitor.left,
-                     mi.rcMonitor.bottom - mi.rcMonitor.top, SWP_FRAMECHANGED | SWP_NOZORDER | SWP_NOACTIVATE);
+        int at[4];
+        ps3_display_full(mon, at);                   // [triple] the monitor, or the three
+        SetWindowPos(s.hwnd, nullptr, at[0], at[1], at[2] - at[0], at[3] - at[1], SWP_FRAMECHANGED | SWP_NOZORDER | SWP_NOACTIVATE);
         return;
     }
     if (borderless_now) {
@@ -1236,7 +1279,8 @@ float text_px()
     float px = 22.0f * (float)s.dpi / 96.0f * ui.size;
     if (s.client_w > 0 && s.client_h > 0) {
         float most = (float)s.client_h / 24.0f;
-        if (most > (float)s.client_w / 28.0f) most = (float)s.client_w / 28.0f;
+        const float across = (float)s.client_w - 2.0f * side_screen((float)s.client_w);
+        if (most > across / 28.0f) most = across / 28.0f;
         if (px > most) px = most;
     }
     if (px < 9.0f) px = 9.0f;
@@ -1450,14 +1494,20 @@ int build_frame(bool held)
     }
     const bool race = driving && gt5_race_shown() != 0;        // not in the menus before and after a race and its first cameras, where the car drives by itself
     const bool car = race && !ui.open && !ui.quit && (s.hud_inputs || s.hud_delta) && !g_gt5_hud_hidden;
-    const bool laps = race && !ui.open && !ui.quit && (s.hud_sectors || s.hud_fuel) && !g_gt5_hud_hidden;   // [hudlay]
+    const bool laps = race && !ui.open && !ui.quit && (s.hud_sectors || s.hud_fuel) && !g_gt5_hud_hidden && rsx_replay_on() != 1;   // [hudlay] not in a replay: they stood still there (LeshaSche)
+    Gt5TyreShow tyres_now;
+    const bool tyres = race && !ui.open && !ui.quit && s.hud_tyres && !g_gt5_hud_hidden && !s.hud_off && rsx_replay_on() != 1 && gt5_tyres_read(&tyres_now);   // [tyres]
     // [radar] As the pedals, but not in a replay: it stood still there (LeshaSche). With the HUD hidden only if the player wants it. It
     // fades out when any of that ends, so it is drawn a moment longer.
     const bool radar_on = race && !ui.open && !ui.quit && s.hud_radar && (!g_gt5_hud_hidden || s.radar_keep) && rsx_replay_on() != 1 && !gt5_party_blind();   // not in Hide and seek
     const bool radar = radar_on || (!ui.open && !ui.quit && ui_radar_fading());
     Gt5PassCard pass_now;
+    Gt5ClassView classes_now;
+    const bool classes = race && !ui.open && !ui.quit && !g_gt5_hud_hidden && !s.hud_off && gt5_classes_read(&classes_now);   // [classes]
     const bool pass = race && !ui.open && !ui.quit && !g_gt5_hud_hidden && !s.hud_off && gt5_passcard_read(&pass_now);   // [passcard]
     // [chat] With the HUD off by the chat's own vote its box stays: how much longer. Not with the HUD off by the player.
+    Gt5RulesShow rules_now;
+    const bool rules = race && !ui.open && !ui.quit && !g_gt5_hud_hidden && !s.hud_off && rsx_replay_on() != 1 && gt5_rules_read(&rules_now);   // [rules]
     Gt5ChatShow chat_now;
     const bool chat = race && !ui.open && !ui.quit && gt5_chat_read(&chat_now) && (!g_gt5_hud_hidden || (chat_now.phase == 2 && chat_now.effect == kChatHud));
     const bool photo_up = photo_panel_shown();                     // [photo] Photo Mode's panel (over the game only)
@@ -1470,14 +1520,14 @@ int build_frame(bool held)
     const bool song = ui_song(!ui.open && !ui.quit && !photo, race, !g_gt5_hud_hidden && !s.hud_off && rsx_replay_on() != 1);     // [song] one of the player's own songs starts
     const bool road = !ui.open && !ui.quit && ui_road_due();       // [road] the track editor's road comes into the running game
     const bool cuts = !ui.open && !ui.quit && s.sc_list != 0;      // [shortcuts] what the buttons do, while Select is held
-    const bool nothing = !ui.open && !ui.quit && !s.osd && !cuts && !notes && !road && !song && !car && !laps && !radar && !ghosts && !drift && !party && !pass && !chat && !calls && !photo && hint <= 0.0f;
+    const bool nothing = !ui.open && !ui.quit && !s.osd && !cuts && !notes && !road && !song && !car && !laps && !tyres && !radar && !ghosts && !drift && !party && !classes && !pass && !chat && !calls && !photo && hint <= 0.0f;
     if (nothing && gt5_passcard_beyond_latin()) fonts_fallback();   // [passcard] while the race loads, not at the first card
     const bool warm = !ui.open && !ui.quit && ready_due(driving);
     if (nothing && !warm) return FRAME_NONE;
     // [keep] The counter and the notices, nothing else, and as they stand in the renderer's overlay already: laying them out and drawing
     // them anew was a fifth of all that follows a picture's last draw. GT5_OVERLAY_KEEP=0: anew with every picture, as before.
     State::Still now;
-    if (!warm && !ui.open && !ui.quit && !cuts && !road && !song && !car && !laps && !radar && !ghosts && !drift && !party && !pass && !chat && !calls && !photo && hint <= 0.0f)
+    if (!warm && !ui.open && !ui.quit && !cuts && !road && !song && !car && !laps && !tyres && !radar && !ghosts && !drift && !party && !classes && !pass && !chat && !calls && !photo && hint <= 0.0f)
         now = { true, s.osd, notes ? notices_now() : 0ull, s.gen, s.w, s.h, s.client_w, s.client_h, text_px() };
     const bool as_before = now.still && now == s.laid;
     if (as_before && held && core_keep() && (!s.osd || ui_osd_same(s.osd == 2))) return FRAME_SAME;
@@ -1497,7 +1547,8 @@ int build_frame(bool held)
     }
     // Laid out in the window's pixels, drawn in the frame's: after the stretch to the window, one to one.
     const float cw = s.client_w > 0 ? (float)s.client_w : (float)s.w, ch = s.client_h > 0 ? (float)s.client_h : (float)s.h;
-    io.DisplaySize = ImVec2(cw, ch);
+    const float side = side_screen(cw);              // [triple] everything of the port's own stands on the middle one of three screens
+    io.DisplaySize = ImVec2(cw - 2.0f * side, ch);
     io.DisplayFramebufferScale = ImVec2((float)s.w / cw, (float)s.h / ch);
     s.have_frame = true;
     LARGE_INTEGER t;
@@ -1531,10 +1582,13 @@ int build_frame(bool held)
         if (notes) ui_build_notices();               // the top line, in the middle
         if (cuts) ui_build_shortcuts(s.sc_map.at);   // [shortcuts] left, in the middle
         if (car) ui_build_car(s.hud_inputs, s.hud_delta);   // [carhud] bottom right, top centre
+        if (tyres) ui_build_tyres(tyres_now);              // [tyres] bottom right
         if (laps) ui_build_laps(s.hud_sectors, s.hud_fuel);   // [hudlay] top left, bottom left
         if (radar) ui_build_radar(s.radar, radar_on);          // [radar] left, right, bottom or top middle, or the player's own place
+        if (classes) ui_build_classes();             // [classes] under the position
         if (pass) ui_build_passcard();               // [passcard] right, above the middle
         if (chat) ui_build_chat(chat_now);           // [chat] right, in the middle
+        if (rules) ui_build_rules(rules_now, chat);  // [rules] there too, below it
         if (calls) ui_build_calls();                 // [spotter] [engineer] the edges; right, under the middle
         if (drift) ui_build_drift();                 // [drift] top centre, under the lap time difference
         if (party) ui_build_party();                 // left, above the middle
@@ -1543,6 +1597,11 @@ int build_frame(bool held)
         if (photo) ui_build_photo();                 // [photo] bottom middle
     }
     ImGui::Render();
+    if (side > 0.0f) {                               // [triple] the renderers and core_box put it where the middle screen is
+        ImDrawData* const dd = ImGui::GetDrawData();
+        dd->DisplayPos.x -= side;
+        dd->DisplaySize.x = cw;
+    }
     if (ui.open != s.was_open) {
         s.was_open = ui.open;
         bool letters = false;
@@ -1563,6 +1622,12 @@ double now_s()
     return s.qpf.QuadPart ? (double)t.QuadPart / (double)s.qpf.QuadPart : 0.0;
 }
 ImFont* strong_font() { return s.strong; }
+float picture_shape()
+{
+    float hidden = 0.0f;
+    const float whole = ps3_display_aspect();
+    return ps3_display_triple(&hidden) ? whole / (3.0f + 2.0f * hidden) : whole;
+}
 void request_close() { InterlockedExchange(&s.toggle_req, ui.open ? 1 : 0); }
 
 // [win] "Quit the game?": asked over the game or the menu; Yes posts GT5_MENU_QUIT_MSG to the window
@@ -1741,6 +1806,7 @@ static void screens_look(RowFacts* f)
     one.main = true;
     if (gt5mw::screen_mode(s.hwnd, &one.w, &one.h, &one.hz)) f->screens.push_back(one);
     f->here = one;
+    f->triple = one.w * 10 >= one.h * 37 || ps3_display_triple(nullptr);
 #else
     EnumDisplayMonitors(nullptr, nullptr, [](HMONITOR m, HDC, LPRECT, LPARAM lp) -> BOOL {
         RowFacts* const f = (RowFacts*)lp;
@@ -1760,6 +1826,7 @@ static void screens_look(RowFacts* f)
         if (m == MonitorFromWindow(s.hwnd, MONITOR_DEFAULTTONEAREST)) f->here = one;
         return TRUE;
     }, (LPARAM)f);
+    f->triple = ps3_display_triple_could(MonitorFromWindow(s.hwnd, MONITOR_DEFAULTTONEAREST)) || ps3_display_triple(nullptr);
 #endif
 }
 
@@ -1772,6 +1839,7 @@ void row_facts(RowFacts* f)
     if (t - at > 2.0 || t < at) { at = t; screens_look(&at_screens); }
     f->screens = at_screens.screens;
     f->here = at_screens.here;
+    f->triple = at_screens.triple;
     f->vulkan = s.vulkan;
 #ifdef GT5_MENU_IS_SDL
     f->windows = false;
@@ -2212,6 +2280,10 @@ extern "C" int gt5_menu_wndproc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp, LRESU
                 s.swallow_up_vk = (int)wp;
                 return 1;
             }
+            if (plain && s.rewind_vk && (int)wp == s.rewind_vk && !gt5_freecam_on()) {   // [rewind] as long as it is held (the free camera has an R of its own)
+                if (!repeat) { s.rewind_down = (int)wp; gt5_rewind_button(0, 1); }
+                return 1;
+            }
             // [flow] Ctrl with Page Up / Page Down: the player's nonstop music louder and quieter.
             if (msg == WM_KEYDOWN && (wp == VK_PRIOR || wp == VK_NEXT) && GetKeyState(VK_CONTROL) < 0 && music_host_nonstop()) {
                 int v = gt5_setting_int("GT5_MUSIC_NONSTOP_VOLUME", 70) + (wp == VK_PRIOR ? 5 : -5);
@@ -2272,6 +2344,7 @@ extern "C" int gt5_menu_wndproc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp, LRESU
     }
     case WM_KEYUP:
     case WM_SYSKEYUP: {
+        if (s.rewind_down && (int)wp == s.rewind_down) { rewind_let_go(); return 1; }
         if (s.swallow_up_vk && (int)wp == s.swallow_up_vk) { s.swallow_up_vk = 0; return 1; }
         if (!ui.open && !ui.quit) {
             // [freecam] a flying key let go (also once it is off: nothing stays held for next time)
@@ -2366,6 +2439,7 @@ extern "C" int gt5_menu_wndproc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp, LRESU
         return 0;
     case WM_KILLFOCUS:
         if (ui.open || ui.quit) { io.AddFocusEvent(false); s.buttons_down = 0; }
+        rewind_let_go();
         // [freecam] keys let go elsewhere never come back here as key-ups
         s.fc_keys = 0;
         gt5_freecam_keys(0);
@@ -2393,11 +2467,16 @@ extern "C" void gt5_menu_shortcuts(int port, unsigned short buttons, unsigned sh
     s.sc_press[port] = r.press;
     s.sc_lists = (s.sc_lists & ~(1u << port)) | (r.list && !(buttons & SC_START) ? 1u << port : 0u);
     InterlockedExchange(&s.sc_list, s.sc_lists ? 1 : 0);
+    const unsigned pads = (s.rewind_pads & ~(1u << port)) | (r.back ? 1u << port : 0u);   // [rewind] said with every report while one holds it
+    if (pads || s.rewind_pads) gt5_rewind_button(1, pads != 0);
+    s.rewind_pads = pads;
     ReleaseSRWLockExclusive(&s.feed_lock);
     if (r.act) InterlockedExchange(&s.sc_act, r.act);
     *hide = r.hide;
     *press = r.press;
 }
+
+extern "C" void gt5_menu_wheel_rewind(int held) { gt5_rewind_button(2, held && !ui.open && !ui.quit); }   // [rewind]
 
 extern "C" void gt5_menu_feed_pad(const gt5_menu_pad* pad)
 {
@@ -2502,9 +2581,8 @@ extern "C" int gt5_menu_test_bind_row(int row)
 extern "C" int gt5_menu_test_page(void) { return ui.page; }
 extern "C" int gt5_menu_test_focus(const char* id)
 {
-    const ListRow* const r = row_by_id(id);
-    if (!r) return 0;
-    ui_goto(r->place, SUB_NONE);
+    if (!row_by_id(id)) return 0;
+    ui_goto_row(id);
     snprintf(ui.focus_key, sizeof ui.focus_key, "%s", id);
     return 1;
 }
@@ -2513,7 +2591,7 @@ extern "C" int gt5_menu_test_info_get(gt5_menu_test_info* out)
     if (!out || !s.inited || !s.have_frame) return 0;
     memset(out, 0, sizeof *out);
     out->client_w = s.client_w; out->client_h = s.client_h; out->dpi = (int)s.dpi;
-    const float across = (float)s.client_w * 9.0f / 16.0f;
+    const float across = ((float)s.client_w - 2.0f * side_screen((float)s.client_w)) * 9.0f / 16.0f;
     out->text_px = 27.0f * (across < (float)s.client_h ? across : (float)s.client_h) / 1080.0f * ui.size;
     out->density = ImGui::GetIO().DisplayFramebufferScale.y;
     memcpy(out->panel, ui.tv.panel, sizeof out->panel);
