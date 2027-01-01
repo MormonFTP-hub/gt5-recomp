@@ -7,7 +7,8 @@
 // triangle draws the average back into the back buffer, the screen's curve put back on, the part outside a
 // chosen crop dimmed. Reading it: one copy of the float texture into a read-back buffer; a thread of its own
 // waits for the GPU and hands the rows over. The float texture is 16 bytes a pixel (33 MB at 1920 x 1080), and
-// is let go a few frames after Photo Mode closes.
+// is let go a few frames after Photo Mode closes. While a photo larger than the window is taken, the window shows
+// the finished one that was there before (keep, hold).
 #include "gt5_photo_dx12.h"
 
 #include <d3dcompiler.h>
@@ -35,6 +36,7 @@ struct Gpu {
     DXGI_FORMAT prev_fmt = DXGI_FORMAT_UNKNOWN;
     ID3D12Resource* copy = nullptr;
     ID3D12Resource* acc = nullptr;
+    ID3D12Resource* kept = nullptr;            // Frame::keep; a place to copy from
     D3D12_RESOURCE_STATES acc_state = D3D12_RESOURCE_STATE_RENDER_TARGET;
     UINT64 w = 0;
     UINT h = 0;
@@ -43,7 +45,9 @@ struct Gpu {
     unsigned old_age[OLD_SLOTS] = {};
     unsigned idle_frames = 0;
     bool failed = false;
-    bool said_format = false;
+    bool said_format = false, said_room = false;
+    bool holds = false;                        // the average has a picture in it
+    unsigned wait = 0;                         // no memory: pictures until it is asked for again
     // the photo being read back
     std::atomic<bool> busy{false};
     ID3D12Resource* rb = nullptr;
@@ -162,6 +166,14 @@ bool prev_pso_for(DXGI_FORMAT fmt)
     return true;
 }
 
+bool no_room(unsigned long long mb)
+{
+    if (!s.said_room) fprintf(stderr, "[photo] no memory on the graphics card for a photo now (%llu MB)\n", mb);
+    s.said_room = true;
+    s.wait = 30;
+    return false;
+}
+
 // The copy and the average at the back buffer's size. false: not now (try next frame) or never (after fail()).
 bool targets_for(const D3D12_RESOURCE_DESC& bb)
 {
@@ -169,7 +181,9 @@ bool targets_for(const D3D12_RESOURCE_DESC& bb)
     DXGI_FORMAT tl, plain;
     if (!formats_of(bb.Format, &tl, &plain)) return false;   // format_ok() said so already
     if (bb.Dimension != D3D12_RESOURCE_DIMENSION_TEXTURE2D || bb.SampleDesc.Count != 1 || !bb.Width || !bb.Height) return false;
-    if (!retire(&s.copy) || !retire(&s.acc)) return false;
+    s.holds = false;
+    if (s.wait) { s.wait--; return false; }
+    if (!retire(&s.copy) || !retire(&s.acc) || !retire(&s.kept)) return false;
     D3D12_HEAP_PROPERTIES hp = {};
     hp.Type = D3D12_HEAP_TYPE_DEFAULT;
     D3D12_RESOURCE_DESC rd = {};
@@ -181,8 +195,7 @@ bool targets_for(const D3D12_RESOURCE_DESC& bb)
     if (FAILED(s.dev->CreateCommittedResource(&hp, D3D12_HEAP_FLAG_NONE, &rd, D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE,
                                               nullptr, IID_PPV_ARGS(&s.copy)))) {
         s.copy = nullptr;
-        fprintf(stderr, "[photo] no video memory for a copy of the picture: no photo now\n");
-        return false;
+        return no_room((unsigned long long)(bb.Width * bb.Height * 4 >> 20));
     }
     s.copy->SetName(L"gt5-photo-copy");
     rd.Format = DXGI_FORMAT_R32G32B32A32_FLOAT;
@@ -192,9 +205,7 @@ bool targets_for(const D3D12_RESOURCE_DESC& bb)
                                               IID_PPV_ARGS(&s.acc)))) {
         s.acc = nullptr;
         retire(&s.copy);
-        fprintf(stderr, "[photo] no video memory for the photo (%llu MB): no photo now\n",
-                (unsigned long long)(bb.Width * bb.Height * 16 >> 20));
-        return false;
+        return no_room((unsigned long long)(bb.Width * bb.Height * 16 >> 20));
     }
     s.acc->SetName(L"gt5-photo-average");
     s.acc_state = D3D12_RESOURCE_STATE_RENDER_TARGET;
@@ -211,6 +222,21 @@ bool targets_for(const D3D12_RESOURCE_DESC& bb)
     s.dev->CreateShaderResourceView(s.acc, &sd, h);
     s.dev->CreateRenderTargetView(s.acc, nullptr, s.rtv->GetCPUDescriptorHandleForHeapStart());
     s.w = bb.Width; s.h = bb.Height; s.bb_fmt = bb.Format;
+    s.said_room = false;
+    return true;
+}
+
+bool kept_for()
+{
+    if (s.kept) return true;
+    D3D12_HEAP_PROPERTIES hp = {};
+    hp.Type = D3D12_HEAP_TYPE_DEFAULT;
+    D3D12_RESOURCE_DESC rd = s.copy->GetDesc();
+    if (FAILED(s.dev->CreateCommittedResource(&hp, D3D12_HEAP_FLAG_NONE, &rd, D3D12_RESOURCE_STATE_COPY_SOURCE, nullptr, IID_PPV_ARGS(&s.kept)))) {
+        s.kept = nullptr;
+        return false;
+    }
+    s.kept->SetName(L"gt5-photo-kept");
     return true;
 }
 
@@ -322,6 +348,7 @@ void shutdown()
     for (int i = 0; i < OLD_SLOTS; i++) if (s.old[i]) s.old[i]->Release();
     if (s.copy) s.copy->Release();
     if (s.acc) s.acc->Release();
+    if (s.kept) s.kept->Release();
     if (s.pso_acc) s.pso_acc->Release();
     if (s.pso_prev) s.pso_prev->Release();
     if (s.rs) s.rs->Release();
@@ -331,9 +358,9 @@ void shutdown()
     if (s.ps_acc) s.ps_acc->Release();
     if (s.ps_prev) s.ps_prev->Release();
     s.dev = nullptr; s.srv = nullptr; s.rtv = nullptr; s.rs = nullptr; s.vs = s.ps_acc = s.ps_prev = nullptr;
-    s.pso_acc = s.pso_prev = nullptr; s.copy = s.acc = nullptr;
+    s.pso_acc = s.pso_prev = nullptr; s.copy = s.acc = s.kept = nullptr;
     for (int i = 0; i < OLD_SLOTS; i++) s.old[i] = nullptr;
-    s.w = 0; s.h = 0; s.failed = false;
+    s.w = 0; s.h = 0; s.failed = s.holds = false; s.wait = 0;
 }
 
 bool format_ok(DXGI_FORMAT f, const char** why)
@@ -354,7 +381,9 @@ void idle()
     if (++s.idle_frames < IDLE_FRAMES) return;
     retire(&s.copy);
     retire(&s.acc);
+    retire(&s.kept);
     s.w = 0; s.h = 0;
+    s.holds = false;
 }
 
 bool record(ID3D12Device* dev, ID3D12GraphicsCommandList* l, ID3D12Resource* back_buffer, D3D12_CPU_DESCRIPTOR_HANDLE rtv,
@@ -371,6 +400,7 @@ bool record(ID3D12Device* dev, ID3D12GraphicsCommandList* l, ID3D12Resource* bac
         return false;
     }
     if (!targets_for(bb)) return false;
+    if (!s.holds && (f.accumulate ? f.weight < 1.0f : f.preview || f.save)) return false;      // (the pictures before are gone)
     if (f.preview && !prev_pso_for(view_format)) { fail("its pipeline could not be made"); return false; }
     float c[8] = { f.crop[0], f.crop[1], f.crop[2], f.crop[3], is_srgb_view(view_format) ? 1.0f : 0.0f, 0.35f, 0.0f, 0.0f };
     if (f.accumulate) {
@@ -394,6 +424,7 @@ bool record(ID3D12Device* dev, ID3D12GraphicsCommandList* l, ID3D12Resource* bac
         const float bf[4] = { w, w, w, w };
         l->OMSetBlendFactor(bf);
         l->DrawInstanced(3, 1, 0, 0);
+        s.holds = true;
     }
     if (f.preview) {
         trans(l, s.acc, s.acc_state, D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE);
@@ -402,6 +433,18 @@ bool record(ID3D12Device* dev, ID3D12GraphicsCommandList* l, ID3D12Resource* bac
         *state = D3D12_RESOURCE_STATE_RENDER_TARGET;
         draw_setup(l, s.pso_prev, rtv, c);
         l->DrawInstanced(3, 1, 0, 0);
+    }
+    if (f.keep && kept_for()) {
+        trans(l, back_buffer, *state, D3D12_RESOURCE_STATE_COPY_SOURCE);
+        trans(l, s.kept, D3D12_RESOURCE_STATE_COPY_SOURCE, D3D12_RESOURCE_STATE_COPY_DEST);
+        l->CopyResource(s.kept, back_buffer);
+        trans(l, s.kept, D3D12_RESOURCE_STATE_COPY_DEST, D3D12_RESOURCE_STATE_COPY_SOURCE);
+        trans(l, back_buffer, D3D12_RESOURCE_STATE_COPY_SOURCE, *state);
+    }
+    if (f.hold && s.kept) {
+        trans(l, back_buffer, *state, D3D12_RESOURCE_STATE_COPY_DEST);
+        l->CopyResource(back_buffer, s.kept);
+        trans(l, back_buffer, D3D12_RESOURCE_STATE_COPY_DEST, *state);
     }
     if (f.save && !s.busy.load()) {
         if (s.worker.joinable()) s.worker.join();   // the last photo's thread has finished (busy was false)

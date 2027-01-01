@@ -30,6 +30,7 @@ extern "C" {
 uint8_t* vm_base;
 int g_resv_store_active = 0;
 int gt5_pre_guest_memcpy(ppu_context* ctx);
+void gt5_guest_write(uint32_t to, const void* from, uint32_t n);
 void spu_coh_reserve(spu_context* ctx, uint32_t ea);
 void spu_coh_notify_write_ppu(uint32_t ea);
 void spu_coh_ppu_after(uint32_t ea);
@@ -99,8 +100,13 @@ int main()
     for (int k = 0; k < 60000; k++) {
         const uint32_t n = 1 + (k % 3 ? rng() % 300 : rng() % 0x3000), at = rng() % (kArea - n), from = rng() % kArea;
         if (k % 500 == 0) { memset(vm_base + A, k, kArea); memset(vm_base + R, k, kArea); }
-        check(call(0xFFFFFFFF00000000ull * (k & 1) + A + at, S + from, n) == 1, "a plain copy is done here");
-        check(s_ctx->gpr[3] == A + at, "the result");
+        if (k % 5 == 4) {                                 // the port's own bytes (the rewind's), by the same way
+            const std::vector<uint8_t> mine(vm_base + S + from, vm_base + S + from + n);
+            gt5_guest_write(A + at, mine.data(), n);
+        } else {
+            check(call(0xFFFFFFFF00000000ull * (k & 1) + A + at, S + from, n) == 1, "a plain copy is done here");
+            check(s_ctx->gpr[3] == A + at, "the result");
+        }
         ppu_context c2 = *s_ctx;
         c2.gpr[3] = R + at; c2.gpr[4] = S + from; c2.gpr[5] = n;
         reference(&c2);
@@ -126,7 +132,8 @@ int main()
         spu->resv_valid = 1; spu->resv_ea = line; spu->event_status = 0;
         spu_coh_reserve(spu, line);
         spu_lockline_unlock_line(line);
-        check(call(at, S, n) == 1, "a copy beside a reservation");
+        if (k % 2) gt5_guest_write(at, vm_base + S, n);
+        else check(call(at, S, n) == 1, "a copy beside a reservation");
         const bool hit = at < line + 128 && at + n > line;
         check((spu->resv_valid == 0) == hit && ((spu->event_status & 0x400u) != 0) == hit, "the reservation");
     }

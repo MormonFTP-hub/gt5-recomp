@@ -1,0 +1,16 @@
+# Ready ideas for engine swaps: the car, then the car its engine comes from, by the game's own names (GT5/mods/car_labels.txt has them all).
+# The launcher shows them (Mods > Engine swaps) and so does "bash GT5/play.sh swap". An idea with a car this game doesn't have is left out.
+# Swaps people do in real life:
+trueno_gt_apex_83     levin_bzr_98
+levin_gt_apex_83      altezza_rs200_98
+_240sx_silvia_us_96   r32_gtr_v2_94
+rx7_rs_00             corvette_z06_04
+# Small cars with big hearts:
+_500_f_68             enzo_ferrari_02
+mx5_eu_89             _787b_91
+dmc12_stage2_04       tesla_roadster_08
+_240zg_71             r34_gtr_v2_nur_02
+prius_g_02            supra_rz_97
+midget2_d_type_98     corvette_zr1_09
+kubelwagen_typ82_44   ctr_87
+_2cv_typea_54         f2007_07

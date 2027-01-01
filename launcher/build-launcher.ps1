@@ -15,6 +15,16 @@ $csc = @("$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe", "$env:WINDI
        Where-Object { Test-Path $_ } | Select-Object -First 1
 if (-not $csc) { Write-Host "launcher: .NET Framework 4 isn't installed, so the launcher can't be built (GT5\play.bat still works)." -ForegroundColor Yellow; exit 0 }
 
+# Built under its own name in a folder of its own, then moved into place: the compiler writes the name it is given into the
+# program, and one that says it was "GT5Launcher.new-<32 digits>.exe" looks odd to virus scanners. Not in %TEMP%: with a space
+# in the Windows user name, %TEMP% holds a short 8.3 name (NAME~1), and Windows PowerShell's -LiteralPath commands can refuse it
+# ("An object at the specified path ...\NAME~1 does not exist"), so the new exe never took its place and the install stopped.
+$making = Join-Path $PSScriptRoot ".making-$PID"
+Get-ChildItem -LiteralPath $PSScriptRoot -Filter ".making-*" -Directory -Force -ErrorAction SilentlyContinue |
+    Where-Object { $_.LastWriteTimeUtc -lt [DateTime]::UtcNow.AddHours(-1) } | ForEach-Object { Remove-Item -LiteralPath $_.FullName -Recurse -Force -ErrorAction SilentlyContinue }
+[void][IO.Directory]::CreateDirectory($making)
+. (Join-Path $PSScriptRoot "set-exe.ps1")
+
 # GT5Link.exe: online parties (the launcher's Online parties page starts it). A running one is set aside the same
 # way as an open launcher below, and the set-aside file goes at the next build.
 $linkSrc = Join-Path $PSScriptRoot "GT5Link.cs"
@@ -24,26 +34,14 @@ if (Test-Path $linkSrc) {
         ForEach-Object { Remove-Item -LiteralPath $_.FullName -Force -ErrorAction SilentlyContinue }
     Get-ChildItem -LiteralPath $root -Filter "GT5Link.new-*.exe" -File -ErrorAction SilentlyContinue |
         ForEach-Object { Remove-Item -LiteralPath $_.FullName -Force -ErrorAction SilentlyContinue }
-    # Built next to where it goes, not in %TEMP%: with a space in the Windows user name, %TEMP% holds a short
-    # 8.3 name (NAME~1), and Windows PowerShell's -LiteralPath commands can refuse it ("An object at the specified
-    # path ...\NAME~1 does not exist"), so the new exe never took its place and the install stopped.
-    $linkTmp = Join-Path $root ("GT5Link.new-" + [guid]::NewGuid().ToString("N") + ".exe")
+    $linkTmp = Join-Path $making "GT5Link.exe"
     $out = & $csc /nologo /target:exe /optimize+ /codepage:65001 "/out:$linkTmp" /r:System.Web.Extensions.dll $linkSrc 2>&1
-    if ($LASTEXITCODE -ne 0 -or -not (Test-Path $linkTmp)) {
+    if ($LASTEXITCODE -ne 0 -or -not (Test-Path -LiteralPath $linkTmp)) {
         Write-Host "launcher: building GT5Link.exe failed (online parties won't start; everything else works):" -ForegroundColor Yellow
         $out | ForEach-Object { Write-Host "  $_" }
     } else {
-        try { Move-Item -LiteralPath $linkTmp -Destination $linkExe -Force -ErrorAction Stop }
-        catch {
-            $old = "$linkExe.old-" + (Get-Date -Format "yyyyMMddHHmmss")
-            try {
-                Rename-Item -LiteralPath $linkExe -NewName (Split-Path $old -Leaf) -ErrorAction Stop
-                Move-Item -LiteralPath $linkTmp -Destination $linkExe -ErrorAction Stop
-            } catch {
-                Remove-Item -LiteralPath $linkTmp -ErrorAction SilentlyContinue
-                Write-Host "launcher: GT5Link.exe couldn't be replaced ($($_.Exception.Message)); the next update tries again." -ForegroundColor Yellow
-            }
-        }
+        $why = Set-Exe $linkTmp $linkExe
+        if ($why) { Write-Host "launcher: GT5Link.exe couldn't be replaced ($why); the next update tries again." -ForegroundColor Yellow }
     }
 }
 
@@ -77,43 +75,29 @@ Get-ChildItem -LiteralPath $root -Filter "GT5Launcher.exe.old*" -File -ErrorActi
     ForEach-Object { Remove-Item -LiteralPath $_.FullName -Force -ErrorAction SilentlyContinue }
 Get-ChildItem -LiteralPath $root -Filter "GT5Launcher.new-*.exe" -File -ErrorAction SilentlyContinue |
     ForEach-Object { Remove-Item -LiteralPath $_.FullName -Force -ErrorAction SilentlyContinue }
-# Built next to where it goes, not in %TEMP%: with a space in the Windows user name, %TEMP% holds a short
-# 8.3 name (NAME~1), and Windows PowerShell's -LiteralPath commands can refuse it ("An object at the specified
-# path ...\NAME~1 does not exist"), so the new exe never took its place and the install stopped.
-$tmp = Join-Path $root ("GT5Launcher.new-" + [guid]::NewGuid().ToString("N") + ".exe")
+$tmp = Join-Path $making "GT5Launcher.exe"
 $fw = Split-Path $csc -Parent
 $cscArgs = @("/nologo", "/target:winexe", "/optimize+", "/codepage:65001", "/nowarn:0649,0169,0414", "/out:$tmp",
              "/r:System.dll", "/r:System.Core.dll", "/r:System.Drawing.dll", "/r:System.Windows.Forms.dll", "/r:System.Web.Extensions.dll", "/r:System.Xaml.dll")
 foreach ($n in @("WindowsBase", "PresentationCore", "PresentationFramework", "UIAutomationProvider", "UIAutomationTypes")) { $cscArgs += "/r:$fw\WPF\$n.dll" }
 if (Test-Path $icon) { $cscArgs += "/win32icon:$icon" }
-# the pictures on the mods' cards
-foreach ($f in @(Get-ChildItem -LiteralPath (Join-Path $PSScriptRoot "art") -Filter "*.jpg" -File -ErrorAction SilentlyContinue)) { $cscArgs += "/resource:$($f.FullName),art.$($f.Name)" }
+# the pictures on the mods' cards, and the livery editor's own car
+foreach ($f in @(Get-ChildItem -LiteralPath (Join-Path $PSScriptRoot "art") -File -ErrorAction SilentlyContinue | Where-Object { $_.Extension -eq ".jpg" -or $_.Extension -eq ".body" })) { $cscArgs += "/resource:$($f.FullName),art.$($f.Name)" }
 $out = & $csc @cscArgs $src 2>&1
-if ($LASTEXITCODE -ne 0 -or -not (Test-Path $tmp)) {
+if ($LASTEXITCODE -ne 0 -or -not (Test-Path -LiteralPath $tmp)) {
     Write-Host "launcher: building it failed (GT5\play.bat still works):" -ForegroundColor Yellow
     $out | ForEach-Object { Write-Host "  $_" }
+    Remove-Item -LiteralPath $making -Recurse -Force -ErrorAction SilentlyContinue
     exit 0
 }
-try {
-    Move-Item -LiteralPath $tmp -Destination $exe -Force -ErrorAction Stop
-    Write-Host "launcher: built GT5Launcher.exe"
-} catch {
-    # It is open (a player keeps it open for days). Windows lets a running program's file be renamed: the open one
-    # goes on from GT5Launcher.exe.old, the new one takes its name, and the next start is the new one (the old file
-    # goes at the next build).
-    $old = "$exe.old"
-    if (Test-Path -LiteralPath $old) { $old = "$exe.old-" + (Get-Date -Format "yyyyMMddHHmmss") }
-    try {
-        Rename-Item -LiteralPath $exe -NewName (Split-Path $old -Leaf) -ErrorAction Stop
-        Move-Item -LiteralPath $tmp -Destination $exe -ErrorAction Stop
-        Write-Host "launcher: built GT5Launcher.exe (the open one is set aside as $(Split-Path $old -Leaf) until it closes)"
-    } catch {
-        if ((Test-Path -LiteralPath $old) -and -not (Test-Path -LiteralPath $exe)) { Rename-Item -LiteralPath $old -NewName "GT5Launcher.exe" -ErrorAction SilentlyContinue }
-        Remove-Item -LiteralPath $tmp -ErrorAction SilentlyContinue
-        Write-Host "launcher: GT5Launcher.exe couldn't be replaced ($($_.Exception.Message)); the next update tries again." -ForegroundColor Yellow
-        exit 0
-    }
+# A player keeps it open for days: the open one goes on under its other name, and the next start is the new one.
+$why = Set-Exe $tmp $exe
+Remove-Item -LiteralPath $making -Recurse -Force -ErrorAction SilentlyContinue
+if ($why) {
+    Write-Host "launcher: GT5Launcher.exe couldn't be replaced ($why); the next update tries again." -ForegroundColor Yellow
+    exit 0
 }
+Write-Host ("launcher: built GT5Launcher.exe" + $(if ($aside) { " (the open one is set aside as $aside until it closes)" }))
 
 # The desktop shortcut.
 try {

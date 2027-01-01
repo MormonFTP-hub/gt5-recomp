@@ -116,7 +116,7 @@ class FirstTest(Scratch):
     def test_a_new_install_on_a_weak_pc(self):
         intel = ("Intel(R) UHD Graphics 630 (CFL GT2)", 0)
         self.assertIn("540p", sm.first_start(self.reload(card=intel, screen=(1920, 1080)), True, True))
-        for line in ("LD_RES_FIRST=540", "GT5_AUTO_DETAIL=1", "PS3_WORLD_DETAIL=50", "LD_SHADOWS=standard", "LD_AA=off", "LD_ANISO=4"):
+        for line in ("LD_RES_FIRST=540", "GT5_AUTO_DETAIL_FIRST=4", "PS3_WORLD_DETAIL=50", "LD_SHADOWS=standard", "LD_AA=off", "LD_ANISO=4"):
             self.assertIn("export %s\n" % line, self.file())
         m = self.reload(card=intel)
         self.assertEqual((self.says("quality", m), self.says("antialiasing", m)), ("Low", "Off"))
@@ -186,7 +186,7 @@ class RowsTest(Scratch):
     def test_pages(self):
         self.assertEqual([p["id"] for p in TABLE["pages"]], ["graphics", "controls", "game", "all", "lan"])
         self.assertEqual(self.ids("graphics"), ["quality", "resolution", "rate", "framegen", "vsync", "window", "fps"])
-        self.assertEqual(self.ids("controls"), ["triggers", "symbols", "vibration", "ps3_tilt_steer"])
+        self.assertEqual(self.ids("controls"), ["triggers", "symbols", "vibration", "pad_ds_haptics", "ps3_tilt_steer"])
         for page in ("graphics", "controls", "game"):
             self.assertLessEqual(len(self.ids(page)), 9)
         for gone in ("monitor", "ps3_mouse_steer", "renderer", "ld_hdr", "pad_ds_triggers", "upscaling"):      # not on Linux
@@ -209,6 +209,12 @@ class RowsTest(Scratch):
         self.assertNotIn("musicfolder", self.ids("game"))
         self.m.step(self.m.rows["music"], 1)
         self.assertEqual(self.says("musicfolder"), "music")
+        parts = ["pad_hap_engine", "pad_hap_road", "pad_hap_kerbs", "pad_hap_tyres", "pad_hap_gears", "pad_hap_hits", "pad_hap_slipstream"]
+        self.assertFalse(set(parts) & set(self.ids("all")))              # Detailed vibration's: there while it is on, under its name
+        self.m.step(self.m.rows["pad_ds_haptics"], 1)
+        self.assertEqual(self.ids("all")[-7:], parts)
+        self.assertEqual([self.says(p) for p in parts], ["Off"] + ["Normal"] * 5 + ["Off"])
+        self.m.step(self.m.rows["pad_ds_haptics"], -1)
         wide = self.reload(screen=(3440, 1440))
         for id in ("gt5_hud_wide", "gt5_menu_fill"):
             self.assertNotIn(id, self.ids("all"))
@@ -515,10 +521,13 @@ class DeckTest(Scratch):
             play = f.read()
         part = play[play.index("export PS3_VERBOSE=0"):play.index("# Settings that are set but that this Linux build")]
         part = part.replace('HERE="$(cd', "#")
-        keys = ["GT5_LAUNCH_WINDOW", "PS3_VIDEO_MODE", "PS3_ASPECT", "LD_AA", "PS3_WINDOW_SIZE", "PS3_CAR_DETAIL", "LD_SHADOWS", "GT5_PRESET"]
+        keys = ["GT5_LAUNCH_WINDOW", "PS3_VIDEO_MODE", "PS3_ASPECT", "LD_AA", "PS3_WINDOW_SIZE", "PS3_CAR_DETAIL", "LD_SHADOWS", "PS3_CAR_NO_SHADOW",
+                "PS3_SHADOW_DIST", "PS3_SHADOW_CASCADES", "GT5_PRESET"]
         for lines, arg in (("", ""), ("", "deck"), ("export GT5_PRESET=deck\n", ""), ("export GT5_PRESET=off\n", "deck"),
                            ("export GT5_PRESET=deck\nexport LD_AA=\nexport GT5_LAUNCH_WINDOW=max\n", ""),
                            ("export GT5_PRESET=deck\nunset PS3_VIDEO_MODE\nexport PS3_CAR_DETAIL=70\n", ""),
+                           ("export GT5_PRESET=deck\nexport PS3_CAR_NO_SHADOW=\n", ""),
+                           ("export GT5_PRESET=deck\nexport PS3_CAR_NO_SHADOW=\nexport PS3_SHADOW_DIST=75\n", ""),
                            ("unset PS3_ASPECT\nexport LD_SHADOWS=ultra\n", "")):
             with open(os.path.join(self.dir, "settings.sh"), "w", newline="\n") as f:
                 f.write(lines)

@@ -95,7 +95,7 @@ namespace Gt5Launcher
         // A button that opens a small menu under it.
         Btn Menu(string text, Func<IList<Entry>> items)
         {
-            Btn b = null; b = new Btn(text, Look2.Plain, delegate { Rect r = Ui.Where(b, S); S.OpenMenu(new Rect(r.Right - 220, r.Top, 220, r.Height), 220, items()); }); return b;
+            Btn b = null; b = new Btn(text, Look2.Plain, delegate { Rect r = Ui.Where(b, S); S.OpenMenu(Ui.Ends(r, 220), 220, items()); }); return b;
         }
 
         // -- the garage and the gifts: their order, and several at once --
@@ -204,7 +204,7 @@ namespace Gt5Launcher
             dots = new IconBtn(Ui.Dots, T.Get("more"), 34, delegate
             {
                 Rect r = Ui.Where(dots, S); var some = new List<Entry>(); var all = list.Menu(x); for (int i = 2; i < 5 && i < all.Count; i++) { var e = all[i]; some.Add(new Entry(e.Name, delegate { then(e.Do); })); }
-                S.OpenMenu(new Rect(r.Right - 220, r.Top, 220, r.Height), 220, some);
+                S.OpenMenu(Ui.Ends(r, 220), 220, some);
             }) { Margin = new Thickness(8, 0, -6, 0) };
             var b = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 20, 0, 0) };
             b.Children.Add(new Btn(T.Get("b.share"), Look2.Plain, delegate { then(delegate { Send(id, name, false); }); }) { Margin = new Thickness(0, 0, 10, 0) }); b.Children.Add(new Btn(T.Get("sv.c.paint"), Look2.Plain, delegate { then(delegate { Paint(id, name); }); })); b.Children.Add(dots);

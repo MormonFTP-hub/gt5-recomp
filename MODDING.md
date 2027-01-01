@@ -17,8 +17,9 @@ your new content and instructions or a tool, never files that came off the disc.
 ## 2. Textures and HD texture packs
 
 GT5's textures can be written out as files and swapped for your own, at any size, the way HD texture
-packs are made for GT4 on PCSX2. This works with both renderers on Windows, DirectX 12 (the default) and
-Vulkan, with the same files and names; the Linux build doesn't do it yet.
+packs are made for GT4 on PCSX2. This works with DirectX 12 (the default on Windows) and with Vulkan, on Windows
+and on [Linux](docs/LINUX.md#linux-textures), with the same files and names. The launcher's part of it (making packs, the
+switches on its Mods page) is on Windows only.
 
 **Dumping.** Add `set "PS3_TEX_DUMP=1"` to `GT5\settings.bat` (or `play.bat`) and play: every texture
 the game shows is written once to `GT5\textures\dump\`, on a background thread. Drive the tracks and
@@ -76,6 +77,9 @@ start the game uses it instead of its own.
 - With Vulkan, two things differ: a DXT file that two of the game's textures with different channel
   mappings share is used for the first only (the second keeps the game's own; the log says so), and BC7
   files need a graphics chip with BC support (all desktop ones have it).
+- On Linux a file's name may be in any capitals, and a pack never takes more memory than the graphics card has left: what
+  doesn't fit stays the game's own, and files that haven't been drawn for a while make room. `PS3_TEX_MB=<MB>` sets that
+  room by hand, also with Vulkan on Windows, where there is no limit without it.
 
 **Sharing.** Dumped textures come off the game disc: never share them, not even a few as examples or
 "originals for comparison". Share only textures you made yourself, as your own download, and never on
@@ -88,7 +92,7 @@ Launcher > **Mods** > **HD textures** makes an HD pack out of the textures your 
 The pack is the game's own pictures made bigger, so it stays on your PC: never share it.
 
 1. Turn on **Collect while driving** and play: drive the tracks and cars you want.
-2. Back in the launcher the mod shows some of them before and after. **Open** has the choices: the **Textures** (all of them; tracks and cars, which leaves out the menus; cars only; or standard cars only), the
+2. Back in the launcher the mod shows some of them before and after. **Open** has the choices: the **Textures** (all of them; tracks and cars, which leaves out the menus; or cars only), the
    **Size** (2x or 4x) and the **Method**. **Disk space** shows roughly what the pack takes.
 3. **Make**. You can stop at any time; making it again carries on where it stopped. Changing a choice and making it again
    starts that pack over.
@@ -122,12 +126,17 @@ fetches it (`GT5\scripts\add_esrgan.ps1`, into `GT5\deps\esrgan`) after checking
 **Choose folder** takes a copy you already have instead (the one with
 `realesrgan-ncnn-vulkan.exe` and its `models` folder).
 
-**Standard cars only.** While it saves textures, the game also notes in `GT5\textures\dump\owners.txt`
+**Cars only.** While it saves textures, the game also notes in `GT5\textures\dump\owners.txt`
 which car a texture belongs to, when it can tell: only one car's files were loaded in the 6 seconds before
-(and no track's), so look at cars one at a time, in a dealer or your garage. A car is premium when the game
-asked for its interior, which it only does for premium cars. These notes are made on Europe 1.00 and 2.11
-and the American 2.11 (DirectX 12 and Vulkan on Windows); on other releases **Cars only** and **Standard cars
-only** find nothing, and the other two choices work as usual.
+(and no track's), so look at cars one at a time, in a dealer or your garage. These notes are made on Europe 1.00
+and 2.11 and the American 2.11 (DirectX 12 and Vulkan on Windows); on other releases **Cars only** finds nothing,
+and the other two choices work as usual.
+
+**Standard cars.** They need no pack: the game draws their small pictures anew at 2 or 4 times the size when it
+first loads the car, and keeps them in `GT5\textures\made` (at most 2 GB, and nothing new with less than 10 GB
+free on the drive). They are the game's own pictures too, so never share that folder. A new HD pack leaves out what
+lies there. A pack you made before, a livery and any other pack come first. The switch is
+**All settings** > **Cars** > **Sharper standard cars**.
 
 **Video memory and stutter.** A pack is read from disk in the background and a file goes to the graphics
 card the first time its texture shows up. Reading doesn't hold the picture; handing a file to the card
@@ -140,43 +149,24 @@ estimate on the page is the most it can take, when every texture in it is on scr
 
 ### Liveries
 
-A livery is your own pictures over a car's textures, for stickers, numbers and colours (on a rally car,
-say). It never needs the game's pictures to be shared: each PC paints the livery over the texture its own
-game saved.
+Most liveries are made in the launcher, on the car in 3D: [Livery editor](docs/MODS-AND-SAVES.md#livery-editor). They need no game textures, and they are shared as a picture,
+a code or a file.
 
-1. **Mods** > **Cars** > **Livery editor** > **New**: turn on **Collect while driving** there and show the car in the game (in a dealer,
-   your garage or a race).
-2. **New** again shows the textures of the cars you saw, the last one first. Pick the one with the car's sides on it: the editor opens.
-3. Add shapes, stripes, numbers, text and your own pictures. Drag to move, pull the corners for the size and the red dot to turn;
-   the wheel zooms. Arrows move by one point (Shift: ten), Ctrl + arrows turn and size, Ctrl + Z undoes, Ctrl + D duplicates,
-   Page Up and Page Down change what lies on top. With a controller, Cross takes hold of a piece: move, size, turn, one press each.
-4. **Save** makes the livery. The game shows it from its next start. If the game saved the same texture in smaller sizes, those
-   get it too. **Edit** opens it again.
+The other kind lies on the car's texture sheets. **Mods** > **Livery editor** > **⋯** > **For a paint program** shows the cars whose sheets the game has saved. Pick one to
+put shapes, texts and pictures on a sheet right there. For a program of your own:
 
-With a paint program instead:
-
-1. **For a paint program** makes a folder in `GT5\liveries` with `template\`: the textures saved in the last 15
+1. **Another car** > **Start collecting** there, then show the car once in the game (in a dealer, your garage or a race).
+2. **Another car** > **For a paint program** makes a folder in `GT5\liveries` with `template\`: the textures saved in the last 15
    minutes at twice their size, grouped by car when the game noted which car they belong to (`car <id>`).
-   The README there says the rest.
-2. In the program, paint on a new layer over the template, then export just your layer, with its
-   transparency, as a PNG into the livery's folder (not into `template`), named with the same 16 characters
-   at the start. It may be 1, 2, 4 or 8 times the texture's size, up to 8192 pixels a side (the most the
-   game takes). Clear parts keep the game's own texture.
-3. **Use** puts every livery into `GT5\textures\replace\(Liveries made here)`. The game uses it
-   from its next start.
+3. Paint on a new layer over the template, then export just your layer, with its transparency, as a PNG into the livery's folder (not into `template`), named with the
+   same 16 characters at the start. It may be 1, 2, 4 or 8 times the texture's size, up to 8192 pixels a side. Clear parts keep the game's own texture.
+4. **⋯** > **Use** on the livery. The game shows it from its next start.
 
-**⋯** > **Share** saves a zip of the livery's `livery.json` and your own PNGs, nothing else. **Add file** on the Mods page
-puts one in `GT5\liveries` and makes it; it shows on a PC once that PC's game has saved
-the textures it paints over (**HD textures** > **Collect while driving**, show the car once, then **Use**).
+**⋯** > **Share** saves a zip of its `livery.json` and your own PNGs, nothing else. **Add file** on the Mods page puts one in. It shows on a PC once that PC's game
+has saved the textures it paints over.
 
-What a car allows: a texture is found by its pixels, not by the car, so a livery changes that texture
-wherever the game uses it; a texture two cars share (a common badge or wheel) changes on both. Standard cars
-have their paint drawn into their textures, so a livery can recolour the whole car. Premium road cars take
-their body colour from the game's paint (the paint shop changes it) and their textures hold the details
-(lights, badges, grilles), so a livery adds to those; premium racing cars carry their livery in textures
-and can be painted over like standard cars. Liveries work with both renderers on Windows, on any game
-release (the files are the same texture pack files). Few cars have been tried yet: say in the
-[discussions](https://github.com/MormonFTP-hub/gt5-recomp/discussions) how it goes on yours.
+A sheet is found by its pixels, not by the car, so a sheet that two cars share (a common badge or wheel) changes on both. Standard cars and racing cars have their whole
+paint in these sheets. Premium road cars only have the details there (lights, badges, grilles).
 
 ### Theme packs
 
@@ -194,7 +184,7 @@ My Theme.zip
 - `theme.json` is what makes a zip a theme; it may sit in a folder of its own inside the zip.
 - `textures` becomes the pack `GT5\textures\replace\Theme - <name>`. Most menu pictures are PNGs (dump them
   with **Save the game's textures** to get their names); a `_rect` one must keep exactly its size.
-- Each `liveries\<name>` becomes `GT5\liveries\<theme name> - <name>`, made as with **Make liveries**.
+- Each `liveries\<name>` becomes `GT5\liveries\<theme name> - <name>`, made as with **Use** above.
 - The music situations are the folders of the own-music settings: `menu`, `race`, `slideshow`, `prerace`,
   `postrace`, `finish`, `dealer`, `usedcar`, `tuning`, `gtauto` and `reward`; MP3, OGG, FLAC, WAV, M4A, AAC, WMA
   and Opus files. They go to `GT5\themes\<name>\music\<situation>`. Saying yes to its music sets those
@@ -348,7 +338,7 @@ labels:
   gear table and checked by a test program on its rows, not yet in a race.
 - All of the above are read from the database each time the game sets a car up, so they act on every
   copy of the car, yours and the computer's, and are gone when the mod is off.
-- The car labels: after a start with a car-stats mod on, `GT5\mods\car_labels.txt` lists every car
+- The car labels: after the first start of the game, `GT5\mods\car_labels.txt` lists every car
   label of your game (`_500_f_68` is the Fiat 500 F '68).
 - The label `"*"` is every car: `"*": {"price": "x0.5"}` halves every price at the dealers. A car's
   own entry wins for the fields it sets, and the rest of `"*"` still reaches it.
@@ -380,12 +370,14 @@ labels:
   from reading the game's code; it has not been tried in the game.
 - Leave these alone: columns that hold the ID of another row (a wrong one gives the car garbage), the
   drivetrain type, the number of gears, the length of the torque curve, the wheelbase and track widths
-  (the 3D model's wheels stay where they are), and the tables many cars share (tyre compounds,
+  (`CHASSIS+4`, `+18` and `+20`, in mm; for a car with its wheels elsewhere make
+  [a car of your own](docs/OWN-CAR.md)), and the tables many cars share (tyre compounds,
   steering), where one change hits every car.
 - The game's files don't change and nothing is built: the numbers change as the game reads them, from
   the next start, and with the mod off the car is as it always was (`logs\play.err`: `[carstats] ...`).
 - In LAN play and online parties, a player with a car-stats mod on has `-mod` at the end of their name.
-- It works on the Windows build, on the releases whose code it knows (Europe 1.00 and 2.11 so far).
+- It works on Windows and on Linux, on the releases whose code the port knows: `logs\play.err` then has
+  `[carstats] the car database hooks are in this build`.
 
 **Engine swaps.** **Mods** > **Engine swaps** gives a car the engine of another car and
 shows power, torque, rev limit, weight and PS per tonne before and after (it writes the mod
@@ -406,7 +398,10 @@ part take a car label instead of a number:
   `power`, `torque` or `rev_limit` (in any mod) apply on top of the new engine.
 - `gearbox`: that car's gearbox (its ratios, its final drive and the range of its Max Speed setting), for each of the
   car's gearboxes the other car has too. With `engine`: an engine that makes its power at 8,000 rpm is no faster in a car
-  geared for 5,000. The launcher's **Engine swaps** writes it along.
+  geared for 5,000. The launcher's **Engine swaps** writes it along, and so does `bash GT5/play.sh swap` on
+  [Linux](docs/LINUX.md#linux-engine-swaps).
+- `weight` and `front_weight`: **Engine swaps** also writes what the car weighs with the other engine and how much of it is on the
+  front wheels. The game doesn't say what an engine weighs, so both are worked out from its size and its turbo. Type your own to change them.
 - `engine_sound`: only the engine sound number (`ENGINE+0:u32`, the first word of the row) becomes the
   other car's. With `engine`, the car's own label keeps its own sound; alone, it gives a car another car's
   sound and nothing else. The game builds a car's engine sound from this word of the engine row the car
@@ -415,8 +410,9 @@ part take a car label instead of a number:
   tuned cars have only one of the eight, so the port takes the nearest there is (`logs\play.err`: `[swapsound] ...`).
 - `"*"` can't take an engine (it is given car by car). A car label the game doesn't have is left out with
   a `[carstats]` line in `logs\play.err`, and the car keeps its own engine.
-- With a mod that has a `"cars"` part on, the game also writes `GT5\mods\car_specs.txt` (every car's stock
-  power, torque, rev limit, weight, engine sound number and drive), which the window reads.
+- The names of the cars are in `GT5\mods\car_labels.txt`, and their stock power, torque, rev limit, weight, engine sound number and
+  drive in `GT5\mods\car_specs.txt`. The game writes both at its first start.
+- The ready ideas of the window are in `GT5\config\engine_ideas.txt`, a car and an engine a line.
 - A swap in the save instead, for one car of your garage, is possible too but not built: a car's
   `carparameter` in `t_garage` keeps the row IDs of its fitted parts (see the save editor below), so
   writing another car's ENGINE row ID there swaps the engine of that one car, sound included, with no mod
@@ -634,14 +630,25 @@ came from is kept in `GT5\mods\.from-list.json`. The file:
    "description": "A lighter, stronger Fiat 500.", "changes": ["cars"], "releases": ["Europe 1.00"],
    "eboots": [], "zip": "https://example.com/light-fiat.zip", "size": 812,
    "sha256": "<64 hex digits>", "page": "https://example.com/light-fiat"}
+ ],
+ "more": [
+  {"kind": "livery", "name": "cow", "title": "Cow", "author": "you", "version": "", "description": "Fiat 500 F '68",
+   "changes": [], "releases": [], "eboots": [], "zip": "https://example.com/cow.gt5livery", "size": 2310,
+   "sha256": "<64 hex digits>"}
 ]}
 ```
+
+- `mods` holds mods of values, events, data and code; `more` holds the kinds launchers before v1.7.0 can't install, each with its
+  `kind`: `car` ([a car of its own](docs/OWN-CAR.md), its zip 80 MB at most), `rules` ([race rules](docs/RACE-RULES.md)) and
+  `livery` (the file **Share** > **Save file** saves; **Open** shows it on its car before it is kept).
+- `likes` (the thumbs its post in the Discord has; the list shows the most liked first) and `picture` (a .jpg or .png in this
+  repository) are filled in here, not by the maker.
 
 - `name` is the mod's name (its folder), `changes` some of `code`, `data`, `cars` and `events`, `eboots` the
   EBOOT SHA-1s its `patches` and `data` lists are for (`["*"]` for a list that finds its place by the code
   around it, `[]` when it has neither: it fits every copy), `releases` words for people. `page` is optional.
-- `mod_tool.py index-entry <mod.zip> --url <https link to the zip> [--page <link>] [--releases "Europe 1.00"]`
-  prints the entry for a zip, from its `mod.json` and its bytes. `mod_tool.py index-check mods-index.json
+- `mod_tool.py index-entry <mod.zip or .gt5livery> --url <https link to the zip> [--page <link>] [--releases "Europe 1.00"]`
+  prints the entry for a file, from what is in it and its bytes. `mod_tool.py index-check mods-index.json
   [<mod.zip>...]` says what is wrong with the file, and whether each zip is the one its entry names.
 - A mod with a `files` folder can't be in the list: a mod zip doesn't carry one.
 - `GT5_LAUNCHER_MODS_INDEX=<file or https address>` makes the window read another list (for testing one).
@@ -741,16 +748,14 @@ the game, no pictures taken from elsewhere, and no car makers' or sponsors' logo
 
 | Content | Works now | What the artist needs | Still missing in the port |
 |---|---|---|---|
-| Racing liveries | Yes, as **Liveries** (section 2): your PNG over a car's texture, shared as a zip of your own pictures. Racing cars (Super GT among them) and standard cars carry their whole livery in textures. | A paint program with layers and PNG export; the template from **New livery**; the game, to look at the car. | A picture of where each part of a texture lands on the car (today: paint, **Make liveries**, look at it in the garage or Photo Mode). Which car a texture belongs to is noted on Europe 1.00 and 2.11 and the American 2.11 only. Liveries and theme packs are not in **Find mods** yet: share the zips in the Workshop Discord's #gt5-mods forum. |
+| Racing liveries | Yes, in the [livery editor](docs/MODS-AND-SAVES.md#livery-editor), on the car in 3D and shared as a picture. Or as a picture over the car's texture sheets (section 2, **Liveries**). | Your own pictures as PNG, with clear parts where the car shows through. For texture sheets a paint program with layers. | A paint program of your own can't open the 3D car. |
 | A season's pack (several cars' liveries, menu pictures, music) | Yes, as a **theme pack** (section 2). | As above, for each car. | The same. A theme replaces textures for everyone who installs it; it can't add a car's name or a new team to the game's texts without a `files` mod (section 3, **Files**). |
-| New cars | No. | A 3D model, its textures, numbers for the car database, a sound. | The game's car model format (model containers that start with `MDL3`) is not worked out here: no reader, no writer, no exporter from a 3D program. A mod's `files` folder can stand in for a car's model files by their paths (the game keeps them under `car/hq`, `car/race` and `car/interior`, the wheels under `wheel/hq` and `wheel/race`), but streamed files like these are experimental (`GT5_MODS_STREAM=1`) and untried with models. A car of its own also needs a row in the car database and in the dealers' lists, which no one has tried to add: the car-stats part (section 3) changes the numbers of cars the game has, it doesn't add cars. So for now a "new car" could only take an existing car's place, once the format is known. |
-| Tuner parts (body kits, wings, wheels) | Only their numbers: a car-stats mod can give a car a tuned car's power, weight, gears and downforce (section 3). | For looks: the same as a new car. | GT5 has no slot for a body kit: a kit is a different model of the car, so it waits for the model format, as above. Its wheel and parts shops have fixed lists in the game's tables; adding to them has not been tried. A tuner's livery over one of the game's own tuner cars works today as a livery. |
+| New cars | Yes, as **Your own car**: a folder with a `car.txt` and a `body.glb` ([docs/OWN-CAR.md](docs/OWN-CAR.md)). The car stands in the dealership beside the game's own and takes no car's place. | A 3D program that exports glTF (Blender): a body of up to 30,000 triangles in metres, materials with the right names, pictures as PNG. A small picture of the car and a badge as PNG. The numbers for `car.txt`. | A cabin of its own (the cockpit view shows the donor's), wheels of its own, damage, parts that open or move, and a sound made from your recordings (today: another car's sound, or a finished `.esgx` file). |
+| Race rules (knockout, boosts, penalties) | Yes, as **Race rules**: a short text file says what happens in a race and when ([docs/RACE-RULES.md](docs/RACE-RULES.md)). | A text editor. A saved file counts at once, also in a race. | Sounds, weather and the opponents' cars can't be changed by a rule. |
+| Tuner parts (body kits, wings, wheels) | Only their numbers: a car-stats mod can give a car a tuned car's power, weight, gears and downforce (section 3). | For looks: the same as a new car. | GT5 has no slot for a body kit: a kit is a different model of the car, so for now a car with a body kit is a new car, as above. Its wheel and parts shops have fixed lists in the game's tables; adding to them has not been tried. A tuner's livery over one of the game's own tuner cars works today as a livery. |
 
-**The order that would help most.** 1) A picture of each texture's place on the car (a template with the
-car's outline), so livery work needs fewer trips into the game. 2) Liveries and theme packs in the shared
-list, with the same pinned downloads as mods. 3) The car model format: reading a model, then writing one,
-then a model of the same car changed and put back through a `files` mod. Only after that new cars and body
-kits. If you know the format, or a tool that reads it, say so in the
+**What would help most.** Liveries and theme packs in the shared list, with the same pinned downloads as mods.
+For new cars: a cabin and wheels of their own, then body kits. If you know the format, or a tool that reads it, say so in the
 [discussions](https://github.com/MormonFTP-hub/gt5-recomp/discussions).
 
 ## Ideas people would like

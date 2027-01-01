@@ -176,7 +176,7 @@ namespace Gt5Launcher
             return p;
         }
         // A name and nothing more: no drive, no folder, no part of a file (a:b), none that Windows keeps for itself.
-        public static bool Beside(string n) { return n.Length < 120 && n.IndexOfAny(Path.GetInvalidFileNameChars()) < 0 && n.IndexOf("..", StringComparison.Ordinal) < 0 && n.TrimEnd('.', ' ') == n && !Regex.IsMatch(n, @"^\s*(con|prn|aux|nul|com\d|lpt\d)\s*(\.|$)", RegexOptions.IgnoreCase); }
+        public static bool Beside(string n) { return n.Length < 120 && n.IndexOfAny(Path.GetInvalidFileNameChars()) < 0 && n.IndexOf("..", StringComparison.Ordinal) < 0 && n.TrimEnd('.', ' ') == n && !PaintDoc.Bad(n); }
         static double Round(double v) { return Math.Round(v, 3); }
         static double Num(Dictionary<string, object> d, string k, double def)
         {
@@ -294,7 +294,7 @@ namespace Gt5Launcher
             if (Dir == null) return;
             string f = Finished(Dir, Sheet.Hash), own = Own(Dir, Sheet.Hash);
             // (painted over since in another program: that is what counts)
-            if (File.Exists(own) && (f == null || File.GetLastWriteTimeUtc(f) < File.GetLastWriteTimeUtc(own).AddSeconds(10))) { if (new FileInfo(own).Length > 16 << 20) throw new InvalidDataException("the file with the pieces is too large"); Take(File.ReadAllText(own)); Fits(); return; }
+            if (File.Exists(own) && (f == null || File.GetLastWriteTimeUtc(f) < File.GetLastWriteTimeUtc(own).AddSeconds(10))) { if (new FileInfo(own).Length > 16 << 20) throw new InvalidDataException("the file with the pieces is too large"); string t = File.ReadAllText(own); var js = ModTools.Json(t); if (js == null || !js.ContainsKey("pieces")) throw new InvalidDataException("the file with the pieces is damaged"); Take(t); Fits(); return; }
             if (f == null) return;
             string name = Bring(f); if (name == null) return;
             Pieces.Add(new LivPiece { Kind = "picture", What = name, X = Sheet.W / 2.0, Y = Sheet.H / 2.0, W = Sheet.W, H = Sheet.H });

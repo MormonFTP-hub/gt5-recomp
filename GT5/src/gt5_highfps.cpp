@@ -70,6 +70,9 @@ extern "C" uint32_t gt5_framerate_app(void);                // gt5_framerate.cpp
 extern "C" void gt5_telemetry_org_seen(uint32_t org);       // gt5_telemetry.cpp: whose race data it reads
 extern "C" long long gt5_race_view_age_ms(void);            // gt5_freecam.cpp: since a race view was drawn
 extern "C" void gt5_stepblend_start(void);                  // gt5_stepblend.cpp: cones, boards and the race display's needles
+extern "C" void gt5_shutter_take(uint32_t meter);           // gt5_shutter.cpp: a photo's shutter time
+extern "C" int gt5_shutter_car(uint32_t self, uint32_t status);
+extern "C" int gt5_shutter_now(void);
 extern "C" int gt5_menuclock_ready(const char** why);       // gt5_menuclock.cpp: 2 = the menus can be drawn at any rate, 1 =
                                                             // not, but their screens report, 0 = nothing of it is in
 
@@ -169,6 +172,7 @@ bool s_ready;                              // everything found and lifted
 int s_menus;                               // gt5_menuclock_ready's answer
 const char* s_menus_why = "";
 std::atomic<bool> s_in{false};             // the wrappers are in
+std::atomic<bool> s_used{false};           // ... and are to be, whatever the frame rate (gt5_highfps_use)
 
 // ---- the race's thread: when each state was handed over -------------------------------------------------------------
 
@@ -304,7 +308,7 @@ void say(double now, double interval)
 
 // A picture's start (slot 0x40): the pacer has let go. The game takes the two states and works out its fraction; then the
 // fraction and the time passed are put right.
-void org_take(ppu_context* ctx)
+void take_states(ppu_context* ctx)
 {
     app_close();
     const uint32_t org = (uint32_t)ctx->gpr[3];
@@ -347,6 +351,12 @@ void org_take(ppu_context* ctx)
         if (passed > 8.0) passed = 8.0;
         for (int i = 0; i < 2; i++) wrf(org + kMeter[i] + kPassed, passed);
     }
+}
+void org_take(ppu_context* ctx)
+{
+    const uint32_t org = (uint32_t)ctx->gpr[3];
+    take_states(ctx);
+    if (org == s_org.load(std::memory_order_relaxed)) gt5_shutter_take(rd32(org + s_at.held) ? 0 : org + kMeter[0]);
 }
 
 void wait_until(double t)
@@ -472,8 +482,9 @@ void car(ppu_context* ctx)
     const uint32_t st = self + s_at.car_status;
     if (gt5_moves_on())
         if (const uint32_t org = s_org.load(std::memory_order_relaxed)) gt5_moves_car(self, st, rd32(org + kMeter[0] + kTaken + 4), rd32(org + kMeter[0] + kTaken));
-    if (!s_on.load(std::memory_order_relaxed)) return;
-    if (!guest_ok(st, 0x100) || !jumps(self, rd32(st + 16), rd32(st + 20))) return;
+    const bool cut = gt5_shutter_car(self, st) != 0;
+    if (!cut && !s_on.load(std::memory_order_relaxed)) return;
+    if (!guest_ok(st, 0x100) || !(jumps(self, rd32(st + 16), rd32(st + 20)) || cut)) return;
     same_state(st + 16, st + 20);
     for (uint32_t i = 0; i < 4; i++) {
         same_state(st + 0x20 + 28 * i + 4, st + 0x20 + 28 * i + 8);
@@ -484,20 +495,29 @@ void car(ppu_context* ctx)
 
 // ---- start -------------------------------------------------------------------------------------------------------------
 
-void put_in()
+// Said once, when it is asked for: the wrappers can be in long before, for a photo or the renderer's moves.
+void say_above()
 {
-    if (!s_ready || !(rsx_high_rate_asked() || gt5_moves_on()) || s_in.exchange(true)) return;
-    // The descriptor's own address stands in for the function: the vtable call lands in the wrapper. One aligned word each.
-    const uint32_t opd[] = {s_at.step, s_at.take, s_at.end, s_at.car, s_screen_at[0], s_screen_at[1], s_screen_at[2]};
-    for (const uint32_t o : opd) if (o) wr32(o, o);
-    gt5_stepblend_start();
+    static std::atomic<bool> said{false};
+    if (!s_in.load() || !rsx_high_rate_asked() || said.exchange(true)) return;
     if (s_menus == 2) fprintf(stderr, "[frame-rate] above 60: races and menus\n");
     else fprintf(stderr, "[frame-rate] above 60: races only, the menus stay at 60 (%s)\n", s_menus_why);
     if (!s_menus && !(s_screen_at[0] && s_screen_at[1] && s_screen_at[2]))
         fprintf(stderr, "[frame-rate] not found in the menus:%s%s%s. Right after a race that may run too fast for a quarter of a second\n",
                 s_screen_at[0] ? "" : " showroom", s_screen_at[1] ? "" : " paint room", s_screen_at[2] ? "" : " films");
 }
-void setting_changed(const char*, const char*, const char*, void*) { put_in(); }
+void put_in()
+{
+    if (!s_ready || !(rsx_high_rate_asked() || gt5_moves_on() || s_used.load()) || s_in.exchange(true)) return;
+    // The descriptor's own address stands in for the function: the vtable call lands in the wrapper. One aligned word each.
+    const uint32_t opd[] = {s_at.step, s_at.take, s_at.end, s_at.car, s_screen_at[0], s_screen_at[1], s_screen_at[2]};
+    for (const uint32_t o : opd) if (o) wr32(o, o);
+    gt5_stepblend_start();
+    if (!rsx_high_rate_asked()) fprintf(stderr, "[frame-rate] the race's steps are looked at from now on (%s); the frame rate stays as it is\n",
+                                        s_used.load() ? "Photo Mode" : "the renderer asks for what moves");
+    say_above();
+}
+void setting_changed(const char*, const char*, const char*, void*) { put_in(); say_above(); }
 
 void loaded()
 {
@@ -669,12 +689,22 @@ extern "C" void gt5_highfps_interval(int before)
     wr32(app + kInterval, 0);
 }
 
+// gt5_shutter.cpp needs the wrappers, whatever the frame rate: in from now on. 0: not in this executable.
+extern "C" int gt5_highfps_use(void)
+{
+    if (!s_ready) return 0;
+    s_used.store(true);
+    put_in();
+    return 1;
+}
+
 // For gt5_stepblend.cpp: the race's Organizer (any thread), and the exchange object whose two states, with its fraction, this
-// picture of the race is drawn between (the drawing thread); 0 at 60 pictures a second and while a menu step has the race.
+// picture of the race is drawn between (the drawing thread); 0 at 60 pictures a second, unless a photo's shutter is open
+// (gt5_shutter.cpp), and while a menu step has the race.
 extern "C" uint32_t gt5_highfps_race(void) { return s_org.load(std::memory_order_relaxed); }
 extern "C" uint32_t gt5_highfps_pair(void)
 {
-    const uint32_t org = s_on.load(std::memory_order_relaxed) ? s_org.load(std::memory_order_relaxed) : 0;
+    const uint32_t org = s_on.load(std::memory_order_relaxed) || gt5_shutter_now() ? s_org.load(std::memory_order_relaxed) : 0;
     return org && rd32(org + s_at.held) == 0 ? org + kMeter[0] : 0;
 }
 // The number of this picture while more than 60 are drawn, else 0.

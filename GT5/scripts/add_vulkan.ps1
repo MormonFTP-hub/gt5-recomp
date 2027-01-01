@@ -121,7 +121,8 @@ if (-not (Test-PrefixDone)) {
     $toolArgs = @([regex]::Matches([string]$env:TOOLARGS, '"([^"]*)"') | ForEach-Object { $_.Groups[1].Value })
     $jobs = $env:GT5_JOBS
     if (-not $jobs) {
-        $ram = [int][math]::Floor((Get-CimInstance Win32_ComputerSystem).TotalPhysicalMemory / 2GB)
+        $gb = (Get-CimInstance Win32_ComputerSystem).TotalPhysicalMemory / 1GB      # small files: as build_run.ps1 reckons
+        $ram = [int][math]::Max([math]::Floor($gb / 2), [math]::Floor(($gb - 3.2) / 0.65))
         $jobs = [math]::Max(1, [math]::Min([int]$env:NUMBER_OF_PROCESSORS, $ram))
     }
     $cm = { param($p) $p -replace '\\', '/' }   # CMake wants forward slashes

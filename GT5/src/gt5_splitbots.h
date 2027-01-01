@@ -15,6 +15,7 @@
 #include <stdint.h>
 #include <string.h>
 
+#include <functional>
 #include <map>
 #include <string>
 #include <vector>
@@ -123,6 +124,7 @@ public:
 
     std::vector<std::string> names;
     std::vector<Func> funcs;
+    std::function<void(const Step&)> each;     // set before read(): every step as it is read, those outside of functions too
 
 private:
     uint8_t u8() { if (p_ >= size_) { bad_ = true; return 0; } return d_[p_++]; }
@@ -183,6 +185,7 @@ private:
             default: bad_ = true;
             }
             s.end = p_;
+            if (each) each(s);
             f.steps.push_back(std::move(s));
         }
         if (!label.empty()) funcs.push_back(std::move(f));

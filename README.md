@@ -53,7 +53,7 @@ update 2.11, downloads the newest Master Mod from its own site and builds the ga
   <a href="docs/MODS-AND-SAVES.md#mods"><img src="docs/mods.jpg" width="100%" alt="24 of the cards on the launcher's Mods page, each with a drawing, a name and one line"></a>
 </p>
 
-Every mod is a card on the launcher's **Mods** page, off until you switch it on ([the whole list](docs/MODS-AND-SAVES.md#mods)).
+Every mod is a card on the launcher's **Mods** page, nearly all off until you switch them on ([the whole list](docs/MODS-AND-SAVES.md#mods)).
 
 <a id="what-this-is"></a>
 
@@ -87,7 +87,7 @@ Every mod is a card on the launcher's **Mods** page, off until you switch it on 
 - Not the game. You need your own disc dump; the game is built from it on your PC, and what is built must
   never be shared. A download that comes with the game in it (on Telegram, Bilibili, Baidu, Yandex or
   anywhere else) is not from this project.
-- Not complete. Most of the game works, but slower processors hold races below 60 frames a second
+- Not perfect. The career can be played from start to finish, but slower processors hold races below 60 frames a second
   ([Will it run on my PC?](docs/WILL-IT-RUN.md)), and a few freezes have no known cause yet
   ([known problems](STATUS.md#known-problems)).
 - Not made by, or with, Sony or Polyphony Digital.
@@ -218,7 +218,7 @@ Newest, Weekly or Stable: [Update channels](docs/UPDATING.md#update-channels).
 
 ### Going back
 
-The launcher's **?** > **Back to** returns to the version you had before: [Going back](docs/UPDATING.md#going-back).
+The launcher's **?** > **Updates** > **Back to** returns to the version you had before: [Going back](docs/UPDATING.md#going-back).
 
 <a id="test-builds"></a>
 
@@ -244,7 +244,7 @@ Screen ([Two players](docs/CONTROLS.md#two-players)). Every key and setting: [Co
 
 ### Mouse steering
 
-**Settings** > **Controls** > **Mouse steering**: [Mouse steering](docs/CONTROLS.md#mouse-steering).
+**Settings** > **All settings** > **Controller** > **Mouse steering**: [Mouse steering](docs/CONTROLS.md#mouse-steering).
 
 <a id="stick-steering"></a>
 
@@ -610,9 +610,10 @@ car-stats mods, RPCS3 patches, and the graphics, controller and sound code. [CON
   RPCS3's community game patches can be turned into mods ([RPCS3 patches](docs/MODS-AND-SAVES.md#rpcs3-patches));
   they stay their authors' work.
 - Pull requests from players: AlexWooz (Steam Deck speed, game update 2.17, DLC offline), zarif98 (Linux), Corrosion37
-  (wide menus, nonstop music, the song card, events on the Seasonal Events page), wurtexxd-dot and melroy89 (docs).
+  (wide menus, nonstop music, the song card, events on the Seasonal Events page, revving in the dealerships), wurtexxd-dot and melroy89 (docs).
 - frey0r: clear cockpit glass with the game updates on Vulkan, cause and repair.
 - moonphase: the launcher's top bar, with its mark and its lettering.
+- Cars brought over from their own handhelds: Awii (PSP) and moonphase (PS Vita).
 - Ideas from players: gt5testerZA (vibration split by front and rear wheels), KDBNR78 (controller shortcuts).
 
 <a id="license"></a>

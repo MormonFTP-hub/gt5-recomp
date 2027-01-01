@@ -5,7 +5,7 @@
 //
 //   test_menu_sdl [folder]      also writes what is on the screen as pictures (.ppm) there
 //
-// Built from src/menu/{gt5_menu,gt5_menu_ui,gt5_menu_vk,gt5_menu_sdl,gt5_menu_rows,gt5_drift_ui,gt5_ghostrace_ui,gt5_shot_file,gt5_shot_vk}.cpp, gt5_binds.c, Dear
+// Built from src/menu/{gt5_menu,gt5_menu_ui,gt5_menu_vk,gt5_menu_sdl,gt5_menu_rows,gt5_drift_ui,gt5_ghostrace_ui,gt5_shot_file,gt5_shot_vk,gt5_png,gt5_photo,gt5_photo_file,gt5_photo_vk}.cpp, gt5_binds.c, Dear
 // ImGui and the runtime's gt5_settings.c (linux/check_build.sh). On Windows with -DGT5_MENU_SDL.
 #include "test_menu_host.h"
 #include "gt5_look_dx12.h"
@@ -13,6 +13,8 @@
 #include "gt5_look_grades.h"
 #include "gt5_look_vk.h"
 #include "gt5_menustyle.h"
+#include "gt5_photo_math.h"
+#include "gt5_shutter.h"
 #include <math.h>
 #include "ps3_ask.h"
 #define STB_IMAGE_IMPLEMENTATION
@@ -92,6 +94,245 @@ static void named_look(const char* name, const char* what)   // a look with a na
     for (int k = 0; k < 20; k++) picture();                    // the table before it is given back
     look_test(what);
     s_cube.clear(); s_cube_n = 0;
+}
+
+// ---- [photo] Photo Mode, against the average worked out on the processor --------------------------------------------------
+// The "game" shows another picture for every point of the lens, a few pictures after it was asked to, as the real one does. What there is to
+// see has a value for every eighth of a window's pixel (q, r), so a photo with more points than the window has pixels is known in each.
+static unsigned char scene(unsigned k, unsigned q, unsigned r, unsigned c)
+{
+    return (unsigned char)((q * (3u + c) >> 2) + (r * 5u >> 2) + k * 37u * (c + 1u) + (q * r * (c + 1u) >> 11));
+}
+struct Asked { unsigned k = 999; double x = 0.0, y = 0.0; int drawn = 0; unsigned m = 0; };
+static unsigned s_times = 1, s_part = 1;           // the photo's points for one of the window's, and how many of them by moving the picture
+static int s_sh_part;                              // the shutter's time the panel has: 1/n of a second
+static unsigned s_sh_of = 64;                      // and the pictures of an average
+static unsigned part_of_time(double steps)         // which part of it the race is drawn at, of as many as the whole photo has pictures
+{
+    return s_sh_part ? (unsigned)lround((steps / gt5shutter::steps_of(s_sh_part) + 0.5) * s_sh_of * s_times * s_times - 0.5) : 0u;
+}
+static Asked asked_now()                           // the point of the lens, and where in the window's pixel the picture has been moved to
+{
+    Asked a; a.drawn = s_ph_drawn; a.m = part_of_time(s_sh_steps);
+    const double at = s_part > 1 ? 0.25 / (s_times / s_part) : 0.0;
+    for (unsigned k = 0; k < 256; k++) for (int i = 0; i < 4; i++) {
+        double ox, oy, px, py;
+        gt5photomath::lens_sample(k, 0.0, &ox, &oy, &px, &py);
+        const double dx = i & 1 ? at : -at, dy = i & 2 ? at : -at;
+        if (fabs(s_lens[3] * W / 2.0 - (px / s_times - dx)) < 1e-9 && fabs(s_lens[4] * H / 2.0 - (py / s_times + dy)) < 1e-9) { a.k = k; a.x = dx; a.y = dy; return a; }
+    }
+    return a;
+}
+static unsigned s_late = 1;                        // (more than GT5_PHOTO_HOLD - 1: the first point is counted twice and the last one is never seen)
+static void photo_picture(bool generated, const char* save = nullptr)
+{
+    static Asked asked[8]; static unsigned turn;
+    asked[turn % 8u] = asked_now();
+    const Asked a = asked[(turn - s_late) % 8u];              // what was asked for that many pictures ago
+    turn++;
+    s_ph_drawn = s_ph_want > s_ph_most ? -s_ph_want : s_ph_want;
+    const int n = a.drawn > 1 ? a.drawn : 1;
+    const double u = (n > 1 ? (s_ph_point[0] + 0.5) / n : 0.5) + a.x, v = (n > 1 ? (s_ph_point[1] + 0.5) / n : 0.5) + a.y;
+    s_ph_took[0] = a.drawn > 1 ? a.drawn : 0; s_ph_took[1] = s_ph_point[0]; s_ph_took[2] = s_ph_point[1];
+    const unsigned q = (unsigned)(u * 8.0), r = (unsigned)(v * 8.0);
+    const bool swap = s_fmt == VK_FORMAT_B8G8R8A8_UNORM;
+    unsigned char* p = (unsigned char*)pat_map;
+    for (unsigned y = 0; y < H; y++) for (unsigned x = 0; x < W; x++, p += 4) { for (unsigned c = 0; c < 3; c++) p[swap ? 2 - c : c] = scene(a.k + a.m * 5u, x * 8u + q, y * 8u + r, c); p[3] = 9; }
+    picture(save);
+    if (!generated) return;
+    memset(pat_map, 200, (size_t)W * H * 4u);                 // ... and one that frame generation made, which is none of the photo's
+    s_made = 1; picture(); s_made = 0;
+}
+static void (*s_midway)();                         // done once in the middle of a larger photo
+static int s_midway_keeps = 1;                     // ... and the window keeps its picture all the same
+// A photo from the panel as it is, taken with Enter. times: as many points as the window has, each way; drawn: what the renderer does of it.
+static void photo_test(const char* what, bool generated, unsigned samples, unsigned times = 1, unsigned drawn = 1)
+{
+    std::filesystem::remove_all("test_shots");
+    const int count = (int)samples * 2 + 12;
+    s_times = s_part = 1;
+    for (int k = 0; k < count / 2; k++) photo_picture(generated);
+    photo_picture(generated, generated || times > 1 ? nullptr : "photo_half");
+    for (int k = 0; k < count / 2; k++) photo_picture(generated);
+    if (times > 1) SDL_Delay(4500);                                               // (the last one's "Photo saved" goes)
+    for (int k = 0; times > 1 && k < 40; k++) photo_picture(false);              // (after another one: settled again)
+    photo_picture(generated, generated || times > 1 ? nullptr : "photo_ready");
+    std::vector<unsigned char> before((unsigned char*)map, (unsigned char*)map + (size_t)W * H * 4u);
+    key(SDL_SCANCODE_RETURN);
+    std::vector<std::string> f;
+    s_times = times; s_part = times / drawn;
+    bool kept = true;
+    const int most = times > 1 ? (int)(times * times * (samples * 2 + 8) + 200) : 400;
+    int took = 0;
+    for (int k = 0; k < most && f.size() < 2; k++) {
+        if (k == 150 && s_midway) s_midway();
+        photo_picture(false, times == 2 && k == 100 ? "photo_large" : nullptr); took++;
+        if (times == 1) SDL_Delay(10);
+        else if (k > 1 && s_ph_want && (k < 150 || s_midway_keeps)) kept = kept && memcmp(map, before.data(), (size_t)W * (H / 2) * 4u) == 0;
+        if (times == 1 || !s_ph_want) { f = shots(); if (times > 1) SDL_Delay(10); }
+    }
+    s_times = s_part = 1;
+    for (int k = 0; k < 20; k++) { photo_picture(false); SDL_Delay(20); }
+    check(f.size() == 2 && f[0].find("_photo.png") != std::string::npos && f[1].find("_photo_framed.png") != std::string::npos, "the photo and its framed copy");
+    if (f.size() != 2) return;
+    check(kept, "the window keeps the picture it had");
+    check(!s_ph_want, "and the renderer draws the window's size again");
+    int w = 0, h = 0, n = 0, worst = 0;
+    const unsigned PW = W * times, PH = H * times;
+    unsigned short* px = stbi_load_16(f[0].c_str(), &w, &h, &n, 0);
+    if (px && w == (int)PW && h == (int)PH)
+        for (unsigned y = 0; y < PH; y += times > 2 ? 7 : 3) for (unsigned x = 0; x < PW; x += times > 2 ? 7 : 3) for (unsigned c = 0; c < 3; c++) {
+            double sum = 0.0;
+            const unsigned q = x * 8u / times + 4u / times, r = y * 8u / times + 4u / times;
+            for (unsigned k = 0; k < samples; k++) {
+                const unsigned is = s_late < 2 ? k : k ? k - 1 : 0;
+                const unsigned m = s_sh_part ? (unsigned)lround((gt5shutter::moment(is, samples, (y % times) * times + x % times, times * times) + 0.5) * samples * times * times - 0.5) : 0u;
+                sum += gt5photomath::srgb_to_linear(scene(is + m * 5u, q, r, c) / 255.0);
+            }
+            const int d = abs((int)(gt5photomath::linear_to_srgb(sum / samples) * 65535.0 + 0.5) - (int)px[((size_t)y * PW + x) * 3 + c]);
+            if (d > worst) worst = d;
+        }
+    printf("    %s: %d x %d, off by %d of 65535 at most, %d pictures\n", what, w, h, worst, took);
+    check(px && n == 3 && w == (int)PW && h == (int)PH && worst <= 3, what);
+    stbi_image_free(px);
+    unsigned char* fr = stbi_load(f[1].c_str(), &w, &h, &n, 0);          // 4:5, white border, a caption below
+    const unsigned cw = (unsigned)(PH * 0.8 + 0.5), side = (unsigned)(PH * 0.025 + 0.5);
+    check(fr && w == (int)(cw + 2 * side) && h > (int)(PH + 2 * side) && fr[0] == 255 && fr[((size_t)(side - 1) * (size_t)w + side) * 3] == 255, "the framed copy: its shape and its border");
+    unsigned dark = 0;
+    for (int y = (int)(PH + side); fr && y < h; y++) for (int x = 0; x < w; x++) dark += fr[((size_t)y * (size_t)w + (size_t)x) * 3] < 128;
+    check(dark > 100 && dark < 20000u * times * times, "... and its caption");
+    if (fr && !dir.empty() && times == 1) {
+        FILE* o = fopen((dir + (s_fmt == VK_FORMAT_B8G8R8A8_UNORM ? "/framed_bgra.ppm" : "/framed.ppm")).c_str(), "wb");
+        if (o) { fprintf(o, "P6\n%d %d\n255\n", w, h); fwrite(fr, 1, (size_t)w * (size_t)h * 3, o); fclose(o); }
+    }
+    stbi_image_free(fr);
+}
+static void photo_tests(bool all)
+{
+    const auto set = [](const char* k, const char* v) { gt5_setting_set(k, v); };
+    set("GT5_SHOT_DIR", "test_shots"); set("GT5_PHOTO_SAMPLES", "16"); set("GT5_PHOTO_CROP", "4:5"); set("GT5_PHOTO_BORDER", "white"); set("GT5_PHOTO_CAPTION", "  Nürburgring {date}");
+    s_pattern = true; s_race_pause = 1;
+    key(SDL_SCANCODE_P);
+    check(!g_gt5_hud_hidden, "P without the free camera: nothing");
+    s_freecam = 2;
+    key(SDL_SCANCODE_P);
+    check(g_gt5_hud_hidden == 1, "P in the free camera: Photo Mode, without the HUD");
+    photo_test("a photo", false, 16);
+    s_freecam_moves++; s_late = 3; photo_test("another one, its pictures later and some made in between", true, 16); s_late = 1;
+    key(SDL_SCANCODE_4); key(SDL_SCANCODE_4);
+    check(value("GT5_PHOTO_APERTURE") == "11", "4 opens the lens, and it is kept");
+    key(SDL_SCANCODE_3); key(SDL_SCANCODE_3);
+    for (int k = 0; k < 10; k++) photo_picture(false);
+    gt5_menu_vk_swapchain(s_fmt, W, H, 3, img);                // the window in between made anew, and in the other order of colours
+    for (int k = 0; k < 4; k++) photo_picture(false);
+    window_images(VK_FORMAT_B8G8R8A8_UNORM);
+    gt5_menu_vk_swapchain(s_fmt, W, H, 3, img);
+    s_freecam_moves++; photo_test("one from a window with blue first", false, 16);
+    // and while the average is half made: at the same size it goes on, with another order of colours it starts again
+    s_freecam_moves++;
+    for (int k = 0; k < 22; k++) photo_picture(false);
+    gt5_menu_vk_swapchain(s_fmt, 0, 0, 0, nullptr);
+    gt5_menu_vk_swapchain(s_fmt, W, H, 3, img);
+    photo_test("the window away for a moment", false, 16);
+    s_freecam_moves++;
+    for (int k = 0; k < 22; k++) photo_picture(false);
+    gt5_menu_vk_swapchain(s_fmt, 0, 0, 0, nullptr);
+    window_images(VK_FORMAT_R8G8B8A8_UNORM);
+    gt5_menu_vk_swapchain(s_fmt, W, H, 3, img);
+    photo_test("the window with other colours on the way", false, 16);
+    window_images(VK_FORMAT_B8G8R8A8_UNORM);
+    gt5_menu_vk_swapchain(s_fmt, W, H, 3, img);
+    for (int k = 0; k < 60; k++) photo_picture(false);
+    // Enter at every picture: the next photo begins as soon as it is taken while the one before is still being put away, and waits for that
+    // ("could not be read back" in the log: it didn't; check_build.sh looks)
+    std::filesystem::remove_all("test_shots");
+    for (int k = 0; k < 600 && shots().size() < 8; k++) { push_key(SDL_SCANCODE_RETURN, false); push_key(SDL_SCANCODE_RETURN, true); photo_picture(false); SDL_Delay(5); }
+    check(shots().size() >= 8, "photos right after each other");
+    for (int k = 0; k < 20; k++) { photo_picture(false); SDL_Delay(20); }
+    // more points than the window has pixels: drawn so, and where the card has no room for it
+    key(SDL_SCANCODE_5);
+    check(value("GT5_PHOTO_SIZE") == "2", "5: twice the window's size, and it is kept");
+    for (int k = 0; k < 2; k++) photo_picture(false);
+    photo_test("twice the size", false, 16, 2, 2);
+    // none of the photo's keys is its end
+    s_midway = [] { for (const SDL_Scancode k : { SDL_SCANCODE_1, SDL_SCANCODE_2, SDL_SCANCODE_3, SDL_SCANCODE_4, SDL_SCANCODE_5, SDL_SCANCODE_6, SDL_SCANCODE_7 }) { push_key(k, false); push_key(k, true); } };
+    photo_test("twice the size, every key pressed on the way", false, 16, 2, 2);
+    check(value("GT5_PHOTO_APERTURE").empty() && value("GT5_PHOTO_SIZE") == "2", "and the keys changed nothing");
+    // the window's pictures made again on the way: at the same size nothing is lost, and with another order of colours the point starts again
+    s_midway = [] { gt5_menu_vk_swapchain(s_fmt, 0, 0, 0, nullptr); gt5_menu_vk_swapchain(s_fmt, W, H, 3, img); };
+    photo_test("twice the size, the window away for a moment", false, 16, 2, 2);
+    s_midway = [] { gt5_menu_vk_swapchain(s_fmt, 0, 0, 0, nullptr); window_images(VK_FORMAT_R8G8B8A8_UNORM); gt5_menu_vk_swapchain(s_fmt, W, H, 3, img); };
+    s_midway_keeps = 0;
+    photo_test("twice the size, the window with other colours on the way", false, 16, 2, 2);
+    s_midway = nullptr; s_midway_keeps = 1;
+    s_ph_most = 1; photo_test("twice the size without room for it", false, 16, 2, 1); s_ph_most = 4;
+    for (int k = 0; k < 120; k++) photo_picture(false);
+    std::filesystem::remove_all("test_shots");
+    key(SDL_SCANCODE_RETURN);
+    s_times = 2;
+    for (int k = 0; k < 70; k++) photo_picture(false);
+    check(s_ph_want == 2, "a larger photo is being taken");
+    s_freecam_moves++; photo_picture(false); s_times = 1;
+    for (int k = 0; k < 60; k++) { photo_picture(false); SDL_Delay(5); }
+    check(!s_ph_want && shots().empty(), "the camera moves: no photo, and the window's size again");
+    key(SDL_SCANCODE_5);
+    check(value("GT5_PHOTO_SIZE") == "4", "5 again: four times");
+    for (int k = 0; k < 2; k++) photo_picture(false);
+    if (all) {
+        photo_test("four times the size", false, 16, 4, 4);
+        s_ph_most = 2; photo_test("four times the size with room for twice", false, 16, 4, 2); s_ph_most = 4;
+    }
+    key(SDL_SCANCODE_5);
+    for (int k = 0; k < 2; k++) photo_picture(false);
+    check(value("GT5_PHOTO_SIZE") == "", "and the window's again");
+    // [shutter] only while the race stands with something that was moving; each picture at a moment of its own
+    key(SDL_SCANCODE_6);
+    for (int k = 0; k < 2; k++) photo_picture(false);
+    check(value("GT5_PHOTO_SHUTTER").empty() && !s_sh_steps, "6 with nothing to streak: nothing");
+    s_sh_can = 1;
+    for (int k = 0; k < 2; k++) photo_picture(false);
+    key(SDL_SCANCODE_6);
+    check(value("GT5_PHOTO_SHUTTER") == "125" && value("GT5_PHOTO_PAN").empty(), "6: 1/125 s, kept");
+    for (int k = 0; k < 2; k++) photo_picture(false, k ? "photo_shutter" : nullptr);
+    check(s_sh_with == 1 && s_sh_steps != 0.0, "the camera goes along with the car");
+    key(SDL_SCANCODE_7);
+    for (int k = 0; k < 2; k++) photo_picture(false);
+    check(value("GT5_PHOTO_PAN") == "0" && s_sh_with == 0, "7: it stands still, kept");
+    s_sh_part = 125;
+    s_freecam_moves++; photo_test("1/125 s", false, 64);
+    gt5_setting_set("GT5_PHOTO_SIZE", "2"); wait_ms(600);
+    for (int k = 0; k < 2; k++) photo_picture(false);
+    s_freecam_moves++; photo_test("1/125 s, twice the size", false, 64, 2, 2);
+    gt5_setting_set("GT5_PHOTO_SIZE", ""); wait_ms(600);
+    s_sh_part = 0;
+    gt5_menu_pad pad = {};
+    pad.connected = 1; pad.lx = pad.ly = pad.rx = pad.ry = 128;
+    const auto feed = [&](unsigned short buttons, int ms) { pad.buttons = buttons; gt5_menu_feed_pad(&pad); SDL_Delay(ms); gt5_menu_feed_pad(&pad); for (int k = 0; k < 2; k++) photo_picture(false); };
+    feed(0, 1); feed(8, 50); feed(0, 1);
+    check(value("GT5_PHOTO_SHUTTER") == "60", "Start: the next time");
+    photo_picture(false, "photo_shutter_pad");
+    pad.buttons = 8;                                           // (a picture of this test lets the buttons go)
+    for (int k = 0; k < 2; k++) { gt5_menu_feed_pad(&pad); SDL_Delay(500); }
+    feed(8, 1); feed(0, 1);
+    check(value("GT5_PHOTO_SHUTTER") == "60" && value("GT5_PHOTO_PAN").empty(), "Start held: along with the car again, once");
+    feed(9, 50); feed(1, 50); feed(0, 1);
+    check(value("GT5_PHOTO_SHUTTER") == "60", "Start with another button: nothing");
+    pad.connected = 0; gt5_menu_feed_pad(&pad);
+    for (int i = 0; i < 3; i++) key(SDL_SCANCODE_6);
+    check(value("GT5_PHOTO_SHUTTER").empty(), "after the longest time none again");
+    s_sh_can = 0; s_freecam_moves++;
+    for (int k = 0; k < 2; k++) photo_picture(false);
+    key(SDL_SCANCODE_P);
+    check(!g_gt5_hud_hidden && !s_sh_open, "P again: closed, the HUD back");
+    wait_ms(4500);                                             // its memory goes, and the word in the corner
+    check(memcmp(map, pat_map, (size_t)W * H * 4u) == 0, "and the picture is the game's, byte for byte");
+    key(SDL_SCANCODE_P); photo_test("opened again", false, 16); key(SDL_SCANCODE_P);
+    window_images(VK_FORMAT_R8G8B8A8_UNORM);
+    gt5_menu_vk_swapchain(s_fmt, W, H, 3, img);
+    s_freecam = 0; s_pattern = false; s_race_pause = -1;
+    for (const char* k : { "GT5_SHOT_DIR", "GT5_PHOTO_SAMPLES", "GT5_PHOTO_CROP", "GT5_PHOTO_BORDER", "GT5_PHOTO_CAPTION", "GT5_PHOTO_APERTURE", "GT5_PHOTO_SHUTTER", "GT5_PHOTO_PAN" }) set(k, "");
+    std::filesystem::remove_all("test_shots");
+    wait_ms(5000);                                             // the word that it was saved goes
 }
 
 int main(int argc, char** argv)
@@ -263,6 +504,9 @@ int main(int argc, char** argv)
         s_pattern = false;
         std::filesystem::remove_all("looks");
     }
+
+    photo_tests(argc > 2);
+    if (argc > 2 && !strcmp(argv[2], "photo")) { gt5_menu_vk_shutdown(); return s_bad; }
 
     // [ftimes] the FPS counter: the number, and the details
     {

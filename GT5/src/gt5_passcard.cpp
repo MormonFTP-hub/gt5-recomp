@@ -4,7 +4,7 @@
 // while driving.
 //
 // What it reads, in every release's own code (wip_v0102\deck1221\w50\passcard_static.py checks the five executables) [V = read there]:
-//   * the race order and the cars of the race: gt5_telemetry.cpp (Asia 2.01's order isn't known: no card there);
+//   * the race order and the cars of the race: gt5_telemetry.cpp (a release whose order isn't found has no card);
 //   * a car's number: the race car (GTVehicle::CarObject) keeps its parameter at +8, whose data has the 64-bit number at +0x88 [V];
 //   * its name: the function behind the script's getCarName, name(number, buffer, size): the full name out of the game's car
 //     database, in the language the game runs in [V]. Found by its shape: it asks for the car's row in table 0x32 and copies
@@ -35,6 +35,7 @@
 #include <string>
 #include <unordered_map>
 
+#include "gt5_classes.h"
 #include "gt5_find.h"
 #include "gt5_passcard.h"
 #include "gt5_telemetry.h"
@@ -53,6 +54,7 @@ extern "C" void gt5_telemetry_refresh_wants(void);
 extern "C" int gt5_telemetry_race_found(void);                                      // gt5_telemetry.cpp: the race's order can be read
 extern "C" int gt5_telemetry_race_cars(uint32_t organizer, uint64_t* car, int max); // ... the numbers of the cars entered so far
 extern "C" int rsx_replay_on(void);                                                 // 1 a replay, 0 not, -1 can't tell
+extern "C" int gt5_rewind_going(void);                                              // gt5_rewind.cpp
 struct gt5_func_entry { uint64_t addr; void (*func)(ppu_context*); const char* name; };   // ppu_recomp.h
 extern "C" const gt5_func_entry function_table[];
 extern "C" const uint64_t function_table_count;
@@ -235,6 +237,7 @@ void put_up(const Car& c, int place, double t)      // under s_mx
 // A name that fits the running order's column, which ends at the picture's edge: 19 letters (a letter beyond Latin takes two places).
 // A longer one goes without its year, then without what is in brackets, then without its end.
 const int kColumn = 19;
+int column() { return gt5_classes_wanted() ? kColumn - 3 : kColumn; }    // [classes] "A: " before it
 int places(const std::string& s, size_t upto = std::string::npos)
 {
     int n = 0;
@@ -246,6 +249,7 @@ int places(const std::string& s, size_t upto = std::string::npos)
 }
 std::string fitted(std::string s)
 {
+    const int kColumn = column();
     const auto trim = [&] { while (!s.empty() && s.back() == ' ') s.pop_back(); };
     if (places(s) > kColumn && s.size() > 4 && s[s.size() - 3] == '\'' && isdigit((unsigned char)s.back())) { s.resize(s.size() - 3); trim(); }
     if (places(s) > kColumn && s.back() == ')' && s.rfind('(') != std::string::npos && s.rfind('(') > 3) { s.resize(s.rfind('(')); trim(); }
@@ -261,11 +265,14 @@ std::string fitted(std::string s)
 }
 
 // The short names of the race's cars, by their place in the race. Under s_mx.
+int s_column;
 void briefs(const uint64_t* car, int n)
 {
+    const bool anew = s_column != column();
+    s_column = column();
     for (int i = 0; i < kSlots; i++) {
         const uint64_t c = i < n ? car[i] : 0;
-        if (c == s_slot[i]) continue;
+        if (c == s_slot[i] && !anew) continue;
         s_slot[i] = c;
         Brief& b = s_brief[i];
         const auto it = c ? s_cars.find(c) : s_cars.end();
@@ -280,7 +287,7 @@ void briefs(const uint64_t* car, int n)
 
 void read_rows(const char*, const char*, const char*, void*)
 {
-    s_rows.store(s_rows_found && gt5_setting_is("GT5_HUD_NAMES", "cars") != 0);
+    s_rows.store(s_rows_found && (gt5_setting_is("GT5_HUD_NAMES", "cars") != 0 || gt5_setting_bool("GT5_CLASSES", 0) != 0));
 }
 
 void read_setting(const char*, const char*, const char*, void*)
@@ -309,6 +316,8 @@ extern "C" void gt5_passcard_start(void)
     if (s_short && !registered(s_short)) s_short = 0;
     s_rows_found = s_found && (gt5_ppu_hook_in_build("row_name", nullptr, nullptr) != 0 || gt5_hud_rows_found());
     gt5_settings_on_change("GT5_HUD_NAMES", read_rows, nullptr);
+    gt5_settings_on_change("GT5_CLASSES", read_rows, nullptr);
+    gt5_classes_start();
     read_rows(nullptr, nullptr, nullptr, nullptr);
     if (gt5_setting_is("GT5_HUD_NAMES", "cars"))
         fprintf(stderr, "[passcard] the running order: %s (short name %08X)\n", s_rows_found ? "the cars' names" :
@@ -327,7 +336,7 @@ extern "C" void gt5_passcard_start(void)
 // that isn't known yet. ctx is as the game's function left it; the result in r3 stays.
 extern "C" void gt5_passcard_race_enter(ppu_context* ctx, uint32_t organizer)
 {
-    if (!s_on.load(std::memory_order_relaxed) && !s_rows_found) return;   // the running order's: always, the switch works in a race
+    if (!s_on.load(std::memory_order_relaxed) && !s_rows_found && !gt5_classes_wanted()) return;   // the running order's: always, the switch works in a race
     uint64_t car[passcard::MAX];
     const int n = gt5_telemetry_race_cars(organizer, car, passcard::MAX);
     const uint64_t r3 = ctx->gpr[3];
@@ -349,6 +358,7 @@ extern "C" void gt5_passcard_race_enter(ppu_context* ctx, uint32_t organizer)
         s_cars[car[i]] = c;
     }
     ctx->gpr[3] = r3;
+    gt5_classes_field(car, n);
     std::lock_guard<std::mutex> lk(s_mx);
     briefs(car, n > 0 ? n : 0);
 }
@@ -356,7 +366,7 @@ extern "C" void gt5_passcard_race_enter(ppu_context* ctx, uint32_t organizer)
 // The running order names the cars: is it wanted, can it be had, and the name for a row (32 bytes; false: the driver's stays).
 extern "C" int gt5_passcard_rows(void) { return s_rows.load(std::memory_order_relaxed) ? 1 : 0; }
 extern "C" int gt5_passcard_rows_found(void) { return s_rows_found ? 1 : 0; }
-extern "C" int gt5_passcard_row(uint32_t slot, char out[32])
+extern "C" int gt5_passcard_name(uint32_t slot, char out[32])
 {
     if (slot >= (uint32_t)kSlots) return 0;
     const Brief& b = s_brief[slot];
@@ -368,6 +378,17 @@ extern "C" int gt5_passcard_row(uint32_t slot, char out[32])
         if (b.gen.load(std::memory_order_relaxed) == g) return out[0] != 0;
     }
     return 0;
+}
+
+extern "C" int gt5_passcard_row(uint32_t slot, char out[32])
+{
+    if (!gt5_passcard_name(slot, out)) return 0;
+    const int letter = gt5_classes_letter(slot);
+    if (letter && strlen(out) < 29) {
+        memmove(out + 3, out, strlen(out) + 1);
+        out[0] = (char)letter; out[1] = ':'; out[2] = ' ';
+    }
+    return 1;
 }
 
 // The race display's state is given a car's driver's name: r3 the state, r4 the car, r5 the name. 1: written here.
@@ -389,7 +410,7 @@ extern "C" int gt5_passcard_beyond_latin(void) { return s_on.load(std::memory_or
 
 extern "C" void gt5_passcard_update(double t, const int* order, int n, int me, const float* away_m, const uint64_t* car)
 {
-    if (rsx_replay_on() == 1) { s_rule.n = 0; return; }        // a replay: none, and the next race starts afresh
+    if (rsx_replay_on() == 1 || gt5_rewind_going()) { s_rule.n = 0; return; }   // a replay, the race goes back: none, and it starts afresh
     const int k = s_rule.feed(t, order, n, me, away_m);
     if (k < 0) return;
     int place = 0;

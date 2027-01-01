@@ -248,7 +248,7 @@ namespace Gt5Launcher
             d["LD_RES_FIRST"] = FirstLines(pc).ToString(CultureInfo.InvariantCulture);
             if (FirstAa(pc) == "") d["LD_AA"] = "off";             // nothing set is SMAA
             if (index > 0 && index < 45) d["LD_ANISO"] = "4";
-            if (ct <= 2 && pc.AutoDetailOk) d["GT5_AUTO_DETAIL"] = "1";
+            if (ct <= 2 && pc.AutoDetailOk) d["GT5_AUTO_DETAIL_FIRST"] = "4";
             return d;
         }
     }

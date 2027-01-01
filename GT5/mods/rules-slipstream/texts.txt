@@ -1,0 +1,5 @@
+# English | Chinese | Spanish | Portuguese | French | Italian | German | Russian
+Slipstream boost | 尾流加速 | Impulso de rebufo | Impulso do vácuo | Coup de boost à l'aspiration | Spinta dalla scia | Windschatten-Schub | Рывок из слипстрима
+Stay close behind a car for four seconds, then get 40% more power | 紧跟前车四秒，动力提升 40% | Cuatro segundos pegado a un coche y tendrás un 40 % más de potencia | Quatro segundos colado em um carro e você ganha 40% de potência | Quatre secondes derrière une voiture, puis 40 % de puissance en plus | Quattro secondi dietro un'auto, poi 40% di potenza in più | Vier Sekunden dicht dahinter, dann 40 % mehr Leistung | Четыре секунды вплотную за машиной — и на 40 % больше мощности
+Slipstream (%) | 尾流 (%) | Rebufo (%) | Vácuo (%) | Aspiration (%) | Scia (%) | Windschatten (%) | Слипстрим (%)
+Boost | 加速 | Impulso | Impulso | Boost | Spinta | Schub | Рывок

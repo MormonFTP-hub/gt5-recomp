@@ -15,6 +15,7 @@
 
 #include <filesystem>
 #include <fstream>
+#include <functional>
 #include <map>
 #include <sstream>
 #include <string>
@@ -54,6 +55,8 @@ void gt5_heavy_path_seen(const char*, size_t) {}
 int gt5_rig_path_watch(void) { return 0; }
 void gt5_rig_path_seen(const char*) {}
 int gt5_texcars_path_watch(void) { return 0; }
+int gt5_showcar_wanted(void) { return 0; }
+void gt5_showcar_path_seen(const char*) {}
 void gt5_texcars_path_seen(const char*) {}
 int gt5_stdcockpit_on(void) { return 0; }
 int gt5_stdcockpit_alias(const char*, char*, size_t) { return 0; }
@@ -67,10 +70,23 @@ int gt5_endurance_found(void);
 }
 bool gt5_splitbots_script(const unsigned char*, uint64_t, std::vector<uint8_t>*) { return false; }
 void gt5_splitbots_ready() {}
+bool gt5_owncar_on() { return false; }
+std::map<std::string, std::vector<uint8_t>> gt5_owncar_make(const std::string&, const std::function<bool(const std::string&, std::vector<uint8_t>*)>&, std::map<std::string, std::filesystem::path>*,
+                                                            const std::function<uint32_t(uint32_t)>&) { return {}; }
+void gt5_owncar_ready() {}
+bool gt5_owncar_texts_wanted() { return false; }
+std::string gt5_owncar_path(const std::string&) { return ""; }
+std::vector<uint8_t> gt5_owncar_texts(const unsigned char*, uint64_t) { return {}; }
+bool gt5_openroof_on() { return false; }
+void gt5_openroof_make(const std::string&, const std::function<bool(const std::string&, std::vector<uint8_t>*)>&, const std::function<bool(const std::string&)>&, std::map<std::string, std::filesystem::path>*) {}
+void gt5_openroof_ready() {}
 extern "C" int gt5_career_there(void) { return 0; }
 extern "C" int gt5_hardcore_wanted(void) { return 0; }
 extern "C" void gt5_hardcore_apply(const char*, unsigned char*, uint64_t) {}
 std::string gt5_career_races() { return ""; }
+std::string gt5_league_room_file() { return ""; }
+extern "C" int gt5_league_wanted(void) { return 0; }
+extern "C" int gt5_volread_same_files(const char*) { return 1; }   // the liveries were made from this game's files
 
 static int g_bad;
 static void check(bool ok, const char* what, const std::string& more = "")

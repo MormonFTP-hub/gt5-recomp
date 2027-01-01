@@ -23,6 +23,8 @@
 #include "gt5_menu_vk.h"
 #include "gt5_shot_vk.h"   // [shot]
 #include "gt5_look_vk.h"   // [look]
+#include "gt5_photo.h"     // [photo]
+#include "gt5_photo_vk.h"
 #if defined(_WIN32) && !defined(GT5_MENU_SDL)
 #define MENU_VK_REC 1      // [rec] the video recorder: Windows only, its files write there
 #include "gt5_rec_key.h"
@@ -518,6 +520,7 @@ extern "C" int gt5_menu_vk_init(const gt5_menu_vk_init_info* info)
     s.inited = true;
     s.can_shoot = gt5shotvk::init(s.inst, s.phys, s.dev, s.gipa);   // [shot]
     core_look_available(gt5lookvk::init(s.inst, s.phys, s.dev, s.gipa));   // [look]
+    photo_renderer(gt5photovk::init(s.inst, s.phys, s.dev, s.gipa) ? PHOTO_CAN : PHOTO_NO_DRIVER);   // [photo]
 #if MENU_VK_REC
     s.can_rec = gt5recvk::init(s.inst, s.phys, s.dev, s.gipa);      // [rec]
 #endif
@@ -539,6 +542,8 @@ extern "C" void gt5_menu_vk_shutdown(void)
     gt5recvk::shutdown();
 #endif
     gt5lookvk::shutdown();                    // [look]
+    photo_renderer(PHOTO_NO_DRIVER);          // [photo] a photo being written is finished first
+    gt5photovk::shutdown();
     gt5shotvk::shutdown();                    // [shot] a picture being written is finished first: its last words go to the menu's core
     ImGui_ImplVulkan_Shutdown();
     core_shutdown_end();
@@ -555,10 +560,12 @@ extern "C" void gt5_menu_vk_swapchain(VkFormat format, uint32_t width, uint32_t 
     swapchain_release();
     if (!count || !images || !width || !height) {
         gt5lookvk::swapchain(format, 0, 0, 0, nullptr, 0);
+        gt5photovk::swapchain(format, 0, 0, 0);
         ReleaseSRWLockExclusive(&s.lock);
         return;
     }
     core_look_available(gt5lookvk::swapchain(format, width, height, count, images, s.sc_usage));   // [look]
+    photo_renderer(gt5photovk::swapchain(format, width, height, s.sc_usage) ? PHOTO_CAN : PHOTO_NO_DRIVER);   // [photo]
     if (count > MAX_IMAGES) count = MAX_IMAGES;
     bool ok = true;
     if (format != s.sc_fmt) {
@@ -669,19 +676,6 @@ extern "C" int gt5_menu_vk_frame(void)
     return ok ? 1 : 0;
 }
 
-// [shot] GT5_SHOT_DIR as this system names folders: Windows' wide letters, Linux' bytes as they are.
-static std::filesystem::path shot_folder()
-{
-#ifndef GT5_MENU_IS_SDL
-    wchar_t dir[520];
-    core_shot_folder(dir, 520);
-#else
-    char dir[520];
-    core_shot_folder_utf8(dir, sizeof dir);
-#endif
-    return std::filesystem::path(dir);
-}
-
 // [look] The colour look over the finished picture, first of all: the screenshot, the recording and the menu's glass have it.
 static void look_if_on(VkCommandBuffer cb, uint32_t i)
 {
@@ -704,7 +698,7 @@ static void shot_if_wanted(VkCommandBuffer cb, uint32_t i)
     if (!s.can_shoot || !(s.sc_usage & VK_IMAGE_USAGE_TRANSFER_SRC_BIT) || !gt5shotvk::knows(s.sc_fmt)) { core_shot_no_driver(); return; }
     if (gt5shotvk::busy()) return;                  // the last one is still being written, or a moment ago
     bool ok = false;
-    try { ok = gt5shotvk::record(cb, s.sc_img[i], s.sc_fmt, s.sc_w, s.sc_h, shot_folder(), core_shot_done); } catch (...) {}
+    try { ok = gt5shotvk::record(cb, s.sc_img[i], s.sc_fmt, s.sc_w, s.sc_h, core_shot_path(), core_shot_done); } catch (...) {}
     if (!ok) core_shot_done(nullptr);
 }
 
@@ -720,6 +714,26 @@ static void rec_if_running(VkCommandBuffer cb, uint32_t i)
 #endif
 }
 
+// [photo] Photo Mode: this picture is added to the photo, and the photo so far is shown in its place, after the screenshot and the
+// recording (they keep the live picture) and under the menu. The pictures frame generation makes show it too, and aren't added.
+static void photo_if_open(VkCommandBuffer cb, uint32_t i, int made)
+{
+    static gt5photogpu::Frame last;
+    if (!photo_wanted()) last = gt5photogpu::Frame();
+    else if (i < s.sc_n && s.sc_img[i]) {
+        try {
+            photo_ready(gt5photovk::can_save());
+            if (!made) photo_plan(s.sc_w, s.sc_h, &last);
+            else { last.accumulate = false; last.save = false; }
+            if (!gt5photovk::record(cb, s.sc_img[i], last, photo_written)) {
+                if (last.save) photo_save_failed();
+                else if (last.accumulate || last.preview) photo_lost();
+            }
+        } catch (...) { if (last.save) photo_save_failed(); }
+    }
+    gt5photovk::presented();
+}
+
 extern "C" void gt5_menu_vk_swapchain_usage(VkImageUsageFlags usage) { s.sc_usage = usage; }
 
 extern "C" int gt5_menu_vk_composite(VkCommandBuffer cb, uint32_t image_index, int made)
@@ -729,6 +743,7 @@ extern "C" int gt5_menu_vk_composite(VkCommandBuffer cb, uint32_t image_index, i
     if (s.inited) {
         look_if_on(cb, image_index);                            // on the made pictures too, or they would flicker between the others
         if (!made) { shot_if_wanted(cb, image_index); rec_if_running(cb, image_index); }   // as with Direct3D 12: the pictures the game drew
+        photo_if_open(cb, image_index, made);
     }
     if (!s.visible) { ReleaseSRWLockShared(&s.lock); return 0; }
     const bool can = s.inited && s.visible && s.pipe_comp && image_index < s.sc_n && s.sc_fb[image_index] &&

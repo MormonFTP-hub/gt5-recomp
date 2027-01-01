@@ -286,7 +286,7 @@ namespace Gt5Launcher
             d.Children.Add(Ui.Label(Say, 13.5, p.Off ? Ui.Dim : Ui.Text)); Child = d; Look();
             MouseRightButtonUp += delegate (object s, MouseButtonEventArgs e) { e.Handled = true; Press(); Open(); };
         }
-        void Open() { var s = Ui.Above<Shell>(this); if (s == null || Menu == null) return; Rect r = Ui.Where(this, s); s.OpenMenu(new Rect(r.Right - 200, r.Top, 200, r.Height), 200, Menu()); }
+        void Open() { var s = Ui.Above<Shell>(this); if (s == null || Menu == null) return; Rect r = Ui.Where(this, s); s.OpenMenu(Ui.Ends(r, 200), 200, Menu()); }
         protected override void Look() { base.Look(); Background = on ? Ui.Side : over || mark ? Ui.Card : Ui.None; }
         public override bool On(NavKey k) { if (k == NavKey.Right) { Open(); return true; } return base.On(k); }
     }

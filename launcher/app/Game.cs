@@ -120,6 +120,7 @@ namespace Gt5Launcher
             // Every change was written when it was made; this only catches one the file couldn't take then (it was open).
             A.Save();
             if (SaveSync.First(A, Play)) return;
+            if (PaintWorn.First(A, Play)) return;
             if (PrepareFirst()) return;
             string bat = P.PlayBat;
             if (A.Party.In)
@@ -295,7 +296,7 @@ namespace Gt5Launcher
             SaveSync.Started();
             Line = null; told = null;                               // a new run: the line was about the one before
             Set(GameState.Running);
-            ProblemReport.Log(P, "play: the game is starting" + (VulkanChosen() ? " (Vulkan)" : ""));
+            ProblemReport.Log(P, "play: the game is starting" + (VulkanChosen() ? " (Vulkan)" : "") + "; " + ProblemReport.Setup(P, S));
             string mode = S.Get("GT5_LAUNCH_WINDOW");
             // The game places its own window when it makes it, on DirectX 12. The Vulkan window doesn't yet.
             bool place = VulkanChosen(), hide = S.Get("GT5_LAUNCHER_HIDE") == "1";
@@ -329,6 +330,8 @@ namespace Gt5Launcher
             DateTime since = start.AddSeconds(-2);
             ProblemReport.MarkOldReports(P, since);
             Process game;
+            bool again = false;
+        next:
             for (;;)
             {
                 game = null;
@@ -341,10 +344,11 @@ namespace Gt5Launcher
             }
             if (game != null)
             {
+                try { game.Handle.ToInt64(); } catch { }        // held from here on: how it ended can't be asked afterwards otherwise
                 IntPtr hwnd = Window1(game);
                 if (hwnd != IntPtr.Zero)
                 {
-                    if (hide) A.Later(A.Down);
+                    if (hide && !again) A.Later(A.Down);
                     if (place) { Thread.Sleep(600); ApplyWindowMode(hwnd, mode); }
                 }
                 // Its log every 3 s: a freeze report ([HANG]: no picture for 8 s) puts the line up at once, nothing comes over the
@@ -352,14 +356,23 @@ namespace Gt5Launcher
                 var hang = new HangWatch(Path.Combine(P.Logs, "play.err"));
                 try { while (!game.WaitForExit(3000)) { int c = hang.Poll(); if (c != 0) A.Later(delegate { Froze(c > 0); }); } }
                 catch { }
+                // Its graphics stopped and the player wants it again: play.bat starts the next one itself, and that is watched like the first.
+                int end = int.MinValue; try { end = game.ExitCode; } catch { }
+                bool over = false; try { over = cmd.WaitForExit(1500); } catch { over = true; }
+                if (!over && (end == 24 || end == int.MinValue))
+                {
+                    ProblemReport.Log(P, "play: the graphics stopped, and the game starts again");
+                    not.Add(game.Id); again = true; A.Later(delegate { Froze(false); });
+                    goto next;
+                }
             }
-            // gt5.exe is play.bat's last command, so cmd's exit code is the game's.
+            // play.bat ends with the game's own exit code.
             int code = int.MinValue;
             try { cmd.WaitForExit(); code = cmd.ExitCode; } catch { }
             // The game's own ends: 0 (the player quit), 20 (its graphics couldn't start), 21 (its graphics stopped), 22 (built for
-            // another processor) and 23 (an old game stays): for these the game has already said so itself. After 23 its log is still the old game's.
+            // another processor), 23 (an old game stays) and 24 (21, and play.bat starts it again): for these the game has already said so itself. After 23 its log is still the old game's.
             bool other = code == 23 || game != null && game.Id == ended;
-            bool own = other || code == 0 || code == 20 || code == 21 || code == 22 || code == int.MinValue;
+            bool own = other || code == 0 || code == 20 || code == 21 || code == 22 || code == 24 || code == int.MinValue;
             // Any other end is usually in Windows' own records: that goes where a report will carry it, not on the screen.
             string why = own ? null : WindowsSaysWhy(start);
             try

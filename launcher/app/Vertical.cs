@@ -131,7 +131,7 @@ namespace Gt5Launcher
             public void Menu()
             {
                 var s = Ui.Above<Shell>(this); if (s == null) return;
-                Rect r = Ui.Where(dots, s); s.OpenMenu(new Rect(r.Right - 220, r.Top, 220, r.Height), 220, menu());
+                Rect r = Ui.Where(dots, s); s.OpenMenu(Ui.Ends(r, 220), 220, menu());
             }
             protected override void Look() { base.Look(); if (back != null) back.Background = over || mark ? Ui.Hot : Ui.Card; }
             // The menu without a mouse: Delete, or the button that puts a setting back.

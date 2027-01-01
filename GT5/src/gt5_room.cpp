@@ -53,12 +53,16 @@ int gt5_setting_bool(const char* key, int if_unset);
 const char* gt5_settings_path(void);
 void gt5_settings_on_change(const char* key, void (*fn)(const char* key, const char* old_value, const char* new_value, void* user), void* user);
 int gt5_ppu_hook_in_build(const char* name, unsigned* addr, int* how);
+int gt5_league_wanted(void);                                                 // gt5_league.cpp: a race of the league is on
 int ps3net_side_open(unsigned short port);                                   // libs/network/sysNet.c
 int ps3net_side_send(const void* p, int len, uint32_t ip);
 int ps3net_side_recv(void* out, int max, uint32_t* ip, int wait_ms);
 int ps3net_title_bound(unsigned short port);
 uint32_t ps3net_title_connected_to(unsigned short port);
 }
+
+void gt5_league_run(double t);                                              // gt5_league.cpp
+void gt5_league_packet(room::In& in);
 
 namespace {
 
@@ -391,11 +395,12 @@ void took(const uint8_t* b, int n, uint32_t ip, double t)
         gt5_party_packet(b[4], in, ip, me.c_str(), t);
         break;
     }
+    case room::LEAGUE: gt5_league_packet(in); break;
     default: break;
     }
 }
 
-bool wanted() { return talks() || gt5_party_listens() != 0; }      // nothing chosen: only listens whether the room's owner has a game
+bool wanted() { return talks() || gt5_party_listens() != 0 || gt5_league_wanted() != 0; }      // nothing chosen: only listens whether the room's owner has a game
 
 void party(double t)
 {
@@ -432,6 +437,7 @@ void loop()
     uint8_t b[room::kMaxPacket + 64];
     for (;;) {
         const double t = now_s();
+        gt5_league_run(t);
         if (!wanted()) { party(t); std::this_thread::sleep_for(std::chrono::milliseconds(500)); continue; }
         if (!open) {
             if (t < next_try) { std::this_thread::sleep_for(std::chrono::milliseconds(500)); continue; }

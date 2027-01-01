@@ -17,10 +17,12 @@ Get-ChildItem -LiteralPath (Split-Path $exe) -Filter "GT5CourseMaker.exe.old*" -
     ForEach-Object { Remove-Item -LiteralPath $_.FullName -Force -ErrorAction SilentlyContinue }
 Get-ChildItem -LiteralPath (Split-Path $exe) -Filter "GT5CourseMaker.new-*.exe" -File -ErrorAction SilentlyContinue |
     ForEach-Object { Remove-Item -LiteralPath $_.FullName -Force -ErrorAction SilentlyContinue }
-# Built next to where it goes, not in %TEMP%: with a space in the Windows user name, %TEMP% holds a short
-# 8.3 name (NAME~1), and Windows PowerShell's -LiteralPath commands can refuse it ("An object at the specified
-# path ...\NAME~1 does not exist"), so the new exe never took its place and the install stopped.
-$tmp = Join-Path (Split-Path $exe) ("GT5CourseMaker.new-" + [guid]::NewGuid().ToString("N") + ".exe")
+# Built under its own name in a folder of its own (see build-launcher.ps1).
+$making = Join-Path $PSScriptRoot ".making-$PID"
+Get-ChildItem -LiteralPath $PSScriptRoot -Filter ".making-*" -Directory -Force -ErrorAction SilentlyContinue |
+    Where-Object { $_.LastWriteTimeUtc -lt [DateTime]::UtcNow.AddHours(-1) } | ForEach-Object { Remove-Item -LiteralPath $_.FullName -Recurse -Force -ErrorAction SilentlyContinue }
+[void][IO.Directory]::CreateDirectory($making)
+$tmp = Join-Path $making "GT5CourseMaker.exe"
 $cscArgs = @("/nologo", "/target:winexe", "/optimize+", "/codepage:65001", "/nowarn:0649,0169,0414,0618", "/out:$tmp",
              "/r:System.dll", "/r:System.Core.dll", "/r:System.Drawing.dll", "/r:System.Windows.Forms.dll",
              "/r:System.Web.Extensions.dll", "/r:System.IO.Compression.dll", "/r:System.Xaml.dll")
@@ -36,27 +38,15 @@ Get-ChildItem -LiteralPath (Join-Path $PSScriptRoot "lang") -Filter "*.txt" -Fil
 Get-ChildItem -LiteralPath (Join-Path $PSScriptRoot "circuits") -Filter "*.json" -File -ErrorAction SilentlyContinue |
     ForEach-Object { $cscArgs += ("/resource:" + $_.FullName + ",circuit." + $_.Name) }
 $out =& $csc @cscArgs $src 2>&1
-if ($LASTEXITCODE -ne 0 -or -not (Test-Path $tmp)) {
+if ($LASTEXITCODE -ne 0 -or -not (Test-Path -LiteralPath $tmp)) {
     Write-Host "course maker: building it failed (the game and the launcher are not affected):" -ForegroundColor Yellow
     $out | ForEach-Object { Write-Host "  $_" }
+    Remove-Item -LiteralPath $making -Recurse -Force -ErrorAction SilentlyContinue
     exit 0
 }
-try {
-    Move-Item -LiteralPath $tmp -Destination $exe -Force -ErrorAction Stop
-    Write-Host "course maker: built GT5CourseMaker.exe"
-} catch {
-    # It is open. Windows lets a running program's file be renamed: the open one goes on from
-    # GT5CourseMaker.exe.old, the new one takes its name (the old file goes at the next build).
-    $old = "$exe.old"
-    if (Test-Path -LiteralPath $old) { $old = "$exe.old-" + (Get-Date -Format "yyyyMMddHHmmss") }
-    try {
-        Rename-Item -LiteralPath $exe -NewName (Split-Path $old -Leaf) -ErrorAction Stop
-        Move-Item -LiteralPath $tmp -Destination $exe -ErrorAction Stop
-        Write-Host "course maker: built GT5CourseMaker.exe (the open one is set aside as $(Split-Path $old -Leaf) until it closes)"
-    } catch {
-        if ((Test-Path -LiteralPath $old) -and -not (Test-Path -LiteralPath $exe)) { Rename-Item -LiteralPath $old -NewName "GT5CourseMaker.exe" -ErrorAction SilentlyContinue }
-        Remove-Item -LiteralPath $tmp -ErrorAction SilentlyContinue
-        Write-Host "course maker: GT5CourseMaker.exe couldn't be replaced ($($_.Exception.Message)); the next update tries again." -ForegroundColor Yellow
-    }
-}
+. (Join-Path $root "launcher\set-exe.ps1")
+$why = Set-Exe $tmp $exe
+if ($why) { Write-Host "course maker: GT5CourseMaker.exe couldn't be replaced ($why); the next update tries again." -ForegroundColor Yellow }
+else { Write-Host ("course maker: built GT5CourseMaker.exe" + $(if ($aside) { " (the open one is set aside as $aside until it closes)" })) }
+Remove-Item -LiteralPath $making -Recurse -Force -ErrorAction SilentlyContinue
 exit 0
