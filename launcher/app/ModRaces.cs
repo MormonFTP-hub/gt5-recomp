@@ -63,7 +63,7 @@ namespace Gt5Launcher
     {
         public const int Most = 6;
         public string Name = "", Author = "", Note = "", Grid = "back";
-        public int Count = 12, Skill = 100;
+        public int Count = 12, Skill = 100; public bool Classes;                       // Classes: GT5_CLASSES comes on with it
         public List<Dictionary<string, object>> Races = new List<Dictionary<string, object>>();
         public List<string> Cars = new List<string>();
         // What there is no line for stays as it came.
@@ -107,11 +107,20 @@ namespace Gt5Launcher
         static readonly int[] Prizes = { 10000, 25000, 50000, 100000, 250000, 500000, 1000000, 2000000, 5000000 };
         readonly Shell s; readonly Hub A;
         RaceDoc doc; List<Dictionary<string, object>> tracks = new List<Dictionary<string, object>>(), places = new List<Dictionary<string, object>>();
-        bool master; int place = -1; string mine = "";          // mine: the race this window put in; put in again it is no question
+        bool master, lucky; int place = -1; string mine = "";          // mine: the race this window put in; put in again it is no question
         Side side; Layer layer; StackPanel ends;
 
         public static void Open(Shell s) { RaceHome.Open(s); }
         public static void New(Shell s, RaceDoc d) { new RaceMaker(s).Show(d); }
+        // A surprise: the game's own track list is read first, then any of them is drawn, with what that track has (Draw).
+        public static void Lucky(Shell s, RaceDoc d) { new RaceMaker(s) { lucky = true }.Show(d); }
+        internal static void Draw(Dictionary<string, object> r, List<Dictionary<string, object>> tracks, Random rnd)
+        {
+            var t = tracks[rnd.Next(tracks.Count)]; bool night = ModTools.True(t, "night"), rain = ModTools.True(t, "rain"); string at = ModTools.Str(t, "label"); r["track"] = at;
+            if (at.StartsWith("nurburgring") && at != "nurburgring_GP" && at != "nurburgring_dtm") r["laps"] = rnd.Next(1, 3);      // over 20 km a lap
+            r["reverse"] = ModTools.True(t, "reverse") && rnd.Next(2) == 0; r["weather"] = !rain ? "dry" : new[] { "dry", "changing", "rain" }[rnd.Next(3)];
+            r["time"] = night ? new[] { "12:00", "18:00", "21:00", "2:00" }[rnd.Next(4)] : "12:00";
+        }
         // A race mod that is there, to be changed: its mod.json has the race.
         public static bool Edit(Shell s, ModInfo m)
         {
@@ -151,6 +160,7 @@ namespace Gt5Launcher
             if (layer == null || tracks.Count == 0) return;
             if (doc == null) { doc = new RaceDoc { Name = T.Get("rm.first") }; doc.Races.Add(RaceDoc.NewRace(ModTools.Str(tracks[0], "label"))); }
             if (doc.Races.Count == 0) doc.Races.Add(RaceDoc.NewRace(ModTools.Str(tracks[0], "label")));
+            if (lucky) { lucky = false; Draw(doc.Races[0], tracks, new Random()); }
             ends.Children.Clear();
             if (master) ends.Children.Add(new Btn(T.Get("rm.mygame"), Look2.Plain, MyGame) { Height = 38, Margin = new Thickness(0, 0, 10, 0) });
             ends.Children.Add(new Btn(T.Get("rm.install"), Look2.Main, delegate { Install(doc.Name.Trim() == mine && mine != ""); }) { Height = 38 });
@@ -310,19 +320,20 @@ namespace Gt5Launcher
             if (any) A.Save();
             A.Mods.Touch();
         }
+        void Counted() { if (doc.Classes && A.S.Get("GT5_CLASSES").Trim() == "") { A.S.Set("GT5_CLASSES", "1"); A.Save(); } }
         void Install(bool over)
         {
             if (!Whole()) return;
             string called = doc.Name.Trim();
             var args = new List<string> { "install", Temp(), "--place", place.ToString(CultureInfo.InvariantCulture) }; if (over) args.Add("--replace");
-            Js.Ask(A, "race_maker.py", args, delegate (Dictionary<string, object> r) { mine = called; Switches(A, r); if (layer != null) s.Close(layer); A.Say(string.Format(T.Get("rm.done"), called)); },
+            Js.Ask(A, "race_maker.py", args, delegate (Dictionary<string, object> r) { mine = called; Counted(); Switches(A, r); if (layer != null) s.Close(layer); A.Say(string.Format(T.Get("rm.done"), called)); },
                 delegate (Dictionary<string, object> r)
                 {
                     if (over || ModTools.Str(r, "why") != "exists") return false;
                     s.Ask(string.Format(T.Get("rm.over"), called), null, T.Get("b.replace"), T.Get("b.cancel"), delegate { Install(true); }, null); return true;
                 });
         }
-        void MyGame() { if (Whole()) Js.Ask(A, "race_maker.py", new List<string> { "mygame", Temp() }, delegate { s.CloseAll(); A.Say(string.Format(T.Get("rm.done"), doc.Name.Trim())); }, null); }
+        void MyGame() { if (Whole()) Js.Ask(A, "race_maker.py", new List<string> { "mygame", Temp() }, delegate { Counted(); s.CloseAll(); A.Say(string.Format(T.Get("rm.done"), doc.Name.Trim())); }, null); }
         List<Entry> Menu()
         {
             var l = new List<Entry>();

@@ -22,9 +22,27 @@ namespace Gt5Launcher
 
         public void Start(bool look)
         {
+            if (!look) Keep();
             Older();
             if (!look) First();
             Values(look);
+        }
+
+        // settings.bat as this start finds it, in backups\settings, when it is another than the last one kept: what a stray press or a stop in the
+        // middle took can be looked up again. The newest 30 stay.
+        void Keep()
+        {
+            try
+            {
+                if (!File.Exists(P.Settings) || new FileInfo(P.Settings).Length == 0) return;
+                string dir = Path.Combine(P.Root, "backups", "settings"), now = Path.Combine(dir, DateTime.Now.ToString("yyyy-MM-dd_HH-mm", CultureInfo.InvariantCulture) + ".bat");
+                Directory.CreateDirectory(dir);
+                string[] kept = Directory.GetFiles(dir, "????-??-??_??-??.bat"); Array.Sort(kept, StringComparer.Ordinal);
+                if (File.Exists(now) || kept.Length > 0 && File.ReadAllText(kept[kept.Length - 1]) == File.ReadAllText(P.Settings)) return;
+                File.Copy(P.Settings, now); File.SetAttributes(now, FileAttributes.Normal);
+                for (int i = 0; i + 29 < kept.Length; i++) File.Delete(kept[i]);
+            }
+            catch (Exception e) { ProblemReport.Log(P, "settings.bat couldn't be kept: " + e.Message); }
         }
 
         // Choices older launchers left, changed once (GT5_LAUNCHER_REV says up to where).

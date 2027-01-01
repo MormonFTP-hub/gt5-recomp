@@ -36,21 +36,26 @@ if ($src -and (-not (Test-Path -LiteralPath $exe) -or (Get-Item -LiteralPath $ex
            Where-Object { Test-Path $_ } | Select-Object -First 1
     if (-not $csc) { Stop-AddOn 1 ".NET Framework 4 isn't installed, so the texture tool can't be built." 'No compiler' }
     Send-Add 'build' -1 'Getting the texture tool ready'
-    # Built next to where it goes (see build-launcher.ps1: %TEMP% can hold a short 8.3 name).
-    $tmp = Join-Path $root ("GT5TexPack.new-" + [guid]::NewGuid().ToString("N") + ".exe")
+    # Built under its own name in a folder of its own (see build-launcher.ps1).
+    Get-ChildItem -LiteralPath $PSScriptRoot -Filter ".making-*" -Directory -Force -ErrorAction SilentlyContinue |
+        Where-Object { $_.LastWriteTimeUtc -lt [DateTime]::UtcNow.AddHours(-1) } | ForEach-Object { Remove-Item -LiteralPath $_.FullName -Recurse -Force -ErrorAction SilentlyContinue }
+    $making = Join-Path $PSScriptRoot ".making-$PID"
+    [void][IO.Directory]::CreateDirectory($making)
+    $tmp = Join-Path $making "GT5TexPack.exe"
     $out = & $csc /nologo /target:exe /optimize+ /codepage:65001 "/out:$tmp" /r:System.dll /r:System.Core.dll /r:System.Drawing.dll `
                   /r:System.IO.Compression.dll /r:System.IO.Compression.FileSystem.dll $src 2>&1
     if ($LASTEXITCODE -ne 0 -or -not (Test-Path -LiteralPath $tmp)) {
         $out | ForEach-Object { Write-Host "  $_" }
-        Remove-Item -LiteralPath $tmp -ErrorAction SilentlyContinue
+        Remove-Item -LiteralPath $making -Recurse -Force -ErrorAction SilentlyContinue
         Stop-AddOn 1 "Building the texture tool failed (above)." 'Build failed'
     }
     try { Move-Item -LiteralPath $tmp -Destination $exe -Force -ErrorAction Stop }
     catch {
-        Remove-Item -LiteralPath $tmp -ErrorAction SilentlyContinue
+        Remove-Item -LiteralPath $making -Recurse -Force -ErrorAction SilentlyContinue
         if (-not (Test-Path -LiteralPath $exe)) { Stop-AddOn 1 "GT5TexPack.exe couldn't be written next to the launcher: $($_.Exception.Message)" 'Build failed' }
         Write-Host "GT5TexPack.exe is in use; the one there is used this time."
     }
+    Remove-Item -LiteralPath $making -Recurse -Force -ErrorAction SilentlyContinue
 }
 
 $a = @($args) + @('--gt5', $gt5)

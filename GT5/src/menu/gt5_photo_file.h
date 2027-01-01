@@ -1,12 +1,12 @@
-// gt5_photo_file.h - [photo] writing pictures: Photo Mode's photo as a 16-bit PNG, and [plook] a framed copy of
-// any picture (a crop to another shape, a border, a caption), always as a file of its own beside the
-// original, which is never changed. Used by gt5_photo.cpp (the photo, and the screenshot key's framed copy).
+// gt5_photo_file.h - [photo] [plook] a framed copy of any picture (a crop to another shape, a border, a caption), always as a file of
+// its own beside the original, which is never changed: for Photo Mode's photo and the screenshot key's picture (gt5_photo.cpp).
 // Nothing here knows the menu or the GPU, so a small test program can write pictures with it.
 #pragma once
-#include <windows.h>
 #include <stdint.h>
+#include <ctime>
 #include <filesystem>
 #include <string>
+#include "gt5_png.h"
 
 namespace gt5photofile {
 
@@ -17,7 +17,7 @@ struct Look {
     int crop = CROP_NONE;
     int border = BORDER_NONE;
     bool caption_date = false;   // the date and time the picture was taken
-    std::wstring caption;        // the player's own text (UTF-16); {date} in it becomes the date
+    std::string caption;         // the player's own text (UTF-8); {date} in it becomes the date
     bool any() const { return crop != CROP_NONE || border != BORDER_NONE || caption_date || !caption.empty(); }
 };
 
@@ -29,27 +29,17 @@ bool look_from_settings(const char* crop, const char* border, const char* captio
 // The part of a w x h picture a crop keeps: the largest rectangle of that shape, in the middle.
 void crop_rect(int crop, unsigned w, unsigned h, unsigned* x, unsigned* y, unsigned* cw, unsigned* ch);
 
-// The caption's text for a picture taken at `when` ("" when there is none).
-std::wstring caption_text(const Look& look, const SYSTEMTIME& when);
+// The caption's text (UTF-8) for a picture taken at `when` ("" when there is none).
+std::string caption_text(const Look& look, const std::tm& when);
 
-// <folder>\GT5_<date>_<time><suffix>.png for `when` that doesn't exist yet (then _2, _3 ...): nothing is
-// overwritten. The folder is made if needed.
-bool free_name(const std::filesystem::path& folder, const SYSTEMTIME& when, const wchar_t* suffix, std::filesystem::path* out);
+// A picture as its rows: red, green, blue bytes, asked for from several threads at once.
+struct Picture { unsigned w = 0, h = 0; gt5png::Row8 row; };
 
-// PNG files through Windows' own picture codecs (WIC). bgr: rows of blue, green, red bytes. rgb16: rows of red,
-// green, blue 16-bit values (0..65535, the screen's curve). A file that can't be written whole is removed.
-bool write_png8(const std::filesystem::path& file, const uint8_t* bgr, unsigned w, unsigned h);
-bool write_png16(const std::filesystem::path& file, const uint16_t* rgb16, unsigned w, unsigned h);
+// The framed picture, made as its rows are asked for: they read pic's, which has to stay that long.
+bool frame(const Look& look, const Picture& pic, const std::tm& when, Picture* out);
 
-// The framed copy of a picture (rows of blue, green, red bytes): <original's name>_framed.png beside it, never
-// over an existing file. `when`: the time the picture was taken. True: written, its path in *out.
-bool write_framed(const std::filesystem::path& original, const Look& look, const uint8_t* bgr, unsigned w, unsigned h,
-                  const SYSTEMTIME& when, std::filesystem::path* out);
-
-// The framed picture itself, in memory (what write_framed writes): *ow x *oh rows of blue, green, red bytes.
-bool frame(const Look& look, const uint8_t* bgr, unsigned w, unsigned h, const SYSTEMTIME& when, std::string* out,
-           unsigned* ow, unsigned* oh);
-
-std::string utf8(const std::wstring& w);
+// The framed copy as a file: <original's name>_framed.png beside it, never over an existing one. `when`: the time the picture was
+// taken. True: written, its path in *out.
+bool write_framed(const std::filesystem::path& original, const Look& look, const Picture& pic, const std::tm& when, std::filesystem::path* out);
 
 }  // namespace gt5photofile

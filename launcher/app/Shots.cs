@@ -1,7 +1,7 @@
 // --screenshot <folder>: every page and state as a picture, without a window: the same Shell, laid out and drawn in memory.
 //   more words: "online" asks GitHub first (an update shows as it would), "all" draws every language, "check" looks each picture over for
 //   text that is cut off or lies on other text and writes what it finds to check.txt, "only=mods_,card_" just those whose names begin so, "150" / "200" draw at that Windows scale, "click"
-//   uses everything once instead (Clicks.cs).
+//   uses everything once instead (Clicks.cs), "click:online" only what is under Online.
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -33,7 +33,7 @@ namespace Gt5Launcher
             foreach (string w in words) if (w.StartsWith("only=")) only = w.Substring(5).Split(',');
             foreach (string w in words) { int p; if (int.TryParse(w, out p) && p >= 100 && p <= 400) scale = p / 100.0; }
             Ui.Still = true;
-            if (words.Contains("click")) return Clicks.Run(dir);
+            if (words.Contains("click") || words.Contains("click:online")) return Clicks.Run(dir, words.Contains("click:online"));
             var langs = words.FindAll(delegate (string w) { return Array.IndexOf(T.Codes, w) >= 0; });       // one by its code, or all
             if (words.Contains("all")) langs = new List<string>(T.Codes); else if (langs.Count == 0) langs.Add("");
             foreach (string l in langs)
@@ -44,6 +44,7 @@ namespace Gt5Launcher
                 if (words.Contains("online")) { hub.Up.Check(); Wait(8000, delegate { return hub.Up.Latest != "" || hub.Up.Error != ""; }); }
                 if (words.Contains("share")) { Share(New(hub)); continue; }
                 if (words.Contains("cars")) { CarWindows(New(hub)); continue; }
+                if (words.Contains("paint")) { var p = words.Contains("least") ? New(hub, 1080, 640) : words.Contains("wide") ? New(hub, 1920, 1000) : New(hub); p.Go("mods"); PaintEditor.Show(p, delegate (string n) { Shot(p, n); }); Liveries.Show(p, delegate (string n) { Shot(p, n); }, Sheet); continue; }
                 if (words.Contains("pc")) Pc(New(hub)); else Pages(hub);
             }
             if (check) foreach (string k in T.Missing) { Bad++; found.Append("no text: " + k + "\r\n"); }
@@ -83,7 +84,8 @@ namespace Gt5Launcher
             var net = new UpdateSteps(DateTime.Now); net.Line("fatal: unable to access: Failed to connect to github.com port 443", DateTime.Now); net.Line("update: couldn't reach GitHub", DateTime.Now);
             hub.Up.Line = hub.Up.Stopped(hub.P, net); s.RefreshAll(); Shot(s, "play_stopped"); hub.Up.Line = null; s.RefreshAll();
             Work(s);
-            HelpMenu.Open(s); Shot(s, "help"); s.CloseAll();
+            HelpMenu.Open(s); Shot(s, "help"); s.CloseAll(); HelpMenu.Folders(s); Shot(s, "help_folders"); s.CloseAll(); s.A.Copies.Ask("2.1 " + T.Get("unit.gb")); Shot(s, "help_copies"); s.CloseAll();
+            UpdatesSheet.Open(hub); Wait(8000, delegate { return hub.Up.Releases.Count > 0 || hub.Up.Error != ""; }); Shot(s, "updates"); Find<Goes>(s.Over, 1).Do(); Shot(s, "updates_notes"); s.CloseAll(); UpdatesSheet.Pretend = true; s.RefreshAll(); Shot(s, "updates_new"); UpdatesSheet.Pretend = false; s.RefreshAll();
             VersionPart.Open(hub); Shot(s, "version"); Find<Segments>(s.Over, 0).On(NavKey.Right); Shot(s, "version_ask"); s.CloseAll();
             s.Ask(string.Format(T.Get("move.to"), "F:\\Games\\GT5-PC"), string.Format(T.Get("move.gb"), 41), T.Get("b.move"), T.Get("b.cancel"), null, null); Shot(s, "move"); s.CloseAll();
             Sizes(hub);
@@ -91,6 +93,7 @@ namespace Gt5Launcher
             var set = (PageSettings)s.PageOf("settings");
             s.Go("settings");
             foreach (string p in new[] { "graphics", "controls", "game", "all" }) { set.Open(p); Shot(s, "settings_" + p); }
+            s.A.S.Set("GT5_FSR_UP_VERSION", "auto"); s.A.S.Set("LD_DRED", "0"); set.Open("all"); Lay(s); var allRows = set.Lines; allRows.ScrollToEnd(); Shot(s, "settings_byhand"); s.A.S.Set("GT5_FSR_UP_VERSION", ""); s.A.S.V.Remove("LD_TESTERS_SWITCH");
             string mus = s.A.S.Get("GT5_MUSIC"); s.A.S.Set("GT5_MUSIC", "1"); set.Open("game"); s.MouseTakesOver(); for (int i = 0; i < 3; i++) s.Do(NavKey.Down); s.Do(NavKey.Left); Shot(s, "settings_music"); s.A.S.Set("GT5_MUSIC", mus); s.MouseTakesOver();
             set.Open("graphics");
             var d = Find<Drop>(set, 0); if (d != null) { d.Open(); Shot(s, "settings_list"); s.CloseAll(); }
@@ -98,7 +101,7 @@ namespace Gt5Launcher
             Controls(s);
             s.Go("mods");
             var mods = (PageMods)s.PageOf("mods");
-            foreach (string p in mods.Side.Tabs.ConvertAll(delegate (Tab t) { return t.Id; })) { mods.Side.Open(p); Shot(s, "mods_" + p); }
+            foreach (string p in mods.Side.Tabs.ConvertAll(delegate (Tab t) { return t.Id; })) { mods.Side.Open(p); Shot(s, "mods_" + p); if (p == "browse") { mods.Side.Scroll.View.ScrollToVerticalOffset(330); Lay(s); Shot(s, "mods_browse_list"); } }
             mods.Side.Open("all"); foreach (var c in Gallery.Of(s.A, "all", "")) { Gallery.Show(mods, c, null); Shot(s, "card_" + c.Id); s.CloseAll(); }
             Live.Show(s, mods, delegate (string n) { Shot(s, n); });
             mods.Side.Open("installed");
@@ -128,7 +131,7 @@ namespace Gt5Launcher
                 string n = "size_" + z[0] + "_"; if (only.Length > 0 && !Array.Exists(only, delegate (string o) { return n.StartsWith(o) || o.StartsWith("size"); })) continue;
                 double zoom = Ui.ZoomFor(z[0], z[1]), was = scale; Ui.Zoom = scale = zoom; var s = New(hub, z[0] / zoom, z[1] / zoom); PagePlay.Clock = 19; s.Go("play"); Shot(s, n + "play"); s.Go("settings"); Shot(s, n + "settings"); s.Go("mods"); Shot(s, n + "mods");
                 var m = (PageMods)s.PageOf("mods"); m.Side.Scroll.View.ScrollToVerticalOffset(170); Lay(s); Shot(s, n + "mods_down"); m.Side.Scroll.View.ScrollToVerticalOffset(900); Lay(s); Shot(s, n + "mods_down2");
-                Gallery.Show(m, Gallery.Liked(hub)[2], null); Shot(s, n + "card"); s.CloseAll(); s.Go("save"); Shot(s, n + "save"); s.Go("online"); Shot(s, n + "online"); scale = was; Ui.Zoom = 1;
+                Gallery.Show(m, Gallery.Liked(hub)[2], null); Shot(s, n + "card"); s.CloseAll(); s.Go("save"); Shot(s, n + "save"); s.Go("online"); Shot(s, n + "online"); if (hub.League.On) { hub.League.Wait(true); hub.League.Say(); Shot(s, n + "online_wait"); hub.League.Wait(false); hub.League.Say(); LeagueSheets.Result(s, hub.League.LastRace(), "A"); Shot(s, n + "online_result"); s.CloseAll(); ((PageOnline)s.PageOf("online")).Side.Open("times"); Shot(s, n + "online_times"); } scale = was; Ui.Zoom = 1;
             }
         }
         // The windows of the career's and the cars' mods, with what lies behind their first page (the word "cars": only these).
@@ -136,7 +139,7 @@ namespace Gt5Launcher
         {
             s.Go("mods"); var mods = (PageMods)s.PageOf("mods");
             Action<string> shot = delegate (string n) { Shot(s, n); };
-            CarStats.Show(s, shot); EngineSwaps.Show(s, shot); EngineSounds.Show(s, shot); Rivals.Show(s, shot); RaceHome.Show(s, shot); PspCars.Show(s, shot); Liveries.Show(s, shot, Sheet); Seasonal.Show(s, shot); OneCarRun.Show(s, shot); Traffic.Show(s, shot); Collections.Show(s, shot); EventChanges.Show(s, shot); ShuffledCareer.Show(s, shot); NewCareer.Show(s, shot);
+            Season.Show(s, shot); CupMaker.Show(s, shot); LicenceMaker.Show(s, shot); CarStats.Show(s, shot); OwnCars.Show(s, shot); RaceRules.Show(s, shot); EngineSwaps.Show(s, shot); EngineSounds.Show(s, shot); OpenRoofs.Show(s, shot); Rivals.Show(s, shot); RaceHome.Show(s, shot); PspCars.Show(s, shot); Liveries.Show(s, shot, Sheet); Seasonal.Show(s, shot); OneCarRun.Show(s, shot); Traffic.Show(s, shot); Collections.Show(s, shot); EventChanges.Show(s, shot); ShuffledCareer.Show(s, shot); NewCareer.Show(s, shot);
         }
         // The windows behind the cards for this PC (the word "pc": only these).
         static void Pc(Shell s)
@@ -219,6 +222,7 @@ namespace Gt5Launcher
         static void Online(Shell s)
         {
             var p = (PageOnline)s.PageOf("online"); var party = s.A.Party;
+            if (s.A.League.On) Ranked(s, p);
             p.Side.Open("parties"); Shot(s, "online_offline");
             party.Take(D("{\"parties\":[]}")); Shot(s, "online_none");
             Some(party);
@@ -244,6 +248,17 @@ namespace Gt5Launcher
             p.Side.Open("player"); p.Code("GT5 mods for racing 7F3K-QX2M: none", "7F3K-QX2M"); Shot(s, "online_player"); s.A.S.Set("PS3_USER_NAME", was);
             Lan.Gone = true; p.Side.Open("parties"); Shot(s, "online_need"); Lan.Gone = false; p.Side.Open("parties");
         }
+        // The ranked races, with made-up drivers (GT5_LEAGUE_ANSWERS: a file of the service's answers, league\stand_in.mjs --write).
+        static void Ranked(Shell s, PageOnline p)
+        {
+            var g = s.A.League; string was = s.A.S.Get("PS3_USER_NAME"); s.A.S.Set("PS3_USER_NAME", "Tomas K"); Lan.Gone = false;
+            p.Side.Open("races"); Shot(s, "online_races"); g.Wait(true); g.Say(); Shot(s, "online_wait"); g.Wait(false); g.Say();
+            string race = g.LastRace(); LeagueSheets.Result(s, race, "A"); Shot(s, "online_result"); LeagueSheets.Lately.View.ScrollToEnd(); Lay(s); Shot(s, "online_result_down"); s.CloseAll();
+            LeagueSheets.Ratings(s); Shot(s, "online_ratings"); s.CloseAll(); LeagueSheets.Stewards(s); Shot(s, "online_stewards"); s.CloseAll();
+            p.Side.Open("times"); Shot(s, "online_times"); p.Times.Show("suzuka"); p.Side.Open("times"); Shot(s, "online_times_all"); p.Times.Show("");
+            p.Side.Open("clubs"); Shot(s, "online_clubs"); p.Side.Scroll.View.ScrollToEnd(); Lay(s); Shot(s, "online_clubs_down"); p.Clubs.Race("ck7b4jksdzn"); Shot(s, "online_club_race"); s.CloseAll();
+            var me = g.Me; var day = g.Day; g.Me = null; p.Side.Open("clubs"); Shot(s, "online_clubs_none"); g.Day = null; g.Lost = true; p.Side.Open("races"); Shot(s, "online_races_off"); g.Me = me; g.Day = day; g.Lost = false; s.A.S.Set("PS3_USER_NAME", was);
+        }
         // Made-up controllers: a wheel, its pedals and a shifter, each on a USB of its own.
         public static List<DiDevice> Made()
         {
@@ -264,6 +279,9 @@ namespace Gt5Launcher
             S1.Set("PS3_KEYS", "cross:Z/K,select:none"); S1.Set("PS3_WHEEL_MODEL", "dfgt"); S1.Set("PS3_WHEEL_PEDAL_DEVICE", "Example Pedals"); S1.Set("PS3_WHEEL_PEDALS", "throttle=Z,brake=Y"); S1.Set("PS3_WHEEL_SHIFTER_DEVICE", "Example H-Shifter");
             var keys = KeysPart.Open(s.A); Parts(s, keys.Side, "keys"); keys.Side.Open("driving"); s.Do(NavKey.Right); s.Do(NavKey.Down); s.Do(NavKey.Ok); Shot(s, "keys_wait"); s.Do(NavKey.Back); s.MouseTakesOver(); s.CloseAll();
             var pad = PadPart.Open(s.A); Parts(s, pad.Side, "pad"); s.CloseAll();
+            string felt = S1.Get("PAD_DS_HAPTICS"), kerbs = S1.Get("PAD_HAP_KERBS"); S1.Set("PAD_DS_HAPTICS", "1"); S1.Set("PAD_HAP_KERBS", "high");
+            s.Go("settings"); ((PageSettings)s.Now).Open("controls"); Shot(s, "settings_controls_parts"); OpenParts.Open(s.A, "pad_ds_haptics"); Shot(s, "vibration"); s.Do(NavKey.Down); s.Do(NavKey.Down); s.Do(NavKey.Left); Shot(s, "vibration_keys"); s.MouseTakesOver(); s.CloseAll();
+            S1.Set("PAD_DS_HAPTICS", felt); S1.Set("PAD_HAP_KERBS", kerbs);
             S1.Set("GT5_MUSIC_FINISH_DIR", "music\\Races"); S1.Set("GT5_MUSIC_MENU_DIR", "F:\\Music\\Jazz"); S1.Set("GT5_MUSIC_TUNING_KEEP", "1");
             var mus = MusicPart.Open(s.A); Parts(s, mus.Side, "music"); s.CloseAll(); foreach (string k in new[] { "GT5_MUSIC_FINISH_DIR", "GT5_MUSIC_MENU_DIR", "GT5_MUSIC_TUNING_KEEP" }) S1.Set(k, "");
             WheelPart.Made = Made();
@@ -331,8 +349,10 @@ namespace Gt5Launcher
             if (!check) return;
             foreach (string f in Look(s)) { Bad++; found.Append(Path.GetFileName(file)).Append(": ").Append(f).Append("\r\n"); }
         }
+        static int _saved;
         static void Save(FrameworkElement e, string file)
         {
+            if (++_saved % 16 == 0) { GC.Collect(); GC.WaitForPendingFinalizers(); }      // a picture's memory is given back with its last rites: hundreds of them ran out of it
             var b = new RenderTargetBitmap((int)Math.Round(e.Width * scale), (int)Math.Round(e.Height * scale), 96 * scale, 96 * scale, PixelFormats.Pbgra32);
             b.Render(e);
             var p = new PngBitmapEncoder(); p.Frames.Add(BitmapFrame.Create(b));

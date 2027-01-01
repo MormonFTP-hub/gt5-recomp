@@ -15,7 +15,7 @@
 //   GT5_FINE_GLASS=1   on (off unless set; follows the menu)
 //
 // Runs on the thread of the job, before the job colours its first rows; a dry window costs a look over its heights.
-// Needs AVX2 (as native_w01603480.c, which calls it, does): a build for an older processor never comes here.
+// Written with AVX2's eight numbers a step; a build for an older processor does the same on two halves (native/native_v8.h, GT5_HALVES).
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -35,13 +35,21 @@ extern "C" int gt5_fineglass_found(void)
 #include <immintrin.h>
 
 #include "rsx_finetex.h"
+#ifdef GT5_HALVES                             // GT5/CMakeLists.txt: a build below AVX2, this file with that processor's flags
+#include "native/native_v8.h"
+#endif
 
 extern "C" uint8_t* vm_base;
 extern "C" volatile unsigned g_gt5_settings_gen;
 extern "C" int gt5_setting_int(const char* key, int def);
 
+#ifdef GT5_HALVES
+#define FG_FN __attribute__((noinline))
+#define FG_IN __attribute__((always_inline)) static inline
+#else
 #define FG_FN __attribute__((target("avx2,fma"), noinline))
 #define FG_IN __attribute__((target("avx2,fma"), always_inline)) static inline
+#endif
 
 namespace {
 

@@ -3,7 +3,7 @@
 // gt5_menu_sdl_event first, as the window procedure does on Windows; everything about the menu itself is the same code.
 //
 // Also here: which of the system's fonts it is drawn with (fontconfig, found at run time), and short answers for the
-// parts only Direct3D 12 has so far: the colour look, Photo Mode and the camera path, the video recorder.
+// parts only Direct3D 12 has so far: the camera path and the video recorder.
 //
 // Everything runs on the window's thread, but GetAsyncKeyState, which the controller's thread asks too. UTF-8.
 #include "gt5_menu_internal.h"
@@ -416,12 +416,6 @@ extern "C" int gt5_menu_sdl_ask_quit(void)
 
 // ---- what only Direct3D 12 has so far -------------------------------------------------------------------
 namespace gt5m {
-bool photo_key(unsigned, bool) { return false; }
-bool photo_take_key() { return false; }
-void photo_pad(bool, unsigned) {}
-bool photo_panel_shown() { return false; }
-void photo_shot_framed(const std::filesystem::path&, const uint8_t*, unsigned, unsigned) {}   // borders and captions: Windows only
-void ui_build_photo() {}
 bool campath_key(unsigned, bool, bool) { return false; }
 void campath_frame() {}
 }

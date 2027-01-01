@@ -36,6 +36,7 @@ namespace Gt5Launcher
             { "u.to", new[] { "Update to {0}", "更新到 {0}", "Actualizar a {0}", "Atualizar para {0}", "Mettre à jour vers {0}", "Aggiorna a {0}", "Auf {0} aktualisieren", "Обновить до {0}" } },
             { "u.mins", new[] { "About {0} on this PC.", "在这台电脑上约需 {0}。", "Unos {0} en este PC.", "Cerca de {0} neste PC.", "Environ {0} sur ce PC.", "Circa {0} su questo PC.", "Etwa {0} auf diesem PC.", "Примерно {0} на этом ПК." } },
             { "u.long", new[] { "About an hour.", "约一小时。", "Alrededor de una hora.", "Cerca de uma hora.", "Environ une heure.", "Circa un'ora.", "Etwa eine Stunde.", "Примерно час." } },
+            { "u.new", new[] { "What's new in {0}", "{0} 的更新内容", "Novedades de la {0}", "Novidades da {0}", "Nouveautés de la {0}", "Novità della {0}", "Neu in {0}", "Что нового в {0}" } },
             { "u.now", new[] { "Updating {0} %", "正在更新 {0} %", "Actualizando {0} %", "Atualizando {0} %", "Mise à jour {0} %", "Aggiornamento {0} %", "Aktualisiert {0} %", "Обновление: {0} %" } },
             { "up.net", new[] { "Can't reach github.com.", "无法连接 github.com。", "No se puede conectar con github.com.", "Não foi possível acessar github.com.", "Impossible de joindre github.com.", "Impossibile raggiungere github.com.", "github.com ist nicht erreichbar.", "Нет доступа к github.com." } },
             { "up.cert", new[] { "Can't connect securely to github.com.", "无法与 github.com 建立安全连接。", "Sin conexión segura con github.com.", "Sem conexão segura com github.com.", "Pas de connexion sécurisée à github.com.", "Nessuna connessione sicura a github.com.", "Keine sichere Verbindung zu github.com.", "Нет безопасного соединения с github.com." } },
@@ -100,15 +101,17 @@ namespace Gt5Launcher
             { "set.graphics", new[] { "Graphics", "图形", "Gráficos", "Gráficos", "Graphismes", "Grafica", "Grafik", "Графика" } },
             { "set.controls", new[] { "Controls", "操作", "Controles", "Controles", "Commandes", "Comandi", "Steuerung", "Управление" } },
             { "set.game", new[] { "Game", "游戏", "Juego", "Jogo", "Jeu", "Gioco", "Spiel", "Игра" } },
+            { "set.byhand", new[] { "Only in settings.bat", "仅在 settings.bat 中", "Solo en settings.bat", "Só no settings.bat", "Seulement dans settings.bat", "Solo in settings.bat", "Nur in settings.bat", "Только в settings.bat" } },
             { "set.all", new[] { "All settings", "全部设置", "Todos", "Todos", "Tous", "Tutte", "Alle", "Все настройки" } },
             // the menu behind ?
             { "h.report", new[] { "Save report", "保存报告", "Guardar informe", "Salvar relatório", "Enregistrer un rapport", "Salva rapporto", "Bericht speichern", "Сохранить отчёт" } },
             { "h.problem", new[] { "Report a problem", "报告问题", "Informar de un problema", "Relatar um problema", "Signaler un problème", "Segnala un problema", "Problem melden", "Сообщить о проблеме" } },
-            { "h.new", new[] { "What's new", "更新内容", "Novedades", "Novidades", "Nouveautés", "Novità", "Neuerungen", "Что нового" } },
+            { "h.updates", new[] { "Updates", "更新", "Actualizaciones", "Atualizações", "Mises à jour", "Aggiornamenti", "Updates", "Обновления" } },
             { "h.version", new[] { "Game version", "游戏版本", "Versión del juego", "Versão do jogo", "Version du jeu", "Versione del gioco", "Spielversion", "Версия игры" } },
             { "h.back", new[] { "Back to {0}", "回到 {0}", "Volver a {0}", "Voltar para {0}", "Revenir à {0}", "Torna alla {0}", "Zurück zu {0}", "Вернуться к {0}" } },
             { "h.tests", new[] { "Test builds", "测试版", "Versiones de prueba", "Versões de teste", "Versions de test", "Versioni di prova", "Testversionen", "Тестовые сборки" } },
             { "h.folders", new[] { "Folders", "文件夹", "Carpetas", "Pastas", "Dossiers", "Cartelle", "Ordner", "Папки" } },
+            { "h.edits", new[] { "Undo my changes to the port", "撤销我对移植版文件的修改", "Deshacer mis cambios en el port", "Desfazer minhas mudanças no port", "Annuler mes modifications", "Annulla le mie modifiche al port", "Eigene Änderungen verwerfen", "Отменить мои изменения порта" } },
             { "h.reset", new[] { "Reset settings", "重置设置", "Restablecer ajustes", "Redefinir ajustes", "Réinitialiser les réglages", "Ripristina impostazioni", "Einstellungen zurücksetzen", "Сбросить настройки" } },
             { "f.game", new[] { "Game", "游戏", "Juego", "Jogo", "Jeu", "Gioco", "Spiel", "Игра" } },
             { "f.shots", new[] { "Screenshots", "截图", "Capturas", "Capturas", "Captures", "Screenshot", "Screenshots", "Скриншоты" } },
@@ -280,7 +283,6 @@ namespace Gt5Launcher
             { "hdp.f.themethere", new[] { "A theme with that name already exists. Remove it first.", "已有同名主题。请先移除。", "Ya existe un tema con ese nombre. Quítalo antes.", "Já existe um tema com esse nome. Remova-o primeiro.", "Un thème de ce nom existe déjà. Supprimez-le d'abord.", "Esiste già un tema con quel nome. Prima rimuovilo.", "Ein Thema mit diesem Namen gibt es schon. Entferne es zuerst.", "Тема с таким названием уже есть. Сначала нужно её убрать." } },
             { "hdp.only.all", new[] { "All", "全部", "Todas", "Todas", "Toutes", "Tutte", "Alle", "Все" } },
             { "hdp.only.cars", new[] { "Cars", "车辆", "Coches", "Carros", "Voitures", "Auto", "Autos", "Машины" } },
-            { "hdp.only.std", new[] { "Standard cars", "标准车", "Coches estándar", "Carros standard", "Voitures standard", "Auto standard", "Standardautos", "Стандартные машины" } },
             { "hdp.only.world", new[] { "Tracks and cars", "赛道和车辆", "Circuitos y coches", "Pistas e carros", "Circuits et voitures", "Circuiti e auto", "Strecken, Autos", "Трассы, машины" } },
             { "mb.bad", new[] { "Not installed. The file is damaged or has changed.", "未安装。文件已损坏或已更改。", "No instalado. El archivo está dañado o ha cambiado.", "Não instalado. O arquivo está danificado ou mudou.", "Non installé. Le fichier est endommagé ou a changé.", "Non installata. Il file è danneggiato o è cambiato.", "Nicht installiert. Die Datei ist beschädigt oder wurde geändert.", "Не установлено. Файл повреждён или изменился." } },
             { "mb.there", new[] { "There's already a mod named {0}. Remove it first.", "已有名为 {0} 的模组。请先移除。", "Ya hay un mod llamado {0}. Quítalo antes.", "Já existe um mod chamado {0}. Remova-o primeiro.", "Un mod nommé {0} existe déjà. Supprimez-le d'abord.", "Esiste già una mod di nome {0}. Prima rimuovila.", "Es gibt schon einen Mod namens {0}. Entferne ihn zuerst.", "Мод {0} уже есть. Сначала нужно его убрать." } },
@@ -515,6 +517,7 @@ namespace Gt5Launcher
             { "sv.u.sold", new[] { "Sold", "已售", "Vendido", "Vendido", "Vendue", "Venduta", "Verkauft", "Продана" } },
             { "sv.u.next", new[] { "Next day", "下一天", "Día siguiente", "Próximo dia", "Jour suivant", "Giorno dopo", "Nächster Tag", "Следующий день" } },
             { "sv.a.trial", new[] { "Time trial", "计时赛", "Contrarreloj", "Contrarrelógio", "Contre-la-montre", "Prova a tempo", "Zeitfahren", "Заезд на время" } },
+            { "sv.a.cup", new[] { "Monthly cup", "月度杯赛", "Copa del mes", "Copa do mês", "Coupe du mois", "Coppa del mese", "Monatspokal", "Кубок месяца" } },
             { "sv.a.notrial", new[] { "None right now.", "目前没有。", "Ahora no hay ninguna.", "Nenhum no momento.", "Aucun en ce moment.", "Nessuna al momento.", "Gerade keins.", "Сейчас нет." } },
             { "sv.a.link", new[] { "Link Discord", "关联 Discord", "Vincular Discord", "Vincular Discord", "Lier Discord", "Collega Discord", "Discord verbinden", "Связать с Discord" } },
             { "sv.a.linkcode", new[] { "Type /link in #gt5-laps", "在 #gt5-laps 中输入 /link", "Escribe /link en #gt5-laps", "Digite /link em #gt5-laps", "Tapez /link dans #gt5-laps", "Scrivi /link in #gt5-laps", "/link in #gt5-laps eingeben", "Ввести /link в #gt5-laps" } },
@@ -594,7 +597,7 @@ namespace Gt5Launcher
             { "on.d.theirs", new[] { "Only there: {0}", "仅对方：{0}", "Solo allí: {0}", "Só lá: {0}", "Seulement là-bas : {0}", "Solo là: {0}", "Nur dort: {0}", "Только там: {0}" } },
             { "on.d.other", new[] { "Other version: {0}", "版本不同：{0}", "Otra versión: {0}", "Outra versão: {0}", "Autre version : {0}", "Altra versione: {0}", "Andere Version: {0}", "Другая версия: {0}" } },
             { "on.d.order", new[] { "Same mods in another order.", "模组相同但顺序不同。", "Los mismos mods en otro orden.", "Os mesmos mods em outra ordem.", "Mêmes mods dans un autre ordre.", "Stesse mod in un altro ordine.", "Gleiche Mods in anderer Reihenfolge.", "Те же моды в другом порядке." } },
-            { "on.nolink", new[] { "GT5Link.exe is missing.", "缺少 GT5Link.exe。", "Falta GT5Link.exe.", "Falta o GT5Link.exe.", "GT5Link.exe est introuvable.", "Manca GT5Link.exe.", "GT5Link.exe fehlt.", "Нет файла GT5Link.exe." } },
+            { "on.nolink", new[] { "GT5Link.exe is missing. Your antivirus may have removed it.", "缺少 GT5Link.exe，可能被杀毒软件删除了。", "Falta GT5Link.exe. Puede que lo haya borrado el antivirus.", "Falta o GT5Link.exe. O antivírus pode tê-lo apagado.", "GT5Link.exe est introuvable. L'antivirus l'a peut-être supprimé.", "Manca GT5Link.exe. Forse l'ha rimosso l'antivirus.", "GT5Link.exe fehlt. Vielleicht hat das Antivirenprogramm die Datei entfernt.", "Нет файла GT5Link.exe. Возможно, его удалил антивирус." } },
             { "on.expired", new[] { "The party has ended.", "聚会已结束。", "El grupo terminó.", "O grupo terminou.", "Le groupe est terminé.", "Il gruppo è finito.", "Die Gruppe ist beendet.", "Группа закрыта." } },
             { "on.closed", new[] { "The host closed the party.", "主机关闭了聚会。", "El anfitrión cerró el grupo.", "O anfitrião fechou o grupo.", "L'hôte a fermé le groupe.", "L'host ha chiuso il gruppo.", "Der Host hat die Gruppe geschlossen.", "Хост закрыл группу." } },
             { "on.no.kicked", new[] { "The host removed you.", "主机将你移出了聚会。", "El anfitrión te quitó.", "O anfitrião removeu você.", "L'hôte vous a retiré.", "L'host ti ha rimosso.", "Der Host hat dich entfernt.", "Хост исключил этот ПК из группы." } },
@@ -705,6 +708,7 @@ namespace Gt5Launcher
             { "pk.prev", new[] { "Previous song", "上一首", "Canción anterior", "Música anterior", "Titre précédent", "Brano precedente", "Voriger Titel", "Предыдущая песня" } },
             { "pk.radar", new[] { "Radar", "雷达", "Radar", "Radar", "Radar", "Radar", "Radar", "Радар" } },
             { "pk.spot", new[] { "Spotter", "语音提示", "Observador", "Observador", "Spotter", "Spotter", "Spotter", "Споттер" } },
+            { "pk.rewind", new[] { "Rewind", "倒带", "Rebobinar", "Rebobinar", "Rembobiner", "Riavvolgi", "Zurückspulen", "Перемотка назад" } },
             { "pk.shot", new[] { "Screenshot", "截图", "Captura de pantalla", "Captura de tela", "Capture d'écran", "Screenshot", "Screenshot", "Скриншот" } },
             { "none", new[] { "None", "无", "Ninguno", "Nenhum", "Aucun", "Nessuno", "Keine", "Нет" } },
             { "b.import", new[] { "Import", "导入", "Importar", "Importar", "Importer", "Importa", "Importieren", "Импорт" } },
@@ -790,6 +794,12 @@ namespace Gt5Launcher
             { "move.old", new[] { "Delete the old folder", "删除旧文件夹", "Eliminar la carpeta antigua", "Excluir a pasta antiga", "Supprimer l'ancien dossier", "Elimina la vecchia cartella", "Alten Ordner löschen", "Удалить старую папку" } },
             { "j.move", new[] { "Moving the game", "正在移动游戏", "Moviendo el juego", "Movendo o jogo", "Déplacement du jeu", "Spostamento del gioco", "Das Spiel wird verschoben", "Перемещение игры" } },
             { "j.moveold", new[] { "Deleting the old folder", "正在删除旧文件夹", "Eliminando la carpeta antigua", "Excluindo a pasta antiga", "Suppression de l'ancien dossier", "Eliminazione della vecchia cartella", "Der alte Ordner wird gelöscht", "Удаление старой папки" } },
+            { "copies", new[] { "Free up space", "释放空间", "Liberar espacio", "Liberar espaço", "Libérer de l'espace", "Libera spazio", "Speicherplatz freigeben", "Освободить место" } },
+            { "copies.ask", new[] { "Delete {0} of duplicate files?", "删除 {0} 的重复文件？", "¿Eliminar {0} de archivos duplicados?", "Excluir {0} de arquivos duplicados?", "Supprimer {0} de fichiers en double ?", "Eliminare {0} di file doppi?", "{0} an doppelten Dateien löschen?", "Удалить дубликаты файлов ({0})?" } },
+            { "copies.why", new[] { "The game used to copy its own files while you played and no longer needs those copies. Your save stays.", "游戏过去会在你玩的时候复制自己的文件，现在不再需要这些副本。存档不受影响。", "El juego copiaba sus propios archivos mientras jugabas y ya no necesita esas copias. Tu partida no se toca.", "O jogo copiava os próprios arquivos enquanto você jogava e não precisa mais dessas cópias. Seu save fica.", "Le jeu copiait ses propres fichiers pendant que vous jouiez et n'a plus besoin de ces copies. Votre sauvegarde reste.", "Il gioco copiava i propri file mentre giocavi e quelle copie non servono più. Il tuo salvataggio resta.", "Das Spiel hat beim Spielen seine eigenen Dateien kopiert und braucht diese Kopien nicht mehr. Dein Spielstand bleibt.", "Раньше игра копировала свои файлы, пока вы играли. Эти копии больше не нужны. Сохранение останется." } },
+            { "copies.none", new[] { "Nothing to free up", "没有可释放的空间", "No hay nada que liberar", "Nada para liberar", "Rien à libérer", "Niente da liberare", "Nichts freizugeben", "Освобождать нечего" } },
+            { "copies.done", new[] { "{0} free again", "已释放 {0}", "{0} libres de nuevo", "{0} liberados", "{0} libérés", "{0} di nuovo liberi", "{0} wieder frei", "Освобождено: {0}" } },
+            { "j.copies", new[] { "Deleting duplicate files", "正在删除重复文件", "Eliminando archivos duplicados", "Excluindo arquivos duplicados", "Suppression des fichiers en double", "Eliminazione dei file doppi", "Doppelte Dateien werden gelöscht", "Удаление дубликатов" } },
             { "mu.title", new[] { "Music folders", "音乐文件夹", "Carpetas de música", "Pastas de música", "Dossiers de musique", "Cartelle della musica", "Musikordner", "Папки с музыкой" } },
             { "mu.races", new[] { "Races", "比赛", "Carreras", "Corridas", "Courses", "Gare", "Rennen", "Заезды" } },
             { "mu.menus", new[] { "Menus", "菜单", "Menús", "Menus", "Menus", "Menu", "Menüs", "Меню" } },
@@ -1052,12 +1062,12 @@ namespace Gt5Launcher
         public static string Get(string key)
         {
             string[] v;
-            if (All.TryGetValue(key, out v) || Cards.TryGetValue(key, out v)) return Of(v);
+            if (All.TryGetValue(key, out v) || Cards.TryGetValue(key, out v) || Racing.TryGetValue(key, out v) || Races.TryGetValue(key, out v)) return Of(v);
             lock (Missing) Missing.Add(key);
             return key;
         }
-        public static bool Has(string key) { return All.ContainsKey(key) || Cards.ContainsKey(key); }
-        public static string English(string key) { string[] v; return All.TryGetValue(key, out v) || Cards.TryGetValue(key, out v) ? v[0] : ""; }
+        public static bool Has(string key) { return All.ContainsKey(key) || Cards.ContainsKey(key) || Racing.ContainsKey(key) || Races.ContainsKey(key); }
+        public static string English(string key) { string[] v; return All.TryGetValue(key, out v) || Cards.TryGetValue(key, out v) || Racing.TryGetValue(key, out v) || Races.TryGetValue(key, out v) ? v[0] : ""; }
         // The one of several languages' words that fits; an empty one: English.
         public static string Of(string[] v)
         {

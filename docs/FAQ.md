@@ -75,7 +75,8 @@ if you used it): every update compiles again. There is no official install video
 
 The installer is plain text you can read, downloads only from the places listed in
 [Is it safe?](SAFETY.md#downloads), checks each download, and installs nothing into Windows. Antivirus programs
-can warn about a script that downloads and compiles, and about a `gt5.exe` no other PC has: [why](SAFETY.md#antivirus).
+can warn about a script that downloads and compiles, and about a `gt5.exe` or `GT5Launcher.exe` no other PC has:
+[why](SAFETY.md#antivirus).
 
 <a id="120-fps"></a>
 **Q: Can I get 120 frames a second?**
@@ -229,9 +230,9 @@ In the free camera, **P** opens [Photo Mode](#photo-mode), and **K** and **L** m
 <a id="photo-mode"></a>
 **Q: Can I take a photo with a blurred background in any race, as in Photo Mode?**
 
-Yes, from the [free camera](#free-camera), with DirectX 12 and frame generation off. The game's own Photo Mode
+Yes, from the [free camera](#free-camera), with DirectX 12 and Vulkan, on Linux and the Steam Deck too. The game's own Photo Mode
 works only in its photo places and replays; this one works wherever the free camera does: any race (Arcade
-too) or replay.
+too) or replay. Turn frame generation off first.
 
 1. Pause the race or the replay, press **F6** and put the camera where you want it. **F7** hides the HUD.
 2. Press **P** (Triangle on a controller). A small panel opens at the bottom and the picture starts to build up
@@ -239,7 +240,11 @@ too) or replay.
 3. **1** / **2** (Square / Circle) move the focus nearer / farther, **3** / **4** (Select) open or close the
    lens: a wider opening blurs more of what is nearer or farther than the focus. **Z** / **C** (d-pad left /
    right) tilt the camera.
-4. When the bar is full, **Enter**, **F8** or Cross saves it. **P** again, or Esc, closes the panel.
+4. **5** (the left stick pressed in) chooses the photo's size: the window's, or twice or four times as many points each way. The
+   panel shows it in numbers.
+5. **6** (Start) chooses the shutter time, 1/125 to 1/15 of a second or none. **7** (Start held) has the camera go along with the car
+   or stand still. These two are there only while the race is paused and cars were moving.
+6. When the bar is full, **Enter**, **F8** or Cross saves it. **P** again, or Esc, closes the panel.
 
 As in the game's own Photo Mode, a photo is many pictures added up, each seen from another point of the lens
 (64, or what `GT5_PHOTO_SAMPLES` says; about two seconds). What is at
@@ -249,9 +254,22 @@ that moves while the photo builds up (cars in a race that is not paused, smoke) 
 copies, so pause first: the panel says so. The focus starts at about your car (as seen from the view behind it), and the keys
 move it from there.
 
+**Larger photos.** From a window of 1920 x 1080 they are 3840 x 2160 or 7680 x 4320. After **Enter** the game draws the same view
+again with that many more points, so small things in the distance become clear, not only larger. Twice the size takes a few
+seconds, four times half a minute or more with a blurred background; the bar shows how far it is. The camera has to stay where it
+is: moving it stops the photo, and nothing is saved. Where the graphics card has no room for all the points at once they are drawn
+with half as many and the picture moved a little each time, which comes out slightly softer. Four times the size needs up to 1 GB
+of free memory, and the file can be larger than 100 MB. The size is kept for the next time.
+
+**Shutter time.** With the camera going along with the car, the car stays sharp and the road, the walls and the trees are streaked.
+With the camera standing still the car is streaked. The camera goes along with the car in the middle of the picture, so aim at it. The
+longer the time and the faster the car, the longer the streaks: at 200 km/h a car goes 0.9 m in 1/60 of a second. Cars with another
+speed, and the wheels, are streaked too. The photo then takes 64 to 256 pictures. The race itself doesn't move on, so you can take
+the same moment with one time after the other.
+
 The photo is saved as a 16-bit PNG in the `screenshots` folder (`GT5_<date>_<time>_photo.png`), for photo
 editors that keep the extra shades. It is the finished picture, with the colour look if you use one. DLSS, FSR
-and frame generation can soften or smear it: turn them off for photos. The lens is also in the F1 menu while the free camera
+and frame generation can soften or smear it: turn them off for photos (the larger ones do without DLSS and FSR by themselves). The lens is also in the F1 menu while the free camera
 is on (**All settings** > **Camera** > **Photo aperture**, `GT5_PHOTO_APERTURE`).
 
 **Lights, steering, driver, doors.** The port changes nothing on the car for photos; this is what the game
@@ -343,7 +361,7 @@ camera where you want it. **Keyboard keys** (Settings > Controls) has another ke
 
 It works with DirectX 12 and Vulkan, on Linux too (the folder is `GT5/screenshots`; the key is `export GT5_SHOT_KEY=<key>` in
 `GT5/settings.sh`). Photo Mode's own pictures are another thing ([where those go](#photo-export)). A copy with another shape,
-a border or a caption can be saved beside it: [borders and captions](#photo-looks).
+a border or a caption can be saved beside it, on Linux too: [borders and captions](#photo-looks).
 
 <a id="replay-video"></a>
 **Q: Can I turn a replay (or a race) into a video file?**
@@ -485,7 +503,7 @@ device here to try it with, so if an effect feels wrong, say in the
 <a id="phone-dashboard"></a>
 **Q: Can my phone show the speed, the lap times and the tyres?**
 
-Yes: **Mods** > **Phone dashboard**, or the F1 menu's **All settings** > **Mods**. The window has a code to scan; the game itself
+Yes: **Mods** > **Phone dashboard**, or F1 > **All** > **Mods**. The window has a code to scan; the game itself
 shows the address when you turn it on while it runs, and on Linux at each start (`http://`, this PC's address, `:5505`).
 The phone has to be in the same network. Only addresses of a home network are answered, nothing can be changed from
 the page, and nothing leaves the network. If the phone finds nothing, press **Allow** beside
@@ -541,10 +559,41 @@ Yes: **Settings** > **All settings** > **HUD**, or the same place in the F1 menu
   (`GT5_ENGINEER_VOICE=voice` or `both`) has them spoken, in the menus' language if Windows has a voice for it, else in
   English. They wait until you are off the brakes. Linux: on screen only. Not on the Asian 2.01 game.
 
-**Rain on any track** (All settings > Mods; `GT5_RAIN=rain` or `changing`): from the next race on it rains on the tracks GT5 keeps dry, with
-drops on the glass and less grip for everybody. **May rain** starts on a dry road and rain comes and goes. The sky and the road's look
-stay the track's own: GT5 has a grey sky and a shiny road only for its wet tracks. A replay keeps the weather. Races with weather of their own, online
-races, time trials, drift trials and overtaking challenges stay as they are.
+**Richer engine sounds** (Mods page; `GT5_ENGINE_SOUND=1`): your car and the ones near it sound different with the throttle open
+and shut. The sound is made while you play, from the game's own engine sounds: thin ones get the beat of their cylinders, a V8 burbles, a
+turbo whistles and lets off its air. Tuned exhausts crackle when you lift off, standard ones don't. It changes at once and off is GT5's own
+sound.
+
+**Rev the engines** (Mods page; `GT5_REVS=1`): in the dealerships, at the used car dealer and on your own
+car's page in the garage the right trigger starts the engine and revs it. The headlights come on with it, and pop-ups open. After 20 seconds
+without the trigger it stops again. The sounds are the car's own, from your copy of the game; the controller vibrates with the revs.
+`GT5_REVS_START=0` leaves out the starter, `GT5_REVS_LIGHTS=high` takes the high beam. It is there in every version of the game, on
+Windows, Linux and the Steam Deck. On Linux it needs the full build, which `setup.sh` makes by itself.
+
+**Realistic tyres** (Mods page; `GT5_TYRES=1`): from the next race on every car's tyres have a warmth of their own, inside, middle
+and outside. Cold ones hold less, the right warmth is what GT5's own tyres hold, too hot ones slide and wear faster. They wear by what
+they do (**Tyre wear**: off, or up to ten times as fast), a locked wheel gets a flat spot that you feel and hear, the pressure follows the
+warmth, and the driving line takes rubber while loose bits of it lie beside. A race that wears tyres shows ours in GT5's own display
+and the AI goes to the pits by it. The small display at the right shows each tyre from above with its degrees and its pressure in bar;
+the bar beside it is what is left, a yellow foot under it a flat spot. `GT5_HUD_TYRES=0` hides it. The phone dashboard and GT7 telemetry
+get the warmth too. Licence tests, special events, time trials, drift trials, online races and LAN play keep the original tyres, and laps driven with these are marked like laps with another grip.
+
+**Time of day** (Mods page; `PS3_DAYLIGHT=dawn`, `morning`, `noon`, `evening`, `dusk`, `night`, `pass` or an hour such as `21.5`): the
+light, the sky and the haze of that hour on every track, also on those GT5 has by day only. It changes at once, in the middle of a race too.
+At night all cars have their lamps on, and lamps stand along the road: where the road goes is learnt from the first car that drives a whole
+lap, and kept in the folder `daylight`. **The day goes by** starts in the late afternoon, an hour a minute. The shadows of trees and
+buildings are part of the tracks, so they keep their direction. Tracks with a day and night of their own show the hour with GT5's own night.
+Off: **Original**.
+
+**Rain on any track** (**Mods** > **Rain anywhere**; `GT5_RAIN=rain`, `changing` or `dry`): from the next race on it rains on the tracks GT5 keeps dry,
+with drops on the glass and less grip for everybody. **May rain** starts on a dry road and rain comes and goes. **Never** keeps the tracks
+that have weather dry. A replay keeps the weather. Online races, time trials, drift trials and overtaking challenges stay as they are, and so
+do races with weather of their own, except with **Never**.
+
+**Puddles and wet roads** (**Mods** > **Rain anywhere**; `GT5_WET`, on unless `0`): when it rains on a track GT5 keeps dry, the road gets wet, puddles
+fill where the ground is low, and the sky turns grey. After the rain the road dries first where the cars drive. How wet it is comes from
+GT5's own weather, and nothing changes in how the cars drive. The tracks that GT5 made wet itself keep its own look, and tracks with a day and
+night of their own keep their sky. Off: a wet road looks dry, only the drops on the glass show the rain.
 
 Sector times, overtaken cars, the cars' names, the drift score, the radar and the spotter don't work on the Asian 2.01 game. The tyres' wear
 and temperatures are in GT5's own tyre display, which can be moved and sized like the rest ([below](#hud-layout)).
@@ -574,7 +623,8 @@ piece (the picked one in red) and a small panel at one side.
 - Move it with the right stick, with **Move** and then the arrows or the d-pad (Enter or Cross stops), or by
   dragging it with the mouse. L2/R2 or Shift moves it faster.
 - **Size** (25-300 %, also the mouse wheel over the piece), **Opacity** (0-100 %) and **Shown**.
-- **Reset** and **Reset all** put them back.
+- **Reset** and **Reset all** put them back. **Undo reset all** brings your places back. The launcher also keeps your
+  last 30 changed `settings.bat` in `backups\settings`.
 
 GT5's own pieces change on the picture when the race goes on: while the F1 menu is open the game is paused
 and may show its pause screen. Their outlines are worked out from the game's places at 16:9, so they are
@@ -678,6 +728,10 @@ console's output has that many channels, as a PS3 on a surround receiver would: 
 for those speakers, and the PC gets all of them. Set your speakers up in Windows first (Sound settings > your
 output > Speaker setup). If the output has fewer channels than you chose, the sound is mixed down for it
 (7.1 to 5.1, or to stereo).
+
+**3D headphones** (`PS3_AUDIO_CHANNELS=headphones`) has the game mix for 5.1 and lets you hear each of those speakers from its own
+direction: a car behind you is heard behind you. It is for headphones only; on speakers take Stereo. Turn off any other 3D sound for
+headphones (Windows Sonic, Dolby Atmos, the headset's own), or the two add up.
 
 The game's own Sound options have a speaker setting too. As far as the game's code reads, with **7.1** it puts
 sound on the back speakers only when that setting includes them; otherwise it mixes for 5.1 and the back
@@ -817,11 +871,15 @@ so on, are joined automatically). Otherwise, [report it](https://github.com/Morm
 with `play.err`.
 
 <a id="picture-froze"></a>
-**Q: The picture froze, but the menu sounds still react.**
+**Q: The game says the graphics driver stopped, or the picture froze.**
 
-Restart, then attach that run's log to [issue #10](https://github.com/MormonFTP-hub/gt5-recomp/issues/10)
-with your graphics card. After a restart it's `GT5\logs\play.prev.err`. Its `[d3d-fail]`, `[HANG]` or
-`[SLOW]` lines say what happened.
+**Yes** starts the game again. On a Radeon with FSR on, it starts without FSR (**Settings** > **Graphics** > **Upscaling** changes it
+back). Otherwise, when DirectX 12 stops a second time, the game offers to go on with the other renderer, Vulkan
+(**Settings** > **All settings** > **PC** > **Renderer** changes it back). With **Save a race** on, the race is put aside: start it again and it goes on where it was.
+
+Then send a report: **?** > **Save report**, and attach the file to a
+[new issue](https://github.com/MormonFTP-hub/gt5-recomp/issues/new?template=2-problem.yml). It says what the card was drawing. An
+overclocked or undervolted card, and a driver from a few days ago, are worth a look too.
 
 When the game stops for more than 12 seconds, crashes, or loses the graphics card, it also writes one
 report file, `GT5\logs\freeze_<date>-<time>.txt` (or `crash_...`): what every thread of the game was doing

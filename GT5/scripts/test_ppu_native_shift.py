@@ -10,7 +10,8 @@ The Japanese copy with update 2.11 has Europe 2.11's code, but from somewhere be
 branch from one stretch to another put right; for several places of both, as nobody here has seen where they are. In each,
 every hook with a near: line has to be found, in one place, and that place has to be the one it was moved to. Then, in the
 executables themselves: Europe 2.11's near: lines have to say the same as its other lines, in no other release may
-any of them count, no hook may be in twice, and the patched text has to be the one without near: lines, byte for byte.
+any of them count, no hook may be in twice, every one has to stand where a function begins, and the patched text has to be the one
+without near: lines, byte for byte.
 """
 import array
 import collections
@@ -109,10 +110,29 @@ def fits(line, elf):
     return bool(m) and P.elf_sha1(elf, int(a, 16), int(m.group(1))) == m.group(2)
 
 
+def starts(path, lines):
+    """Every hook this executable has must be on a function's first instruction: the build looks for a function of that name and says
+    nothing when there is none (v1.7.0's saved races stood one instruction too far). Before a function stands the end of another:
+    a branch without return, filling, or a call that never comes back (with or without the "ld r2,40(r1)" behind it)."""
+    base, w = words_of(path)
+    n = 0
+    for at, kind, pin in lines:
+        a, m = int(at, 16), P.ELF_PIN.fullmatch(pin)
+        i = (a - base) // 4
+        if not m or not 0 < i < len(w) or P.elf_sha1(path, a, int(m.group(1))) != m.group(2):
+            continue
+        n += 1
+        b = w[i - 1]
+        ends = b in (0x4E800020, 0x4E800420, 0, 0x60000000, 0xE8410028) or b >> 26 == 18
+        check(ends, f"{os.path.basename(path)}: {kind} at {a:08X} is not where a function begins ({b:08X} before it)")
+    return n
+
+
 def main(paths):
     if not paths:
         sys.exit(__doc__)
-    listed = [x for x in P.read_list(LISTING) if x[1] != "leaf" and x[1] not in WITHOUT]
+    every = [x for x in P.read_list(LISTING) if x[1] != "leaf"]
+    listed = [x for x in every if x[1] not in WITHOUT]
     near = [x for x in listed if P.NEAR_PIN.fullmatch(x[2])]
     usual = [x for x in listed if not P.NEAR_PIN.fullmatch(x[2])]
     known = paths[0]
@@ -161,6 +181,7 @@ def main(paths):
         name = os.path.basename(path)
         if not check(bool(P.elf_segments(path)), f"{path}: not a PS3 executable"):
             continue
+        firsts = starts(path, every)
         lines = P.placed(listed, path)
         count = sum(1 for x in lines if P.NEAR_PIN.fullmatch(x[2]))
         own = sum(P.near_sha1(path, int(a, 16), int(P.NEAR_PIN.fullmatch(p).group(1))) == P.NEAR_PIN.fullmatch(p).group(2)
@@ -182,7 +203,7 @@ def main(paths):
         a, b = (P.patch_text(text, "x/ppu_recomp_000.cpp", LISTING, x) for x in (usual, listed))
         P.load_gen, P.elf_for = load, old_for
         check(a[:2] == b[:2], f"{name}: the patched text is another one with the near: lines")
-        print(f"{name}: {len(at)} hooks, {own} of the near: lines fit at their own address, {count} count; "
+        print(f"{name}: {len(at)} hooks, {own} of the near: lines fit at their own address, {count} count, {firsts} looked at for a function's beginning; "
               f"the patched text {'is the same' if a[0] == b[0] else 'IS ANOTHER ONE'} without them")
     print("all as it should be" if not wrong else f"{wrong} wrong")
     return 1 if wrong else 0

@@ -4,6 +4,8 @@
     python GT5/scripts/mods_table.py --write    put it into the page, between its two marker lines
     python GT5/scripts/mods_table.py --check    exit 1 when the page holds another list than the cards give
 
+Cards nobody sees aren't in it: the ranked races' (Has = Ranked), as long as League.cs has no address for them.
+
 Works in a clone of the published repository and in the development tree. Standard library only.
 """
 import os
@@ -23,11 +25,14 @@ def read(path):
 
 
 def table():
-    words = dict(re.findall(r'\{ "([a-zA-Z.0-9]+)", new\[\] \{ "((?:[^"\\]|\\.)*)"', read(os.path.join(APP, "TextsMods.cs")) + read(os.path.join(APP, "Texts.cs"))))
+    words = dict(re.findall(r'\{ "([a-zA-Z.0-9]+)", new\[\] \{ "((?:[^"\\]|\\.)*)"', "".join(read(os.path.join(APP, f)) for f in sorted(os.listdir(APP)) if f.startswith("Texts") and f.endswith(".cs"))))
     cards = read(os.path.join(APP, "Gallery.cs"))
     cards = cards[cards.index("list = new List<ModCard>"):]
+    league = re.search(r'const string Home = "([^"]*)";', read(os.path.join(APP, "League.cs"))).group(1)
     out, page = [], None
-    for m in re.finditer(r'\b(?:Win|Set|Key)\("([a-z]+)", "([a-z]+)"|Id = "([a-z]+)", Page = "([a-z]+)"', cards):
+    for m in re.finditer(r'\b(?:Win|Set|Key)\("([a-z]+)", "([a-z]+)"|Id = "([a-z]+)", Page = "([a-z]+)"([^\n]*)', cards):
+        if not league and re.search(r"\bHas = Ranked\b", m.group(5) or ""):
+            continue
         cid, at = m.group(1) or m.group(3), m.group(2) or m.group(4)
         if at != page:
             out += ["", "**%s**" % words["g.p." + at], ""]

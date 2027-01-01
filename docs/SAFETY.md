@@ -140,6 +140,9 @@ Not pinned by a checksum, because they change by design:
 - **An antivirus may stop the build or the game**, because `gt5.exe` is built on your PC: no other PC has that exact
   file, so the antivirus has never seen it. The installer then says that the antivirus blocked a file. Allow the
   install folder in your antivirus (not the whole drive), then press **Try again**. Don't turn your antivirus off.
+- **An antivirus may flag the launcher** (`GT5Launcher.exe`, `GT5Link.exe`) under a general name such as "MSIL" or "Gen". Both are
+  compiled on your PC from the text files in `launcher`, so they are unknown to it too. Without the launcher, `play.bat` in the `GT5`
+  folder starts the game.
 - **Windows' ransomware protection** (Controlled folder access) blocks unknown programs from Documents, Pictures,
   Desktop and the like, so the installer asks for a folder outside those, such as `C:\Games\GT5-PC`.
 

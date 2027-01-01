@@ -1,0 +1,4 @@
+# English | Chinese | Spanish | Portuguese | French | Italian | German | Russian
+Ballast for the leader | 领先者配重 | Lastre para el líder | Lastro para o líder | Du lest pour le leader | Zavorra per chi è in testa | Ballast für den Ersten | Балласт лидеру
+15 kg for every car behind you | 身后每多一辆车，加重 15 公斤 | 15 kg por cada coche detrás de ti | 15 kg para cada carro atrás de você | 15 kg par voiture derrière vous | 15 kg per ogni auto dietro di te | 15 kg für jedes Auto hinter dir | 15 кг за каждую машину позади
+Ballast (kg) | 配重 (公斤) | Lastre (kg) | Lastro (kg) | Lest (kg) | Zavorra (kg) | Ballast (kg) | Балласт (кг)

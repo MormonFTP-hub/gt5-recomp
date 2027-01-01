@@ -53,6 +53,7 @@
 #ifdef _WIN32
 #  include <windows.h>
 #endif
+#include "native_v8.h"      /* a build without AVX2: the same code on two halves */
 
 #ifdef NATIVE_HOOKED
 SPU_SV void gt5_w018CAD00_spu_func_0000F6C0_orig_sv(spu_context* ctx);

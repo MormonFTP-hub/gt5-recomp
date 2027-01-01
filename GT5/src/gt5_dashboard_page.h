@@ -90,6 +90,7 @@ function show(id,on){if(drawn["."+id]!==on){drawn["."+id]=on;$(id).className=$(i
 function time(ms,n){var m=Math.floor(ms/60000),s=(Math.floor(ms/Math.pow(10,3-n))%(60*Math.pow(10,n)))/Math.pow(10,n);return m+":"+(s<10?"0":"")+s.toFixed(n)}
 function mix(a,b,k){return"rgb("+a.map(function(v,i){return Math.round(v+(b[i]-v)*k)}).join()+")"}
 function heat(t){var c=[47,127,208],o=[232,237,242],h=[225,34,43];return t<120?mix(c,o,Math.max(0,Math.min(1,(t-80)/40))):mix(o,h,Math.min(1,(t-120)/30))}
+function tread(z,k){var c=[0,1,2].map(function(j){return heat(z[3*k+(k%2?j:2-j)])});return"linear-gradient(90deg,"+c[0]+" 33%,"+c[1]+" 33% 67%,"+c[2]+" 67%)"}
 function of(a,b){var h=$(a[0]),k=a[0];if(drawn[k]!==a[1]+"/"+b){drawn[k]=a[1]+"/"+b;h.textContent=a[1];if(b){var m=document.createElement("em");m.textContent=" / "+b;h.appendChild(m)}}}
 function body(c){if(B.className!==c)B.className=c}
 function got(m){
@@ -108,7 +109,7 @@ function got(m){
  put("del",m.d===undefined?"":(m.d<0?"\u2212":"+")+Math.abs(m.d).toFixed(2));$("del").className=m.d<0?"good":"bad";
  show("ps",!!m.p);if(m.p)of(["pos",m.p],m.n);
  show("ty",!!m.w);
- if(m.w)ty.forEach(function(q,k){q[0].style.height=100*m.w[k]+"%";q[0].style.background=heat(m.h[k]);var s=""+Math.round(100*m.w[k]);if(q[1].textContent!==s)q[1].textContent=s;q[1].className=m.w[k]<.3?"bad":""});
+ if(m.w)ty.forEach(function(q,k){q[0].style.height=100*m.w[k]+"%";q[0].style.background=m.z?tread(m.z,k):heat(m.h[k]);var s=m.i?m.i[k]+"\u00b0":""+Math.round(100*m.w[k]);if(q[1].textContent!==s)q[1].textContent=s;q[1].className=m.w[k]<.3||m.k&&m.k[k]>.5?"bad":""});
  show("fu",!!m.F);
  if(m.F){
   if(m.l!==fuel.lap){if(m.l===fuel.lap+1&&fuel.at>m.f)fuel.use.push(fuel.at-m.f);else fuel.use=[];if(fuel.use.length>3)fuel.use.shift();fuel.lap=m.l;fuel.at=m.f}

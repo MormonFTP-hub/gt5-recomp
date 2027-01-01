@@ -12,6 +12,10 @@ uint32_t gt5_memwatch_gfx_largest();                       // the same for graph
 bool gt5_memwatch_gfx_heap(uint32_t heap, uint32_t* used, uint32_t* largest);      // a scene's graphics heap, now; false: its lists were changing
 void gt5_raceroom_heap(uint32_t heap);                     // gt5_raceroom.cpp: a race has made this heap for a scene of its own
 void gt5_raceroom_ended(uint32_t heap);                    // a scene's heap goes
+// A piece of the main heap for as long as a scene lives: heap from gt5_memwatch_scene_of(an address in it; 0: in none that is known). The scene's
+// end gives it back. spare: so much has to stay free in one piece. 0: no room, or the game's own small heap.
+uint32_t gt5_memwatch_scene_of(uint32_t ea);
+uint32_t gt5_memwatch_for_scene(uint32_t heap, uint32_t size, uint32_t align, uint32_t spare);
 uint32_t gt5_memwatch_own(uint32_t size, uint32_t align);   // memory of the port's own at an address the game can use, for good; 0: none left
 void gt5_memwatch_look();                                  // the once-a-second look, now (tests)
 int gt5_memwatch_looks(uint32_t return_address);           // does the code there look whether r3 is 0? 1 yes, 0 no, 2 it returns it

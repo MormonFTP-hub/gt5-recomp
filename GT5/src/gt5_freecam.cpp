@@ -56,14 +56,19 @@
 
 #include "ppu_context.h"
 #include "gt5_photo_math.h"
+#include "gt5_triple.h"
 
 extern "C" unsigned char* vm_base;
 extern "C" void ps3_on_loaded(void (*fn)(void));
 extern "C" void ppu_register_function(uint64_t addr, void (*fn)(ppu_context*));
 extern "C" PPU_THREAD_LOCAL void (*g_trampoline_fn)(void*);
 extern "C" void gt5_highfps_camera(uint32_t status);   // gt5_highfps.cpp: this camera is about to be blended [highfps]
+extern "C" void gt5_shutter_eye(const double eye[3], const double dir[3], double fov, double moved[3]);   // gt5_shutter.cpp
 extern "C" int gt5_ghostrace_wanted(void);              // gt5_ghostrace.cpp [ghosts]
 extern "C" void gt5_ghostrace_camera(uint32_t self, int is_view, const float m[16]);
+extern "C" int gt5_daylight_wanted(void);               // gt5_daylight.cpp [daylight] which of the track's lamps are near
+extern "C" void gt5_daylight_camera(const float view[16]);
+extern "C" int gt5_wet_wanted(void);                    // gt5_wet.cpp [wet] the map of the water round the camera
 extern "C" int gt5_paused_view_due(void);               // gt5_cockpit.cpp [pausedview]
 extern "C" int gt5_paused_view_apply(int is_view, float m[16]);
 extern "C" unsigned gt5_highfps_serial(void);          // ... the picture's number while more than 60 a second are drawn, else 0
@@ -339,9 +344,13 @@ void view_from_pose(float v[16])
     double r[3], u[3], b[3];
     axes(s_yaw, s_pitch, s_roll, r, u, b);
     const double* R[3] = {r, u, b};
-    // [photo] the eye at this frame's point of the lens (0, 0 without Photo Mode)
-    const double p[3] = {s_px + s_lens.ox * r[0] + s_lens.oy * u[0], s_py + s_lens.ox * r[1] + s_lens.oy * u[1],
-                         s_pz + s_lens.ox * r[2] + s_lens.oy * u[2]};
+    // [photo] the eye at this frame's point of the lens (0, 0 without Photo Mode), and as far along with the car as this
+    // frame's moment of the shutter's time asks for
+    const double eye[3] = {s_px, s_py, s_pz}, dir[3] = {-b[0], -b[1], -b[2]};
+    double with[3];
+    gt5_shutter_eye(eye, dir, s_fov, with);
+    double p[3];
+    for (int i = 0; i < 3; i++) p[i] = eye[i] + with[i] + s_lens.ox * r[i] + s_lens.oy * u[i];
     for (int i = 0; i < 3; i++) {
         for (int j = 0; j < 3; j++) v[i * 4 + j] = (float)R[j][i];
         v[i * 4 + 3] = 0.0f;
@@ -621,12 +630,15 @@ void wrapper(ppu_context* ctx)
     const uint32_t self = (uint32_t)(by_value ? ctx->gpr[4] : ctx->gpr[3]);
     const uint32_t out = (uint32_t)(by_value ? ctx->gpr[3] : ctx->gpr[5]);
     if (guest_ok(self + 4, 4)) gt5_highfps_camera(rd32(self + 4));   // [highfps] a cut of the camera isn't blended
+    const bool triple = (SLOT == PROJ || SLOT == PROJ_OUT) && gt5_triple_on();   // [triple] widened below, behind everything else
+    if (triple) gt5_triple_later(1);
     s_fn[SLOT](ctx);
     while (g_trampoline_fn) {
         void (*tf)(void*) = g_trampoline_fn;
         g_trampoline_fn = nullptr;
         tf(ctx);
     }
+    if (triple) gt5_triple_later(0);
     if (SLOT == VIEW || SLOT == VIEW_OUT) {
         s_race_view_us.store((int64_t)(now_s() * 1e6), std::memory_order_relaxed);
         ps3_fs_race_thread(1);
@@ -635,15 +647,19 @@ void wrapper(ppu_context* ctx)
     const bool view = SLOT == VIEW || SLOT == VIEW_OUT;
     struct Seen {                                  // [ghosts] the matrix the scene is drawn with, whoever changed it below
         uint32_t self, out;
-        bool view;
+        bool view, triple;
         ~Seen()
         {
-            if (!gt5_ghostrace_wanted() || !guest_ok(out, 64)) return;
-            float m[16];
+            const bool day = view && (gt5_daylight_wanted() || gt5_wet_wanted());
+            if ((!triple && !day && !gt5_ghostrace_wanted()) || !guest_ok(out, 64)) return;
+            float m[16], middle[16];
             rd_mat(out, m);
-            gt5_ghostrace_camera(self, view, m);
+            if (day) gt5_daylight_camera(m);
+            const bool wide = triple && gt5_triple_widen(m, middle);
+            if (wide) wr_mat(out, m);
+            if (gt5_ghostrace_wanted()) gt5_ghostrace_camera(self, view, wide ? middle : m);
         }
-    } seen{self, out, view};
+    } seen{self, out, view, triple};
     if (state == OFF && gt5_paused_view_due() && guest_ok(out, 64)) {   // [pausedview] changed in the menu, and the race stands still
         float m[16];
         rd_mat(out, m);
@@ -728,7 +744,8 @@ void wrapper(ppu_context* ctx)
             double sx, sy;
             gt5photomath::lens_shift(mat[0], mat[5], s_lens.ox, s_lens.oy, s_lens.focus > 0.0 ? s_lens.focus : 1.0, 0.0, 0.0,
                                      0.0, 0.0, &sx, &sy);
-            gt5photomath::shift_projection(mat, sx + s_lens.jx, sy + s_lens.jy, rows);
+            // (a part of a pixel to the right and up on the screen, whichever way the game's projection counts)
+            gt5photomath::shift_projection(mat, sx + (mat[0] < 0.0f ? -s_lens.jx : s_lens.jx), sy + (mat[5] < 0.0f ? -s_lens.jy : s_lens.jy), rows);
         }
     }
     wr_mat(out, mat);

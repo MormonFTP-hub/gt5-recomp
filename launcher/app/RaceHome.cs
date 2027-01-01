@@ -11,7 +11,7 @@ namespace Gt5Launcher
     static class RaceHome
     {
         // A kind of race: which cars, where, how long. The field is as many of them as are closest to each other.
-        class Kind { public string Name, Track, Time = "12:00", Weather = "dry"; public int Laps; public Predicate<Car> Cars; }
+        class Kind { public string Name, Track, Time = "12:00", Weather = "dry"; public int Laps; public Predicate<Car> Cars, Slower; }   // Slower: a second class
         static bool Any(string s, params string[] of) { foreach (string x in of) if (s == x) return true; return false; }
         static bool In(Car c, params string[] of) { foreach (string x in of) if (c.Full.IndexOf(x, StringComparison.OrdinalIgnoreCase) >= 0) return true; return false; }
         static bool Race1(Car c) { return In(c, "Race Car", "LM ", "(SUPER GT)", "(JGTC)", "GT500", "Rally Car", "Touring Car", "Stealth", "Racing", "Le Mans", "#", " RM ", "DTM"); }
@@ -26,16 +26,17 @@ namespace Gt5Launcher
             new Kind { Name = "rr.rain", Track = "suzuka_wet", Weather = "rain", Laps = 3, Cars = delegate (Car c) { return !Race1(c) && c.Drive == "FR" && c.Year >= 1989 && c.Ps >= 250 && c.Ps <= 330; } },
             new Kind { Name = "rr.gt500", Track = "new_fisco_gt", Laps = 4, Cars = delegate (Car c) { return In(c, "(SUPER GT)", "(JGTC)", "GT500") && c.Ps >= 440; } },
             new Kind { Name = "rr.oval", Track = "daytona", Laps = 10, Cars = delegate (Car c) { return In(c, "#") && Any(c.Maker, "Chevrolet", "Ford", "Toyota") && c.Ps > 800; } },
+            new Kind { Name = "rr.classes", Track = "sarthe2009_daynight", Laps = 3, Cars = delegate (Car c) { return Race1(c) && c.Kg > 0 && c.Kg < 960 && c.Ps >= 550 && c.Drive != "FF"; }, Slower = delegate (Car c) { return Race1(c) && c.Kg >= 1050 && c.Kg <= 1300 && c.Ps >= 440 && c.Ps <= 560 && c.Drive != "FF"; } },
             new Kind { Name = "rr.onemake", Track = "autumn", Laps = 4, Cars = delegate (Car c) { return !Race1(c) && In(c, "Roadster", "MX-5") && c.Maker == "Mazda"; } },
             new Kind { Name = "rr.slow", Track = "mini", Laps = 3, Cars = delegate (Car c) { return c.Ps >= 10 && c.Ps <= 36; } } };
 
         // Out of the cars of a kind the sixteen in a row of strength that are closest together; of the same name only one.
-        static List<Car> Field(List<Car> all, Predicate<Car> of, int seed)
+        static List<Car> Field(List<Car> all, Predicate<Car> of, int seed, int Many = 16)
         {
             var l = new List<Car>(); var names = new Dictionary<string, bool>();
             foreach (var c in all) if (c.Strength > 0 && !c.Label.StartsWith("gt5_", StringComparison.Ordinal) && of(c) && !names.ContainsKey(c.Full)) { names[c.Full] = true; l.Add(c); }
             l.Sort(delegate (Car a, Car b) { int n = a.Strength.CompareTo(b.Strength); return n != 0 ? n : string.CompareOrdinal(a.Label, b.Label); });
-            const int Many = 16; if (l.Count <= Many) return l;
+            if (l.Count <= Many) return l;
             int at = 0; double best = double.MaxValue; for (int i = 0; i + Many <= l.Count; i++) { double x = l[i + Many - 1].Strength / l[i].Strength; if (x < best) { best = x; at = i; } }
             if (seed != 0) at = new Random(seed).Next(l.Count - Many + 1);
             return l.GetRange(at, Many);
@@ -57,7 +58,7 @@ namespace Gt5Launcher
             {
                 int mark = Kept.Of(s, p); p.Children.Clear(); var mine = A.Mods.List().FindAll(delegate (ModInfo m) { return m.Folder.StartsWith("race-", StringComparison.OrdinalIgnoreCase); });
                 var top = new DockPanel { Margin = new Thickness(0, 0, 0, 14), LastChildFill = false }; var add = new Btn(T.Get("rr.new"), Look2.Main, delegate { RaceMaker.New(s, null); }); DockPanel.SetDock(add, Dock.Right); top.Children.Add(add);
-                var luck = new Btn(T.Get("rr.luck"), Look2.Plain, delegate { RaceMaker.New(s, Luck(A)); }) { Margin = new Thickness(0, 0, 10, 0) }; DockPanel.SetDock(luck, Dock.Right); top.Children.Add(luck);
+                var luck = new Btn(T.Get("rr.luck"), Look2.Plain, delegate { RaceMaker.Lucky(s, Luck(A)); }) { Margin = new Thickness(0, 0, 10, 0) }; DockPanel.SetDock(luck, Dock.Right); top.Children.Add(luck);
                 var h = CarCard.Head(T.Get(mine.Count > 0 ? "rr.yours" : "rr.ready")); top.Children.Add(h); p.Children.Add(top);
                 if (mine.Count > 0)
                 {
@@ -67,10 +68,10 @@ namespace Gt5Launcher
                 var ready = new WrapPanel(); p.Children.Add(ready);
                 foreach (var k in Kinds)
                 {
-                    var cars = Field(A.Cars.List(), k.Cars, 0); if (cars.Count < 5) continue; var kind = k; double lo = cars[0].Ps, hi = cars[0].Ps; foreach (var c in cars) { lo = Math.Min(lo, c.Ps); hi = Math.Max(hi, c.Ps); }
-                    Car face = cars[cars.Count / 2]; foreach (var c in cars) if (c.Level > 0 && GamePics.Car(A.P, c.Label) != null) { face = c; break; }
+                    var cars = Field(A.Cars.List(), k.Cars, 0, k.Slower == null ? 16 : 8); if (k.Slower != null) { var slow = Field(A.Cars.List(), k.Slower, 0, 8); if (slow.Count < 4 || cars.Count < 4) continue; cars.AddRange(slow); } if (cars.Count < 5) continue; var kind = k; double lo = cars[0].Ps, hi = cars[0].Ps; foreach (var c in cars) { lo = Math.Min(lo, c.Ps); hi = Math.Max(hi, c.Ps); }
+                    Car face = cars[cars.Count / 2]; foreach (var c in kind.Slower == null ? cars : cars.GetRange(cars.Count / 2, cars.Count - cars.Count / 2)) if (c.Level > 0 && GamePics.Car(A.P, c.Label) != null) { face = c; break; }
                     ready.Children.Add(new CarCard(A.P, new CarGrid.Item { C = face, Track = k.Track, Name = T.Get(k.Name), Corner = CarLook.Num(lo) + (hi > lo ? " \u2013 " + CarLook.Num(hi) : "") + " PS", Under = Track(k.Track) + "  \u00b7  " + string.Format(T.Get(k.Laps == 1 ? "cr.lap" : "cr.laps"), k.Laps) },
-                        delegate { RaceMaker.New(s, Made(T.Get(kind.Name), kind.Track, kind.Laps, kind.Time, kind.Weather, cars)); }));
+                        delegate { var d = Made(T.Get(kind.Name), kind.Track, kind.Laps, kind.Time, kind.Weather, cars); d.Classes = kind.Slower != null; RaceMaker.New(s, d); }));
                 }
                 s.Settle(); Kept.Back(s, p, mark);
             };

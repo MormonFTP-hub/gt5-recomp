@@ -153,19 +153,25 @@ Position	Posição
 Opacity	Opacidade
 Shown	Visível
 Reset all	Redefinir tudo
+Undo reset all	Desfazer redefinição
 Photo saved	Foto salva
 Photo not saved. See the log.	Foto não salva. Veja o log.
 Photo Mode	Modo foto
 Focus	Foco
 no blur	sem desfoque
-Needs DirectX 12, no frame generation.	Requer DirectX 12, sem geração de quadros.
+Turn frame generation off first	Desative primeiro a geração de quadros
+Photos don't work with this graphics driver	As fotos não funcionam com este driver de vídeo
 Saving...	Salvando...
 Saving when complete	Salva quando estiver completa
 Pause the race first	Pause a corrida primeiro
 Ready. Enter, F8 or Cross: save	Pronta. Enter, F8 ou X: salvar
 Hold the camera still	Mantenha a câmera parada
-1 2 focus   3 4 blur   Z C tilt   Enter save   P close	1 2 foco   3 4 desfoque   Z C inclinar   Enter salvar   P fechar
-Square Circle focus   Select blur   Left Right tilt   Cross save   Triangle close	Quadrado Círculo foco   Select desfoque   Esquerda Direita inclinar   X salvar   Triângulo fechar
+1 2 focus   3 4 blur   5 size   Z C tilt   Enter save   P close	1 2 foco   3 4 desfoque   5 tamanho   Z C inclinar   Enter salvar   P fechar
+Square Circle focus   Select blur   L3 size   Left Right tilt   Cross save   Triangle close	Quadrado Círculo foco   Select desfoque   L3 tamanho   Esquerda Direita inclinar   X salvar   Triângulo fechar
+with the car	com o carro
+camera still	câmera parada
+6 shutter time   7 with the car or still	6 tempo de exposição   7 com o carro ou parada
+Start shutter time   Start held: with the car or still	Start tempo de exposição   Start segurado: com o carro ou parada
 Camera path: point added	Trajeto da câmera: ponto adicionado
 Camera path: cut added	Trajeto da câmera: corte adicionado
 Camera path: point removed	Trajeto da câmera: ponto removido
@@ -241,3 +247,27 @@ Cat and mouse	Gato e rato
 Engineer	Engenheiro
 New best	Novo recorde
 Drift score	Pontos de drift
+Realistic tyres	Pneus realistas
+Class	Classe
+Rewind	Rebobinar
+This race sets no records	Esta corrida não vale recordes
+This race can't be saved now	Não dá para salvar a corrida agora
+Works from the next race on	Funciona a partir da próxima corrida
+Race saved	Corrida salva
+The race wasn't saved: the disk didn't take it	A corrida não foi salva: o disco não aceitou
+Now start that race again	Agora comece essa corrida de novo
+That race was saved with another version	Essa corrida foi salva com outra versão
+No race is saved	Nenhuma corrida salva
+The saved race can't be read	Não dá para ler a corrida salva
+Not the saved race: a car isn't as it was	Não é a corrida salva: um carro está diferente
+This isn't the saved race	Esta não é a corrida salva
+The saved race goes on	A corrida salva continua
+No longer waiting for the saved race	A corrida salva não é mais esperada
+Waiting	Aguardando
+Your car's model is ready. The car has it from the next start	O modelo do seu carro está pronto. O carro o terá a partir do próximo início
+A car's body.glb can't be used. The reason is in GT5\\owncars	O body.glb de um carro não pode ser usado. O motivo está em GT5\\owncars
+The open roofs are ready. The cars have them from the next start	Os tetos abertos estão prontos. Os carros os terão a partir do próximo início
+Open roofs are ready for the next start, but not all. The reason is in GT5\\openroofs	Os tetos abertos estarão lá no próximo início, mas não todos. O motivo está em GT5\\openroofs
+An open roof could not be made. The reason is in GT5\\openroofs	Não foi possível fazer um teto aberto. O motivo está em GT5\\openroofs
+Wheel and engine damaged	Roda e motor danificados
+Damage repaired	Danos reparados

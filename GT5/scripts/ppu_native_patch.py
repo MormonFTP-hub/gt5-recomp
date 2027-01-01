@@ -268,7 +268,15 @@ def patch_text(text, src, listing, lines):
             if kind.startswith("wrap:"):
                 tail += [f'extern "C" int {pre}(ppu_context* ctx);']
             tail += [f'extern "C" void {hook}(ppu_context* ctx, uint64_t r3, uint64_t r4, uint64_t r5, uint64_t r6);',
+                     # Says at start-up that this hook is built in (how: 0 pinned by the lifted text, 1 by the game's
+                     # code); src/gt5_carstats.cpp keeps the list (gt5_ppu_hook_in_build), and there stands which of
+                     # them the game has called (written once: threads on several cores come through here).
+                     'extern "C" int gt5_ppu_hook_note(const char* name, unsigned addr, int how);',
+                     'extern "C" unsigned char gt5_ppu_hook_used[];',
+                     f'static const int gt5_ppu_hook_k_{addr} = gt5_ppu_hook_note("{kind[5:]}", 0x{addr}u, '
+                     f'{1 if ":" in sha else 0});',
                      f"void {name}(ppu_context* ctx) {{",
+                     f"    if (!gt5_ppu_hook_used[gt5_ppu_hook_k_{addr}]) gt5_ppu_hook_used[gt5_ppu_hook_k_{addr}] = 1;",
                      "    const uint64_t r3 = ctx->gpr[3], r4 = ctx->gpr[4], r5 = ctx->gpr[5], r6 = ctx->gpr[6];"]
             if kind.startswith("wrap:"):
                 tail += [f"    if ({pre}(ctx)) return;"]
@@ -276,11 +284,6 @@ def patch_text(text, src, listing, lines):
                      "    DRAIN_TRAMPOLINE(ctx);",
                      f"    {hook}(ctx, r3, r4, r5, r6);",
                      "}",
-                     # Says at start-up that this hook is built in (how: 0 pinned by the lifted text, 1 by the game's
-                     # code); src/gt5_carstats.cpp keeps the list (gt5_ppu_hook_in_build).
-                     'extern "C" int gt5_ppu_hook_note(const char* name, unsigned addr, int how);',
-                     f'static const int gt5_ppu_hook_k_{addr} = gt5_ppu_hook_note("{kind[5:]}", 0x{addr}u, '
-                     f'{1 if ":" in sha else 0});',
                      ""]
             done.append(addr)
             continue
