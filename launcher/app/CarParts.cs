@@ -35,6 +35,10 @@ namespace Gt5Launcher
             var b = new Border { Width = w, Height = h, CornerRadius = new CornerRadius(round), Background = Floor, ClipToBounds = true, SnapsToDevicePixels = true };
             Put(b, p, c, w, h); return b;
         }
+        public static Border Own(BitmapSource pic, double w, double h)
+        {
+            var i = new Image { Source = pic, Stretch = Stretch.Uniform }; RenderOptions.SetBitmapScalingMode(i, BitmapScalingMode.HighQuality); return new Border { Width = w, Height = h, CornerRadius = new CornerRadius(8), Background = Floor, ClipToBounds = true, SnapsToDevicePixels = true, Child = i };
+        }
         // Several cars beside each other, for what is about all of them.
         public static Border Row(Paths p, IList<Car> cars, double w, double h)
         {
@@ -166,7 +170,7 @@ namespace Gt5Launcher
     // The photos of a list of cars, as many as fit beside each other; only those in sight are there. One stop: the arrows go through it.
     class CarGrid : Stop
     {
-        public class Item { public Car C; public Car[] Row; public string Track; public int Colour = -1; public string Name, Under, Corner; public bool? Tick; public object Tag; }
+        public class Item { public Car C; public Car[] Row; public string Track; public int Colour = -1; public string Name, Under, Corner; public bool? Tick; public object Tag; public BitmapSource Pic; }
         const double Gap = 12; readonly double least, foot; double tw, th; int wide = 1;
         readonly Paths p; readonly Canvas place = new Canvas { ClipToBounds = true }; readonly Border bar; readonly TextBlock none; readonly List<Tile> tiles = new List<Tile>();
         List<Item> all = new List<Item>(); double off; int at;
@@ -257,14 +261,14 @@ namespace Gt5Launcher
         public CarCard(Paths p, CarGrid.Item x, Action a, double w)
         {
             Say = x.Name ?? (x.C == null ? "" : x.C.Full); Cursor = Cursors.Hand; Width = w; BorderThickness = new Thickness(0); Padding = new Thickness(0); Margin = new Thickness(0, 0, 12, 16); if (a != null) Click += a;
-            double h = Math.Round(w * 108 / 192); var g = new Grid { Height = h }; g.Children.Add(x.Row != null ? CarLook.Row(p, x.Row, w, h) : x.Track != null ? RaceLook.Scene(p, x.Track, x.C, w, h) : CarLook.Photo(p, x.C, w, h));
+            double h = Math.Round(w * 108 / 192); var g = new Grid { Height = h }; g.Children.Add(x.Pic != null ? CarLook.Own(x.Pic, w, h) : x.Row != null ? CarLook.Row(p, x.Row, w, h) : x.Track != null ? RaceLook.Scene(p, x.Track, x.C, w, h) : CarLook.Photo(p, x.C, w, h));
             Corner(g, x.Corner);
             dots = new IconBtn(Ui.Dots, T.Get("more"), 32, OpenMenu) { CanStop = false, HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, 5, 5, 0), Visibility = Visibility.Collapsed }; g.Children.Add(dots);
             ring = new Border { CornerRadius = new CornerRadius(8), BorderThickness = new Thickness(2), IsHitTestVisible = false }; g.Children.Add(ring);
             var s = new StackPanel(); s.Children.Add(g); var n = Ui.Label(Say, 14, Ui.Text); n.Margin = new Thickness(2, 8, 2, 0); n.ToolTip = Say; s.Children.Add(n); var u = Ui.Label(x.Under ?? (x.C == null ? "" : CarLook.Line(x.C)), 12.5, Ui.Dim); u.ToolTip = u.Text == "" ? null : u.Text; u.Margin = new Thickness(2, 2, 2, 0); s.Children.Add(u); Child = s; Look();
         }
         protected override void Look() { if (ring != null) ring.BorderBrush = mark ? Ui.Text : over ? Ui.Dim : Ui.None; }
-        void OpenMenu() { var s = Ui.Above<Shell>(this); if (s == null || menu == null) return; Rect r = Ui.Where(dots, s); s.OpenMenu(new Rect(r.Right - 220, r.Top, 220, r.Height), 220, menu()); }
+        void OpenMenu() { var s = Ui.Above<Shell>(this); if (s == null || menu == null) return; Rect r = Ui.Where(dots, s); s.OpenMenu(Ui.Ends(r, 220), 220, menu()); }
         protected override void OnMouseRightButtonUp(MouseButtonEventArgs e) { base.OnMouseRightButtonUp(e); if (menu == null) return; e.Handled = true; OpenMenu(); }
         // A few words in a picture's corner.
         public static void Corner(Grid g, string text) { if (string.IsNullOrEmpty(text)) return; g.Children.Add(new Border { Child = Ui.Bold(text, 12.5, Ui.Text), Background = new SolidColorBrush(Color.FromArgb(0xB4, 0x0D, 0x0C, 0x0B)), CornerRadius = new CornerRadius(4), Padding = new Thickness(7, 2, 7, 3), Margin = new Thickness(8, 8, 0, 0), HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top, IsHitTestVisible = false }); }

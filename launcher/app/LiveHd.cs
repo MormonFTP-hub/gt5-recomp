@@ -54,17 +54,17 @@ namespace Gt5Launcher
 
         void Count()
         {
-            int mine = ++turn; string gt5 = A.P.Gt5, only = A.S.Get("GT5_TEXPACK_ONLY"); var packs = A.Mods.Packs();
-            if (A.Look || Ui.Still) { now = Test == 0 ? Of(gt5, only, packs) : new State { Saved = 1248, New = Test == 2 ? 86 : 0, Disk = 1.4e9, Pack = Test == 2 ? "HD pack x2" : null, On = true, Made = 1162 }; Fill(); return; }
-            ThreadPool.QueueUserWorkItem(delegate { var s = Of(gt5, only, packs); Dispatcher.BeginInvoke(new Action(delegate { if (mine != turn) return; now = s; Fill(); if (s.Saved > 0 && (s.Scale != sampleScale || pics.Count < 2 && s.Saved > sampleOf + sampleOf / 4)) Samples(s); })); });
+            int mine = ++turn; string gt5 = A.P.Gt5, only = HdTextures.Only(A.S); bool game = HdTextures.GameMakes(A.S); var packs = A.Mods.Packs();
+            if (A.Look || Ui.Still) { now = Test == 0 ? Of(gt5, only, game, packs) : new State { Saved = 1248, New = Test == 2 ? 86 : 0, Disk = 1.4e9, Pack = Test == 2 ? "HD pack x2" : null, On = true, Made = 1162 }; Fill(); return; }
+            ThreadPool.QueueUserWorkItem(delegate { var s = Of(gt5, only, game, packs); Dispatcher.BeginInvoke(new Action(delegate { if (mine != turn) return; now = s; Fill(); if (s.Saved > 0 && (s.Scale != sampleScale || pics.Count < 2 && s.Saved > sampleOf + sampleOf / 4)) Samples(s); })); });
         }
-        static State Of(string gt5, string only, List<KeyValuePair<string, bool>> packs)
+        static State Of(string gt5, string only, bool game, List<KeyValuePair<string, bool>> packs)
         {
             var s = new State(); DateTime made = DateTime.MaxValue;
             foreach (var k in packs) if (k.Key.StartsWith("HD pack x", StringComparison.Ordinal) && (s.Pack == null || k.Value && !s.On)) { s.Pack = k.Key; s.On = k.Value; s.Scale = k.Key.EndsWith("4") ? 4 : 2; }
             if (s.Pack != null)
                 try { string f = Path.Combine(gt5, "textures", s.On ? "replace" : "off", s.Pack, "pack.txt"); made = File.GetLastWriteTimeUtc(f); foreach (string l in File.ReadAllLines(f)) if (l.StartsWith("done ", StringComparison.Ordinal)) s.Made++; } catch { }
-            var p = HdTextures.Pack.Of(gt5, only, made); s.Saved = p.Count; s.New = s.Pack == null ? 0 : p.New; s.Disk = s.Scale == 4 ? p.Disk4 : p.Disk2; return s;
+            var p = HdTextures.Pack.Of(gt5, only, game, made); s.Saved = p.Count; s.New = s.Pack == null ? 0 : p.New; s.Disk = s.Scale == 4 ? p.Disk4 : p.Disk2; return s;
         }
 
         void Fill()
@@ -84,8 +84,8 @@ namespace Gt5Launcher
         // With what was picked in the mod's window the last time.
         void Make()
         {
-            if (A.Look || Ui.Still || !A.Free()) return; string only = A.S.Get("GT5_TEXPACK_ONLY"); P.Shell.CloseAll();
-            A.Mods.TexPack("m.hd", null, "make", "--scale", now.Scale.ToString(CultureInfo.InvariantCulture), "--only", only == "" ? "all" : only, "--upscaler", A.S.Get("GT5_TEXPACK_UPSCALER") == "esrgan" ? "esrgan" : "builtin");
+            if (A.Look || Ui.Still || !A.Free()) return; string only = HdTextures.Only(A.S); P.Shell.CloseAll();
+            A.Mods.TexPack("m.hd", null, "make", "--scale", now.Scale.ToString(CultureInfo.InvariantCulture), "--only", only == "" ? "all" : only, "--standard-cars", HdTextures.GameMakes(A.S) ? "game" : "pack", "--upscaler", A.S.Get("GT5_TEXPACK_UPSCALER") == "esrgan" ? "esrgan" : "builtin");
         }
 
         // Before and after, made on the side; the tool does nothing when they are there already.

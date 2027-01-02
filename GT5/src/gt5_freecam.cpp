@@ -35,7 +35,8 @@
 //
 // [photo] Photo Mode (src/menu/gt5_photo.cpp) gives the free camera a point of a lens's opening and a fraction
 // of a pixel (gt5_freecam_lens): the eye moves by that much in its own right and up directions and the picture
-// is shifted so that the plane at the focus distance stays where it was (gt5_photo_math.h has the arithmetic).
+// is shifted so that the plane at the focus distance stays where it was (gt5_photo_math.h has the arithmetic). The renderer shifts it
+// (rsx_photo_shift): of a projection the scene takes the two scales alone, a shift in it changes nothing (run ph1, 1 Jan 2027).
 // The point is taken up at the first view or projection the game asks for in a frame and kept for the whole
 // frame, so one picture never mixes two. gt5_freecam_moves() counts the steps that moved, turned or zoomed the
 // camera (the photo starts again then). [campath] The camera path (src/menu/gt5_camera_path.cpp) can drive the
@@ -56,16 +57,22 @@
 
 #include "ppu_context.h"
 #include "gt5_photo_math.h"
+#include "gt5_triple.h"
 
 extern "C" unsigned char* vm_base;
 extern "C" void ps3_on_loaded(void (*fn)(void));
 extern "C" void ppu_register_function(uint64_t addr, void (*fn)(ppu_context*));
 extern "C" PPU_THREAD_LOCAL void (*g_trampoline_fn)(void*);
 extern "C" void gt5_highfps_camera(uint32_t status);   // gt5_highfps.cpp: this camera is about to be blended [highfps]
+extern "C" void gt5_shutter_eye(const double eye[3], const double dir[3], double fov, double moved[3]);   // gt5_shutter.cpp
 extern "C" int gt5_ghostrace_wanted(void);              // gt5_ghostrace.cpp [ghosts]
 extern "C" void gt5_ghostrace_camera(uint32_t self, int is_view, const float m[16]);
+extern "C" int gt5_daylight_wanted(void);               // gt5_daylight.cpp [daylight] which of the track's lamps are near
+extern "C" void gt5_daylight_camera(const float view[16]);
+extern "C" int gt5_wet_wanted(void);                    // gt5_wet.cpp [wet] the map of the water round the camera
 extern "C" int gt5_paused_view_due(void);               // gt5_cockpit.cpp [pausedview]
 extern "C" int gt5_paused_view_apply(int is_view, float m[16]);
+extern "C" void rsx_photo_shift(float x, float y);      // libs/video/rsx_frame_rate.h [photo]
 extern "C" unsigned gt5_highfps_serial(void);          // ... the picture's number while more than 60 a second are drawn, else 0
 extern "C" long long gt5_race_view_age_ms(void);
 extern "C" long long (*g_rsx_race_view_age)(void);      // libs/video/rsx_slow_frame.c [hitch]
@@ -285,8 +292,9 @@ int s_follow_said;
 // [photo] The lens point asked for (any thread, under the lock) and the one this frame's pictures use.
 struct Lens { double ox = 0.0, oy = 0.0, focus = 0.0, jx = 0.0, jy = 0.0; };
 Lens s_lens_want, s_lens;
+unsigned s_lens_no;                     // counts what was given; s_lens_taken: which of them the game draws by
+std::atomic<unsigned> s_lens_taken{0};
 double s_lens_t = -1.0;                 // now_s() the point was last taken up
-int s_proj_said;
 std::atomic<unsigned> s_moves{0};       // steps that moved, turned or zoomed the camera
 // [campath] The camera path, when it drives: 1 and the pose (x y z, yaw pitch roll, fov) for this step.
 std::atomic<int (*)(double, double*)> s_driver{nullptr};
@@ -339,9 +347,13 @@ void view_from_pose(float v[16])
     double r[3], u[3], b[3];
     axes(s_yaw, s_pitch, s_roll, r, u, b);
     const double* R[3] = {r, u, b};
-    // [photo] the eye at this frame's point of the lens (0, 0 without Photo Mode)
-    const double p[3] = {s_px + s_lens.ox * r[0] + s_lens.oy * u[0], s_py + s_lens.ox * r[1] + s_lens.oy * u[1],
-                         s_pz + s_lens.ox * r[2] + s_lens.oy * u[2]};
+    // [photo] the eye at this frame's point of the lens (0, 0 without Photo Mode), and as far along with the car as this
+    // frame's moment of the shutter's time asks for
+    const double eye[3] = {s_px, s_py, s_pz}, dir[3] = {-b[0], -b[1], -b[2]};
+    double with[3];
+    gt5_shutter_eye(eye, dir, s_fov, with);
+    double p[3];
+    for (int i = 0; i < 3; i++) p[i] = eye[i] + with[i] + s_lens.ox * r[i] + s_lens.oy * u[i];
     for (int i = 0; i < 3; i++) {
         for (int j = 0; j < 3; j++) v[i * 4 + j] = (float)R[j][i];
         v[i * 4 + 3] = 0.0f;
@@ -402,6 +414,7 @@ void lens_take(double now)
     s_lens_t = now;
     s_lens_pic = pic;
     s_lens = s_lens_want;
+    s_lens_taken.store(s_lens_no, std::memory_order_relaxed);
 }
 
 void fly(double now, double dt);
@@ -621,12 +634,15 @@ void wrapper(ppu_context* ctx)
     const uint32_t self = (uint32_t)(by_value ? ctx->gpr[4] : ctx->gpr[3]);
     const uint32_t out = (uint32_t)(by_value ? ctx->gpr[3] : ctx->gpr[5]);
     if (guest_ok(self + 4, 4)) gt5_highfps_camera(rd32(self + 4));   // [highfps] a cut of the camera isn't blended
+    const bool triple = (SLOT == PROJ || SLOT == PROJ_OUT) && gt5_triple_on();   // [triple] widened below, behind everything else
+    if (triple) gt5_triple_later(1);
     s_fn[SLOT](ctx);
     while (g_trampoline_fn) {
         void (*tf)(void*) = g_trampoline_fn;
         g_trampoline_fn = nullptr;
         tf(ctx);
     }
+    if (triple) gt5_triple_later(0);
     if (SLOT == VIEW || SLOT == VIEW_OUT) {
         s_race_view_us.store((int64_t)(now_s() * 1e6), std::memory_order_relaxed);
         ps3_fs_race_thread(1);
@@ -635,15 +651,19 @@ void wrapper(ppu_context* ctx)
     const bool view = SLOT == VIEW || SLOT == VIEW_OUT;
     struct Seen {                                  // [ghosts] the matrix the scene is drawn with, whoever changed it below
         uint32_t self, out;
-        bool view;
+        bool view, triple;
         ~Seen()
         {
-            if (!gt5_ghostrace_wanted() || !guest_ok(out, 64)) return;
-            float m[16];
+            const bool day = view && (gt5_daylight_wanted() || gt5_wet_wanted());
+            if ((!triple && !day && !gt5_ghostrace_wanted()) || !guest_ok(out, 64)) return;
+            float m[16], middle[16];
             rd_mat(out, m);
-            gt5_ghostrace_camera(self, view, m);
+            if (day) gt5_daylight_camera(m);
+            const bool wide = triple && gt5_triple_widen(m, middle);
+            if (wide) wr_mat(out, m);
+            if (gt5_ghostrace_wanted()) gt5_ghostrace_camera(self, view, wide ? middle : m);
         }
-    } seen{self, out, view};
+    } seen{self, out, view, triple};
     if (state == OFF && gt5_paused_view_due() && guest_ok(out, 64)) {   // [pausedview] changed in the menu, and the race stands still
         float m[16];
         rd_mat(out, m);
@@ -720,16 +740,10 @@ void wrapper(ppu_context* ctx)
             mat[5] = (float)(mat[5] * k);
         }
         // [photo] The picture shifted back for the eye's point of the lens, plus the fraction of a pixel.
-        if (s_lens.focus > 0.0 || s_lens.jx != 0.0 || s_lens.jy != 0.0) {
-            const int rows = gt5photomath::projection_rows(mat);
-            if (!s_proj_said++)
-                fprintf(stderr, "[photo] the race view's projection: w in %s (%.3f %.3f / %.3f %.3f)\n",
-                        rows ? "its last column, row vectors" : "its last row, column vectors", mat[11], mat[14], mat[0], mat[5]);
-            double sx, sy;
-            gt5photomath::lens_shift(mat[0], mat[5], s_lens.ox, s_lens.oy, s_lens.focus > 0.0 ? s_lens.focus : 1.0, 0.0, 0.0,
-                                     0.0, 0.0, &sx, &sy);
-            gt5photomath::shift_projection(mat, sx + s_lens.jx, sy + s_lens.jy, rows);
-        }
+        double sx = 0.0, sy = 0.0;
+        if (s_lens.focus > 0.0)
+            gt5photomath::lens_shift(fabs((double)mat[0]), fabs((double)mat[5]), s_lens.ox, s_lens.oy, s_lens.focus, 0.0, 0.0, 0.0, 0.0, &sx, &sy);
+        rsx_photo_shift((float)(sx + s_lens.jx), (float)(sy + s_lens.jy));
     }
     wr_mat(out, mat);
 }
@@ -847,6 +861,13 @@ extern "C" void gt5_freecam_lens(double ox_m, double oy_m, double focus_m, doubl
     Lock lock;
     s_lens_want.ox = ox_m; s_lens_want.oy = oy_m; s_lens_want.focus = focus_m > 0.0 ? focus_m : 0.0;
     s_lens_want.jx = jx; s_lens_want.jy = jy;
+    s_lens_no++;
+}
+// [photo] 1: the game has begun a picture with the last one given.
+extern "C" int gt5_freecam_lens_taken(void)
+{
+    Lock lock;
+    return s_lens_taken.load(std::memory_order_relaxed) == s_lens_no;
 }
 // [photo] How many steps so far moved, turned or zoomed the camera (or started it): a photo starts again when
 // this changes. Any thread.

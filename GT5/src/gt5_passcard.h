@@ -15,7 +15,7 @@ typedef struct Gt5PassCard {
 #ifdef __cplusplus
 extern "C" {
 #endif
-int gt5_passcard_found(void);                    // 1: this executable has all it needs (Asia 2.01 doesn't)
+int gt5_passcard_found(void);                    // 1: this executable has all it needs
 int gt5_passcard_read(Gt5PassCard* out);         // 1: a card is up now (any thread)
 int gt5_passcard_beyond_latin(void);             // 1: a name of this race has letters outside the menu's own font
 // gt5_telemetry.cpp, at every update of the player's car: the race order (order[0] = the leader's entry), the player's entry,

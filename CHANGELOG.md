@@ -1,6 +1,6 @@
 # 📜 Changelog
 
-Everything done on the port, newest first. All dates are 2026. Frame rates are from the European
+Everything done on the port, newest first. Frame rates are from the European
 release on the tested rig in [STATUS.md](STATUS.md) unless a day says otherwise.
 
 > Frame rates before **9 Nov** were read from the window's FPS counter, which at times counted empty

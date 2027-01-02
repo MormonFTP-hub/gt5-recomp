@@ -6,7 +6,12 @@
 // the lap times. The order and the widths were read from the game's own reader and are checked against it by
 // GT5/linux/test_replay_read.cpp.
 //
-// Used by gt5_ghostrace.cpp. Plain C++, nothing of the game in it.
+// Who worked a car's frame out? One bit in front of each says so: 1 = the game's SPU program for replays (every frame in
+// every recording seen so far, the disc's own included), 0 = the PPU. The SPU cuts its results off where the PPU rounds
+// them, and multiplies and adds in one go. A last bit is enough to lose a car: the size of the next steps is the
+// difference of two speeds that are nearly the same. So a frame is read with the arithmetic it was written with (Cut).
+//
+// Used by gt5_ghostrace.cpp and gt5_director_file.h. Plain C++, nothing of the game in it.
 #ifndef GT5_REPLAY_READ_H
 #define GT5_REPLAY_READ_H
 
@@ -47,6 +52,26 @@ private:
     bool bad_ = false;
 };
 
+// The SPU's arithmetic for single numbers: what doesn't fit is cut off (toward zero), very small ones are zero.
+struct Cut {
+    // v is the exact result, rounded to a double; rest: what that left out
+    static float cut(double v, double rest)
+    {
+        float f = (float)v;
+        const double d = f;
+        uint32_t w; memcpy(&w, &f, 4);
+        if (d != v ? std::fabs(d) > std::fabs(v) : rest != 0 && (rest < 0) == (v > 0)) w--;     // one nearer to zero
+        if (!(w & 0x7F800000u)) w = 0;
+        memcpy(&f, &w, 4);
+        return f;
+    }
+    static float sum(double a, double b) { const double s = a + b, t = s - a; return cut(s, (a - (s - t)) + (b - t)); }
+    static float add(float a, float b) { return sum(a, b); }
+    static float mul(float a, float b) { return cut((double)a * (double)b, 0); }                // 48 bits: exact
+    static float mad(float a, float b, float c) { const double p = (double)a * (double)b; return sum(p, c); }
+    static float apart(float a, float b) { return std::fabs(sum(a, -(double)b)); }
+};
+
 // A number that is sent as a small step: the step's size adapts.
 struct Step {
     float scale = 0, speed = 0;
@@ -63,6 +88,7 @@ struct Step {
 
 struct Car {
     bool there = false;
+    bool spu = false;                      // this frame of it was worked out by the SPU program
     Pose pose{};
     float vstep[3]{}, sstep[3]{};          // the sizes of the steps of speed and spin
     int wheels = 0, rear = 0, tyres = 0;   // how many of each kind of field the car has (named by where they stand)
@@ -103,7 +129,6 @@ public:
     int race_kind() const { return race_; }
     int entry_kind() const { return entry_; }
     int car_kind() const { return car_; }
-    bool packed_seen = false;
 
 private:
     bool no(const char* w) { why_ = w; return false; }
@@ -114,7 +139,7 @@ private:
     void entryAll(Entry&); void entryStep(Entry&);
     void carBody(Car&); void carParts(Car&); void carFlags(); void carPads(); void carMarks();
     void carKey(Car&); void carStep(Car&);
-    void poseAll(Pose&); void poseStep(Pose&, float*, float*); 
+    void poseAll(Pose&); void poseStep(Pose&, float*, float*); void poseStepSpu(Pose&, float*, float*);
 
     const uint8_t* d_ = nullptr;
     size_t n_ = 0;
@@ -248,6 +273,51 @@ inline void Reader::poseStep(Pose& p, float* vs, float* ss)
     }
 }
 
+// The same bits, the SPU's arithmetic: in this order, a product and a sum in one.
+inline void Reader::poseStepSpu(Pose& p, float* vs, float* ss)
+{
+    // n of `bits` bits, in the middle of its step: -1.8 .. 1.8 of the step's size
+    auto steps = [this](int bits, float* v, float* size) {
+        const float s = 3.6f / (float)(1 << bits), h = Cut::add(s * 0.5f, -1.8f);
+        for (int i = 0; i < 3; i++) {
+            const float q = Cut::mad((float)(int)bits_.get(bits), s, h), a = std::fabs(q);
+            v[i] = Cut::mad(q, size[i], v[i]);
+            size[i] = a < 1.0f ? Cut::mul(size[i], 0.9f) : Cut::mul(Cut::add(Cut::mul(Cut::add(a, -1.0f), 1.4f), 1.0f), size[i]);
+        }
+    };
+    const bool whole = !bits_.bit();
+    if (whole || !bits_.bit()) {
+        const Pose o = p;
+        for (float& f : p.speed) f = bits_.real();
+        for (float& f : p.place) f = bits_.real();
+        for (int i = 0; i < 3; i++) vs[i] = Cut::apart(p.speed[i], o.speed[i]);
+    } else {
+        steps(4, p.speed, vs);
+        for (int i = 0; i < 3; i++) p.place[i] = Cut::mad(p.speed[i], FRAME, p.place[i]);
+    }
+    if (whole || !bits_.bit()) {
+        const Pose o = p;
+        for (float& f : p.spin) f = bits_.real();
+        for (float& f : p.turn) f = bits_.real();
+        for (int i = 0; i < 3; i++) ss[i] = Cut::apart(p.spin[i], o.spin[i]);
+        return;
+    }
+    steps(3, p.spin, ss);
+    const float t = FRAME * 0.5f, b[3] = { Cut::mul(p.spin[0], t), Cut::mul(p.spin[1], t), Cut::mul(p.spin[2], t) };
+    float* a = p.turn;
+    float r[4];
+    for (int i = 0; i < 3; i++) {          // b x y z 0 after a: a's fourth times b, and the two crossed
+        const int j = (i + 1) % 3, k = (i + 2) % 3;
+        r[i] = Cut::mad(b[i], a[3], Cut::mad(-a[k], b[j], Cut::mul(a[j], b[k])));
+    }
+    r[3] = -Cut::add(Cut::mul(a[2], b[2]), Cut::mad(a[1], b[1], Cut::mul(a[0], b[0])));
+    for (int i = 0; i < 4; i++) a[i] = Cut::add(a[i], r[i]);
+    // Brought back to length 1. The SPU takes its root from a table and betters it: the last bit may be another here. That
+    // stays where it is: neither the place nor a later step is worked out from the turning.
+    const float n = Cut::add(Cut::add(Cut::mul(a[0], a[0]), Cut::mul(a[1], a[1])), Cut::add(Cut::mul(a[3], a[3]), Cut::mul(a[2], a[2])));
+    if (n > 0) { const float m = (float)(1.0 / std::sqrt((double)n)); for (int i = 0; i < 4; i++) a[i] = Cut::mul(a[i], m); }
+}
+
 inline void Reader::carBody(Car& c)
 {
     bits_.skip(2 + 2 + 10 + 1);
@@ -335,7 +405,7 @@ inline void Reader::carKey(Car& c)
 }
 inline void Reader::carStep(Car& c)
 {
-    poseStep(c.pose, c.vstep, c.sstep);
+    if (c.spu) poseStepSpu(c.pose, c.vstep, c.sstep); else poseStep(c.pose, c.vstep, c.sstep);
     if (bits_.bit()) carBody(c);
     if (bits_.bit()) carParts(c);
     if (bits_.bit()) carFlags();
@@ -385,7 +455,8 @@ inline bool Reader::next()
     }
     if (ncars_ > MAX_CARS) return no("too many cars");
     for (int i = 0; i < ncars_; i++) {
-        if (race_ > 3 && bits_.bit()) packed_seen = true;
+        Car& c = cars_[i];
+        c.spu = race_ > 3 && bits_.bit();
         Entry& e = entries_[i];
         e.there = bits_.bit();
         if (e.there) { if (key) entryAll(e); else entryStep(e); }
@@ -394,7 +465,6 @@ inline bool Reader::next()
             if (entry_ > 4) bits_.skip(1);
             if (entry_ > 5) bits_.skip(8);
         }
-        Car& c = cars_[i];
         c.there = bits_.bit();
         if (c.there) { if (key) carKey(c); else carStep(c); }
         if (c.wheels > MAX_WHEELS || c.rear > 4 || c.tyres > 4) return no("lost its way");

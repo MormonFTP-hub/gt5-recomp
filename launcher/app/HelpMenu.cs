@@ -15,18 +15,17 @@ namespace Gt5Launcher
             l.Add(new Entry(T.Get("h.report"), A.Report.Save));
             l.Add(new Entry(T.Get("h.problem"), delegate { Hub.Open(Hub.Web + "/issues/new/choose"); }));
             l.Add(new Entry("Discord", delegate { Hub.Open(Hub.Discord); }));
-            l.Add(new Entry(T.Get("h.new"), delegate { Hub.Open(Hub.Web + "/releases"); }));
+            l.Add(new Entry("Ko-fi", delegate { Hub.Open(Hub.Kofi); }));
             l.Add(null);
+            l.Add(new Entry(T.Get("h.updates"), delegate { UpdatesSheet.Open(A); }));
             l.Add(new Entry(T.Get("h.version"), delegate { OpenParts.Open(A, "version"); }));
-            string before = A.Up.Before();
-            if (before != "") l.Add(new Entry(string.Format(T.Get("h.back"), Updater.Say(before)), delegate { s.Ask(string.Format(T.Get("h.back"), Updater.Say(before)), null, T.Get("b.ok"), T.Get("b.cancel"), delegate { A.Up.Run("-Back"); }, null); }));
-            l.Add(new Entry(T.Get("h.tests"), delegate { A.TestBuilds = !A.TestBuilds; }, delegate { return T.Get(A.TestBuilds ? "on" : "off"); }));
+            if (A.Up.Edited()) l.Add(new Entry(T.Get("h.edits"), delegate { s.Ask(T.Get("h.edits"), null, T.Get("b.ok"), T.Get("b.cancel"), delegate { A.Mods.Build("-Original"); }, null); }));
             l.Add(null);
             l.Add(new Entry(T.Get("h.folders"), delegate { Folders(s); }));
             l.Add(new Entry(T.Get("h.reset"), delegate { s.Ask(T.Get("h.reset"), null, T.Get("b.reset"), T.Get("b.cancel"), delegate { OpenParts.Open(A, "reset"); }, null); }));
             s.OpenMenu(Ui.Where(s.HelpBtn, s), 250, l);
         }
-        static void Folders(Shell s)
+        public static void Folders(Shell s)
         {
             var A = s.A; var l = new List<Entry>();
             string g = A.P.Gt5;
@@ -37,6 +36,7 @@ namespace Gt5Launcher
                 l.Add(new Entry(T.Get(f[0]), delegate { A.OpenFolder(dir); }));
             }
             l.Add(null);
+            if (A.Copies.Any) l.Add(new Entry(T.Get("copies"), A.Copies.Open));
             if (A.Move.HasOld) l.Add(new Entry(T.Get("move.old"), delegate { A.Move.Old(false); })); else l.Add(new Entry(T.Get("move"), A.Move.Move));
             s.OpenMenu(Ui.Where(s.HelpBtn, s), 250, l);
         }

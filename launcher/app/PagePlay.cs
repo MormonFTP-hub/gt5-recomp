@@ -15,7 +15,7 @@ namespace Gt5Launcher
 {
     class PagePlay : Page
     {
-        TextBlock version, line, big, doing;
+        TextBlock line, big, doing; Btn version; Border overIn;
         Btn update, fix;
         Border now, nowFill; TextBlock nowText;
         IconBtn away;
@@ -62,7 +62,7 @@ namespace Gt5Launcher
             driver = new Driver(Shell) { VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(2, 0, 26, 8) }; pins = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Bottom };
             driver.Came = Pins; row.Children.Add(driver); row.Children.Add(pins); low.Children.Add(row);
             var left = new StackPanel { VerticalAlignment = VerticalAlignment.Bottom, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 0, 0, Foot.Tall1 + 12) };
-            version = Ui.Label("", 13.5, Ui.Text); version.HorizontalAlignment = HorizontalAlignment.Right; version.Opacity = 0.8; left.Children.Add(version);
+            version = new Btn("", Look2.Glass, delegate { UpdatesSheet.Press(A); }) { HorizontalAlignment = HorizontalAlignment.Right, Height = 32, MinWidth = 0, Padding = new Thickness(12, 0, 12, 1), Margin = new Thickness(0, 0, -1.5, 0) }; left.Children.Add(version);
             update = new Btn("", Look2.Light) { Height = 44, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 10, -1.5, 0) };
             update.Click += delegate { string x; if (A.Up.Offer(out x) != "") A.Up.Run(x); };
             left.Children.Add(update);
@@ -75,8 +75,8 @@ namespace Gt5Launcher
 
             // Above PLAY: what is being done, what stands in the way, or what was just finished.
             big = Ui.Label("", 15, Ui.Text); doing = Ui.Label("", 15, Ui.Dim); doing.Margin = new Thickness(12, 0, 0, 0);
-            var over = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 0, 0, 8) };
-            over.Children.Add(big); over.Children.Add(doing); left.Children.Insert(0, over); low.Children.Add(left);
+            var over = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right };
+            over.Children.Add(big); over.Children.Add(doing); left.Children.Insert(0, overIn = new Border { Child = over, Background = Ui.Glass, CornerRadius = new CornerRadius(6), HorizontalAlignment = HorizontalAlignment.Right, Padding = new Thickness(12, 5, 12, 7), Margin = new Thickness(0, 0, 0, 8) }); low.Children.Add(left);
             Children.Add(low);
 
             basics = new RowList();
@@ -114,7 +114,8 @@ namespace Gt5Launcher
         {
             if (back == null) return;
             if (A.Game.State == GameState.Running) card.Visibility = Visibility.Collapsed; Pins();
-            version.Text = Updater.Say(A.Up.Busy ? A.Up.From : A.P.InstalledVersion());
+            version.Words = Updater.Say(A.Up.Busy ? A.Up.From : A.P.InstalledVersion()); version.Visibility = version.Words == "" ? Visibility.Collapsed : Visibility.Visible; version.Say = T.Get("h.updates") + " " + version.Words;
+            if (!A.Up.Busy && UpdatesSheet.Unread(A) != null) version.Words = string.Format(T.Get("u.new"), version.Words);
             bool updates = A.Up.Busy || Updates >= 0;
             offer = A.Game.State == GameState.Idle && !A.Busy && !updates && !Updater.Pending(A.P) ? A.Up.Offer() : "";     // an unfinished one is finished first
             now.Visibility = updates ? Visibility.Visible : Visibility.Collapsed;
@@ -131,6 +132,7 @@ namespace Gt5Launcher
             big.Text = busy ? A.Work.Title : stops ? t.Text : A.Work.Ready;
             big.Visibility = big.Text == "" ? Visibility.Collapsed : Visibility.Visible;
             doing.Text = busy ? A.Work.Doing : ""; doing.Visibility = doing.Text == "" ? Visibility.Collapsed : Visibility.Visible;
+            overIn.Visibility = big.Text == "" && doing.Text == "" ? Visibility.Collapsed : Visibility.Visible;
             bar.Visibility = t != null && !stops ? Visibility.Visible : Visibility.Collapsed;
             if (t != null && !stops) { line.Text = t.Text; fix.Words = t.Button ?? ""; fix.Visibility = t.Button == null ? Visibility.Collapsed : Visibility.Visible; away.Visibility = t.Away == null ? Visibility.Collapsed : Visibility.Visible; }
         }
@@ -212,7 +214,7 @@ namespace Gt5Launcher
             back.Children.Clear();
             var plain = new LinearGradientBrush(Ui.Rgb(0x1B1F28), Ui.Rgb(0x0B0C0F), new Point(0.2, 0), new Point(0.8, 1)); plain.Freeze();
             back.Children.Add(new Border { Background = plain });
-            if (f == "") { Put(Art.Picture("home" + sig), true); return; }
+            if (f == "") { var game = RealArt.Home(sig); if (game != null) Put(game); else Put(Art.Picture("home" + sig), true); return; }
             if (Ui.Still) { Put(Load(f, 1680)); return; }
             var ui = Dispatcher;
             var th = new Thread(delegate ()

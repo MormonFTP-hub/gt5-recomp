@@ -28,8 +28,8 @@ The desktop shortcut (or `GT5Launcher.exe` in the install folder) opens it. It h
 - **Online:** [parties and LAN play](LAN.md#lan-play), and your name in the game.
 
 **?** at the top right has **Save report** (one `.zip` on the desktop, with your Windows user name, PC name and folders removed),
-**Report a problem**, **Discord**, **Game version** ([updates and DLC](GAME-VERSIONS.md)), the version before,
-**Test builds**, **Folders** (screenshots, photos, music, mods, backups, logs) and **Reset settings**.
+**Report a problem**, **Discord**, **Ko-fi**, **Updates** (every version with its notes, test builds, the way back),
+**Game version** ([updates and DLC](GAME-VERSIONS.md)), **Folders** (screenshots, photos, music, mods, backups, logs) and **Reset settings**.
 
 What each setting does: [SETTINGS.md](SETTINGS.md). The same settings are in the game's own menu: **F1**, or hold **Select +
 Start** on a controller. Both write `GT5\settings.bat`, which `play.bat` reads, so `play.bat` works without the launcher. A

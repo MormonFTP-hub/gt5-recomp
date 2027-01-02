@@ -39,7 +39,7 @@
 // the pace) hid the disc: what is left of it after half a second of its own time runs four times as fast again.
 //
 // Lines in the log, one per load, start and page change:
-//   [load] race: 3.4 s = entry 0.3 + cars 0.9 + ... ; processor time ; what was read ; beats, frames the game made, pace
+//   [load] race: 3.4 s = entry 0.3 (72 beats) + cars 0.9 (216 beats) + ... ; processor time ; what was read ; beats, frames the game made, pace
 //   [load] start: the game's files were ready after 1.6 s, the logos ended at 1.8 s (7.9 s left out)
 //   [load] page change: fade out 0.12 s, then 0.31 s until the next page    a race in between: before, during, after its load;
 //                       what the scripts waited in between (their own seconds) and the longest sleep of a thread, from 0.1 s on
@@ -187,6 +187,7 @@ void (*s_fn[kAll])(ppu_context*);
 struct Load {
     double t0, last;
     double stage[kPolls];
+    unsigned stage_beats[kPolls], last_beats;
     unsigned seen;                 // stages that have ended, a bit each
     unsigned long long bytes, read_us;
     unsigned ops, opens, beats, passes, waits, frames;
@@ -265,7 +266,7 @@ void load_begin()
     s_load.read_us = g_fs_read_us;
     s_load.ops = g_fs_io_count;
     s_load.opens = g_fs_open_count;
-    s_load.beats = cellGcm_vblank_total();
+    s_load.beats = s_load.last_beats = cellGcm_vblank_total();
     s_load.passes = s_passes.load(std::memory_order_relaxed);
     s_load.frames = cellGcm_flip_present_count();
     s_load.pages = g_vm_pages_faulted;
@@ -292,6 +293,9 @@ void load_end()
     for (int k = 0; k < kPolls && n < (int)sizeof line - 40; k++)
         if (s_load.seen >> k & 1u) {
             n += snprintf(line + n, sizeof line - (size_t)n, "%s %s %.1f", first ? "" : " +", kStage[k], s_load.stage[k]);
+            // How many beats it took: 60 a second = this stage went at the display's pace, not at the load's.
+            if (s_load.stage[k] >= 0.05 && n < (int)sizeof line - 40)
+                n += snprintf(line + n, sizeof line - (size_t)n, " (%u beats)", s_load.stage_beats[k]);
             first = false;
         }
     double cpu, sys;
@@ -320,8 +324,11 @@ void poll_said(int k, bool ready)
     if (!s_loading.load(std::memory_order_relaxed)) return;
     if (!(s_load.seen >> k & 1u)) {
         const double t = now_s();
+        const unsigned beats = cellGcm_vblank_total();
         s_load.stage[k] = t - s_load.last;
+        s_load.stage_beats[k] = beats - s_load.last_beats;
         s_load.last = t;
+        s_load.last_beats = beats;
         s_load.seen |= 1u << k;
     }
     // From the session on the race's own clock counts: the display's beat is back before the script goes on.

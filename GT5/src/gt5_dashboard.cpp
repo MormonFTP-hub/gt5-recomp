@@ -150,7 +150,7 @@ std::string answer(const char* status, const char* type, const std::string& body
 // The car in as few letters as it takes (the page's got()). What the game doesn't have in this race isn't there.
 std::string car_json(const Gt5CarState& st)
 {
-    char b[640];
+    char b[1024];
     int n = snprintf(b, sizeof b, "{\"on\":1,\"v\":%.1f,\"r\":%.0f,\"g\":%d,\"t\":%.2f,\"b\":%.2f,\"s\":%d", st.speed_ms * 3.6f, st.rpm,
                      (int)st.gear, st.throttle, st.brake, st.shift_light ? 1 : 0);
     auto add = [&](const char* f, auto... v) { if (n < (int)sizeof b) n += snprintf(b + n, sizeof b - (size_t)n, f, v...); };
@@ -167,6 +167,14 @@ std::string car_json(const Gt5CarState& st)
     if (st.valid & GT5T_TYRES)
         add(",\"w\":[%.3f,%.3f,%.3f,%.3f],\"h\":[%.0f,%.0f,%.0f,%.0f]", st.tyre_left[0], st.tyre_left[1], st.tyre_left[2], st.tyre_left[3],
             st.tyre_heat[0], st.tyre_heat[1], st.tyre_heat[2], st.tyre_heat[3]);
+    if (st.valid & GT5T_TYRES_LIVE) {                        // [tyres] the strips' warmth as h has it (inside, middle, outside of each), degrees, bar, flat spots in mm
+        for (int i = 0; i < 4; i++)
+            add("%s%.0f,%.0f,%.0f%s", i ? "," : ",\"z\":[", st.tyre_zone[i][0], st.tyre_zone[i][1], st.tyre_zone[i][2], i == 3 ? "]" : "");
+        add(",\"i\":[%.0f,%.0f,%.0f,%.0f]", (st.tyre_strip[0][0] + st.tyre_strip[0][1] + st.tyre_strip[0][2]) / 3.0f, (st.tyre_strip[1][0] + st.tyre_strip[1][1] + st.tyre_strip[1][2]) / 3.0f,
+            (st.tyre_strip[2][0] + st.tyre_strip[2][1] + st.tyre_strip[2][2]) / 3.0f, (st.tyre_strip[3][0] + st.tyre_strip[3][1] + st.tyre_strip[3][2]) / 3.0f);
+        add(",\"q\":[%.2f,%.2f,%.2f,%.2f],\"k\":[%.1f,%.1f,%.1f,%.1f]", st.tyre_bar[0], st.tyre_bar[1], st.tyre_bar[2], st.tyre_bar[3],
+            st.tyre_flat[0], st.tyre_flat[1], st.tyre_flat[2], st.tyre_flat[3]);
+    }
     char u[16];
     gt5_setting_str("GT5_UNIT_SPEED", u, sizeof u);          // the speed's unit when the player chose one
     if (!strcmp(u, "mph") || !strcmp(u, "kmh")) add(",\"u\":\"%s\"", u);

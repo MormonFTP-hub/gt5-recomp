@@ -1,7 +1,7 @@
 // gt5_bspeclight.cpp - [bspec-light] "Watching B-Spec" (want 61, 17 Dec 2026). GT5_BSPEC_LIGHT=1 (off by default;
 // launcher and F1: Performance page) makes a race that nobody drives lighter while it is on the screen:
 //   - the 30 fps game (its own half rate, as Frame rate 30: real speed, a third less work for the processor),
-//   - watch mode (libs\video, LD_WATCH / F9): lower priority, nothing drawn while minimized; with the 30 fps game it
+//   - watch mode (libs\video, LD_WATCH): lower priority, nothing drawn while minimized; with the 30 fps game it
 //     draws every one of its frames, without the 30 fps switch one frame in LD_WATCH_DRAW, so about 30 a second,
 //   - simpler cars and track, shorter shadows, at most two shadow layers (caps in gt5_carlod.cpp, apart from
 //     automatic detail's: the lowest of the player's, automatic detail's and these is drawn).

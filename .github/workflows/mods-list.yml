@@ -34,7 +34,8 @@ jobs:
           import json, sys, urllib.request
           from pathlib import Path
           out = Path(sys.argv[1])
-          mods = json.loads(Path("mods-index.json").read_text(encoding="utf-8-sig")).get("mods", [])
+          index = json.loads(Path("mods-index.json").read_text(encoding="utf-8-sig"))
+          mods = index.get("mods", []) + index.get("more", [])
           bad = 0
           for e in mods:
               name, url, size = e.get("name"), e.get("zip", ""), e.get("size", 0)
@@ -47,7 +48,7 @@ jobs:
                       data = r.read(size + 1)
                   if len(data) > size:
                       raise ValueError(f"larger than the {size} bytes its entry says")
-                  (out / f"{name}.zip").write_bytes(data)
+                  (out / (name + (".gt5livery" if e.get("kind") == "livery" else ".zip"))).write_bytes(data)
                   print(f"{name}: {len(data)} bytes from {url}")
               except Exception as ex:
                   print(f"::error::{name}: the zip could not be downloaded from {url}: {ex}")
@@ -55,6 +56,6 @@ jobs:
           sys.exit(1 if bad else 0)
           EOF
           shopt -s nullglob
-          zips=("$RUNNER_TEMP"/zips/*.zip)
+          zips=("$RUNNER_TEMP"/zips/*.zip "$RUNNER_TEMP"/zips/*.gt5livery)
           if [ ${#zips[@]} -eq 0 ]; then echo "No mods in the list yet."; exit 0; fi
           python3 GT5/scripts/mod_tool.py index-check mods-index.json "${zips[@]}"

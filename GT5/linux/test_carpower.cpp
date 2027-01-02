@@ -26,6 +26,8 @@ void ps3_on_loaded(void (*fn)(void)) { s_loaded = fn; }
 int gt5_volread_specdb(Got got, unsigned) { files(got); return 0; }
 void gt5_volread_specdb_more(int) {}
 size_t gt5_volread_files_line(char*, size_t) { return 0; }
+int gt5_volread_pictures_there(const char*) { return 1; }
+void gt5_modfiles_sound(unsigned) {}
 int gt5_modfiles_count(void) { return 0; }
 int gt5_grip_rows(const char**, int*, const char**, int) { return 0; }
 int gt5_grip_now(void) { return 0; }
@@ -275,5 +277,5 @@ int main(int argc, char** argv)
 }
 #else
 #include <stdio.h>
-int main() { printf("car stats work in the Windows build only: nothing to test here\n"); return 0; }
+int main() { printf("this test runs on Windows only (test_volread.cpp has the car changes on both)\n"); return 0; }
 #endif

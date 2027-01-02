@@ -158,8 +158,8 @@ namespace Gt5Launcher
         // "none" takes the key away. The settings' own key can't be taken away.
         public static readonly string[][] Own =
         {
-            new[] { "GT5_MENU_KEY", "pk.menu", "F1" }, new[] { "GT5_FREECAM_KEY", "pk.freecam", "F6" }, new[] { "GT5_HUD_KEY", "pk.hud", "F7" }, new[] { "GT5_SHOT_KEY", "pk.shot", "F8" },
-            new[] { "GT5_RADAR_KEY", "pk.radar", "" }, new[] { "GT5_SPOTTER_KEY", "pk.spot", "" }, new[] { "GT5_AUTOPILOT_KEY", "pk.auto", "" }, new[] { "GT5_MUSIC_NEXT_KEY", "pk.next", "F5" }, new[] { "GT5_MUSIC_PREV_KEY", "pk.prev", "" },
+            new[] { "GT5_MENU_KEY", "pk.menu", "F1" }, new[] { "GT5_FREECAM_KEY", "pk.freecam", "F6" }, new[] { "GT5_HUD_KEY", "pk.hud", "F7" }, new[] { "GT5_SHOT_KEY", "pk.shot", "F8" }, new[] { "GT5_REC_KEY", "g.video", "F9" },
+            new[] { "GT5_RADAR_KEY", "pk.radar", "" }, new[] { "GT5_SPOTTER_KEY", "pk.spot", "" }, new[] { "GT5_AUTOPILOT_KEY", "pk.auto", "" }, new[] { "GT5_REWIND_KEY", "pk.rewind", "R" }, new[] { "GT5_MUSIC_NEXT_KEY", "pk.next", "F5" }, new[] { "GT5_MUSIC_PREV_KEY", "pk.prev", "" },
         };
         readonly Settings S;
         readonly Action save;

@@ -84,10 +84,10 @@
 // Without the wrap in the build the curve is held to 655.34 kgfm at its strongest point, its shape kept.
 //
 // GT5_CARSTATS_LOG=1: every row the game reads, once ("[carstats] row CHASSIS len 68 id 0xB38: ..."), to work out
-// columns. Windows only for now (the database is read by gt5_volread.cpp).
-// [carlist] [lists] For the launcher's windows the game writes, from the player's own disc, mods\car_labels.txt,
+// columns.
+// [carlist] [lists] For the launcher's windows (on Linux: for "play.sh swap", scripts/engine_swap.py) the game writes, from the player's own disc, mods\car_labels.txt,
 // car_codes.txt, car_colours.txt, car_specs.txt and car_facts.txt (the cars by name, with all their figures) and
-// mods\pictures.pak (gt5_volread.cpp: a photo of each car, a map and a photo of each track): beside the first start of
+// mods\pictures.pak (Windows; gt5_volread.cpp: a photo of each car, a map and a photo of each track): beside the first start of
 // each copy of the game, and again when its files changed (each ends with the line that says which files it was made
 // from, see carlist_current). The launcher has the pass without a window make them when it needs them before that.
 // GT5_CAR_LIST=0: never.
@@ -97,11 +97,9 @@
 #include <string.h>
 
 #include <math.h>
-#ifdef _WIN32
-#include <direct.h>
-#endif
 #include <algorithm>
 #include <atomic>
+#include <filesystem>
 #include <map>
 #include <tuple>
 #include <mutex>
@@ -117,12 +115,10 @@
 
 extern "C" unsigned char* vm_base;
 extern "C" void ps3_on_loaded(void (*fn)(void));
-#ifdef _WIN32
 extern "C" int gt5_volread_specdb(void (*got)(const char*, const unsigned char*, unsigned), unsigned wait_ms);
 extern "C" void gt5_volread_specdb_more(int on);
 extern "C" size_t gt5_volread_files_line(char* out, size_t cap);   // [carlist] which game files the database is from
 extern "C" int gt5_volread_pictures_there(const char* from);       // [lists] mods\pictures.pak is made from these files
-#endif
 extern "C" int gt5_modfiles_count(void);   // gt5_modfiles.cpp: how many mod files replace the game's own
 extern "C" void gt5_modfiles_sound(unsigned id);   // [swapsound] an engine sound another car gets
 extern "C" int gt5_grip_rows(const char** labels, int* pct, const char** keys, int max);   // [grip] gt5_grip.cpp
@@ -137,6 +133,8 @@ struct HookNote { const char* name; unsigned addr; int how; };
 HookNote g_hook_notes[256];
 int g_hook_n;
 }  // namespace
+
+extern "C" unsigned char gt5_ppu_hook_used[257] = {};               // [what gt5_ppu_hook_note answered]: the game has called it
 
 extern "C" int gt5_ppu_hook_note(const char* name, unsigned addr, int how)
 {
@@ -154,6 +152,21 @@ extern "C" void gt5_ppu_hook_list(char* out, size_t cap)
         if (w < 0) break;
         n += (size_t)w;
     }
+}
+
+// Those of them the game hasn't called yet, in one line; how many.
+extern "C" int gt5_ppu_hook_unused(char* out, size_t cap)
+{
+    size_t n = 0;
+    int k = 0;
+    if (cap) out[0] = 0;
+    for (int i = 0; i < g_hook_n; i++) {
+        if (gt5_ppu_hook_used[i + 1]) continue;
+        const int w = n + 1 < cap ? snprintf(out + n, cap - n, "%s%s", k ? " " : "", g_hook_notes[i].name) : 0;
+        if (w > 0) n += (size_t)w;
+        k++;
+    }
+    return k;
 }
 
 // 1 when the hook or wrap <name> is built in, with its address and how it was pinned (0 the lifted text, 1 the game's
@@ -246,7 +259,7 @@ bool g_want;   // a mod that is on has a "cars" part, perhaps empty: the databas
 bool g_drive_mod;   // [lapfile] a mod that is on changes more than a price or an engine's sound (set once at load)
 int g_logged;
 // [carlist] "# Made from the game's files: files <...>\n" (gt5_volread.cpp's files line), set at load when the
-// database may be read; "" when it can't be told (not Windows, no executable or volume found, or a mod's files
+// database may be read; "" when it can't be told (no executable or volume found, or a mod's files
 // replace game files this start). The last line of car_codes.txt and car_colours.txt.
 std::string g_from;
 
@@ -413,10 +426,12 @@ void write_labels()
 // the game's db\system.db call car_code), for the launcher's Car collection window (scripts\save_tracker.py): the
 // game's prize, used car and gift lists name a car by its label, the garage and its car list by this number.
 // Written with car_labels.txt, and with GT5_CAR_LIST=1 (the database is then read for this alone).
+bool g_list;                              // [carcolours] GT5_CAR_LIST=1: VARIATION and the strings are kept too
+void only_from(const char* path);         // [carlist] below
 void write_codes()
 {
     auto it = g_db.find("GENERIC_CAR");
-    if (it == g_db.end() || it->second.ids.empty()) return;
+    if (it == g_db.end() || it->second.ids.empty()) { if (g_list) only_from("mods/car_codes.txt"); return; }
     std::vector<std::pair<std::string, uint32_t>> l(it->second.ids.begin(), it->second.ids.end());
     std::sort(l.begin(), l.end());
     std::string s = "# The cars of this game (its GENERIC_CAR table): label, a tab, its number (car_code in the save's\n"
@@ -522,6 +537,41 @@ void write_specs()
     }
 }
 
+// [revs] mods\car_sounds.txt: each car's model code (the <model> of car/hq/<model>),
+// engine sound number, rev limit and label, for the engines at the dealerships (gt5_showcar.cpp).
+std::string db_text(uint32_t n);           // [carcolours] below
+std::string model_code(uint32_t n)        // string n of UnistrDB.sdb, "" when it is no model's
+{
+    const std::string s = db_text(n);
+    for (char c : s)
+        if (!((c >= '0' && c <= '9') || (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || c == '_')) return "";
+    return s;
+}
+void write_sounds()
+{
+    auto cars = g_db.find("GENERIC_CAR");
+    auto va = g_src.find("VARIATION");
+    if (cars == g_db.end() || va == g_src.end()) { if (g_list) only_from("mods/car_sounds.txt"); return; }
+    std::vector<std::string> lines;
+    std::vector<uint8_t> v, en;
+    for (const auto& kv : cars->second.ids) {
+        const int64_t i = va->second.index_of(kv.second);
+        if (i < 0 || !va->second.row_at((uint32_t)i, &v) || v.size() < 4) continue;
+        const std::string model = model_code(gt5specdb::be32(v.data()));
+        if (model.empty() || !car_row("ENGINE", kv.first, &en) || en.size() < 88) continue;
+        lines.push_back(model + "\t" + std::to_string(gt5specdb::be32(en.data())) + "\t" + std::to_string(en[84] * 100u) + "\t" + kv.first);
+    }
+    std::sort(lines.begin(), lines.end());
+    std::string s = "# Each car's model code, engine sound number, rev limit and label (GT5_CAR_LIST=1).\n";
+    for (const auto& l : lines) s += l + "\n";
+    s += g_from;   // last, as in car_codes.txt
+    if (FILE* f = fopen("mods/car_sounds.txt", "wb")) {
+        fwrite(s.data(), 1, s.size(), f);
+        fclose(f);
+        fprintf(stderr, "[carlist] mods\\car_sounds.txt written: %zu cars\n", lines.size());
+    }
+}
+
 // engine / engine_sound: the other car's ENGINE row, decoded now (the game may never ask for it). false: left out.
 bool take_donor(const Change& c, const std::string& table)
 {
@@ -542,7 +592,6 @@ bool take_donor(const Change& c, const std::string& table)
     return true;
 }
 
-bool g_list;                              // [carcolours] GT5_CAR_LIST=1: VARIATION and the strings are kept too
 std::vector<uint8_t> g_strs;              // UnistrDB.sdb
 
 // [carcolours] Any string n of UnistrDB.sdb (the colours' names have spaces): tabs and new lines made spaces. "" none.
@@ -624,7 +673,8 @@ void write_colours()
 // it, its maker, year and level, what it costs, its figures, what its engine is and the engine's torque curve. A tab
 // between: label, number (car_code), name with the maker, name without, maker, year (0: none), level, price (Cr.),
 // power PS, torque kgfm, rev limit rpm, weight kg, drive, engine sound number, displacement, cylinders, valves,
-// aspiration, curve ("rpm:kgfm x 100" with a space between), the number of its model (its files' name: car/hq/00030021).
+// aspiration, curve ("rpm:kgfm x 100" with a space between), the number of its model (its files' name: car/hq/00030021), how much of its weight is
+// on the front wheels in percent (CHASSIS +34; empty: not known).
 // GENERIC_CAR (47 bytes): +8 price, +16 level, +32 year. CAR_NAME_ALPHABET (12 bytes): strings of UnistrDB.sdb, +0 the
 // name with the maker, +8 without it. ENGINE (116 bytes): strings +4 displacement, +8 cylinders, +12 valves, +16
 // aspiration. Seen on Europe 1.00 (1088 cars); where a table is laid out otherwise its figures stay empty.
@@ -638,7 +688,7 @@ void write_facts()
     std::sort(l.begin(), l.end());
     std::string s = "# The cars of this game, written by the game from the player's own disc for the launcher's windows.\n"
                     "# label, number, name, name without maker, maker, year, level, price, PS, kgfm, rev limit, kg, drive,\n"
-                    "# sound, displacement, cylinders, valves, aspiration, curve (rpm:kgfm x 100), model\n";
+                    "# sound, displacement, cylinders, valves, aspiration, curve (rpm:kgfm x 100), model, front weight (%)\n";
     size_t named = 0;
     std::vector<uint8_t> g, n, en, ch, dt;
     auto one = [](std::string t) {   // spaces together, "-" is the game's "nothing"
@@ -702,7 +752,7 @@ void write_facts()
         const int64_t v1 = va == g_src.end() ? -1 : va->second.index_of(c.second);
         if (v1 >= 0 && va->second.row_at((uint64_t)v1, &n) && n.size() >= 16) model = db_text(be32(n.data()));
         if (model.size() != 8 || model.find_first_not_of("0123456789") != std::string::npos) model.clear();
-        s += "\t" + model + "\n";
+        s += "\t" + model + "\t" + (k && ch[34] ? std::to_string(ch[34]) : std::string()) + "\n";
     }
     s += g_from;
     std::string old;
@@ -851,6 +901,7 @@ void finish()
     write_colours();   // [carcolours]
     write_specs();
     if (g_list) write_facts();   // [lists]
+    write_sounds();   // [revs]
     g_src.erase("GEAR");
     g_src.erase("VARIATION");    // only the lists needed these
     g_src.erase("CAR_NAME_ALPHABET");
@@ -895,25 +946,29 @@ void got_file(const char* path, const unsigned char* p, unsigned size)
     }
 }
 
+// mods\pictures.pak is for the launcher's windows.
+#ifdef _WIN32
+const bool kPictures = true;
+#else
+const bool kPictures = false;
+#endif
+
 // The database, once: the first row the game reads waits for it.
 void read_db()
 {
+    std::error_code ec;
+    std::filesystem::create_directory("mods", ec);   // the lists are kept there: without it this would be read at every start
     static std::once_flag once;
     std::call_once(once, [] {
-#ifdef _WIN32
         gt5_volread_specdb_more(g_list ? 1 : 0);   // [carcolours] the strings, [lists] the pictures
         if (!g_any) {   // [lists] no mod waits for it: the game goes on, and is not even held for the look at its code
-            fprintf(stderr, "[lists] the lists of the game's cars and their pictures are made now, beside the game\n");
+            fprintf(stderr, "[lists] the lists of the game's cars%s are made now, beside the game\n", kPictures ? " and their pictures" : "");
             std::thread([] { if (gt5_volread_specdb(got_file, 0) < 0) g_done = true; }).detach();
             return;
         }
         fprintf(stderr, "[carstats] the game reads its first car database row: the database is read now (at most "
                         "15 s)\n");
         if (gt5_volread_specdb(got_file, 15000) < 0) g_done = true;   // not read: the cars stay as they are
-#else
-        fprintf(stderr, "[carstats] car stats work in the Windows build only for now: the cars are as they were\n");
-        g_done = true;
-#endif
     });
 }
 
@@ -1386,7 +1441,6 @@ void tag_name()
 // mods\car_labels.txt is not written.
 void hooks_said()
 {
-#ifdef _WIN32
     unsigned a_id = 0, a_ix = 0;
     int how_id = 0, how_ix = 0;
     const bool id = gt5_ppu_hook_in_build("specdb_row_id", &a_id, &how_id) != 0;
@@ -1399,7 +1453,6 @@ void hooks_said()
         fprintf(stderr, "[carstats] the car database hooks are %s in this build for this copy of the game: car-stats "
                         "mods change nothing and mods\\car_labels.txt is not written (the build log's \"[ppu-native]\" "
                         "lines say why)\n", id || ix ? "only partly" : "not");
-#endif
 }
 
 // [carlist] The line g_from holds for this start ("" when it can't be told: then the lists are always written again).
@@ -1407,29 +1460,25 @@ void hooks_said()
 // list made while one was on is never taken as the game's own.
 std::string from_line()
 {
-#ifdef _WIN32
     if (gt5_modfiles_count() > 0) return "";
     char b[640];
     if (!gt5_volread_files_line(b, sizeof b)) return "";
     return std::string("# Made from the game's files: ") + b + "\n";
-#else
-    return "";
-#endif
 }
 
-#ifdef _WIN32
 // [carlist] The lists and the pictures are this game's already: they end (the pictures' list: starts) with this start's
 // g_from line (the same executable, disc volume and installed game mods as when they were written). A start that can't
 // tell (a mod replaces the game's files) takes the ones that are there.
 bool carlist_current(const char** why)
 {
-    for (const char* p : {"mods/car_codes.txt", "mods/car_colours.txt", "mods/car_facts.txt"}) {
+    for (const char* p : {"mods/car_codes.txt", "mods/car_colours.txt", "mods/car_facts.txt", "mods/car_sounds.txt"}) {   // [revs] the last
         std::string s;
         if (!gt5mod::read_file(p, &s)) { *why = "a list isn't there yet"; return false; }
         if (s.size() < g_from.size() || s.compare(s.size() - g_from.size(), g_from.size(), g_from) != 0) {
             *why = "a list was made from other game files (another version, a game mod, or before this check)";
             return false;
         }
+        if (p[8 + 1] == 'f' && s.find("front weight") == std::string::npos) { *why = "the list of cars is an older one"; return false; }
     }
     char b[640];
     if (!gt5_volread_pictures_there(!g_from.empty() && gt5_volread_files_line(b, sizeof b) ? b : "")) {
@@ -1439,7 +1488,6 @@ bool carlist_current(const char** why)
     *why = "";
     return true;
 }
-#endif
 
 void carstats_loaded()
 {
@@ -1457,15 +1505,13 @@ void carstats_loaded()
     const char* cl = getenv("GT5_CAR_LIST");
     const bool list_on = !(cl && *cl && atoi(cl) == 0);
     if (g_want || list_on) g_from = from_line();
-#ifdef _WIN32
     const char* why = "";
     if (list_on && !carlist_current(&why)) {
         g_want = true;
         g_list = true;
-        fprintf(stderr, "[lists] mods\\car_*.txt and mods\\pictures.pak are made once the game reads its car database "
-                        "(%s)\n", why);
+        fprintf(stderr, "[lists] mods\\car_*.txt%s are made once the game reads its car database (%s)\n",
+                kPictures ? " and mods\\pictures.pak" : "", why);
     }
-#endif
     if (g_want || g_log) hooks_said();
     if (g_any || gt5_modfiles_count() > 0) tag_name();   // gt5_modfiles.cpp: a mod's files replace the game's own
 }
@@ -1478,11 +1524,10 @@ const int s_registered = (ps3_on_loaded(carstats_loaded), 0);
 // file of the database, then nullptr.
 extern "C" void gt5_carlists_begin(void)
 {
-#ifdef _WIN32
     char b[640];
-    _mkdir("mods");
+    std::error_code ec;
+    std::filesystem::create_directory("mods", ec);
     g_from = gt5_volread_files_line(b, sizeof b) ? std::string("# Made from the game's files: ") + b + "\n" : std::string();
-#endif
     g_list = true;
 }
 extern "C" void gt5_carlists_file(const char* path, const unsigned char* p, unsigned size) { got_file(path, p, size); }

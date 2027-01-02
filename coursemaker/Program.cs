@@ -19,7 +19,9 @@ using System.Threading;
 using System.Windows;
 
 [assembly: AssemblyTitle("GT5 Course Maker")]
+[assembly: AssemblyDescription("Track editor of the unofficial PC port of Gran Turismo 5, compiled on this PC from coursemaker")]
 [assembly: AssemblyProduct("Gran Turismo 5 PC recompilation")]
+[assembly: AssemblyCompany("github.com/MormonFTP-hub/gt5-recomp")]
 [assembly: AssemblyVersion("2.0.0.0")]
 [assembly: System.Runtime.Versioning.TargetFramework(".NETFramework,Version=v4.8", FrameworkDisplayName = ".NET Framework 4.8")]
 

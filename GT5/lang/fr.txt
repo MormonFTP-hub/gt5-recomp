@@ -153,19 +153,25 @@ Position	Position
 Opacity	Opacité
 Shown	Affiché
 Reset all	Tout réinitialiser
+Undo reset all	Annuler la réinitialisation
 Photo saved	Photo enregistrée
 Photo not saved. See the log.	Photo non enregistrée. Voir le journal.
 Photo Mode	Mode photo
 Focus	Mise au point
 no blur	sans flou
-Needs DirectX 12, no frame generation.	Nécessite DirectX 12, sans génération d'images.
+Turn frame generation off first	Désactivez d'abord la génération d'images
+Photos don't work with this graphics driver	Les photos ne fonctionnent pas avec ce pilote graphique
 Saving...	Enregistrement...
 Saving when complete	Enregistrée une fois terminée
 Pause the race first	Mettez d'abord la course en pause
 Ready. Enter, F8 or Cross: save	Prête. Entrée, F8 ou Croix : enregistrer
 Hold the camera still	Gardez la caméra immobile
-1 2 focus   3 4 blur   Z C tilt   Enter save   P close	1 2 mise au point   3 4 flou   Z C incliner   Entrée enregistrer   P fermer
-Square Circle focus   Select blur   Left Right tilt   Cross save   Triangle close	Carré Rond mise au point   Select flou   Gauche Droite incliner   Croix enregistrer   Triangle fermer
+1 2 focus   3 4 blur   5 size   Z C tilt   Enter save   P close	1 2 mise au point   3 4 flou   5 taille   Z C incliner   Entrée enregistrer   P fermer
+Square Circle focus   Select blur   L3 size   Left Right tilt   Cross save   Triangle close	Carré Rond mise au point   Select flou   L3 taille   Gauche Droite incliner   Croix enregistrer   Triangle fermer
+with the car	avec la voiture
+camera still	caméra immobile
+6 shutter time   7 with the car or still	6 temps de pose   7 avec la voiture ou immobile
+Start shutter time   Start held: with the car or still	Start temps de pose   Start maintenu : avec la voiture ou immobile
 Camera path: point added	Trajet de caméra : point ajouté
 Camera path: cut added	Trajet de caméra : coupe ajoutée
 Camera path: point removed	Trajet de caméra : point retiré
@@ -241,3 +247,29 @@ Cat and mouse	Le chat et la souris
 Engineer	Ingénieur
 New best	Nouveau record
 Drift score	Score de drift
+Realistic tyres	Pneus réalistes
+Class	Catégorie
+Rewind	Rembobiner
+This race sets no records	Cette course ne compte pas pour les records
+This race can't be saved now	Impossible de sauvegarder la course maintenant
+Works from the next race on	Fonctionne dès la prochaine course
+Race saved	Course sauvegardée
+The race wasn't saved: the disk didn't take it	Course non sauvegardée : le disque l'a refusée
+Now start that race again	Relancez maintenant cette course
+That race was saved with another version	Cette course vient d'une autre version
+No race is saved	Aucune course sauvegardée
+The saved race can't be read	La course sauvegardée est illisible
+Not the saved race: a car isn't as it was	Pas la course sauvegardée : une voiture a changé
+This isn't the saved race	Ce n'est pas la course sauvegardée
+The saved race goes on	La course sauvegardée reprend
+No longer waiting for the saved race	La course sauvegardée n'est plus attendue
+Waiting	En attente
+Your car's model is ready. The car has it from the next start	Le modèle de votre voiture est prêt. La voiture l'aura au prochain démarrage
+A car's body.glb can't be used. The reason is in GT5\\owncars	Le body.glb d'une voiture n'est pas utilisable. La raison est dans GT5\\owncars
+The open roofs are ready. The cars have them from the next start	Les toits ouverts sont prêts. Les voitures les auront au prochain démarrage
+Open roofs are ready for the next start, but not all. The reason is in GT5\\openroofs	Les toits ouverts seront là au prochain démarrage, mais pas tous. La raison est dans GT5\\openroofs
+An open roof could not be made. The reason is in GT5\\openroofs	Un toit ouvert n'a pas pu être fait. La raison est dans GT5\\openroofs
+Wheel and engine damaged	Roue et moteur endommagés
+Damage repaired	Dégâts réparés
+Opponents: Hard	Adversaires : difficile
+Opponents: Brutal	Adversaires : brutal

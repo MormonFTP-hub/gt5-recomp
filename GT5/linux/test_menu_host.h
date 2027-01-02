@@ -52,6 +52,21 @@ static uint32_t mem_type(uint32_t bits, VkMemoryPropertyFlags f)
     for (uint32_t i = 0; i < mp.memoryTypeCount; i++) if ((bits >> i & 1u) && (mp.memoryTypes[i].propertyFlags & f) == f) return i;
     return 0;
 }
+// The window's pictures, in a format: made again for another (the ones before stay until the end).
+static VkFormat s_fmt;
+static void window_images(VkFormat fmt)
+{
+    s_fmt = fmt;
+    for (VkImage& im : img) {
+        VkImageCreateInfo ii = {}; ii.sType = VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO; ii.imageType = VK_IMAGE_TYPE_2D;
+        ii.format = fmt; ii.extent = { W, H, 1 }; ii.mipLevels = ii.arrayLayers = 1; ii.samples = VK_SAMPLE_COUNT_1_BIT;
+        ii.usage = VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT | VK_IMAGE_USAGE_TRANSFER_SRC_BIT;
+        VK(vkCreateImage(dev, &ii, nullptr, &im));
+        VkMemoryRequirements mr; vkGetImageMemoryRequirements(dev, im, &mr);
+        VkMemoryAllocateInfo ma = {}; ma.sType = VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO; ma.allocationSize = mr.size; ma.memoryTypeIndex = mem_type(mr.memoryTypeBits, 0);
+        VkDeviceMemory m; VK(vkAllocateMemory(dev, &ma, nullptr, &m)); VK(vkBindImageMemory(dev, im, m, 0));
+    }
+}
 static void vulkan_start()
 {
     if (SDL_Vulkan_LoadLibrary(nullptr) == 0) gipa = (PFN_vkGetInstanceProcAddr)SDL_Vulkan_GetVkGetInstanceProcAddr();
@@ -85,15 +100,7 @@ static void vulkan_start()
     di.enabledExtensionCount = 1; di.ppEnabledExtensionNames = &chain;
     VK(vkCreateDevice(phys, &di, nullptr, &dev));
     vkGetDeviceQueue(dev, family, 0, &queue);
-    for (VkImage& im : img) {
-        VkImageCreateInfo ii = {}; ii.sType = VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO; ii.imageType = VK_IMAGE_TYPE_2D;
-        ii.format = VK_FORMAT_R8G8B8A8_UNORM; ii.extent = { W, H, 1 }; ii.mipLevels = ii.arrayLayers = 1; ii.samples = VK_SAMPLE_COUNT_1_BIT;
-        ii.usage = VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT | VK_IMAGE_USAGE_TRANSFER_SRC_BIT;
-        VK(vkCreateImage(dev, &ii, nullptr, &im));
-        VkMemoryRequirements mr; vkGetImageMemoryRequirements(dev, im, &mr);
-        VkMemoryAllocateInfo ma = {}; ma.sType = VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO; ma.allocationSize = mr.size; ma.memoryTypeIndex = mem_type(mr.memoryTypeBits, 0);
-        VkDeviceMemory m; VK(vkAllocateMemory(dev, &ma, nullptr, &m)); VK(vkBindImageMemory(dev, im, m, 0));
-    }
+    window_images(VK_FORMAT_R8G8B8A8_UNORM);
     VkBufferCreateInfo bi = {}; bi.sType = VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO; bi.size = W * H * 4; bi.usage = VK_BUFFER_USAGE_TRANSFER_DST_BIT;
     VK(vkCreateBuffer(dev, &bi, nullptr, &buf));
     VkMemoryRequirements mr; vkGetBufferMemoryRequirements(dev, buf, &mr);
@@ -122,6 +129,7 @@ static std::string dir;
 static gt5_menu_pad pad = { 1, 0, 128, 128, 128, 128, 0, 0, 0 };
 static bool quit;
 static bool s_pattern;                            // the game's picture: one blue, or the test's own picture
+static int s_made;                                // the picture is one frame generation made
 static int left_over;                              // events the menu didn't take, last time round
 // One picture: the events, the menu, the "frame" (one blue), the menu over it. How many pixels aren't the frame's.
 static uint32_t s_lowest;                    // the lowest row of the last picture that isn't the game's, + 1
@@ -148,7 +156,7 @@ static unsigned picture(const char* save = nullptr)
         vkCmdCopyBufferToImage(cb, pat, img[i], VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 1, &p);
     }
     const VkImageLayout shown = VK_IMAGE_LAYOUT_PRESENT_SRC_KHR;
-    const int over = gt5_menu_vk_composite(cb, i, 0);
+    const int over = gt5_menu_vk_composite(cb, i, s_made);
     to(img[i], over ? shown : VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL);
     VkBufferImageCopy r = {}; r.imageSubresource = { VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1 }; r.imageExtent = { W, H, 1 };
     vkCmdCopyImageToBuffer(cb, img[i], VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, buf, 1, &r);
@@ -172,15 +180,16 @@ static unsigned wait_ms(int ms, const char* save = nullptr)
     do { n = picture(); SDL_Delay(8); } while (!SDL_TICKS_PASSED(SDL_GetTicks(), end));
     return save ? picture(save) : n;
 }
+static void push_key(SDL_Scancode sc, bool up)
+{
+    SDL_Event e; memset(&e, 0, sizeof e);
+    e.type = up ? SDL_KEYUP : SDL_KEYDOWN; e.key.windowID = SDL_GetWindowID(win); e.key.state = up ? SDL_RELEASED : SDL_PRESSED;
+    e.key.keysym.scancode = sc; e.key.keysym.sym = SDL_GetKeyFromScancode(sc);
+    SDL_PushEvent(&e);
+}
 static void key(SDL_Scancode sc)
 {
-    for (int up = 0; up < 2; up++) {
-        SDL_Event e; memset(&e, 0, sizeof e);
-        e.type = up ? SDL_KEYUP : SDL_KEYDOWN; e.key.windowID = SDL_GetWindowID(win); e.key.state = up ? SDL_RELEASED : SDL_PRESSED;
-        e.key.keysym.scancode = sc; e.key.keysym.sym = SDL_GetKeyFromScancode(sc);
-        SDL_PushEvent(&e);
-        picture(); picture();
-    }
+    for (int up = 0; up < 2; up++) { push_key(sc, up != 0); picture(); picture(); }
 }
 static void press(unsigned buttons, int ms = 60) { pad.buttons = (unsigned short)buttons; wait_ms(ms); pad.buttons = 0; wait_ms(60); }
 static void window_event(Uint8 what)

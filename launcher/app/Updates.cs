@@ -22,6 +22,7 @@ namespace Gt5Launcher
         public string Latest = "";              // the release this install would get
         public string Test = "";                // the newest test build, when it came out after the newest release
         public string Error = "";
+        public List<Release> Releases = new List<Release>();      // the newest versions, newest first (UpdatesSheet.cs)
         bool releaseIsNewest;                   // on a test build: the release came out after the newest test build
         Dictionary<string, string> chan;
         List<string> pulled = new List<string>(), big = new List<string>();
@@ -60,6 +61,17 @@ namespace Gt5Launcher
         // -- a player's own changes --
         // Changes to the port's files that don't fit the new version: update.ps1, an older one's too, takes them back and keeps them in
         // backups\my-edits-<time>.patch. One line says so, once (.gt5\edits-told.txt has the newest it was said of).
+        // What update.ps1 found changed the last time (GT5\logs\my-edits.log, my-edits-ps3recomp.log), of what the build reads: the ? menu can undo it.
+        public bool Edited()
+        {
+            try
+            {
+                if (File.Exists(Path.Combine(P.Logs, "my-edits-ps3recomp.log"))) return true;
+                string f = Path.Combine(P.Logs, "my-edits.log");
+                return File.Exists(f) && Regex.IsMatch(File.ReadAllText(f), "(?m)^diff --git a/GT5/(CMakeLists\\.txt|cmake/|config/|lang/|linux/|patches/|scripts/|src/|third_party/)");
+            }
+            catch { return false; }
+        }
         public Trouble Aside;
         public void LookAside()
         {
@@ -128,7 +140,7 @@ namespace Gt5Launcher
         }
 
         // -- asking GitHub --
-        class Found { public string Latest = "", Test = "", Error = ""; public bool ReleaseIsNewest; public Dictionary<string, string> Chan; public List<string> Pulled = new List<string>(), Big = new List<string>(); }
+        class Found { public List<Release> All = new List<Release>(); public string Latest = "", Test = "", Error = ""; public bool ReleaseIsNewest; public Dictionary<string, string> Chan; public List<string> Pulled = new List<string>(), Big = new List<string>(); }
 
         public void Check()
         {
@@ -139,7 +151,7 @@ namespace Gt5Launcher
                 A.Later(delegate
                 {
                     Error = f.Error;
-                    if (f.Error == "") { Latest = f.Latest; Test = f.Test; releaseIsNewest = f.ReleaseIsNewest; chan = f.Chan; pulled = f.Pulled; big = f.Big; bigMins = mins; }
+                    if (f.Error == "") { Releases = f.All; Latest = f.Latest; Test = f.Test; releaseIsNewest = f.ReleaseIsNewest; chan = f.Chan; pulled = f.Pulled; big = f.Big; bigMins = mins; }
                     Changed();
                 });
             });
@@ -162,13 +174,15 @@ namespace Gt5Launcher
                     // GT5_LAUNCHER_RELEASES_FILE (tests): the list from a file instead of GitHub.
                     string fake = Environment.GetEnvironmentVariable("GT5_LAUNCHER_RELEASES_FILE");
                     string json = !string.IsNullOrEmpty(fake) && File.Exists(fake) ? File.ReadAllText(fake, Encoding.UTF8)
-                                : wc.DownloadString("https://api.github.com/repos/MormonFTP-hub/gt5-recomp/releases?per_page=12");
-                    foreach (var d in new JavaScriptSerializer().Deserialize<List<Dictionary<string, object>>>(json))
+                                : wc.DownloadString("https://api.github.com/repos/MormonFTP-hub/gt5-recomp/releases?per_page=40");
+                    foreach (var d in new JavaScriptSerializer { MaxJsonLength = int.MaxValue }.Deserialize<List<Dictionary<string, object>>>(json))
                     {
                         object o;
                         if (d.TryGetValue("draft", out o) && o is bool && (bool)o) continue;
                         bool pre = d.TryGetValue("prerelease", out o) && o is bool && (bool)o;
                         string tg = Str(d, "tag_name");
+                        DateTime at; if (!DateTime.TryParse(Str(d, "published_at"), CultureInfo.InvariantCulture, DateTimeStyles.AdjustToUniversal, out at)) at = DateTime.MinValue;
+                        if (ReleaseTag.IsMatch(tg) || IsTest(tg)) f.All.Add(new Release { Tag = tg, Title = Release.Short(Str(d, "name"), tg), Notes = Str(d, "body"), When = at, Test = pre });
                         if (pre) { if (ttag == "" && IsTest(tg)) { ttag = tg; tdate = Str(d, "published_at"); } }
                         else if (tag == "") { tag = tg; date = Str(d, "published_at"); }
                     }

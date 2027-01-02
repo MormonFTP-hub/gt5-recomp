@@ -36,8 +36,12 @@ extern "C" int rsx_frame_rate_half(void);
 extern "C" int rsx_high_rate_want(void);                                          // the same: above 60, thousandths of a picture a second
 extern "C" unsigned gt5_highfps_serial(void);                                     // gt5_highfps.cpp: 0 = no more than 60 now
 extern "C" long long gt5_race_view_age_ms(void);                                  // gt5_freecam.cpp
+extern "C" int rsx_photo_wanted(void);                                            // the same as above: a large photo is taken, drawn with so many times the window's lines
 extern "C" int gt5_carlod_extra(float factor);                                    // gt5_carlod.cpp: 0 = can't act here
 extern "C" void ps3_on_loaded(void (*fn)(void));
+extern "C" void gt5_daylight_second(int race, float full, float card);            // gt5_daylight.cpp: fewer lamps where the card can't keep up
+extern "C" void gt5_wet_second(int race, float full, float card);                 // gt5_wet.cpp: plainer water there
+extern "C" void gt5_roundtrees_second(int race, float full, float card);          // gt5_roundtrees.cpp: fewer round trees there
 extern "C" void (*g_gt5_beat_also)(void);                                         // gt5_framerate.cpp
 extern "C" void (*g_gt5_busiest)(double);                                         // gt5_threadstats.cpp
 
@@ -74,6 +78,8 @@ void look()
     const uint64_t now = ps3_qpc_us();
     const long long view = gt5_race_view_age_ms();
     if (view < 0 || view > 1000) raced = false;
+    static bool photo;
+    if (rsx_photo_wanted() >= 1) photo = true;     // how long its pictures take says nothing of the race, and all of them must show the same
     if (now - t0 < 1000000) return;
     unsigned long long card;
     unsigned pics;
@@ -93,9 +99,13 @@ void look()
     s.busy = now - s_busy_at.load(std::memory_order_relaxed) < 12000000 ? s_busy.load(std::memory_order_relaxed) : -1.0f;
     const float pool = gt5_cmdpool_share();
     const bool first = !t0;
-    t0 = now; card0 = card; pics0 = pics; shown0 = shown; raced = true;
-    if (first) return;
+    const bool taken = photo;
+    t0 = now; card0 = card; pics0 = pics; shown0 = shown; raced = true; photo = false;
+    if (first || taken) return;
     seconds++;
+    gt5_daylight_second(s.race, s.shown, s.card);
+    gt5_wet_second(s.race, s.shown, s.card);
+    gt5_roundtrees_second(s.race, s.shown, s.card);
     gt5_auto_second(s.race, rsx_frame_rate_half() ? 2.0f * of60 : of60, s.shown, s.card, s.busy < 0.0f ? -1.0f : s.busy / 100.0f, pool);
     const auto turn = [&](gt5_extradetail_rule& rule, bool allowed, const char* what, double (*now_at)(int)) {
         s.allowed = allowed;

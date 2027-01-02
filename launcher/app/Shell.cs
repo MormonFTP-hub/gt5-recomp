@@ -54,7 +54,6 @@ namespace Gt5Launcher
         public IconBtn HelpBtn;
         public readonly Foot Foot;
         readonly Border toast; readonly TextBlock toastText; DispatcherTimer toastEnd;
-        TextBlock word5;
 
         public Shell(Hub a)
         {
@@ -66,10 +65,8 @@ namespace Gt5Launcher
             Title.Height = 60; Title.Background = Ui.Foot; Title.VerticalAlignment = VerticalAlignment.Top; Children.Add(Title);
             Foot = new Foot(this); Children.Add(Foot);
             Children.Add(Over);
-            var logo = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center, IsHitTestVisible = false, Margin = new Thickness(44, 0, 26, 0) };
-            logo.Children.Add(Ui.Big("GRAN TURISMO", 21, Ui.Text));
-            word5 = Ui.Big("5", 18, Paper.Ink); word5.HorizontalAlignment = HorizontalAlignment.Center;
-            logo.Children.Add(new Border { Width = 25, Height = 25, CornerRadius = new CornerRadius(12.5), Background = Paper.Cream, Margin = new Thickness(8, 0, 0, 0), Child = word5 });      // a start number
+            var logo = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center, IsHitTestVisible = false, Margin = new Thickness(34, 0, 40, 0) };      // as far from its edge as the cross from the other
+            logo.Children.Add(Ui.Mark(32));
             var left = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Left };
             Tabs.VerticalAlignment = VerticalAlignment.Center;
             left.Children.Add(logo); left.Children.Add(Tabs); Title.Children.Add(left);
@@ -270,6 +267,12 @@ namespace Gt5Launcher
             if (cur is Tab && tabs.Contains((Tab)cur) && k == NavKey.Down) { var p = Now; var f = p == null ? null : p.First(); if (f != null) { Put(f, true); return true; } }
             Stop to = Near(cur, k);
             if (to != null) Put(to, true);
+            else if (layers.Count > 0 && (k == NavKey.Up || k == NavKey.Down))
+            {
+                // Nothing more that way: a text longer than its window goes on.
+                var v = Shots.Find<Scroll>(Top, 0);
+                if (v != null && v.View.ScrollableHeight > 0) { v.View.ScrollToVerticalOffset(v.View.VerticalOffset + (k == NavKey.Down ? 90 : -90)); return true; }
+            }
             return to != null;
         }
         static Stop FirstOf(List<Stop> l) { return l.Count > 0 ? l[0] : null; }
@@ -381,7 +384,7 @@ namespace Gt5Launcher
         public void OpenList(FrameworkElement by, string[] names, int chosen, Action<int> pick)
         {
             Settle();
-            Rect r = Ui.Where(by, this);
+            Rect r = Ui.Where(by, this); if (r.IsEmpty) return;
             var p = new StackPanel { Margin = new Thickness(4) };
             Layer l = null; Item on = null;
             for (int i = 0; i < names.Length; i++)
@@ -408,6 +411,7 @@ namespace Gt5Launcher
         // A small menu: words, each does something. A null name is a line between.
         public void OpenMenu(Rect at, double width, IList<Entry> items)
         {
+            if (at.IsEmpty) return;
             var p = new StackPanel { Margin = new Thickness(6) };
             Layer l = null;
             foreach (var x in items)

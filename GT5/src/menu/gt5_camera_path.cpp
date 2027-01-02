@@ -4,7 +4,7 @@
 // The player, in the free camera (F6): K adds the camera's place (and its turn and zoom) to the path, Shift+K
 // adds a point the path cuts to instead of moving there, Backspace takes the last point away again and
 // Shift+Backspace starts a new path (the old one is kept as a file of its own). L plays the path from its
-// start, or stops it; Shift+L plays it and records it with the video recorder (F10's, gt5_rec_dx12.cpp), which
+// start, or stops it; Shift+L plays it and records it with the video recorder (gt5_rec_dx12.cpp), which
 // stops at the path's end. While a path plays the camera follows it and the keys that fly it wait.
 //
 // Each new point takes GT5_CAMERA_PATH_SECS seconds to reach from the one before (4 unless set). The moves
@@ -16,7 +16,7 @@
 // names (a name alone: in GT5\camera; else relative to the GT5 folder). It is read again when that setting
 // changes, so a shared path is used by copying its file into GT5\camera and naming it there (launcher > Camera >
 // Camera path file, or settings.bat). The format is in
-// gt5_camera_path.h. Works wherever the free camera does; the recording part with Direct3D 12 only, as F10.
+// gt5_camera_path.h. Works wherever the free camera does; the recording part with Direct3D 12 only.
 #include "gt5_menu_internal.h"
 #include "gt5_photo.h"
 #include "gt5_camera_path.h"

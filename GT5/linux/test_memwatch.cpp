@@ -20,9 +20,13 @@
 #include "../src/gt5_find.h"
 #include "../src/gt5_memroom.h"
 #include "../src/gt5_memwatch.h"
+#include "../src/gt5_rewind_heap.h"
 
 extern "C" { uint8_t* vm_base; }
+extern "C" uint32_t gt5_main_heap(void);
 static int s_forgotten;
+static uint32_t s_ended;
+void gt5_roundtrees_ended(uint32_t heap) { s_ended = heap; }                      // gt5_roundtrees.cpp
 extern "C" void rsx_scene_forget(uint32_t, uint32_t) { s_forgotten++; }            // the renderer's kept scene (libs/video/rsx_scene.c)
 static void (*s_loaded[8])(void); static int s_loaded_n;
 extern "C" void ps3_on_loaded(void (*fn)(void)) { s_loaded[s_loaded_n++] = fn; }
@@ -196,8 +200,73 @@ int main(int argc, char** argv)
     gt5_memwatch_look(); gt5_memwatch_numbers(&st);
     check("all given back", st.main_used == used0);
 
-    // ---- 2. where does a caller look at the answer? Every call in this executable
+    // ---- 1b. the rewind reads this heap's tables from outside (src/gt5_rewind_heap.h): every piece as the game's own code gave it out
     const gt5_find_segs* seg = gt5_find_segments();
+    struct Words {
+        bool ok(uint32_t ea, uint32_t k) const { return ea >= 0x10000u && ea < 0xE0000000u - k; }
+        uint32_t rd32(uint32_t ea) const { return ok(ea, 4) ? rd(ea) : 0; }
+        uint32_t rd16(uint32_t ea) const { return ok(ea, 2) ? (uint32_t)be(vm_base + ea, 2) : 0; }
+        uint32_t rd8(uint32_t ea) const { return ok(ea, 1) ? vm_base[ea] : 0; }
+    };
+    gt5rw::Heap<Words> hp;
+    hp.manager = gt5_main_heap();
+    hp.sizes = gt5rw::Heap<Words>::find_sizes(hp.mem, seg->code_lo, std::min(std::max(seg->code_hi, seg->data_hi), 0x02000000u));
+    check("the rewind finds the heap and its table of sizes", hp.manager && hp.sizes && hp.base() == 0x60000000u);
+    {   // where in its piece an object begins, asked for as the game's `new` does it: what the saved race puts back goes by it
+        gt5rw::Walk<Words> walk{hp, nullptr, 0, 0x10000u, 0x02000000u};
+        uint32_t seed = 777, further_in = 0, wrongs = 0;
+        std::vector<uint32_t> held;
+        for (int i = 0; i < 6000; i++) {
+            seed = seed * 1664525u + 1013904223u;
+            const uint32_t z = 4 * (1 + (seed >> 8) % (i % 20 ? 500 : 5000)), p = (uint32_t)ppu_call(P->alloc, 0x10200, {4, z});
+            const gt5rw::Piece q = hp.piece(p);
+            further_in += p != q.ea;
+            wrongs += !q.live || p - q.ea > 12 || walk.begin_of(q, p) != p - q.ea;
+            if (z > 32) { memset(vm_base + p + 12, 0, 3); vm_base[p + 15] = (uint8_t)(1 + i % 32); wrongs += walk.begin_of(q, p + 16) != p + 16 - q.ea; }        // a list of objects, behind how many they are
+            held.push_back(p);
+            if (i % 3 == 2) { const size_t k = (seed >> 4) % held.size(); ppu_call(P->free_, 0x10200, {held[k]}); held[k] = held.back(); held.pop_back(); }
+        }
+        for (const uint32_t p : held) ppu_call(P->free_, 0x10200, {p});
+        printf("  %u of 6000 objects begin further in\n", further_in);
+        check("where an object begins in its piece", further_in > 100 && !wrongs);
+    }
+    {
+        std::map<uint32_t, uint32_t> model;
+        uint32_t seed = 12345, wrongs = 0, asked = 0, dead = 0, most = 0;
+        auto rnd = [&](uint32_t k) { seed = seed * 1664525u + 1013904223u; return (seed >> 8) % k; };
+        for (int i = 0; i < 12000; i++) {
+            if (rnd(100) < 60 || model.empty()) {
+                const uint32_t kind = rnd(10), z = kind < 6 ? 1 + rnd(400) : kind < 9 ? 1 + rnd(9000) : 1 + rnd(400000), align = 4u << rnd(6);
+                const uint32_t p = (uint32_t)ppu_call(P->alloc, 0x10200, {align, z});
+                if (!p) { wrongs++; continue; }
+                model[p] = z; most = std::max(most, (uint32_t)model.size());
+            } else {
+                auto it = model.lower_bound(0x60000000u + rnd(0x2000000));
+                if (it == model.end()) it = model.begin();
+                const uint32_t p = it->first;
+                model.erase(it);
+                ppu_call(P->free_, 0x10200, {p});
+                const gt5rw::Piece q = hp.piece(p);
+                dead += !q.live;
+                if (q.live) wrongs++;
+            }
+            if (i % 40 && i < 11990) continue;
+            for (const auto& m : model) {                    // each of them, at its start and somewhere in it
+                const gt5rw::Piece a = hp.piece(m.first), b = hp.piece(m.first + rnd(m.second));
+                asked++;
+                const auto next = model.upper_bound(m.first);
+                // (what is given out begins a little inside its piece where the alignment asks for it)
+                const bool good = a.live && a.ea <= m.first && m.first - a.ea < 128 && m.first + m.second <= a.ea + a.bytes && a.bytes < m.second * 2 + 8192 + 128 && b.ea == a.ea &&
+                                  b.bytes == a.bytes && b.live && (next == model.end() || a.ea + a.bytes <= hp.piece(next->first).ea);
+                if (!good && wrongs++ < 3) printf("  %08X, %u bytes: read as %08X, %u, %d\n", m.first, m.second, a.ea, a.bytes, a.live);
+            }
+        }
+        printf("  the rewind's reader: %u pieces at the most, %u looked at, %u given back, %u wrong\n", most, asked, dead, wrongs);
+        check("it knows where every piece begins and ends, and which are free", !wrongs && asked > 100000 && dead > 1000);
+        for (const auto& m : model) ppu_call(P->free_, 0x10200, {m.first});
+    }
+
+    // ---- 2. where does a caller look at the answer? Every call in this executable
     int n[2][3] = {{0}}; std::vector<uint32_t> blind[2], looking[2];
     for (uint32_t a = seg->code_lo; a + 4 <= seg->code_hi; a += 4) {
         const uint32_t w = rd(a);
@@ -259,10 +328,19 @@ int main(int argc, char** argv)
     int large = 0;
     while (large < 20 && ppu_call(P->scene, blind[0][blind[0].size() / 2], {H, 20u << 20, 128})) large++;
     check("nor more than 64 MB", large == 3);
+    // A piece for the port itself, for as long as the scene lives (gt5_roundtrees.cpp)
+    check("the scene is known by an address in it", gt5_memwatch_scene_of(area + 5000) == H && !gt5_memwatch_scene_of(area + SIZE + 64));
+    if (gt5_memroom_heap() >= 384u << 20) {
+        const uint32_t own = gt5_memwatch_for_scene(H, 1u << 20, 128, 48u << 20);
+        check("a piece for the port", own >= 0x60000000u && own < 0x7E800000u && !(own & 127u) && (own < area || own >= area + SIZE));
+        if (own) memset(vm_base + own, 0xA5, 1u << 20);
+        check("not when too little would stay", !gt5_memwatch_for_scene(H, 1u << 20, 128, gt5_memwatch_largest()));
+    } else check("the game's own small heap gives none", !gt5_memwatch_for_scene(H, 1u << 20, 128, 0));
     ppu_call(P->scene_end, 0x10200, {H});
     s_toc = TOC_MAIN; ppu_call(P->free_, 0x10200, {area});
     gt5_memwatch_look(); gt5_memwatch_numbers(&st);
     check("the scene ends: all of them are back, the main heap is as before", st.lent == 0 && st.main_used == used0);
+    check("the round trees hear of it", s_ended == H);
 
     // ---- 4. the same for graphics memory. Its lists are made by hand: a store of 64 records, one free piece
     s_toc = toc_near(P->graphics);

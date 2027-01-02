@@ -34,6 +34,7 @@ newest release of your [update channel](#update-channels).
 | `update.ps1 -Dev` | The newest changes, before they're released. |
 | `update.ps1 -NoBuild` | Switch versions without building; build later with `GT5\scripts\build.cmd gt5`. |
 | `update.ps1 -Force` | Regenerate and rebuild everything. |
+| `update.ps1 -Original` | Undo your own changes to the port's files and build. They are saved in `backups`. |
 
 No `update.ps1` in your folder (set up before v0.1.0)? Run `git pull` first (if it complains about local
 changes, `git stash`, `git pull`, `git stash pop`). A ZIP download can't update: clone the repository as in
@@ -68,7 +69,7 @@ release each channel gives is in [channels.json](../channels.json).
 
 ## Going back
 
-**?** > **Back to** with the version (or `update.ps1 -Back`) returns to the version you had before the
+**?** > **Updates** > **Back to** with the version (or `update.ps1 -Back`) returns to the version you had before the
 last update. While the build of that version still fits (the same game executable and the same game-code
 mods) it is put back in a few seconds; otherwise it is built again, which takes as long as an update. Saves
 and settings are not touched. The **Update** button brings the newer version back at any time, just as quickly. To
@@ -80,9 +81,9 @@ go further back, use `update.ps1 -Version`.
 
 Changes that are still being tried go into a numbered **test build** first. You only get one if you ask.
 
-- **Try:** launcher > **?** > **Test builds: On**. When there is one, the **Play** page has its **Update** button. Or
+- **Try:** launcher > **?** > **Updates** > **Test builds** on. When there is one, the **Play** page has its **Update** button. Or
   `update.ps1 -Test`.
-- **Go back:** **?** > **Test builds: Off**, then **Update** on the Play page; or a plain `update.ps1`. Saves and settings stay.
+- **Go back:** **?** > **Updates** > **Test builds** off, then **Update** on the Play page; or a plain `update.ps1`. Saves and settings stay.
 - **Notes:** the pre-release on the
   [Releases page](https://github.com/MormonFTP-hub/gt5-recomp/releases) (tag `test-build-N`), and the
   Discord's **#gt5-test-builds** channel. [Discussion #49](https://github.com/MormonFTP-hub/gt5-recomp/discussions/49)

@@ -4,16 +4,9 @@
 #pragma once
 #include <d3d12.h>
 #include <stddef.h>
+#include "gt5_photo_gpu.h"
 
 namespace gt5photogpu {
-
-struct Frame {
-    bool accumulate = false;   // this picture is one of the photo's: added in with `weight` (1 / how many so far)
-    float weight = 1.0f;
-    bool preview = false;      // the average so far replaces the picture on the screen
-    bool save = false;         // the average is read back (submitted() hands it over)
-    float crop[4] = {0, 0, 0, 0};   // the preview's crop guide in pixels (left, top, right, bottom); all 0: none
-};
 
 bool init(ID3D12Device* dev);   // false: no photos in this run (the log says why)
 void shutdown();                // the caller has let the GPU finish
@@ -26,10 +19,6 @@ bool format_ok(DXGI_FORMAT f, const char** why);
 // once), *state unchanged.
 bool record(ID3D12Device* dev, ID3D12GraphicsCommandList* l, ID3D12Resource* back_buffer, D3D12_CPU_DESCRIPTOR_HANDLE rtv,
             DXGI_FORMAT view_format, D3D12_RESOURCE_STATES* state, const Frame& f);
-
-// The finished photo: rows of red, green, blue, alpha floats in light (not the screen's curve), `pitch`
-// floats from one row to the next. Called on a thread of its own; the rows are gone when it returns.
-typedef void (*Done)(const float* rgba, unsigned w, unsigned h, size_t pitch);
 
 // After the list with a save was sent and `fence` was told to reach `value` behind it. done(nullptr, 0, 0, 0)
 // when the picture could not be read.

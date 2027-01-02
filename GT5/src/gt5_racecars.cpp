@@ -68,6 +68,7 @@ extern "C" unsigned char* vm_base;
 extern "C" void ps3_on_loaded(void (*fn)(void));
 extern "C" int gt5_ppu_hook_in_build(const char* name, unsigned* addr, int* how);   // gt5_carstats.cpp
 extern "C" void gt5_passcard_race_enter(ppu_context* ctx, uint32_t organizer);   // [passcard] gt5_passcard.cpp: the names of a race's cars
+extern "C" void gt5_tyres_race_enter(ppu_context* ctx);  // [tyres] gt5_tyres.cpp: the same
 extern "C" void gt5_grip_race_enter(ppu_context* ctx);   // [grip] gt5_grip.cpp: the race's type, at each car's entry
 extern "C" double gt5_setting_float(const char* key, double if_unset);
 extern "C" void gt5_settings_on_change(const char* key,
@@ -87,6 +88,7 @@ const uint32_t kCourseCode = 0x28;
 const uint32_t kOrgRace = 0xA6C;   // Organizer::Impl -> race status R (all five)
 
 int g_n;                 // 0 = off
+int g_more;              // [field] GT5_GRID_MORE=17..32, a trial without a menu row: this many cars where a race asks how many the track takes. 0: as in the game
 bool g_lan;
 bool g_probe;
 uint32_t g_count_off;    // R + this = entry count: 0x988 on 1.00, 0x984 on 2.x (probe only)
@@ -145,10 +147,12 @@ thread_local uint32_t t_int_addr, t_int_word;
 // GT5_RACE_PROBE: the field a setter just stored. (Until v0.1.189 it was capped here: see the head comment.)
 void probe_field(uint64_t handle, uint32_t off)
 {
-    if (!g_probe) return;
+    if (!g_probe && !g_more) return;
     const uint32_t h = (uint32_t)handle;
     if (!guest_ok(h) || !guest_ok(rd32(h))) return;
     const uint32_t d = rd32(h);
+    if (g_more && rd16(d + off) >= 12 && !rd8(d + kOnline)) { vm_base[d + off] = 0; vm_base[d + off + 1] = (unsigned char)g_more; }   // a full field only: not a licence test, a duel
+    if (!g_probe) return;
     fprintf(stderr, "[race-probe] rp %08X +0x%X = %u\n", d, off, rd16(d + off));
 }
 
@@ -184,6 +188,9 @@ void read_settings()
     g_lan = l && atoi(l) != 0;
     const char* p = getenv("GT5_RACE_PROBE");
     g_probe = p && atoi(p) != 0;
+    const char* more = getenv("GT5_GRID_MORE");
+    g_more = !g_lan && more && atoi(more) > 16 ? (atoi(more) < 32 ? atoi(more) : 32) : 0;
+    if (g_more) g_n = 0;
     const bool ni = gt5_setting_float("PS3_NO_INTERIOR", 0.0) > 0.5;
     if (ni != g_no_interior) {
         if (ni && !g_interior_ok)
@@ -199,9 +206,9 @@ void setting_changed(const char*, const char*, const char*, void*)
     read_settings();   // takes effect for the next race parameter the game builds
 }
 
-// [releases] The interior reader by its instructions: lwz r9,0xA6C(rN); addi r9,r9,0xA24|0xA2C; (one); lwz r0,0(r9).
+// [releases] The interior reader by its instructions: lwz r9,0xA6C(rN); addi r9,r9,0xA24|0xA2C|0xA20; (one); lwz r0,0(r9).
 // One in each of Europe 1.00 (0x001692AC, +0xA24), Asia 1.00 (0x001692B0, +0xA24), 2.11 (0x0016FDDC, +0xA2C) and 2.17
-// (0x0016FF2C, +0xA2C); none in Asia 2.01 (wip_v0102\overhaul\releases\INVENTORY.md). Until the overhaul only the
+// (0x0016FF2C, +0xA2C), and in Asia 2.01 with +0xA20 (0x0018D94C), which is only asked for there. Until the overhaul only the
 // Europe 1.00 and 2.11 places were looked at; they are still the answer there (gt5_find_expect). The switch acts only
 // where the build has the wrap race_enter and the reader is inside the wrapped function, so a release without that
 // wrap gets no menu row it cannot act on.
@@ -214,7 +221,7 @@ uint32_t find_interior_reader()
         for (int k = 0; k < 4; k++)
             if ((rd32(ea + 4 * k) & kMasks[k]) != kWords[k]) return false;
         const uint32_t d = rd32(ea + 4) & 0xFFFF;
-        return d == 0xA24 || d == 0xA2C;
+        return gt5_find_release() == GT5_REL_AS201 ? d == 0xA20 : d == 0xA24 || d == 0xA2C;
     };
     uint32_t at[8], found = 0;
     const int n = gt5_find_pattern_all(kWords, kMasks, 4, at, 8);
@@ -239,6 +246,8 @@ void race_cars_loaded()
     if (call_target(0x000A4C64) == 0x00538AF0u) g_script_ret = 0x000A4C68;
     else if (call_target(0x000A3670) == 0x00496410u) g_script_ret = 0x000A3674;   // 2.11
     else if (call_target(0x000A3668) == 0x00497128u) g_script_ret = 0x000A366C;   // 2.17
+    else if (call_target(0x000A4C68) == 0x00538AF4u) g_script_ret = 0x000A4C6C;   // Asia and North America 1.00
+    else if (call_target(0x000AEBB4) == 0x005CB720u) g_script_ret = 0x000AEBB8;   // Asia 2.01
     else if (gt5_find_release() == GT5_REL_JP211) {                               // 2.11's, the getter further back, the call perhaps
         for (uint32_t at : {0x000A3670u, 0x000A3670u - GT5_JP211_BACK})
             if (call_target(at) == 0x00496410u - GT5_JP211_BACK) g_script_ret = at + 4;
@@ -367,6 +376,11 @@ extern "C" void gt5_hook_race_defaults(ppu_context*, uint64_t r3, uint64_t, uint
 // answer is capped. The caller is told by the link register, which the lifted getter puts back before it returns.
 extern "C" void gt5_hook_race_course_max(ppu_context* ctx, uint64_t r3, uint64_t, uint64_t, uint64_t)
 {
+    if (g_more && (ctx->gpr[3] & 0xFF) >= 8) {
+        if (g_probe) fprintf(stderr, "[race-probe] course %08X max entry %u -> %d, caller returns to %08X\n", (uint32_t)r3, (unsigned)(ctx->gpr[3] & 0xFF), g_more, (uint32_t)ctx->lr);
+        ctx->gpr[3] = (uint64_t)g_more;
+        return;
+    }
     if (g_n <= 0 || g_lan) return;
     const uint64_t v = ctx->gpr[3] & 0xFF;
     const uint32_t ret = (uint32_t)ctx->lr;
@@ -401,6 +415,7 @@ extern "C" int gt5_pre_race_enter(ppu_context* ctx)
 {
     t_int_addr = 0;
     gt5_grip_race_enter(ctx);   // [grip] before any way out below
+    gt5_tyres_race_enter(ctx);  // [tyres]
     if (!g_no_interior || !g_interior_ok) return 0;
     const uint32_t impl = (uint32_t)ctx->gpr[3];
     const uint32_t R = guest_ok(impl) ? rd32(impl + kOrgRace) : 0;

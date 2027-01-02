@@ -1,4 +1,6 @@
 @echo off
+:again
+setlocal
 REM Settings: settings.bat, written by the launcher and the F1 menu. All of them: docs\SETTINGS.md
 set "HERE=%~dp0"
 set "PS3_VFS_ROOT=%HERE%vfs"
@@ -67,3 +69,6 @@ if exist "%HERE%save_sync\sync.json" start "" /b "%HERE%..\venv\Scripts\pythonw.
 REM The log of the last run stays for a report
 if exist "%HERE%logs\play.err" copy /y "%HERE%logs\play.err" "%HERE%logs\play.prev.err" >nul
 "%HERE%build\gt5.exe" "%HERE%input\EBOOT.elf" > "%HERE%logs\play.out" 2> "%HERE%logs\play.err"
+REM 24: the graphics driver stopped, and the player wants the game started again, with the settings as they are now
+if "%errorlevel%"=="24" endlocal & goto again
+exit /b %errorlevel%

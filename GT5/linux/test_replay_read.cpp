@@ -170,10 +170,54 @@ static LONG WINAPI touched(EXCEPTION_POINTERS* e)
 #endif
 static uint64_t be(const uint8_t* p, int n) { uint64_t v = 0; while (n--) v = v << 8 | *p++; return v; }
 
+// A car's place and turning in made-up steps (whole ones among them, whose speed is nearly the one before, as in a real replay), read by
+// `step` from s_game. What comes back: a number made of every bit of the place, the speeds and the sizes of the steps, after each one.
+static uint32_t pose_steps(void (*step)(Pose&, float*, float*), float* unturned)
+{
+    Pose p = {{0, 0.6f, 0, 0.8f}, {412.7f, -3.25f, -1288.4f}, {31.2f, 0.4f, -54.9f}, {0.01f, 0.35f, -0.02f}};
+    float vs[3] = {0.03f, 0.002f, 0.05f}, ss[3] = {0.01f, 0.02f, 0.005f};
+    uint32_t h = 2166136261u;
+    s_seed = 777;
+    *unturned = 0;
+    for (int n = 1; n <= 20000; n++) {
+        s_bits.assign(64, 0);
+        size_t at = 0;
+        auto put = [&](uint32_t v, int bits) { while (bits--) putb(at++, v >> bits & 1); };
+        auto real = [&](float f) { putf(at, f); at += 32; };
+        const bool all = n % 97 == 0, speeds = n % 41 == 0, spins = n % 53 == 0;
+        put(!all, 1);
+        if (!all) put(!speeds, 1);
+        if (all || speeds) { for (float f : p.speed) real(f + some(0.002f)); for (float f : p.place) real(f + some(0.002f)); }
+        else for (int i = 0; i < 3; i++) put(rnd() % 8 ? 4 + rnd() % 8 : rnd() % 16, 4);
+        if (!all) put(!spins, 1);
+        if (all || spins) { for (float f : p.spin) real(f + some(0.001f)); for (float f : p.turn) real(f); }
+        else for (int i = 0; i < 3; i++) put(rnd() % 8 ? 2 + rnd() % 4 : rnd() % 8, 3);
+        s_game.set(s_bits.data(), s_bits.size());
+        step(p, vs, ss);
+        if (s_game.at() != at) return 0;
+        for (const float* f : {p.place, p.speed, p.spin, vs, ss})
+            for (int i = 0; i < 3; i++) { uint32_t u; memcpy(&u, &f[i], 4); h = (h ^ (u == 0x80000000u ? 0 : u)) * 16777619u; }
+        *unturned = fmaxf(*unturned, fabsf(p.turn[0] * p.turn[0] + p.turn[1] * p.turn[1] + p.turn[2] * p.turn[2] + p.turn[3] * p.turn[3] - 1));
+    }
+    return h;
+}
+static void step_spu(Pose& p, float* vs, float* ss) { static Reader r; r.bits_ = s_game; r.poseStepSpu(p, vs, ss); s_game = r.bits_; }
+static void step_ppu(Pose& p, float* vs, float* ss) { static Reader r; r.bits_ = s_game; r.poseStep(p, vs, ss); s_game = r.bits_; }
+static const uint32_t kSpu = 0xF7D61B6C;     // the game's own SPU program (Europe 1.00) on the same bits
+
 int main(int argc, char** argv)
 {
     setvbuf(stdout, nullptr, _IONBF, 0);
     static Reader r;
+    {
+        float u = 0;
+        const uint32_t spu = pose_steps(step_spu, &u), ppu = pose_steps(step_ppu, &u);
+        check(spu == kSpu, "20000 steps with the SPU's arithmetic: %08X, the game's own program %08X", spu, kSpu);
+        check(ppu != 0 && ppu != spu, "with the PPU's they end elsewhere (%08X)", ppu);
+        check(u < 1e-5f, "the turning stays one (%g)", u);
+        check(Cut::add(1.0f, -1e-20f) < 1.0f && Cut::add(-1.0f, 1e-20f) > -1.0f && Cut::add(1.0f, 1e-20f) == 1.0f && Cut::mul(1e-30f, 1e-30f) == 0 && Cut::mad(3, 5, -15) == 0,
+              "cut off toward zero, whichever side the rest is on");
+    }
     {   // what isn't a replay
         std::vector<uint8_t> d(0x400, 0);
         check(!r.open(d.data(), d.size()), "zeros are turned down");
@@ -201,7 +245,27 @@ int main(int argc, char** argv)
         if (d.size() > 4 && !memcmp(d.data(), "RPLY", 4)) {      // a real one, to its end
             check(r.open(d.data(), d.size()), "%s: %s", argv[a], r.why());
             float far_ = 0, was[3] = {0, 0, 0};
-            while (r.next()) { const float* p = r.car(0).pose.place; if (r.frame() && !r.why()[0]) far_ = fmaxf(far_, hypotf(p[0] - was[0], p[2] - was[2])); memcpy(was, p, 12); }
+            static Pose before[MAX_CARS]; static bool had[MAX_CARS];
+            int left = 0; float worst = 0;                      // steps that fit neither the speed before, nor the one after, nor standing still
+            memset(had, 0, sizeof had);
+            while (r.next()) {
+                const float* p = r.car(0).pose.place; if (r.frame() && !r.why()[0]) far_ = fmaxf(far_, hypotf(p[0] - was[0], p[2] - was[2])); memcpy(was, p, 12);
+                for (int i = 0; i < r.cars(); i++) {
+                    const Car& c = r.car(i);
+                    if (c.there && had[i]) {
+                        float o[3] = {0, 0, 0};
+                        for (int k = 0; k < 3; k++) {
+                            const float d = c.pose.place[k] - before[i].place[k];
+                            o[0] = fmaxf(o[0], fabsf(d - before[i].speed[k] * FRAME)); o[1] = fmaxf(o[1], fabsf(d - c.pose.speed[k] * FRAME)); o[2] = fmaxf(o[2], fabsf(d));
+                        }
+                        const float off = fminf(fminf(o[0], o[1]), o[2]);
+                        left += !(off < 0.3f); if (!(off <= worst)) worst = off;
+                    }
+                    had[i] = c.there; before[i] = c.pose;
+                }
+            }
+            printf("  %d steps of a car lead elsewhere than its speed (the game sets one back on the road now and then), the longest %.3g m\n", left, worst);
+            check(left <= r.cars(), "no car is lost on the way");
             printf("  a replay of kinds %u/%d/%d/%d: %d frames, %d cars, bit %llu of %llu, the first car at most %.2f m in a step\n", r.file_kind(), r.race_kind(), r.entry_kind(), r.car_kind(), r.frame() + 1, r.cars(),
                    (unsigned long long)r.bits_at(), (unsigned long long)r.bits_all(), far_);
             check(!*r.why() && r.bits_all() - r.bits_at() < 64 && far_ < 3.0f, "the replay is followed to its end");
