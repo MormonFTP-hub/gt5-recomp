@@ -6,6 +6,7 @@
 // Build: clang++ -std=c++17 -I../src -I<runtime>/runtime/ppu test_extradetail.cpp ../src/gt5_extradetail.cpp
 // ../src/gt5_shadowreach.cpp test_function_table.o (test_function_table.c, as C); run: test_extradetail [EBOOT.elf...], one process for each file. Exit 0 = all right.
 #include "../src/gt5_carlod.cpp"
+void (*g_gt5_triple_larger)(float);          // gt5_triple.cpp [triple]
 
 #include "../src/gt5_extradetail.h"
 
@@ -56,6 +57,8 @@ static int s_high;                           // the chosen rate above 60, thousa
 int rsx_high_rate_want(void) { return s_high; }
 unsigned gt5_highfps_serial(void) { return s_high ? 7u : 0u; }
 long long gt5_race_view_age_ms(void) { return s_view; }
+static int s_photo;                          // a photo so many times the window's size is taken
+int rsx_photo_wanted(void) { return s_photo; }
 static int s_smoke;
 int gt5_smoke_step(int step) { s_smoke = step; return 1; }
 static int s_trees = -1;
@@ -65,6 +68,13 @@ void (*g_gt5_busiest)(double);
 }
 static int s_raced;
 static float s_busy_seen, s_far_wanted = 1.0f;
+extern "C" int gt5_daylight_wanted(void) { return 0; }                              // gt5_daylight.cpp, test_daylight.cpp
+extern "C" void gt5_daylight_course(uint32_t, uint32_t) {}
+extern "C" void gt5_daylight_track_ready(void (*)(void)) {}
+extern "C" void gt5_daylight_second(int, float, float) {}
+extern "C" int gt5_wet_wanted(void) { return 0; }                                   // gt5_wet.cpp, test_wet.cpp
+extern "C" void gt5_wet_second(int, float, float) {}
+extern "C" void gt5_roundtrees_second(int, float, float) {}                         // gt5_roundtrees.cpp, test_roundtrees.cpp
 void gt5_auto_second(bool race, float, float, float, float busy, float) { s_raced += race; s_busy_seen = busy; }   // gt5_auto.cpp, test_auto.cpp
 int gt5_auto_beat(void) { return 0; }
 void gt5_autorate_beat(void) {}
@@ -267,6 +277,14 @@ static int elf(const char* path)
     check("five minutes on a fast PC: the game's distance; the trees in the mirrors and the smoke at their last step",
           s_extra == 1.0f && s_trees == 3 && s_smoke == 3, s_extra);
     check("every second of it counted, with the busiest thread as a share", s_raced > 295 && s_raced <= 300 && near_to(s_busy_seen, 0.4f), s_raced);
+    s_photo = 4; s_raced = 0;
+    play(30, 0.1f, 0.99f, 40);
+    check("a photo of four times the window's size takes its time: no second of it counts, and nothing is taken back",
+          s_raced == 0 && s_trees == 3 && s_smoke == 3, s_raced);
+    s_photo = 1;
+    play(30, 0.1f, 0.99f, 40);
+    check("nor of one that is put together by moving the picture", s_raced == 0 && s_trees == 3 && s_smoke == 3, s_raced);
+    s_photo = 0;
     s_far_wanted = 1.6f;                    // chosen while a track loaded
     play(1 / 59.9, 1, 0.3f, 40);
     check("a distance was chosen: all of it at once", s_extra == 1.6f, s_extra);

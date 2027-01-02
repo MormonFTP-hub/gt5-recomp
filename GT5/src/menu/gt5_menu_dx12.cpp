@@ -8,6 +8,7 @@
 #include "gt5_rec_dx12.h"
 #include "gt5_rec_key.h"
 #include "gt5_photo.h"   // [photo]
+#include "gt5_photo_dx12.h"
 
 #include <d3dcompiler.h>
 #include <stdio.h>
@@ -289,7 +290,7 @@ extern "C" int gt5_menu_init(const gt5_menu_init_info* info)
     s.inited = true;
     s.look_ok = !s.no_overlay && gt5look::init(s.dev);   // [look] only where gt5_menu_overlay_blit is used
     s.photo_ok = !s.no_overlay && gt5photogpu::init(s.dev);   // [photo] the same
-    photo_renderer(s.photo_ok);
+    photo_renderer(s.photo_ok ? PHOTO_CAN : s.no_overlay ? PHOTO_NO_FRAMEGEN : PHOTO_NO_DRIVER);
     core_look_available(s.look_ok);
     core_finish(dx12_new_frame, "frame");
     return 1;
@@ -310,7 +311,7 @@ extern "C" void gt5_menu_shutdown(void)
     s.look_ok = false;
     gt5look::shutdown();
     ReleaseSRWLockExclusive(&s.look_lock);
-    photo_renderer(false);   // [photo]
+    photo_renderer(PHOTO_NO_DRIVER);   // [photo]
     gt5photogpu::shutdown();
     ImGui_ImplDX12_Shutdown();
     core_shutdown_end();
@@ -523,9 +524,11 @@ static void overlay_blit(ID3D12Resource* back_buffer, D3D12_CPU_DESCRIPTOR_HANDL
     if (photo) {
         const D3D12_RESOURCE_DESC bd = back_buffer->GetDesc();
         gt5photogpu::Frame pf;
+        photo_ready(!gt5photogpu::busy());
         photo_plan((unsigned)bd.Width, (unsigned)bd.Height, &pf);
         const bool drew = gt5photogpu::record(s.dev, l, back_buffer, rtv, s.fmt, &state, pf);
         if (pf.save) { if (drew && gt5photogpu::save_pending()) photo_saving = true; else photo_save_failed(); }
+        else if (!drew && (pf.accumulate || pf.preview)) photo_lost();
     }
     if (menu) {
         if (state != D3D12_RESOURCE_STATE_RENDER_TARGET) barrier(l, back_buffer, state, D3D12_RESOURCE_STATE_RENDER_TARGET);

@@ -299,7 +299,7 @@ namespace Gt5Launcher
                 Head(top, 0, T.Get("lc.track"), null, names, track, delegate (int i) { track = i; First(); Fill(0); });
                 Head(top, 1, T.Get("lc.one"), LapView.One, laps, lap[0], delegate (int i) { lap[0] = i; Fill(1); });
                 Head(top, 2, T.Get("lc.two"), LapView.Two, laps, lap[1], delegate (int i) { lap[1] = i; Fill(2); });
-                IconBtn more = null; more = new IconBtn(Ui.Dots, T.Get("more"), 36, delegate { var r = Ui.Where(more, S); S.OpenMenu(new Rect(r.Right - 260, r.Top, 260, r.Height), 260, More()); }) { VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(6, 0, 0, 1) };
+                IconBtn more = null; more = new IconBtn(Ui.Dots, T.Get("more"), 36, delegate { var r = Ui.Where(more, S); S.OpenMenu(Ui.Ends(r, 260), 260, More()); }) { VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(6, 0, 0, 1) };
                 Grid.SetColumn(more, 3); top.Children.Add(more);
                 LapFile a = read(ModTools.Str(Laps[lap[0]], "file")), b = lap[0] == lap[1] ? a : read(ModTools.Str(Laps[lap[1]], "file"));
                 var pair = a != null && b != null ? new LapPair(a, b) : null;

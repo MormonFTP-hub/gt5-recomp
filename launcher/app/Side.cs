@@ -145,7 +145,7 @@ namespace Gt5Launcher
             var s = Ui.Above<Shell>(this); if (s == null) return;
             var l = menu(); if (l.Count == 0) return;
             Rect r = Ui.Where(dots, s);
-            s.OpenMenu(new Rect(r.Right - 220, r.Top, 220, r.Height), 220, l);
+            s.OpenMenu(Ui.Ends(r, 220), 220, l);
         }
         public override void Mark(bool on) { if (!on && Inner != null) there = false; dots.Mark(on && there); if (Inner != null) Inner.Mark(on && !there); }
         public override bool On(NavKey k)
@@ -251,12 +251,12 @@ namespace Gt5Launcher
     {
         public Nothing(string text, Btn b) : this(text, b, null) { }
         // art: a print above the words (Art.cs).
-        public Nothing(string text, Btn b, string art)
+        public Nothing(string text, Btn b, string art, Btn second = null)
         {
             VerticalAlignment = VerticalAlignment.Center; HorizontalAlignment = HorizontalAlignment.Center;
             if (art != null) Children.Add(new Print(332, 7, -1.6) { HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 0, 0, 26) }.With(art));
             var t = Ui.Label(text, art == null ? 15 : 17, art == null ? Ui.Dim : Ui.Text); t.TextWrapping = TextWrapping.Wrap; t.TextTrimming = TextTrimming.None; t.TextAlignment = TextAlignment.Center; t.MaxWidth = 460; Children.Add(t);
-            if (b != null) { b.Margin = new Thickness(0, 20, 0, 0); b.HorizontalAlignment = HorizontalAlignment.Center; Children.Add(b); }
+            if (b != null) { FrameworkElement e = b; if (second != null) { var two = new StackPanel { Orientation = Orientation.Horizontal }; second.Margin = new Thickness(8, 0, 0, 0); two.Children.Add(b); two.Children.Add(second); e = two; } e.Margin = new Thickness(0, 20, 0, 0); e.HorizontalAlignment = HorizontalAlignment.Center; Children.Add(e); }
         }
     }
 
@@ -434,7 +434,7 @@ namespace Gt5Launcher
         {
             var s = Ui.Above<Shell>(this); if (s == null || Menu == null || Current == null) return;
             var l = sel.Shown ? Many() : Menu(Current); if (l == null || l.Count == 0) return;
-            Rect r = Ui.Where(this, s);
+            Rect r = Ui.Where(this, s); if (r.IsEmpty) return;
             s.OpenMenu(new Rect(r.Right - 236, r.Top + at * H - off, 220, H), 220, l);
         }
         protected override void OnMouseWheel(MouseWheelEventArgs e) { base.OnMouseWheel(e); off -= e.Delta * H * 3 / 120.0; Draw(); e.Handled = true; }

@@ -153,19 +153,25 @@ Position	Position
 Opacity	Deckkraft
 Shown	Sichtbar
 Reset all	Alles zurücksetzen
+Undo reset all	Zurücksetzen rückgängig
 Photo saved	Foto gespeichert
 Photo not saved. See the log.	Foto nicht gespeichert. Siehe Log.
 Photo Mode	Fotomodus
 Focus	Fokus
 no blur	ohne Unschärfe
-Needs DirectX 12, no frame generation.	Braucht DirectX 12, keine Frame-Generierung.
+Turn frame generation off first	Erst Frame-Generierung ausschalten
+Photos don't work with this graphics driver	Fotos funktionieren nicht mit diesem Grafiktreiber
 Saving...	Wird gespeichert...
 Saving when complete	Wird gespeichert, wenn fertig
 Pause the race first	Halte zuerst das Rennen an
 Ready. Enter, F8 or Cross: save	Bereit. Enter, F8 oder Kreuz: speichern
 Hold the camera still	Halte die Kamera still
-1 2 focus   3 4 blur   Z C tilt   Enter save   P close	1 2 Fokus   3 4 Unschärfe   Z C neigen   Enter speichern   P schließen
-Square Circle focus   Select blur   Left Right tilt   Cross save   Triangle close	Quadrat Kreis Fokus   Select Unschärfe   Links Rechts neigen   Kreuz speichern   Dreieck schließen
+1 2 focus   3 4 blur   5 size   Z C tilt   Enter save   P close	1 2 Fokus   3 4 Unschärfe   5 Größe   Z C neigen   Enter speichern   P schließen
+Square Circle focus   Select blur   L3 size   Left Right tilt   Cross save   Triangle close	Quadrat Kreis Fokus   Select Unschärfe   L3 Größe   Links Rechts neigen   Kreuz speichern   Dreieck schließen
+with the car	mit dem Auto
+camera still	Kamera steht
+6 shutter time   7 with the car or still	6 Belichtungszeit   7 mit dem Auto oder stehend
+Start shutter time   Start held: with the car or still	Start Belichtungszeit   Start halten: mit dem Auto oder stehend
 Camera path: point added	Kamerapfad: Punkt hinzugefügt
 Camera path: cut added	Kamerapfad: Schnitt hinzugefügt
 Camera path: point removed	Kamerapfad: Punkt entfernt
@@ -241,3 +247,29 @@ Cat and mouse	Katz und Maus
 Engineer	Ingenieur
 New best	Neuer Bestwert
 Drift score	Drift-Punkte
+Realistic tyres	Realistische Reifen
+Class	Klasse
+Rewind	Zurückspulen
+This race sets no records	Dieses Rennen zählt nicht für Rekorde
+This race can't be saved now	Das Rennen lässt sich gerade nicht speichern
+Works from the next race on	Geht ab dem nächsten Rennen
+Race saved	Rennen gespeichert
+The race wasn't saved: the disk didn't take it	Rennen nicht gespeichert: Die Platte nahm es nicht an
+Now start that race again	Jetzt dieses Rennen neu starten
+That race was saved with another version	Dieses Rennen stammt aus einer anderen Version
+No race is saved	Kein Rennen gespeichert
+The saved race can't be read	Das gespeicherte Rennen lässt sich nicht lesen
+Not the saved race: a car isn't as it was	Nicht das gespeicherte Rennen: Ein Auto ist anders
+This isn't the saved race	Das ist nicht das gespeicherte Rennen
+The saved race goes on	Das gespeicherte Rennen geht weiter
+No longer waiting for the saved race	Das gespeicherte Rennen wird nicht mehr erwartet
+Waiting	Wartet
+Your car's model is ready. The car has it from the next start	Das Modell deines Autos ist fertig. Das Auto hat es ab dem nächsten Start
+A car's body.glb can't be used. The reason is in GT5\\owncars	Die body.glb eines Autos geht nicht. Der Grund steht in GT5\\owncars
+The open roofs are ready. The cars have them from the next start	Die offenen Dächer sind fertig. Die Autos haben sie ab dem nächsten Start
+Open roofs are ready for the next start, but not all. The reason is in GT5\\openroofs	Offene Dächer sind beim nächsten Start da, aber nicht alle. Der Grund steht in GT5\\openroofs
+An open roof could not be made. The reason is in GT5\\openroofs	Ein offenes Dach ging nicht. Der Grund steht in GT5\\openroofs
+Wheel and engine damaged	Rad und Motor beschädigt
+Damage repaired	Schaden repariert
+Opponents: Hard	Gegner: hart
+Opponents: Brutal	Gegner: brutal

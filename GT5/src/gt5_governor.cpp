@@ -12,12 +12,11 @@
 // number of cars (PS3_RACE_CARS) or anything the race simulation reads: replays, lap times, ghosts and LAN races see
 // the same race.
 //
-// GT5_AUTO_DETAIL=1        on (default off). On Linux too, in a build with the Detail settings (GT5_LINUX_DETAIL).
+// GT5_AUTO_DETAIL=0        off (default on since 1 Jan 2027: a PC that keeps up sees none of it). On Linux too, in a build with the Detail settings (GT5_LINUX_DETAIL).
 // GT5_AUTO_DETAIL_FLOOR=N  the deepest step it may take, 1..12 (default 12: all of kSteps).
 // GT5_AUTO_DETAIL_CEIL=N   the most detail it gives back, 0..11 (default 0: all the way back to the player's own).
-// GT5_AUTO_DETAIL_START=N  the step the first race of a session starts at (default on 4 logical processors or fewer:
-//                          8, only your car's shadow, or 9, no car shadows, where the nearest-cars rule can't be used;
-//                          else 4). Later races start where the last race's first 30 s said.
+// GT5_AUTO_DETAIL_START=N  the step the first race of a session starts at (default 4 on 4 logical processors or fewer;
+//                          GT5_AUTO_DETAIL_FIRST, which a slow processor gets as 4 when the port is installed; else 0). Later races start where the last race's first 30 s said.
 // GT5_AUTO_DETAIL_LOG=1    also a [gov-log] line every 5 s while driving.
 // GT5_HEAVY_TRACKS=1..3    [heavy] lighter detail on heavy tracks (default off; on its own or with GT5_AUTO_DETAIL):
 //                          while you drive on a track of the list, at least step 2 / 4 / 9 of the ladder below, and
@@ -60,6 +59,7 @@
 #include <time.h>
 #endif
 
+#include "gt5_deck_shadows.h"
 #include "gt5_telemetry.h"   // gt5_telemetry_found, gt5_car_state_fresh, gt5_car_state_read
 
 #include <atomic>   // [heavy] the track seen by the path hook (another thread)
@@ -75,6 +75,8 @@ extern "C" uint32_t cellGcm_flip_present_count(void);   // cellGcmSys.c (u32): f
 extern "C" int rsx_frame_rate_has_switch(void);          // rsx_frame_rate.c: 1 = this build has the 30 fps switch
 extern "C" int rsx_frame_rate_chosen30(void);            // rsx_frame_rate.c: [cool] Frame rate 30, or Run cooler 3
 extern "C" int rsx_rate_requests(void);                  // rsx_frame_rate.c: [idle] who holds the game at 30 for a while
+extern "C" int rsx_photo_wanted(void);                   // rsx_frame_rate.c: a large photo is taken, drawn with so many times the window's lines
+extern "C" void rsx_high_rate_screen_read(int* mhz, int* sync);   // rsx_frame_rate.c: the screen; refreshes a picture waits for
 extern "C" int gt5_cool_level(void);                     // gt5_settings.c: [cool] Run cooler, 0 = off
 // gt5_carlod.cpp
 extern "C" int gt5_car_detail_found(void);
@@ -113,6 +115,8 @@ const float kClockBadly = 0.90f;
 const float kSteady = 0.985f;          // over 4 s: keeping up ...
 const float kClockSteady = 0.99f;
 const float kSteadyWorst = 0.93f;      // ... with no half second that lost more than two frames
+const double kStopPics = 2.5;          // no new picture for so many pictures' time is a stop: a shader being built, the disk. Less detail doesn't help there,
+const int kStopsFew = 4;               // so it doesn't count, unless there are more of them in 2 s than this (a PC at 14 pictures a second has 28)
 const double kDownGap = 1.0;           // seconds of driving between two steps down
 const double kUpAfterDown = 6.0;       // ... from a step down to the next step up
 const double kUpGap = 4.0;             // ... between two steps up
@@ -128,6 +132,7 @@ const float kStreakGain = 0.03f;       // what the run must have won: frames (sh
 const float kStreakClockGain = 0.02f;  // ... or race clock
 const double kStallFirst = 60.0;       // no step down for this long after a run that didn't help; doubles, per race
 const double kStallMax = 480.0;
+const double kStallCarried = 120.0;    // steps that didn't help in one race: not tried this long in the next, unless the race itself is slow
 const double kReleaseAfter = 3.0;      // not driving this long: the caps come off (pause, replay, Photo Mode, race end)
 const double kRaceOverAfter = 120.0;   // ... this long: the race is over (its summary line)
 const double kLearnAt = 30.0;          // the first seconds of a race, which set where the next race starts
@@ -171,8 +176,6 @@ const Step kSteps[] = {
     {0.20f, 0.00f, 0.25f,  1, -1, 1, 2, 0, "the lowest: car detail 20 %, sun shadows 25 %", 0, 2},
 };
 const int kNSteps = (int)(sizeof kSteps / sizeof kSteps[0]);
-const int kStepOnlyYours = 8;          // default_start
-const int kStepNoCarShadow = 9;
 
 // ---- [heavy] lighter detail on heavy tracks ---------------------------------------------------------------------------
 // The city tracks players name as the heaviest (wip_v0102\lowend60 pass 5: "worst at Rome and city tracks"; the wants
@@ -248,11 +251,14 @@ uint32_t s_w_frames0;
 unsigned s_w_draws0;
 double s_w_cpu0;
 float s_aim = 59.94f;              // frames a second aimed at (for the log)
+float s_screen = 1.0f;             // the share of the beat this screen can show
 // The windows before it, newest last.
 struct Win {
     double span_s;                 // seconds
     float frames;                  // game frames put on the display
-    float want;                    // frames the beat allows in the span (halved for the 30 fps game)
+    float want;                    // frames the beat allows in the span (halved for the 30 fps game), without those a stop took
+    float lost;                    // those
+    int stops;
     float passes;                  // vblank passes that reached the Organizer
     float beats;                   // beats in the span
     float draws;                   // car render calls (normal and with wheels, outermost)
@@ -276,6 +282,8 @@ int s_streak_n, s_streak_from;     // steps down in the current run, and the ste
 float s_streak_r0, s_streak_c0;    // frames and clock just before it
 double s_streak_t;                 // the run's last step down
 double s_stall_until, s_stall_wait = kStallFirst;
+double s_no_help;                  // the last run of steps down didn't help: the wait after it. 0 = it did, or the settings changed since
+bool s_carried;                    // the wait this race began with is the race before's
 // Learning where the next race starts.
 int s_learned = -1, s_start_step, s_early_deepest;
 bool s_early_down, s_learned_done;
@@ -284,6 +292,7 @@ float s_start_ref_draws, s_start_ref_frames;
 // For the summary.
 double s_step_s[kNSteps];
 double s_sum_frames, s_sum_want;
+int s_stops_left;                  // single stops that didn't count
 int s_downs, s_ups, s_fails, s_undone, s_deepest;
 int s_lines, s_log_n;
 
@@ -317,7 +326,9 @@ double process_cpu_s()
 
 int processors()
 {
-#ifdef _WIN32
+#ifdef GT5_GOV_PROCESSORS                // linux/test_governor.cpp
+    return GT5_GOV_PROCESSORS;
+#elif defined(_WIN32)
     DWORD_PTR proc = 0, sys = 0;
     if (GetProcessAffinityMask(GetCurrentProcess(), &proc, &sys) && proc) {
         int n = 0;
@@ -582,12 +593,13 @@ void cpu_text(char* out, size_t cap)
 }
 
 // ---- a race ----------------------------------------------------------------------------------------------------------
-// Guess (DESIGN.md (c) "race start", APPLIED.md): on a small processor the first race starts where the car shadows are
-// down to your own, or off where that rule can't be used; pos_of takes the nearest step in use above it.
+// On a small processor the first race of a session starts with simpler cars and smaller shadows, and gets all of it back after 40 seconds
+// at the full rate. (It started with your own car's shadow alone while this was for those who had switched it on.)
 int default_start()
 {
-    if (s_lp > 0 && s_lp <= 4) return s_have_near ? kStepOnlyYours : kStepNoCarShadow;
-    return 4;
+    const double f = gt5_setting_float("GT5_AUTO_DETAIL_FIRST", 0.0);      // this processor was found too slow for a full grid
+    const int first = f >= kNSteps - 1 ? kNSteps - 1 : f >= 1.0 ? (int)f : 0;
+    return s_lp > 0 && s_lp <= 4 && first < 4 ? 4 : first;
 }
 
 void race_over(const char* why)
@@ -609,10 +621,10 @@ void race_over(const char* why)
         if (s_step_s[i] > 0.0 && total > 0.0)
             n += (size_t)snprintf(at + n, sizeof at - n, "%s%d %.0f%%", n ? ", " : "", i, 100.0 * s_step_s[i] / total);
     fprintf(stderr, "[gov] race %d over (%s): %.0f s driven, %.1f fps on average (aim %.0f); %d steps down, %d up "
-                    "(%d tries back failed, %d steps undone: they didn't help); deepest step %d; time at each step: %s; "
+                    "(%d tries back failed, %d steps undone: they didn't help; %d single stops not counted); deepest step %d; time at each step: %s; "
                     "the next race starts at step %d\n",
             s_race_n, why, s_drive, s_sum_want > 0.0 ? s_aim * s_sum_frames / s_sum_want : 0.0, s_aim, s_downs, s_ups,
-            s_fails, s_undone, s_deepest, at[0] ? at : "-",
+            s_fails, s_undone, s_stops_left, s_deepest, at[0] ? at : "-",
             s_start_set >= 0 ? s_start_set : s_learned >= 0 ? s_learned : default_start());
     s_in_race = false;
     s_capped = false;
@@ -637,10 +649,12 @@ void race_begin()
     s_up_from = -1;
     s_downs = s_ups = s_fails = s_undone = 0;
     s_streak_n = 0;
-    s_stall_until = 0.0;
-    s_stall_wait = kStallFirst;
+    s_carried = s_no_help > 0.0;
+    s_stall_until = s_carried ? kStallCarried : 0.0;
+    s_stall_wait = s_carried ? s_no_help : kStallFirst;
     s_said_stop = s_said_bottom = false;
     s_sum_frames = s_sum_want = 0.0;
+    s_stops_left = 0;
     s_learned_done = s_early_down = false;
     s_start_ref_n = 0;
     s_start_ref_draws = s_start_ref_frames = 0.0f;
@@ -770,7 +784,10 @@ bool check_streak(double now)
     const float r = ratio_of(3), c = clock_of(3);
     const int n = s_streak_n;
     s_streak_n = 0;
-    if (r - s_streak_r0 >= kStreakGain || c - s_streak_c0 >= kStreakClockGain) return false;   // they helped
+    if (r - s_streak_r0 >= kStreakGain || c - s_streak_c0 >= kStreakClockGain) {   // they helped
+        s_no_help = 0.0;
+        return false;
+    }
     s_pos = pos_of(s_streak_from);
     s_undone += n;
     s_stall_until = now + s_stall_wait;
@@ -782,6 +799,8 @@ bool check_streak(double now)
          "back to step %d, no step down for %.0f s (the processor is not what holds the frames back here)\n", now, n,
          s_streak_r0 * s_aim, r * s_aim, s_streak_c0, c, s_streak_from, s_stall_wait);
     s_stall_wait = s_stall_wait * 2.0 < kStallMax ? s_stall_wait * 2.0 : kStallMax;
+    s_no_help = s_stall_wait;
+    s_carried = false;
     return true;
 }
 
@@ -815,17 +834,21 @@ void decide()
         s_up_from = -1;
     }
     const float r1 = ratio_of(2), c1 = clock_of(2), r0 = ratio_of(1), c0 = clock_of(1);
-    const bool behind = (r1 < kBehind && r0 < kBehind) || (c1 < kClockBehind && c0 < kClockBehind);
+    const bool slow = c1 < kClockBehind && c0 < kClockBehind;      // the race itself: that is always the processor
+    const bool behind = (r1 < kBehind && r0 < kBehind) || slow;
     const bool badly = r1 < kBadly || c1 < kClockBadly;
     const bool steady = s_hn >= kHist && ratio_of(kHist) >= kSteady && clock_of(kHist) >= kClockSteady &&
                         worst_of(kHist) >= kSteadyWorst;
-    if (steady) s_streak_n = 0;            // keeping up: the run of steps down that got here helped
+    if (steady) {                          // keeping up: the run of steps down that got here helped, the next race may begin with them
+        if (s_streak_n) s_no_help = 0.0;
+        s_streak_n = 0;
+    }
     if (check_streak(now)) return;
 
     // Down: behind for a second (and in the newest half second), a second after the last step down, not while a run
     // waits for its look, not in a stall.
     if (behind && now - s_last_down >= kDownGap && s_streak_n < kStreak) {
-        if (s_pos + 1 < s_n && now >= s_stall_until) {
+        if (s_pos + 1 < s_n && (now >= s_stall_until || (slow && s_carried))) {
             step_down(badly && s_pos + 2 < s_n ? 2 : 1, now, r1, c1);
             return;
         }
@@ -886,16 +909,18 @@ void window_done(const Win& w, bool held_most, double now_us)
     const bool driving = !held_most && gt5_car_state_fresh() != 0;
     if (!driving) { stopped(now_us); return; }
     heavy_update();                        // [heavy] before a race begins: its start step
-    if (!s_in_race || s_stop_us > 0.0) went_on(now_us);
+    const bool starts = !s_in_race || s_stop_us > 0.0;
+    if (starts) went_on(now_us);
     s_drive += w.span_s;
     {
         Gt5CarState st;
         if (gt5_car_state_read(&st)) s_last_dist = st.total_distance_m;
     }
     if (!s_on) return;                     // [heavy] on its own: nothing measured, no steps of its own
+    if (starts) return;                    // part of this half second was something else
     push(w);
     s_sum_frames += w.frames;
-    s_sum_want += w.want;
+    s_sum_want += w.want + w.lost;
     s_step_s[s_list[s_pos]] += w.span_s;
     learn();
     decide();
@@ -906,6 +931,16 @@ void window_done(const Win& w, bool held_most, double now_us)
         fprintf(stderr, "[gov-log] %5.0f s: step %d, %.1f fps of %.0f, race clock %.2fx, %.1f cars drawn a frame%s\n",
                 s_drive, s_list[s_pos], ratio_of(2) * s_aim, s_aim, clock_of(2), load_of(2), cpu);
     }
+}
+
+// A screen of 50 or 30 Hz with vertical sync on shows no more than that, whatever the PC does: 0.83, 0.5 of what the beat allows. 1 = all of it.
+float screen_share(double beat_us)
+{
+    int mhz = 0, sync = 0;
+    rsx_high_rate_screen_read(&mhz, &sync);
+    if (mhz <= 0 || sync < 1) return 1.0f;
+    const double shows = 1e-3 * mhz / sync, game = 1e6 / beat_us / (s_half ? 2.0 : 1.0);
+    return shows < 0.995 * game ? (float)(shows / game) : 1.0f;
 }
 
 void window_start(double now_us)
@@ -923,7 +958,8 @@ int clampi(int v, int lo, int hi) { return v < lo ? lo : (v > hi ? hi : v); }
 void read_settings()
 {
     s_gen = g_gt5_settings_gen;
-    s_on = gt5_setting_float("GT5_AUTO_DETAIL", 0.0) > 0.5;
+    s_no_help = 0.0;
+    s_on = gt5_setting_float("GT5_AUTO_DETAIL", 1.0) > 0.5;
     double f = gt5_setting_float("GT5_AUTO_DETAIL_FLOOR", (double)(kNSteps - 1));
     if (!(f == f)) f = kNSteps - 1;
     s_floor = clampi((int)f, 1, kNSteps - 1);
@@ -947,9 +983,11 @@ void read_settings()
     double sp = gt5_setting_float("PS3_SHADOW_DIST", 100.0);
     if (!(sp == sp) || sp == 0.0) sp = 100.0;
     sp = sp < 10.0 ? 10.0 : (sp > 100.0 ? 100.0 : sp);
-    s_pl.shadow_dist = (float)(sp / 100.0);
     const double cc = gt5_setting_float("PS3_SHADOW_CASCADES", -1.0);
-    s_pl.layers = cc >= 0.0 && cc <= 8.0 ? (int)cc : -1;
+    int layers = cc >= 0.0 && cc <= 8.0 ? (int)cc : -1;
+    gt5_deck_shadows(&sp, &layers);
+    s_pl.shadow_dist = (float)(sp / 100.0);
+    s_pl.layers = layers;
     s_pl.no_car_shadow = gt5_setting_float("PS3_CAR_NO_SHADOW", 0.0) > 0.5 ? 1 : 0;
     const double nn = gt5_setting_float("PS3_CAR_SHADOW_NEAR", -1.0);
     int pn = (nn == nn && nn > -0.5) ? (int)lround(nn) : -1;
@@ -1070,7 +1108,7 @@ void gt5_governor_loaded()
 {
     const bool heavy = gt5_setting_float("GT5_HEAVY_TRACKS", 0.0) >= 0.5;   // [heavy] the path hook watches from the start
     if (heavy) s_heavy_watch.store(1, std::memory_order_relaxed);
-    if (gt5_setting_float("GT5_AUTO_DETAIL", 0.0) > 0.5 || heavy) gt5_ticks_wrap_for_governor();   // wraps then, or when found
+    if (gt5_setting_float("GT5_AUTO_DETAIL", 1.0) > 0.5 || heavy) gt5_ticks_wrap_for_governor();   // wraps then, or when found
     gt5_settings_on_change("GT5_AUTO_DETAIL", gov_setting_changed, nullptr);
     gt5_settings_on_change("GT5_HEAVY_TRACKS", gov_setting_changed, nullptr);
 }
@@ -1080,6 +1118,26 @@ const int s_registered = (ps3_on_loaded(gt5_governor_loaded), 0);
 }  // namespace
 
 static std::atomic<int> s_step_seen{0};   // for gt5_governor_step
+
+// Single stops in the window under way: since when there has been no new picture, and what the stops in it took (us).
+double s_pic_us, s_w_pic0, s_w_stopped;      // (s_w_pic0: the last picture before this window)
+double s_w_stood;                            // what the race's own thread stood still in such stops: it looks like a race that runs slow
+uint32_t s_pic_n;
+bool s_in_stop;
+int s_w_stops;
+void see_stops(double now_us, bool window_ends)
+{
+    const uint32_t n = cellGcm_flip_present_count();
+    if (n == s_pic_n && !window_ends) return;
+    const double gap = now_us - s_pic_us;
+    if (s_pic_us > 0.0 && gap < 2e6 && (gap >= kStopPics * 1e6 / s_aim || s_in_stop)) {
+        s_w_stopped += gap;
+        if (!s_in_stop) s_w_stops++;
+        s_in_stop = n == s_pic_n;              // it goes on in the next window
+        s_pic_us = now_us;
+    } else if (n != s_pic_n) s_pic_us = now_us;
+    if (n != s_pic_n) { s_pic_n = n; s_in_stop = false; }
+}
 
 // gt5_ticks.cpp's org_update, once per vblank pass on the thread that runs the race, after the game's update (and after
 // tick_auto), only once GT5_AUTO_DETAIL has been on: now_us = the pass's end by the host clock, beat_us =
@@ -1130,35 +1188,56 @@ extern "C" void gt5_governor_pass(double now_us, double beat_us, int held)
     }
     if (beat_us < 1000.0) beat_us = 16683.0;
     float dt = (float)((now_us - s_last_pass_us) / 1e6);
+    if (s_last_pass_us > 0.0 && now_us - s_last_pass_us >= kStopPics * 1e6 / s_aim) s_w_stood += now_us - s_last_pass_us - beat_us;
     s_last_pass_us = now_us;
     if (dt > 0.25f) dt = 0.25f;
     if (dt > 0.0f) ramp(dt);
     s_w_passes++;
     if (held) s_w_held++;
     const double span = now_us - s_w_t0;
+    see_stops(now_us, span >= kWindowUs);
     if (span < kWindowUs) return;
     Win w;
     w.span_s = span / 1e6;
     w.frames = (float)(uint32_t)(cellGcm_flip_present_count() - s_w_frames0);
     w.beats = (float)(span / beat_us);
-    w.want = s_half ? w.beats * 0.5f : w.beats;
+    const float screen = screen_share(beat_us);
+    if (screen != s_screen) s_hn = 0;      // the window went to another screen
+    s_screen = screen;
+    // From picture to picture: one that is still to come at the window's end belongs to the next, or a stop's first moment would look like a slow PC.
+    const double pics = s_w_pic0 > 0.0 && s_pic_us > s_w_pic0 && s_pic_us - s_w_pic0 < 2e6 ? s_pic_us - s_w_pic0 : span;
+    s_w_pic0 = s_pic_us;
+    w.want = (float)(pics / beat_us) * (s_half ? 0.5f : 1.0f) * screen;
+    w.stops = s_w_stops;
+    w.lost = 0.0f;
+    int stops = w.stops;
+    for (int i = s_hn - 3 < 0 ? 0 : s_hn - 3; i < s_hn; i++) stops += s_h[i].stops;
+    if (s_w_stopped > 0.0 && stops <= kStopsFew) {
+        w.lost = (float)fmin(w.want * (s_w_stopped / pics), fmax(0.0, w.want - w.frames));
+        w.want -= w.lost;
+        s_stops_left += w.stops;
+        w.beats = (float)fmax(1.0, w.beats - s_w_stood / beat_us);
+    }
+    s_w_stood = 0.0;
+    s_w_stops = 0;
+    s_w_stopped = 0.0;
     w.passes = (float)s_w_passes;
     w.draws = (float)(unsigned)(gt5_carlod_gov_draws() - s_w_draws0);
     const double c1 = process_cpu_s();
     w.cpu = c1 >= 0.0 && s_w_cpu0 >= 0.0 ? (float)(c1 - s_w_cpu0) : -1.0f;
-    s_aim = (float)(1e6 / beat_us / (s_half ? 2.0 : 1.0));
+    s_aim = (float)(1e6 / beat_us / (s_half ? 2.0 : 1.0)) * screen;
     const bool held_most = s_w_held * 2 > s_w_passes;
     // [idle] The game held at 30 for a while at either end of this window (the window in the background,
     // GT5_BACKGROUND; menus and the pause screen, GT5_MENU_FPS: rsx_frame_rate.h bits 2 and 4): its frames say nothing
-    // about this PC at the player's frame rate. 0 unless the player chose one of those.
+    // about this PC at the player's frame rate. 0 unless the player chose one of those. Nor do those of a photo larger than the window.
     static int s_w_req0;
-    const int req_now = rsx_rate_requests() & 6, req_then = s_w_req0;
+    const int req_now = (rsx_rate_requests() & 6) | (rsx_photo_wanted() >= 1), req_then = s_w_req0;
     window_start(now_us);
     s_w_req0 = req_now;
     if (span > 2e6) { s_hn = 0; return; }  // the thread stood still (a load, a stall): no verdict, nothing before counts
     if (req_now || req_then) { s_hn = 0; return; }
     window_done(w, held_most, now_us);
-    s_step_seen.store(s_on && s_n ? s_list[s_pos] : 0, std::memory_order_relaxed);
+    s_step_seen.store(s_on && s_n && s_capped ? s_list[s_pos] : 0, std::memory_order_relaxed);
 }
 
 // gt5_auto.cpp, any thread: the step automatic detail was at a moment ago, 0 = nothing is held down.
@@ -1167,7 +1246,7 @@ extern "C" int gt5_governor_step(void) { return s_step_seen.load(std::memory_ord
 // gt5_telemetry.cpp (its refresh): 1 = read the car's data, automatic detail needs to know when the player drives.
 extern "C" int gt5_governor_wanted(void)
 {
-    return gt5_setting_float("GT5_AUTO_DETAIL", 0.0) > 0.5 || gt5_setting_float("GT5_HEAVY_TRACKS", 0.0) >= 0.5 ? 1 : 0;
+    return gt5_setting_float("GT5_AUTO_DETAIL", 1.0) > 0.5 || gt5_setting_float("GT5_HEAVY_TRACKS", 0.0) >= 0.5 ? 1 : 0;
 }
 
 // For the in-game menu: whether automatic detail can do anything in this executable (a lever it uses, and the car's

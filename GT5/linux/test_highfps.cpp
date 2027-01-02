@@ -4,6 +4,7 @@
 //     race on a made-up clock: a race thread that makes a step every beat, a drawing thread that takes two states, and a car
 //     whose drawn places are compared with where it was at the time;
 //   - the hand-over with two real threads as fast as they can, and the game's script on a third;
+//   - a photo's shutter time (gt5_shutter.cpp) in the same race while it stands still;
 //   - all of it again where the menus' clock (gt5_menuclock.cpp) isn't in or only reports: races are what they were.
 // Build (from GT5/linux, ps3recomp beside GT5): clang++ -std=c++20 -O2 -pthread -I../src -I../../ps3recomp/runtime/ppu
 //   -I../../ps3recomp/include test_highfps.cpp ../src/gt5_highfps.cpp ../src/gt5_find.cpp -o test_highfps
@@ -25,7 +26,12 @@
 
 #include "gt5_find.h"
 #include "gt5_highfps.h"
+#include "gt5_shutter.h"
 #include "ppu_context.h"
+// (as it is, in here: the same names stand for other things in this file)
+namespace shutter_file {
+#include "../src/gt5_shutter.cpp"
+}
 
 struct gt5_func_entry {
     uint64_t addr;
@@ -110,6 +116,10 @@ void gt5_highfps_screen(void);
 void gt5_highfps_menu_begin(void);
 void gt5_highfps_menu_end(int may);
 int gt5_highfps_picture(double* start, double* before);
+void gt5_shutter_open(int on);
+int gt5_shutter_can(void);
+void gt5_shutter_set(double steps, int with_car);
+int gt5_shutter_now(void);
 }
 
 static uint32_t rd(uint32_t ea) { const unsigned char* p = vm_base + ea; return (uint32_t)p[0] << 24 | p[1] << 16 | p[2] << 8 | p[3]; }
@@ -817,6 +827,40 @@ static void made_up_race()
         s_want = 0;
         race(w, 2, fast, soon);
         CHECK(!at(s_p.camera_vt, 0x140, 0x180), "at 60 no camera is touched");
+    }
+    for (const int want : {0, 144000}) {   // [shutter] a photo of a race that stands: each picture at the moment asked for, and nothing of the race moves
+        fresh();
+        s_want = want;
+        World w;
+        race(w, 300, fast, soon);
+        gt5_shutter_open(1);
+        gt5_shutter_set(1.5, 0);
+        auto s = race(w, 60, fast, soon);
+        auto as_ever = [&] {                        // at 60 the game's own fraction (fake_take's 0), above it gt5_highfps.cpp's
+            if (want) return shake(s, 20, 1.39) < 0.05;
+            for (const Shot& o : s) if (fabs(o.x - 1.39 * o.older) > 1e-3) return false;
+            return true;
+        };
+        CHECK(!gt5_shutter_can() && as_ever(), "%d: a race that runs is left alone", want);
+        s_paused = true;
+        race(w, 10, fast, soon);
+        std::this_thread::sleep_for(std::chrono::milliseconds(170));
+        race(w, 4, fast, soon);
+        CHECK(gt5_shutter_can(), "%d: it stands", want);
+        const int step = s_step_n;
+        double off = 0.0;
+        for (unsigned k = 0; k < 64; k++) {
+            const double t = gt5shutter::moment(k, 64) * gt5shutter::steps_of(15);
+            gt5_shutter_set(t, 0);
+            s = race(w, 1, fast, soon);
+            off = fmax(off, fabs(s[0].x - 1.39 * (step + t)));
+            CHECK(!s[0].cut, "%d: moment %.3f is cut", want, t);
+        }
+        CHECK(off < 1e-3 && s_step_n == step, "%d: %.4f m beside the moment asked for, %d steps made", want, off, s_step_n - step);
+        s_paused = false;
+        s = race(w, 300, fast, soon);
+        CHECK(!gt5_shutter_can() && as_ever(), "%d: it goes on as ever", want);
+        gt5_shutter_open(0);
     }
 }
 

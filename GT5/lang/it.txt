@@ -153,19 +153,25 @@ Position	Posizione
 Opacity	Opacità
 Shown	Visibile
 Reset all	Ripristina tutto
+Undo reset all	Annulla il ripristino
 Photo saved	Foto salvata
 Photo not saved. See the log.	Foto non salvata. Vedi il log.
 Photo Mode	Modalità foto
 Focus	Fuoco
 no blur	senza sfocatura
-Needs DirectX 12, no frame generation.	Richiede DirectX 12, senza generazione dei fotogrammi.
+Turn frame generation off first	Prima disattiva la generazione dei fotogrammi
+Photos don't work with this graphics driver	Le foto non funzionano con questo driver grafico
 Saving...	Salvataggio...
 Saving when complete	Salvataggio a foto completa
 Pause the race first	Prima metti in pausa la gara
 Ready. Enter, F8 or Cross: save	Pronta. Invio, F8 o Croce: salva
 Hold the camera still	Tieni ferma la telecamera
-1 2 focus   3 4 blur   Z C tilt   Enter save   P close	1 2 fuoco   3 4 sfocatura   Z C inclina   Invio salva   P chiudi
-Square Circle focus   Select blur   Left Right tilt   Cross save   Triangle close	Quadrato Cerchio fuoco   Select sfocatura   Sinistra Destra inclina   Croce salva   Triangolo chiudi
+1 2 focus   3 4 blur   5 size   Z C tilt   Enter save   P close	1 2 fuoco   3 4 sfocatura   5 dimensione   Z C inclina   Invio salva   P chiudi
+Square Circle focus   Select blur   L3 size   Left Right tilt   Cross save   Triangle close	Quadrato Cerchio fuoco   Select sfocatura   L3 dimensione   Sinistra Destra inclina   Croce salva   Triangolo chiudi
+with the car	con l'auto
+camera still	telecamera ferma
+6 shutter time   7 with the car or still	6 tempo di posa   7 con l'auto o ferma
+Start shutter time   Start held: with the car or still	Start tempo di posa   Start tenuto: con l'auto o ferma
 Camera path: point added	Percorso della telecamera: punto aggiunto
 Camera path: cut added	Percorso della telecamera: stacco aggiunto
 Camera path: point removed	Percorso della telecamera: punto tolto
@@ -241,3 +247,29 @@ Cat and mouse	Gatto e topo
 Engineer	Ingegnere
 New best	Nuovo record
 Drift score	Punti drift
+Realistic tyres	Gomme realistiche
+Class	Classe
+Rewind	Riavvolgi
+This race sets no records	Questa gara non vale per i record
+This race can't be saved now	Ora la gara non si può salvare
+Works from the next race on	Funziona dalla prossima gara
+Race saved	Gara salvata
+The race wasn't saved: the disk didn't take it	Gara non salvata: il disco non l'ha accettata
+Now start that race again	Ora avvia di nuovo quella gara
+That race was saved with another version	Quella gara è di un'altra versione
+No race is saved	Nessuna gara salvata
+The saved race can't be read	La gara salvata non si può leggere
+Not the saved race: a car isn't as it was	Non è la gara salvata: un'auto è cambiata
+This isn't the saved race	Questa non è la gara salvata
+The saved race goes on	La gara salvata continua
+No longer waiting for the saved race	La gara salvata non è più attesa
+Waiting	In attesa
+Your car's model is ready. The car has it from the next start	Il modello della tua auto è pronto. L'auto lo avrà dal prossimo avvio
+A car's body.glb can't be used. The reason is in GT5\\owncars	Il body.glb di un'auto non si può usare. Il motivo è in GT5\\owncars
+The open roofs are ready. The cars have them from the next start	I tetti aperti sono pronti. Le auto li avranno dal prossimo avvio
+Open roofs are ready for the next start, but not all. The reason is in GT5\\openroofs	I tetti aperti ci saranno al prossimo avvio, ma non tutti. Il motivo è in GT5\\openroofs
+An open roof could not be made. The reason is in GT5\\openroofs	Un tetto aperto non è stato possibile. Il motivo è in GT5\\openroofs
+Wheel and engine damaged	Ruota e motore danneggiati
+Damage repaired	Danni riparati
+Opponents: Hard	Avversari: difficile
+Opponents: Brutal	Avversari: brutale

@@ -131,6 +131,8 @@ bool Look::holds(const std::string& w)
     if (w == "hdr") return key_here("LD_HDR") && can("LD_HDR", "1");
     if (w == "monitors2") return f.screens.size() > 1;
     if (w == "wide") return f.here.w * 9 > f.here.h * 16 + f.here.h / 4;
+    if (w == "triple") return f.triple;
+    if (w == "turned") return f.triple && one_of(get("PS3_TRIPLE"), "1");
     if (w == "wheel") return !f.wheel.empty();
     if (w == "sony") return f.sony;
     if (w == "xbox") return f.xbox;
@@ -503,6 +505,7 @@ const ListRow* row_by_id(const char* id)
     for (const ListRow& r : k_rows) if (!strcmp(r.id, id)) return &r;
     return nullptr;
 }
+const char* row_opens(const RowView& v, int lang) { return v.row && v.row->opens[0] && v.at == 1 ? in_lang(v.row->opens, lang) : ""; }
 const char* group_name(int g, int lang) { return g >= 0 && g < (int)(sizeof k_group_name / sizeof k_group_name[0]) ? in_lang(k_group_name[g], lang) : ""; }
 const char* place_name(int p, int lang)
 {

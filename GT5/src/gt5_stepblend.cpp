@@ -19,7 +19,9 @@
 // (InterpolatedSuspensionStatus, slot 8), so it turns the right way at any speed; and the factor for a race in slow motion is
 // written once, as 1, when the race is set up.
 //
-// GT5_STEP_BLEND=0 leaves it out. At 60 pictures a second nothing here does anything. Log: [frame-rate].
+// GT5_STEP_BLEND=0 leaves it out. At 60 pictures a second nothing here does anything, but for a photo with a shutter time
+// (gt5_shutter.cpp): the cones and boards that were moving are drawn at its moments too, up to two steps before and after the last one.
+// Log: [frame-rate].
 #include <math.h>
 #include <stdint.h>
 #include <stdio.h>
@@ -38,6 +40,7 @@ extern "C" PPU_THREAD_LOCAL void (*g_trampoline_fn)(void*);
 extern "C" void ppu_register_function(uint64_t addr, void (*fn)(ppu_context*));
 extern "C" uint32_t gt5_highfps_race(void);      // gt5_highfps.cpp: the race's Organizer, 0 = none yet
 extern "C" uint32_t gt5_highfps_pair(void);      // ... the exchange object this picture of the race is blended by, 0 at 60
+extern "C" int gt5_shutter_now(void);            // gt5_shutter.cpp: the fraction is a moment of a photo's shutter
 extern "C" void gt5_hud_each_picture(void);      // gt5_hud.cpp: the race display's update goes through its wrapper
 
 struct gt5_func_entry {
@@ -117,7 +120,8 @@ bool pair(Pair* p)
     p->older = rd32(m + kOlder);
     p->newer = rd32(m + kNewer);
     p->t = rdf(m + kFraction);
-    return p->older < (uint32_t)kSteps && p->newer < (uint32_t)kSteps && p->older != p->newer && p->t >= -1.0f && p->t < 1.0f;
+    if (p->older >= (uint32_t)kSteps || p->newer >= (uint32_t)kSteps || p->older == p->newer) return false;
+    return gt5_shutter_now() ? p->t > -1.1f && p->t < 3.1f : p->t >= -1.0f && p->t < 1.0f;
 }
 
 // ---- cones and boards ----------------------------------------------------------------------------------------------------
@@ -291,7 +295,7 @@ extern "C" void gt5_stepblend_hud(uint32_t state)
     if (a.state != state || b.state != state || a.players != b.players) return;
     const int copy = (signed char)vm_base[state];
     if (copy < 0 || copy > 2) return;
-    const float t = p.t > 0.0f ? p.t : 0.0f;
+    const float t = p.t > 0.0f ? p.t < 1.0f ? p.t : 1.0f : 0.0f;
     for (int k = 0; k < b.players; k++)
         for (int f = 0; f < kFields; f++) {
             const float v = a.v[k][f] + (b.v[k][f] - a.v[k][f]) * t;

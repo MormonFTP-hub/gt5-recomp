@@ -233,9 +233,9 @@ function Get-InstallMinutes([int]$cores, [int]$threads, [double]$ramBytes) {
         $speed = 0.142 / [math]::Max(0.001, $best)
         if ($threads -lt 1) { $threads = [Environment]::ProcessorCount }
         if ($cores -lt 1) { $cores = [math]::Max(1, [int]($threads / 2)) }
-        $jobs = [math]::Min($threads, [math]::Max(1, [math]::Floor($ramBytes / 2GB)))
+        $jobs = [math]::Min($threads, [math]::Max(1, [math]::Max([math]::Floor($ramBytes / 2GB), [math]::Floor(($ramBytes / 1GB - 3.2) / 0.65))))
         $par = [math]::Min($jobs, $cores + 0.3 * [math]::Max(0, $threads - $cores))
-        $build = 4200 / $speed / [math]::Max(1, $par * 0.7) + 80 / $speed + 20
+        $build = 2600 / $speed / [math]::Max(1, $par * 0.7) + 20 / $speed + 20
         $lpar = [math]::Min(16, $cores + 0.3 * [math]::Max(0, $threads - $cores))
         $lift = (80 + 170 * 16 / [math]::Max(1, $lpar)) / $speed
         $other = 240 + 90 / $speed

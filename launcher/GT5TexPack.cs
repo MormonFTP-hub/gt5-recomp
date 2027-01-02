@@ -9,7 +9,7 @@
 //   GT5TexPack estimate [--only ...]        what x2 and x4 would take on disk and in video memory
 //   GT5TexPack sample --out <dir> [--scale 2] [--count 8]   some of the saved textures before and after, as pictures
 //                                           (1a.png, 1b.png, ...; from the pack where there is one), for the launcher
-//   GT5TexPack mend                         puts the packs in use right that a version before "GT5TexPack 4" made: only what that made
+//   GT5TexPack mend                         puts the packs in use right that a version before "GT5TexPack 5" made: only what that made
 //                                           wrong is taken out and made again (the launcher runs it by itself)
 //   GT5TexPack remove --pack "<name>"       takes out a pack this tool made (only one with its pack.txt)
 //   GT5TexPack livery-new --name <n> [--minutes 15] [--car <id>] [--scale 2]
@@ -46,6 +46,11 @@ using System.Text;
 using System.Text.RegularExpressions;
 using System.Threading;
 using System.Threading.Tasks;
+
+[assembly: System.Reflection.AssemblyTitle("GT5 texture tool (made on this PC)")]
+[assembly: System.Reflection.AssemblyProduct("Gran Turismo 5 PC recompilation")]
+[assembly: System.Reflection.AssemblyCompany("github.com/MormonFTP-hub/gt5-recomp")]
+[assembly: System.Reflection.AssemblyVersion("1.7.0.0")]
 
 namespace GT5Tex
 {
@@ -882,6 +887,12 @@ namespace GT5Tex
         // because "not a car's" is never sure: several cars on the screen at once, and the game says of none whose the texture is.
         public static bool Leaves(byte[] p, int w, int h, bool car) { return Alpha(p, w, h, car, 244) == 1; }
 
+        // Uncompressed, its alpha 0 everywhere: nobody reads that alpha, so no texel of it is clear.
+        public static bool NoAlpha(byte[] p) { for (int i = 3; i < p.Length; i += 4) if (p[i] != 0) return false; return true; }
+        // And only one colour channel that changes: numbers, not a picture. The Ford GT '06 is the one of 1088 cars with such a one: a 128x128
+        // table that says which spot of its front is paint (0) and which is stripe (255). The zeros were taken for clear texels.
+        public static bool Numbers(byte[] p, int w, int h) { return NoAlpha(p) && Data(p, w, h); }
+
         // Too thin to be a picture: rows of numbers the game looks up (a paint's colours by angle: 64x4). Never made bigger.
         public static bool Table(int w, int h) { return Math.Min(w, h) <= 8; }
 
@@ -966,7 +977,7 @@ namespace GT5Tex
             for (int i = 0; i < f.Length; i++) f[i] = src[i];
             // Clear and black at once: what is seen beside it isn't mixed with that black. A cut-out keeps the colour it is given
             // there (as far as the filter reaches), and so does a 32-bit one; anywhere else those texels stay as black as they were.
-            bool[] empty = alpha != 0 && !normal ? Bleed(f, w, h) : null;
+            bool[] empty = alpha != 0 && !normal && (bc || !Kind.NoAlpha(src)) ? Bleed(f, w, h) : null;
             if (bc && !normal) Deblock(f, w, h);
             var tx = Make(w, s, wrapX);
             var ty = Make(h, s, wrapY);
@@ -1477,9 +1488,33 @@ namespace GT5Tex
     // ---- the HD pack maker ------------------------------------------------------------------------------------------------
     static class PackMaker
     {
-        public const string Tool = "GT5TexPack 4";      // 3: right alpha and tables, 4: right smaller levels, no light tables; a pack of 1 to 3 is put right by Mend, not made anew
+        public const string Tool = "GT5TexPack 5";      // 3: right alpha and tables, 4: right smaller levels, no light tables, 5: no tables without an alpha; a pack of 1 to 4 is put right by Mend, not made anew
 
         public static string PackName(int scale) { return "HD pack x" + scale; }
+
+        // Standard cars' pictures the game made sharper by itself (GT5\src\gt5_skincar.cpp, one file a car in textures\made:
+        // 64 bytes, then 32 for each picture with its name first). A pack leaves them to the game, or it would hide them.
+        // --standard-cars pack (GT5_SHARP_CARS=0) and --only standard: the pack has them.
+        public static HashSet<string> GameMade(Dirs d, Args a)
+        {
+            var r = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            string dir = Path.Combine(d.Tex, "made");
+            if (a.Get("standard-cars", "game") != "game" || a.Get("only", "all").ToLowerInvariant() == "standard" || !Directory.Exists(dir)) return r;
+            foreach (string f in Directory.GetFiles(dir, "*.skin"))
+                try
+                {
+                    using (var b = new BinaryReader(new FileStream(f, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete)))
+                    {
+                        if (Encoding.ASCII.GetString(b.ReadBytes(8)) != "GT5SKIN1") continue;
+                        b.ReadUInt64();
+                        uint n = b.ReadUInt32();
+                        b.BaseStream.Position = 64;
+                        for (uint i = 0; i < n && i < 4096; i++) { r.Add(b.ReadUInt64().ToString("X16")); b.BaseStream.Position += 24; }
+                    }
+                }
+                catch (IOException) { }
+            return r;
+        }
 
         // The saved textures this pack would make bigger, and why the others are left.
         public static List<Src> Pick(Dirs d, string only, Owners own, out int rect, out int small, out int other)
@@ -1598,6 +1633,8 @@ namespace GT5Tex
             var own = Owners.Load(d);
             int rect, small, other;
             var l = Pick(d, a.Get("only", "all"), own, out rect, out small, out other);
+            var game = GameMade(d, a);
+            l.RemoveAll(s => game.Contains(s.Hash));
             int max = a.Int("max", 4096);
             Console.WriteLine("textures " + l.Count + " rect " + rect + " small " + small + " other " + other);
             Console.WriteLine("dump_bytes " + l.Sum(s => s.Bytes));
@@ -1673,6 +1710,9 @@ namespace GT5Tex
             }
             int rect, small, other;
             var list = Pick(d, only, own, out rect, out small, out other);
+            var game = GameMade(d, a);
+            int byGame = list.RemoveAll(s => game.Contains(s.Hash));
+            if (byGame > 0) Console.WriteLine(byGame + " are standard cars' that the game makes sharper by itself: left to the game.");
             Console.WriteLine(list.Count + " textures to make " + scale + "x bigger (" + rect + " read by texel and " + small + " tiny ones stay as they are" +
                               (other > 0 ? ", " + other + " not in \"" + only + "\"" : "") + "), at most " + max + " texels wide, with the " +
                               (upscaler == "esrgan" ? "Real-ESRGAN upscaler for colour (" + esrgan + ")" : "built-in upscaler") + ".");
@@ -1797,7 +1837,7 @@ namespace GT5Tex
         }
 
         // One texture made bigger with the built-in upscaler (or with colour from Real-ESRGAN: esrganRgb, already the
-        // right size), its mip levels made and written in its own format. Returns the file name; null for a light table, which isn't made.
+        // right size), its mip levels made and written in its own format. Returns the file name; null for a table, which isn't made.
         public static string MakeOne(Src s, int scale, int max, string dir, bool car, byte[] esrganRgb, out double len)
         {
             int w, h, fmt;
@@ -1807,7 +1847,7 @@ namespace GT5Tex
             if (k < 2) throw new InvalidDataException("already " + w + "x" + h);
             if (Kind.Table(w, h)) throw new InvalidDataException("a table of numbers, not a picture");
             len = 0;
-            if (s.Dds && Kind.Light(px, w, h)) return null;
+            if (s.Dds ? Kind.Light(px, w, h) : Kind.Numbers(px, w, h)) return null;
             bool normal = Kind.Normal(px, w, h);
             int alpha = Kind.Alpha(px, w, h, car);
             bool wx = Kind.Tiles(px, w, h, true), wy = Kind.Tiles(px, w, h, false);
@@ -1869,19 +1909,20 @@ namespace GT5Tex
         }
     }
 
-    // ---- packs a version before 4 made -------------------------------------------------------------------------------------
+    // ---- packs a version before 5 made -------------------------------------------------------------------------------------
     // "GT5TexPack 1" (the port up to v1.5.0) and "GT5TexPack 2" (v1.6.0) lost the colour of a 32-bit texture wherever its alpha was 0, made tables of numbers
     // bigger, and took the alpha of many cars for a cut-out: cars came out black, or without what mirrors in them. All up to "GT5TexPack 3" (v1.6.1) made the
     // tracks' light tables bigger, and the smaller levels of cut-outs too thin: patches of shade on the road, rails and signs gone a few metres away. Mend looks
     // through a pack once and takes out what is wrong (the game shows its own texture there), then makes only those again. It can be
-    // ended at any moment and carries on the next time: pack.txt says "tool GT5TexPack 4" once it is looked through, "again <hash>"
+    // ended at any moment and carries on the next time: pack.txt says "tool GT5TexPack 5" once it is looked through, "again <hash>"
     // for what is still to be made, "table <hash>" for what never will and "mine <hash> <file>" for a picture the player changed. Only
     // files this tool made are touched, never a player's own pictures.
+    // "GT5TexPack 4" (v1.6.2 to v1.6.4) still filled the zeros of an uncompressed texture without an alpha: a Ford GT '06 got a pale front.
     static class Mend
     {
-        public static readonly string[] Old = { "GT5TexPack 1", "GT5TexPack 2", "GT5TexPack 3" };      // (1 and 2 made the same things wrong, 2 only draws finer; a pack 3 made, or put right, has only the light tables and the levels wrong)
-        static readonly Regex OldHead = new Regex("^settings (?:scale [1-9][0-9]* .*|liveries) tool (GT5TexPack [123])$");
-        // The version before 4 that wrote this head of a pack.txt; null for any other, a name nobody knows, or none: such a pack is left alone.
+        public static readonly string[] Old = { "GT5TexPack 1", "GT5TexPack 2", "GT5TexPack 3", "GT5TexPack 4" };      // (1 and 2 made the same things wrong, 2 only draws finer; a pack 3 made, or put right, has only the light tables and the levels wrong)
+        static readonly Regex OldHead = new Regex("^settings (?:scale [1-9][0-9]* .*|liveries) tool (GT5TexPack [1234])$");
+        // The version before 5 that wrote this head of a pack.txt; null for any other, a name nobody knows, or none: such a pack is left alone.
         public static string Before(string head) { var m = OldHead.Match(head); return m.Success ? m.Groups[1].Value : null; }
         public static string Renamed(string head) { return head.Substring(0, head.Length - Before(head).Length) + PackMaker.Tool; }
         const string Bent = "a plain colour, taken for a normal map";      // (made by the built-in upscaler in every pack)
@@ -1918,7 +1959,7 @@ namespace GT5Tex
                     }
                     else if (m.Again.Count > 0 && m.Head.StartsWith("settings scale ") && m.Head.EndsWith(" tool " + PackMaker.Tool)) { packs++; todo.Add(pack); }
                 }
-                foreach (var pack in todo) code = Math.Max(code, Again(d, pack, own, wait));      // (first everything wrong is out)
+                foreach (var pack in todo) code = Math.Max(code, Again(d, pack, own, wait, PackMaker.GameMade(d, a)));      // (first everything wrong is out)
                 if (packs == 0) Console.WriteLine("Nothing to put right.");
                 return packs == 0 ? 2 : code;
             }
@@ -2074,18 +2115,19 @@ namespace GT5Tex
             if (tables + his > 0) Put(man, lines, when);
             if (tables > 0) Console.WriteLine("\"" + Path.GetFileName(pack) + "\": " + tables + " tables of numbers are out of it: the game uses its own.");
         }
-        // Takes out what else is wrong in it, and writes down what has to be made again. What was found right stands in "pack.txt.seen4":
+        // Takes out what else is wrong in it, and writes down what has to be made again. What was found right stands in "pack.txt.seen5":
         // ended in the middle, the next look goes on from there.
         public static void Look(Dirs d, string pack, Owners own, bool wait)
         {
             var dump = Dump(d);
             Tables(pack, dump);
-            string man = Path.Combine(pack, "pack.txt"), seen = man + ".seen4";
+            string man = Path.Combine(pack, "pack.txt"), seen = man + ".seen5";
             DateTime when = File.GetLastWriteTimeUtc(man);
             var lines = File.ReadAllLines(man).ToList();
-            int head = lines.FindLastIndex(l => l.StartsWith("settings ")), wrong = 0, blind = 0, his = 0, light = 0, levels = 0;
+            int head = lines.FindLastIndex(l => l.StartsWith("settings ")), wrong = 0, blind = 0, his = 0, light = 0, levels = 0, table = 0;
             if (head < 0 || Before(lines[head]) == null) return;
-            bool before3 = Before(lines[head]) != "GT5TexPack 3"; Gone(man + ".seen");      // (what v1.6.1 found right was looked at for less)
+            bool was4 = Before(lines[head]) == "GT5TexPack 4", before3 = !was4 && Before(lines[head]) != "GT5TexPack 3";
+            Gone(man + ".seen"); Gone(man + ".seen4");      // (what the versions before found right was looked at for less)
             int scale; int.TryParse(lines[head].Split(' ')[2], out scale);
             bool esrgan = lines[head].Contains(" upscaler esrgan ");
             Console.WriteLine("\"" + Path.GetFileName(pack) + "\" was made by " + Before(lines[head]) + ": it is looked through.");
@@ -2093,7 +2135,7 @@ namespace GT5Tex
             StreamWriter note = null;
             try { if (File.Exists(seen)) { Free(seen); right.UnionWith(File.ReadAllLines(seen)); } note = new StreamWriter(seen, true, new UTF8Encoding(false)) { AutoFlush = true }; } catch (Exception) { }
             // The cars' first.
-            var rest = Enumerable.Range(0, lines.Count).Where(i => { var t = lines[i].Split(new[] { ' ' }, 3); return t[0] == "done" && t.Length == 3 && PackMaker.OwnFile(pack, t[2]) != null; })
+            var rest = Enumerable.Range(0, lines.Count).Where(i => { var t = lines[i].Split(new[] { ' ' }, 3); return t[0] == "done" && t.Length == 3 && PackMaker.OwnFile(pack, t[2]) != null && !(was4 && t[2].EndsWith(".dds", StringComparison.OrdinalIgnoreCase)); })
                                  .OrderBy(i => own.IsCar(lines[i].Substring(5, 16)) ? 0 : 1).ToList();
             using (note)
                 foreach (int i in rest)
@@ -2111,7 +2153,7 @@ namespace GT5Tex
                             if (!dump.TryGetValue(hash, out s))
                             {
                                 blind++; Wait(d, wait);
-                                if (!dds) continue;
+                                if (!dds) { if (Kind.Numbers(Pic.Load(file, out w, out h, out f), w, h) && Gone(file)) { lines[i] = "table " + hash; table++; } continue; }
                                 // The pack's own picture has to do. (A light table made bigger lost some of its white corner: made as small as it was, it still has 160 of it.)
                                 var q = Pic.Load(file, out w, out h, out f); List<int[]> z; var small = Mips.Chain(q, w, h, false, out z); int m = 0;
                                 while (2 << m <= scale && m + 1 < z.Count) m++;
@@ -2122,6 +2164,13 @@ namespace GT5Tex
                             Wait(d, wait);
                             var px = Pic.Load(s.Path, out w, out h, out f);
                             if (s.Dds && Kind.Light(px, w, h)) { lines[i] = (Gone(file) ? "table " : "again ") + hash; light++; continue; }
+                            if (!s.Dds && Kind.NoAlpha(px))
+                            {
+                                if (Kind.Numbers(px, w, h)) { lines[i] = (Gone(file) ? "table " : "again ") + hash; table++; continue; }
+                                bool dark = false, bright = false;      // black beside something else: it took on its colour
+                                for (int k = 0; k < px.Length && !(dark && bright); k += 4) if (px[k] + px[k + 1] + px[k + 2] == 0) dark = true; else bright = true;
+                                if (dark && bright) { Gone(file); lines[i] = "again " + hash; wrong++; continue; }
+                            }
                             string why = before3 ? Wrong(px, w, h, s.Bc, own.IsCar(hash)) : null;
                             if (why == null && dds && Kind.Cut(px, w, h, s.Bc, own.IsCar(hash))) try { if (Levels(file, when)) levels++; } catch (IOException) { why = "its levels"; } catch (UnauthorizedAccessException) { why = "its levels"; }
                             if (why == null) { try { if (note != null) note.WriteLine(hash); } catch (IOException) { } continue; }
@@ -2139,6 +2188,7 @@ namespace GT5Tex
             Gone(seen);
             Console.WriteLine(wrong + " of the other " + rest.Count + " were wrong and are made again; until then the game shows its own." +
                               (light > 0 ? " " + light + " say where the sun falls on a track and are out of it: the game uses its own." : "") +
+                              (table > 0 ? " " + table + " hold numbers, not a picture, and are out of it: the game uses its own." : "") +
                               (levels > 0 ? " " + levels + " got new smaller sizes: rails, signs and fences stay to be seen from far away." : "") +
                               (his > 0 ? " " + his + " are the player's own work (changed since the pack was made): they stay." : "") +
                               (blind > 0 ? " " + blind + " could only be looked at as they are now: their saved textures are gone." : ""));
@@ -2151,7 +2201,7 @@ namespace GT5Tex
         }
 
         // Makes them again, with the pack's own settings.
-        static int Again(Dirs d, string pack, Owners own, bool wait)
+        static int Again(Dirs d, string pack, Owners own, bool wait, HashSet<string> game)
         {
             string man = Path.Combine(pack, "pack.txt");
             DateTime when = File.GetLastWriteTimeUtc(man);
@@ -2172,6 +2222,7 @@ namespace GT5Tex
                 if (++n % 50 == 0) Say.Add("make", 100.0 * n / m.Again.Count, "Made again: " + n + " of " + m.Again.Count);
                 if (livery.Contains(hash)) { not[hash] = "livery"; continue; }
                 if (others.Contains(hash)) { not[hash] = "other"; continue; }
+                if (game.Contains(hash)) { not[hash] = "game"; continue; }
                 if (!dump.TryGetValue(hash, out s)) { not[hash] = "left"; continue; }
                 Wait(d, wait);
                 int k = PackMaker.Scale(s, scale, max), w = 0, h = 0, f;
@@ -2226,8 +2277,8 @@ namespace GT5Tex
             DateTime when = File.GetLastWriteTimeUtc(man);
             var lines = File.ReadAllLines(man).ToList();
             var dump = Dump(d);
-            int made = 0; bool before3 = !lines.Any(l => Before(l) == "GT5TexPack 3");
-            for (int i = 0; i < lines.Count; i++)
+            int made = 0; bool was4 = lines.Any(l => Before(l) == "GT5TexPack 4"), before3 = !was4 && !lines.Any(l => Before(l) == "GT5TexPack 3");
+            for (int i = 0; i < lines.Count && !was4; i++)      // (a livery lies over a picture, never over such numbers)
             {
                 var m = Regex.Match(lines[i], "^done ([0-9A-Fa-f]{16}) (.+?) from (.+)$");
                 Src s; int w, h, f, ow, oh;
@@ -2535,7 +2586,7 @@ namespace GT5Tex
                     {
                         int w, h, fmt, ow, oh;
                         byte[] baseP = Pic.Load(s.Path, out w, out h, out fmt);
-                        byte[] over = Pic.LoadPng(f, out ow, out oh, StoreMax);
+                        byte[] over = Pic.LoadPng(f, out ow, out oh, Math.Min(StoreMax, 8 * Math.Max(w, h)));   // (larger than that is never used: not even opened)
                         string why = SizeProblem(w, h, ow, oh);
                         if (why != null) throw new InvalidDataException(why);
                         int k = ow / w;
@@ -3072,6 +3123,26 @@ namespace GT5Tex
             Check(Directory.Exists(p2b) && Directory.GetFiles(p2b, HG + "*").Length == 1 && Directory.GetFiles(p2b, HT + "*").Length == 0 && Directory.GetFiles(p2b, HA + "*").Length == 0,
                   "standard cars only: the standard car's texture, not the premium car's, not the unknown one");
             Check(PackMaker.Estimate(d, new Args(new[] { "estimate", "--gt5", gt5 }, 1)) == 0, "estimate ran");
+            {   // a standard car the game has made sharper: left out of a new pack, a pack that is there keeps its files
+                string made = Path.Combine(d.Tex, "made"), skin = Path.Combine(made, "00000000000000AA_4x.skin");
+                Directory.CreateDirectory(made);
+                using (var b = new BinaryWriter(File.Create(skin)))
+                {
+                    b.Write(Encoding.ASCII.GetBytes("GT5SKIN1")); b.Write(1u); b.Write(4u); b.Write(1u); b.Write(0u); b.Write(new byte[40]);
+                    b.Write(Convert.ToUInt64(HG, 16)); b.Write(new byte[24]);
+                }
+                File.WriteAllText(Path.Combine(made, "cut.skin"), "GT5");
+                Func<string[], bool> has = delegate (string[] more)
+                {
+                    var g = PackMaker.GameMade(d, new Args(more, 0));
+                    return g.Count == 1 && g.Contains(HG);
+                };
+                Check(has(new string[0]) && !has(new[] { "--standard-cars", "pack" }) && !has(new[] { "--only", "standard" }), "the game's own sharper pictures are known, and not when they are switched off");
+                Check(PackMaker.Make(d, new Args(new[] { "make", "--gt5", gt5, "--scale", "2", "--only", "standard" }, 1)) == 0 && Directory.GetFiles(p2b, HG + "*").Length == 1, "the pack that is there keeps the car's");
+                Check(PackMaker.Make(d, new Args(new[] { "make", "--gt5", gt5, "--scale", "2" }, 1)) == 0 && Directory.GetFiles(p2b, HG + "*").Length == 0 && Directory.GetFiles(p2b, HT + "*").Length == 1, "a new one leaves it to the game");
+                Directory.Delete(made, true);
+                Check(PackMaker.Make(d, new Args(new[] { "make", "--gt5", gt5, "--scale", "2", "--only", "standard" }, 1)) == 0, "back to standard cars only");
+            }
 
             // 4. liveries: a red square over the tiling texture at 2x
             string liv = Path.Combine(d.Liveries, "Test livery");
@@ -3362,13 +3433,22 @@ namespace GT5Tex
                     // Ended in the middle: looked through, one made, one not.
                     File.Delete(bf); File.WriteAllLines(cm, File.ReadAllLines(cm).Where(l => !l.Contains(BO)).Concat(new[] { "again " + BO }).ToArray()); File.SetLastWriteTimeUtc(cm, then);
                     Check(run(new[] { "mend" }) == 0 && Sha(bf) == right[Path.GetFileName(bf)] && File.ReadAllText(rf) == "right" && File.GetLastWriteTimeUtc(cm) == then && File.GetLastWriteTimeUtc(bf) == then, "ended in the middle it carries on, and pack.txt keeps its time");
+                    // A standard car the game makes sharper by itself: what was wrong goes, the game's own comes in its place.
+                    {
+                        string gm = Path.Combine(c.Tex, "made"); Directory.CreateDirectory(gm);
+                        using (var b = new BinaryWriter(File.Create(Path.Combine(gm, "00000000000000AA_4x.skin"))))
+                        { b.Write(Encoding.ASCII.GetBytes("GT5SKIN1")); b.Write(1u); b.Write(4u); b.Write(1u); b.Write(0u); b.Write(new byte[40]); b.Write(Convert.ToUInt64(BO, 16)); b.Write(new byte[24]); }
+                        var was = File.ReadAllLines(cm); put(bf, "wrong"); File.WriteAllLines(cm, was.Select(l => l.Replace(PackMaker.Tool, old)).ToArray()); File.SetLastWriteTimeUtc(cm, then);
+                        Check(run(new[] { "mend" }) == 0 && !File.Exists(bf) && File.ReadAllLines(cm).Contains("game " + BO) && File.ReadAllText(rf) == "right", "a car's that the game makes sharper by itself is left to it");
+                        Directory.Delete(gm, true); File.WriteAllLines(cm, was); File.SetLastWriteTimeUtc(cm, then);
+                    }
                     // "Make" on such a pack makes only the wrong ones again, too; an unticked one waits.
                     put(bf, "wrong"); File.WriteAllLines(cm, File.ReadAllLines(cm).Select(l => l.Replace(PackMaker.Tool, old)).ToArray());
                     Directory.CreateDirectory(c.Off); Directory.Move(cp, Path.Combine(c.Off, "HD pack x2")); Check(run(new[] { "mend" }) == 2, "an unticked pack is left for later"); Directory.Move(Path.Combine(c.Off, "HD pack x2"), cp);
                     Check(run(new[] { "make", "--scale", "2" }) == 0 && Sha(bf) == right[Path.GetFileName(bf)] && File.ReadAllText(rf) == "right" && File.ReadAllText(hf) == "right too", "making it again does the same, and nothing else twice");
                     // Looked through in part (one is known to be right), and a picture the player painted over: his, for good.
-                    put(bf, "wrong"); put(uf, "his own"); File.SetLastWriteTimeUtc(uf, then.AddHours(1)); File.WriteAllLines(cm, File.ReadAllLines(cm).Select(l => l.Replace(PackMaker.Tool, old)).ToArray()); File.SetLastWriteTimeUtc(cm, then); File.WriteAllText(cm + ".seen4", BO + "\r\n");
-                    Check(run(new[] { "mend" }) == 0 && File.ReadAllText(bf) == "wrong" && !File.Exists(cm + ".seen4"), "a look that was ended goes on where it was");
+                    put(bf, "wrong"); put(uf, "his own"); File.SetLastWriteTimeUtc(uf, then.AddHours(1)); File.WriteAllLines(cm, File.ReadAllLines(cm).Select(l => l.Replace(PackMaker.Tool, old)).ToArray()); File.SetLastWriteTimeUtc(cm, then); File.WriteAllText(cm + ".seen5", BO + "\r\n");
+                    Check(run(new[] { "mend" }) == 0 && File.ReadAllText(bf) == "wrong" && !File.Exists(cm + ".seen5"), "a look that was ended goes on where it was");
                     Check(File.ReadAllText(uf) == "his own" && File.ReadAllLines(cm).Contains("mine " + UN + " " + Path.GetFileName(uf)) && run(new[] { "make", "--scale", "2" }) == 0 && run(new[] { "make", "--scale", "2", "--only", "world" }) == 0 && File.ReadAllText(uf) == "his own", "a picture the player changed stays his, also when the pack is made again");
                     File.Delete(uf); File.Delete(bf); File.WriteAllLines(cm, File.ReadAllLines(cm).Where(l => !l.Contains(BO)).ToArray()); Check(run(new[] { "make", "--scale", "2" }) == 0 && Sha(uf) == right[Path.GetFileName(uf)] && Sha(bf) == right[Path.GetFileName(bf)], "until he takes it out");
                 }
@@ -3414,7 +3494,7 @@ namespace GT5Tex
                 };
                 Func<string, string> top = delegate (string f) { int W, H, fmt, mips; var lv = DdsLevels(f, out W, out H, out fmt, out mips); return Sha2(File.ReadAllBytes(f).Skip(lv[0][0]).Take(lv[0][3]).ToArray()); };
                 string dsha = Sha(dk), rtop = top(rl), ftop = top(fe);
-                foreach (string old in Mend.Old)
+                foreach (string old in Mend.Old.Take(3))
                 {
                     spoil(rl); spoil(fe); spoil(hi); string spoilt = Sha(hi); File.SetLastWriteTimeUtc(hi, then.AddHours(1)); File.WriteAllText(lt, "made bigger"); File.SetLastWriteTimeUtc(lt, then); File.SetLastWriteTimeUtc(dk, then); File.SetAttributes(rl, FileAttributes.ReadOnly);
                     var lines = File.ReadAllLines(cm).Where(l => !l.Contains(LT) && !l.StartsWith("mine ") && !l.Contains(HI)).Select(l => l.Replace(PackMaker.Tool, old)).Concat(new[] { "done " + HI + " " + Path.GetFileName(hi), "done " + LT + " " + Path.GetFileName(lt) }).ToArray();
@@ -3426,17 +3506,41 @@ namespace GT5Tex
                     Check(far(rl, 239) == r1 && top(rl) == rtop, "the rail is there again from far away, and up close nothing changed (" + far(rl, 239) + ")");
                     Check(far(fe, 128) == f1 && top(fe) == ftop, "so is a fence whose saved texture is gone (" + far(fe, 128) + ")");
                     Check(none() && !File.Exists(lg) && File.ReadAllLines(cm).Contains("table " + LG), "the light table is out of it, and one whose saved texture is gone"); Check(Sha(dk) == dsha, "what was right isn't touched"); Check(Sha(hi) == spoilt && File.ReadAllLines(cm).Contains("mine " + HI + " " + Path.GetFileName(hi)), "a picture the player changed stays his");
-                    Check(File.ReadAllLines(cm).Count(l => l.StartsWith("settings ") && l.EndsWith(PackMaker.Tool)) == 1 && !File.Exists(cm + ".seen") && !File.Exists(cm + ".seen4") && File.GetLastWriteTimeUtc(cm) == then && File.GetLastWriteTimeUtc(rl) == then && run(new[] { "mend" }) == 2, "it is written down, once and for all");
+                    Check(File.ReadAllLines(cm).Count(l => l.StartsWith("settings ") && l.EndsWith(PackMaker.Tool)) == 1 && !File.Exists(cm + ".seen") && !File.Exists(cm + ".seen5") && File.GetLastWriteTimeUtc(cm) == then && File.GetLastWriteTimeUtc(rl) == then && run(new[] { "mend" }) == 2, "it is written down, once and for all");
                     // Ended in the middle of a file: its levels are half old and half new, and pack.txt still names the version before.
                     spoil(fe); var half = File.ReadAllBytes(rl); spoil(rl); var bad = File.ReadAllBytes(rl); Buffer.BlockCopy(half, 0, bad, 0, half.Length * 9 / 10); File.WriteAllBytes(rl, bad); File.SetLastWriteTimeUtc(rl, then);
-                    File.WriteAllLines(cm, File.ReadAllLines(cm).Select(l => l.Replace(PackMaker.Tool, old)).ToArray()); File.SetLastWriteTimeUtc(cm, then); File.WriteAllText(cm + ".seen4", DK + "\r\n");
-                    Check(run(new[] { "mend" }) == 0 && far(rl, 239) == r1 && far(fe, 128) == f1 && !File.Exists(cm + ".seen4"), "ended in the middle, the next look goes on");
+                    File.WriteAllLines(cm, File.ReadAllLines(cm).Select(l => l.Replace(PackMaker.Tool, old)).ToArray()); File.SetLastWriteTimeUtc(cm, then); File.WriteAllText(cm + ".seen5", DK + "\r\n");
+                    Check(run(new[] { "mend" }) == 0 && far(rl, 239) == r1 && far(fe, 128) == f1 && !File.Exists(cm + ".seen5"), "ended in the middle, the next look goes on");
                 }
                 // A livery over a rail.
                 string ml = Path.Combine(c.Liveries, "Red rail"), lo = Path.Combine(c.Replace, Liveries.PackName); Directory.CreateDirectory(ml);
                 Pic.SavePng(Path.Combine(ml, RL + "_mine.png"), Make(256, 128, delegate (int x, int y, byte[] o, int i) { o[i] = 255; o[i + 3] = x > 200 && y > 40 && y < 80 ? (byte)255 : (byte)0; }), 256, 128); run(new[] { "livery-make" });
                 string ll = Directory.GetFiles(lo, RL + "*.dds")[0], lf3 = far(ll, 239), lm = Path.Combine(lo, "pack.txt"), lt1 = top(ll); spoil(ll); File.WriteAllText(lm, File.ReadAllText(lm).Replace(PackMaker.Tool, "GT5TexPack 3")); File.SetLastWriteTimeUtc(lm, then);
                 Check(far(ll, 239) != lf3 && run(new[] { "mend" }) == 0 && far(ll, 239) == lf3 && top(ll) == lt1 && File.ReadAllText(lm).Contains(PackMaker.Tool), "and so is a livery's rail (" + lf3 + ")");
+            }
+
+            // 16. numbers without an alpha: the table that says which spot of a car is paint and which is stripe
+            {
+                string g4 = Path.Combine(root, "stripe"), du = Path.Combine(g4, "textures", "dump"); Directory.CreateDirectory(du); var c = Dirs.From(new Args(new[] { "x", "--gt5", g4 }, 1));
+                const string ST = "C000000000000001", PI = "C000000000000002", TI = "C000000000000003", ME = "C000000000000004", GO = "C000000000000005";
+                var stripe = Make(128, 128, delegate (int x, int y, byte[] o, int i) { o[i + 1] = (byte)(x % 16 < 6 ? 0 : x % 16 < 8 ? 140 : 255); });
+                var signs = Make(64, 64, delegate (int x, int y, byte[] o, int i) { bool on = x % 16 >= 6; o[i] = on ? (byte)200 : (byte)0; o[i + 1] = on ? (byte)120 : (byte)0; o[i + 2] = on ? (byte)60 : (byte)0; });      // a picture, its alpha 0 too
+                var glow = Make(64, 64, delegate (int x, int y, byte[] o, int i) { bool on = x % 16 >= 6; if (on) { o[i] = 200; o[i + 1] = 120; o[i + 2] = 60; o[i + 3] = 255; } });                                    // clear where it is black
+                Pic.SavePng(Path.Combine(du, ST + "_128x128_a8r8g8b8.png"), stripe, 128, 128); Pic.SavePng(Path.Combine(du, PI + "_64x64_a8r8g8b8.png"), signs, 64, 64); Pic.SavePng(Path.Combine(du, ME + "_64x64_a8r8g8b8.png"), glow, 64, 64);
+                DumpDds(du, TI, tile, 256, 256, Pic.BC1);
+                Func<string[], int> run = delegate (string[] a2) { var x = new Args(a2.Concat(new[] { "--gt5", g4, "--now" }).ToArray(), 1); return a2[0] == "mend" ? Mend.Run(c, x) : PackMaker.Make(c, x); };
+                Check(Kind.Numbers(stripe, 128, 128) && !Kind.Numbers(signs, 64, 64) && !Kind.Numbers(glow, 64, 64) && !Kind.Numbers(tile, 256, 256), "numbers without an alpha are told from pictures");
+                string cp = Path.Combine(c.Replace, "HD pack x2"), cm = Path.Combine(cp, "pack.txt"), pi = Path.Combine(cp, PI + "_128x128_hd.png"), me = Path.Combine(cp, ME + "_128x128_hd.png"), ti = Path.Combine(cp, TI + "_512x512_hd.dds"), st = Path.Combine(cp, ST + "_256x256_hd.png");
+                Check(run(new[] { "make", "--scale", "2" }) == 0 && !File.Exists(st) && File.ReadAllLines(cm).Contains("table " + ST), "such a table is left to the game");
+                Func<string, int> dark = delegate (string f) { int W, H; var q = Pic.LoadPng(f, out W, out H); return q[(64 * W + 2 * 5) * 4]; };      // (right beside the colour)
+                Check(dark(pi) + 60 < dark(me), "black stays black where the alpha says nothing, and is filled where it is clear (" + dark(pi) + ", " + dark(me) + ")");
+                // The same pack as v1.6.4 left it, and a table whose saved texture is gone.
+                var then = new DateTime(2026, 12, 30, 12, 0, 0, DateTimeKind.Utc); string good = Sha(pi), go = Path.Combine(cp, GO + "_256x256_hd.png"); var big = Up.Builtin(stripe, 128, 128, 2, false, false, false, 2, false, false);
+                Pic.SavePng(st, big, 256, 256); Pic.SavePng(go, big, 256, 256); File.WriteAllText(pi, "wrong"); File.WriteAllText(ti, "right"); File.WriteAllText(me, "right too");
+                File.WriteAllLines(cm, File.ReadAllLines(cm).Where(l => l != "table " + ST).Select(l => l.Replace(PackMaker.Tool, "GT5TexPack 4")).Concat(new[] { "done " + ST + " " + Path.GetFileName(st), "done " + GO + " " + Path.GetFileName(go) }).ToArray());
+                foreach (var f in Directory.GetFiles(cp)) File.SetLastWriteTimeUtc(f, then);
+                Check(run(new[] { "mend" }) == 0 && !File.Exists(st) && !File.Exists(go) && File.ReadAllLines(cm).Count(l => l == "table " + ST || l == "table " + GO) == 2, "it is taken out of a pack of GT5TexPack 4, also with its saved texture gone");
+                Check(Sha(pi) == good && File.ReadAllText(ti) == "right" && File.ReadAllText(me) == "right too" && File.GetLastWriteTimeUtc(cm) == then && File.ReadAllText(cm).Contains(PackMaker.Tool) && run(new[] { "mend" }) == 2, "a picture like it is made again, nothing else is touched, once and for all");
             }
 
             // 12. [hunt] names from other people's theme.json / livery.json: always a folder of its own, never the one above

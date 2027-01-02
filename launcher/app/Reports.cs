@@ -802,9 +802,10 @@ namespace Gt5Launcher
             // install.log: GT5-Installer.bat's own log, copied here when an install stops or ends.
             // install_mod*.log: a mod, its add-on (the GT5 Sound mod) and taking them out (#170: the Sound mod went on after
             // a game update had gone over the Master Mod, and no log in the report said when).
+            // my-edits.log, my-edits-ps3recomp.log: what this PC changed in the port's own files and in ps3recomp (update.ps1).
             foreach (var n in new[] { "launcher.log", "update.log", "prepare.log", "game_version.log", "install_pkg.log",
                                       "master_mod.log", "install_mod.log", "install_mod-addon.log", "install_mod-remove.log",
-                                      "setup.log", "setup-back.log", "version_change.log", "install.log" })
+                                      "setup.log", "setup-back.log", "version_change.log", "install.log", "my-edits.log", "my-edits-ps3recomp.log" })
             {
                 string f = Path.Combine(p.Logs, n);
                 if (File.Exists(f)) add(n + ".txt", Tail(f, 1500));
@@ -933,6 +934,22 @@ namespace Gt5Launcher
             }
             catch { }
             return "?";
+        }
+
+        // What a stop is compared by from one run to the next: the version, each graphics card with its driver, and the settings
+        // the card feels most. Written at each start, so the log shows what had changed before the first bad run.
+        public static string Setup(Paths p, Settings s)
+        {
+            var w = new List<string>();
+            string v = p.InstalledVersion();
+            if (v != "") w.Add(v);
+            w.AddRange(Graphics());
+            foreach (var key in new[] { "LD_AA", "LD_FRAMEGEN", "LD_RES_TARGET", "LD_SHADOWS", "LD_REFLECTIONS", "LD_HDR" })
+            {
+                string is_ = Clip(s.Get(key), 24);
+                if (is_ != "") w.Add(key + "=" + is_);
+            }
+            return string.Join(", ", w.ToArray());
         }
 
         // Each graphics card with its driver version (Windows' list of display drivers), else the names DXGI gives.

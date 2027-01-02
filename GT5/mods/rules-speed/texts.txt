@@ -1,0 +1,6 @@
+# English | Chinese | Spanish | Portuguese | French | Italian | German | Russian
+Don't slow down | 别减速 | No bajes el ritmo | Não reduza | Ne ralentissez pas | Non rallentare | Nicht langsamer werden | Не сбавляйте скорость
+Too slow, and the engine loses its power | 速度过低，发动机就会失去动力 | Si vas demasiado lento, el motor pierde potencia | Devagar demais, e o motor perde potência | Trop lent, et le moteur perd sa puissance | Troppo lento, e il motore perde potenza | Zu langsam, und der Motor verliert Leistung | Слишком медленно — и двигатель теряет мощность
+Stay above (km/h) | 保持高于 (km/h) | Mantente por encima (km/h) | Fique acima de (km/h) | Restez au-dessus de (km/h) | Resta sopra (km/h) | Bleib über (km/h) | Держитесь выше (км/ч)
+Stay above {limit} km/h | 保持在 {limit} km/h 以上 | Mantente por encima de {limit} km/h | Fique acima de {limit} km/h | Restez au-dessus de {limit} km/h | Resta sopra i {limit} km/h | Bleib über {limit} km/h | Держитесь выше {limit} км/ч
+Too slow | 太慢了 | Demasiado lento | Devagar demais | Trop lent | Troppo lento | Zu langsam | Слишком медленно

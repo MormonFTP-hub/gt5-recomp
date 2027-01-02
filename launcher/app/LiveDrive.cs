@@ -240,23 +240,35 @@ namespace Gt5Launcher
     // ---- rain on any track: a dry sky, and drops on the glass ----
     class LiveRain : LiveView
     {
-        static readonly string[] All = { "", "changing", "rain" }; readonly List<Tile> tiles = new List<Tile>(); readonly RainStage stage = new RainStage();
+        static readonly string[] All = { "", "changing", "rain", "dry" }; readonly List<Tile> tiles = new List<Tile>(); readonly RainStage stage = new RainStage();
         protected override void Build()
         {
-            var side = new WrapPanel { Margin = new Thickness(0, 0, -5, 0), ItemWidth = Each(2) }; double w = side.ItemWidth - 9; foreach (string v in All) { string at = v; double much = v == "" ? 0 : v == "rain" ? 1 : 0.4; var pic = LiveMore.Render(480, 270, delegate (DrawingContext dc) { dc.PushTransform(new ScaleTransform(0.5, 0.5)); RainStage.Paint(dc, 3.1, much, 1.9); dc.Pop(); }); var t = new Tile(ValueName("GT5_RAIN", v), w, Math.Round(w * 0.5625), new ImageBrush(pic) { Stretch = Stretch.UniformToFill }, delegate { Set("GT5_RAIN", at); }) { Near = delegate (bool on) { Peek("GT5_RAIN", at, on); } }; tiles.Add(t); side.Children.Add(t); }
+            RainStage.Wet = Set1("GT5_WET") != "0";
+            var side = new WrapPanel { Margin = new Thickness(0, 0, -5, 0), ItemWidth = Each(2) }; double w = side.ItemWidth - 9; foreach (string v in All) { string at = v; double much = v == "rain" ? 1 : v == "changing" ? 0.4 : 0; var pic = LiveMore.Render(480, 270, delegate (DrawingContext dc) { dc.PushTransform(new ScaleTransform(0.5, 0.5)); RainStage.Paint(dc, 3.1, much, 1.9); dc.Pop(); }); var t = new Tile(ValueName("GT5_RAIN", v), w, Math.Round(w * 0.5625), new ImageBrush(pic) { Stretch = Stretch.UniformToFill }, delegate { Set("GT5_RAIN", at); }) { Near = delegate (bool on) { Peek("GT5_RAIN", at, on); } }; tiles.Add(t); side.Children.Add(t); }
             Put(stage, side);
         }
-        public override void Fresh() { for (int i = 0; i < All.Length; i++) tiles[i].On1 = Set1("GT5_RAIN") == All[i]; stage.Kind = Now("GT5_RAIN"); stage.InvalidateVisual(); }
+        public override void Fresh() { for (int i = 0; i < All.Length; i++) tiles[i].On1 = Set1("GT5_RAIN") == All[i]; stage.Kind = Now("GT5_RAIN"); RainStage.Wet = Set1("GT5_WET") != "0"; stage.InvalidateVisual(); }
     }
     class RainStage : Moving
     {
         public string Kind = "";
+        public static bool Wet;                      // "Puddles and wet roads" is on
         public RainStage() { At = 3.1; Now = At; }
         protected override void Draw(DrawingContext dc, double t) { Paint(dc, t, Kind == "rain" ? 1 : Kind == "changing" ? Ui.Still ? 0.4 : Soft(0.5 - 1.1 * Math.Cos(t * 0.5)) : 0, 1); }
+        // A grey sky, a dark road, and puddles with the sky in them.
+        static readonly double[][] Pools = { new double[] { 300, 372, 46, 5 }, new double[] { 425, 402, 62, 7 }, new double[] { 205, 452, 104, 13 }, new double[] { 668, 474, 96, 13 }, new double[] { 330, 520, 128, 15 } };
+        static void Water(DrawingContext dc, double a)
+        {
+            var sky = new LinearGradientBrush(Color.FromArgb((byte)(235 * a), 0xA3, 0xAC, 0xB3), Color.FromArgb((byte)(90 * a), 0xC2, 0xC8, 0xCC), 90); sky.Freeze(); dc.DrawRectangle(sky, null, new Rect(0, 0, 960, 236)); dc.DrawRectangle(Ink(0x27323C, 0.26 * a), null, new Rect(0, 236, 960, 304));
+            foreach (var p in Pools)
+            {
+                var g = new LinearGradientBrush(Color.FromArgb((byte)(225 * a), 0xC9, 0xD1, 0xD6), Color.FromArgb((byte)(150 * a), 0x86, 0x92, 0x9A), 90); g.Freeze(); dc.DrawEllipse(g, new Pen(Ink(0xE6ECEF, 0.35 * a), 1), new Point(p[0], p[1]), p[2], p[3]);
+            }
+        }
         // Each drop comes, runs down a little and goes; what is behind it stands in it upside down.
         public static void Paint(DrawingContext dc, double t, double much, double big)
         {
-            dc.DrawImage(Scene.Of(""), new Rect(0, 0, 960, 540)); int n = (int)(150 * much / big);
+            dc.DrawImage(Scene.Of(""), new Rect(0, 0, 960, 540)); int n = (int)(150 * much / big); if (Wet && much > 0) Water(dc, Math.Min(1, 0.45 + much * 0.55));
             for (int i = 0; i < n; i++)
             {
                 double life = 3 + i % 5, p = t / life + i * 0.618, round = Math.Floor(p), u = p - round; var r = new Random(i * 7919 + (int)round * 104729); double x = r.NextDouble() * 960, y = r.NextDouble() * 560 - 20, z = (4 + 13 * Math.Pow(r.NextDouble(), 2.2)) * big, a = Math.Min(1, u * 12) * Math.Min(1, (1 - u) * 5), run = z > 10 * big ? 70 * u * u : 0; y += run;

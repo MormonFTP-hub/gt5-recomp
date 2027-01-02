@@ -47,6 +47,8 @@ int gt5_hudlay_own(int i);                             // 1 = the player changed
 
 void gt5_hudlay_edit(int i, const Gt5HudEdit* e);      // the menu: piece i is now e (GT5_HUD_LAYOUT is written)
 void gt5_hudlay_reset(int i);                          // back to the theme's place; i < 0: every piece
+int gt5_hudlay_can_undo(void);                         // 1: the places before the last "every piece" are kept (GT5_HUD_LAYOUT_WAS)
+void gt5_hudlay_undo(void);                            // ... and come back
 
 // Themes. Built-in ones first (id = a word), then the files in GT5\hud (id = the file's name without .txt).
 int gt5_hudlay_theme_count(void);                      // reads the folder again

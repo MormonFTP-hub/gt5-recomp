@@ -6,12 +6,13 @@
 //   and gets that back when there is time for it at 60.
 //   More than that is drawn only while the PC shows the screen's full rate with time to spare.
 //
-// So a rate above 60 never costs any of the picture, and no extra costs any of the rate. Decided while a track loads.
+// So a rate above 60 never costs any of the picture, and no extra costs any of the rate. Decided while a track loads; only the samples
+// beyond the window's pixels also go in the middle of a race, when a track turns out too much for them (relieve()).
 //
 // All of it is one ladder (ladder()), from the least to the most. A race says how long the card needs for a picture; what it needs
 // on another rung is known roughly (cost()), so it goes up or down as many rungs as that takes, at once. Three things keep it calm:
 //   - pictures lost while neither the card nor a thread was at its limit (shaders being made) say nothing
-//   - one bad race after two good ones says nothing (another program was busy)
+//   - one bad race after two good ones says nothing (another program was busy), unless it was a third of it, with extras
 //   - a rung that was too much isn't tried again for 100 races, unless the PC turns out much faster than it was then
 #pragma once
 
@@ -88,7 +89,7 @@ struct gt5_auto_rule {
     char why[120] = "nothing measured yet";
 
     // ---- the ladder ----
-    enum { kRungs = 24, kRaces = 100 };
+    enum { kRungs = 24, kRaces = 100, kSoon = 10, kStrain = 8 };
     static constexpr float kFaster = 1.6f;
     // Every plan there is for this PC, the least first. base: the last one that belongs to the start; what comes after it is extra.
     int ladder(plan (&out)[kRungs], int* base) const
@@ -151,10 +152,10 @@ struct gt5_auto_rule {
 
     // What a picture costs the card, against 1080 lines with High shadows. Three quarters go by the number of pixels, the rest by the
     // points shadows and reflections are drawn with. 0.60 of them is the 3D view, which grows with its samples; the filtering is up to a
-    // tenth of that. Estimates: the next race measures.
+    // tenth of that; reflections at four times the size are with their faces taking turns (gt5_reflectturns.h). Estimates: the next race measures.
     float cost(const plan& q) const
     {
-        static const float shadow[3] = {0.05f, 0.09f, 0.22f}, reflection[4] = {0.04f, 0.09f, 0.26f, 0.30f}, filter[3] = {0.90f, 0.95f, 1.0f};
+        static const float shadow[3] = {0.05f, 0.09f, 0.22f}, reflection[4] = {0.04f, 0.09f, 0.15f, 0.18f}, filter[3] = {0.90f, 0.95f, 1.0f};
         const float h = (float)lines(q) / 1080.0f, more = rsx_finer_factor(finer(q));
         return 0.09f + (0.14f + 0.60f * filter[q.filter] * more * more) * h * h * (exact(q) ? 1.23f : 1.0f) + shadow[q.shadows] + reflection[q.reflections] +
                0.02f * q.distance + 0.06f * q.smoke;
@@ -181,7 +182,7 @@ struct gt5_auto_rule {
         if (failed.races > 0) failed.races = back ? 0 : failed.races - 1;
 
         if (crowded || (lost && (full || (slow && extra))) || (missed && extra && (c >= 0.85f || slow))) {
-            if (!crowded && held >= 2 && !bad) { bad = 1; return say("one race with lost pictures doesn't count yet"); }
+            if (!crowded && held >= 2 && !bad && !(extra && full && r.lost * 3 >= r.raced)) { bad = 1; return say("one race with lost pictures doesn't count yet"); }
             int to = extra ? base : at - 1;
             if (lost && full) while (to > 0 && c60 / now * cost(l[to]) > 0.85f) to--;
             if (to < 0) { held = 0; return say("too much for the graphics card, and there is nothing left to take back"); }
@@ -203,6 +204,26 @@ struct gt5_auto_rule {
         if (to != at) return go(l[to], to > base ? "the screen's full rate, with time to spare" : "there is time for it at 60 a second");
         return say(lost && !full ? slow ? "60 weren't held, but for the processor's sake" : "pictures were lost, but nothing was at its limit"
                    : at == n - 1 ? "everything is at its most" : "about right");
+    }
+    // ---- in a race ----
+    int strain = 0;                                // seconds the card was behind for the samples' sake; good ones take them back
+    // A second of it. true: the 3D view has fewer samples from here. The Nuerburgring's GP course needs twice what an oval does: at 40
+    // pictures a second to the end of the race, because the one before had time to spare (JohnnyGusta).
+    bool relieve(float of60, float card_worked)
+    {
+        if (!opt.finer || finer(p) <= 0 || card_worked < 0.0f) { strain = 0; return false; }
+        const float c60 = card_worked / (of60 > 0.2f ? of60 : 0.2f);
+        if (of60 < 0.965f && c60 >= 0.95f) strain++; else if (strain) strain--;
+        if (strain < kStrain) return false;
+        strain = 0;
+        const float now = cost(p);
+        plan q = p;
+        do q.finer--; while (q.finer > 0 && c60 / now * cost(q) > 0.85f);
+        failed.need = c60 / now;
+        failed.at = p;
+        failed.races = kSoon;                      // another track may have the time for them
+        m = gt5_auto_measure();                    // the rest of the race is another picture
+        return go(q, "too much on this track");
     }
     // Other settings: what was too much may fit now.
     void other_setup() { failed.races = 0; held = bad = 0; m = gt5_auto_measure(); }

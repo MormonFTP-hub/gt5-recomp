@@ -17,9 +17,13 @@
 #include <stdlib.h>
 #include <string.h>
 #include <chrono>
+#if defined(__x86_64__) || defined(_M_X64)
+#  include <immintrin.h>
+#endif
 
 #include "ppu_context.h"
 #include "gt5_find.h"
+#include "gt5_replayend.h"
 
 extern "C" uint8_t* vm_base;
 extern "C" uint32_t cellGcm_flip_present_count(void);      // cellGcmSys.c: pictures put on the display
@@ -76,6 +80,25 @@ unsigned s_keeps;
 uint32_t s_lost, s_lost_step;
 long long s_lost_t;
 
+uint32_t s_playing;                    // the recorder whose replay plays, and when its step was last asked
+long long s_playing_t;
+
+// A recording is only played as it was made when both are worked out with the same rounding: 0x1F80 is the usual one.
+void said_rounding(bool plays)
+{
+#if defined(__x86_64__) || defined(_M_X64)
+    static unsigned was[2];
+    static int n;
+    const unsigned m = _mm_getcsr() & 0xFFC0u;
+    if (m == was[plays] || n >= 8) return;
+    was[plays] = m;
+    n++;
+    fprintf(stderr, "[replay] rounding while a race is %s: 0x%X\n", plays ? "played" : "driven", m);
+#else
+    (void)plays;
+#endif
+}
+
 void said_cost()                       // a play is over
 {
     if (s_keeps >= 60) {
@@ -101,8 +124,11 @@ extern "C" int gt5_pre_replay_step(ppu_context* ctx)
         s_pictures0 = p;
     }
     const uint32_t o = (uint32_t)ctx->gpr[3];
-    s_kept_of = 0;
+    said_rounding(r && ok(o & ~3u) && vm_base[o + r->plays]);
+    s_kept_of = s_playing = 0;
     if (!r || !ok(o & ~3u) || !vm_base[o + r->plays]) { s_lost = 0; said_cost(); return 0; }
+    s_playing = o;
+    s_playing_t = t;
     if (s_lost) {
         if (o == s_lost && s_step == s_lost_step && t - s_lost_t < 1000) {
             s_lost_t = t;
@@ -145,4 +171,21 @@ extern "C" void gt5_hook_replay_step(ppu_context* ctx, uint64_t r3, uint64_t r4,
         fflush(stderr);
     }
     s_said = t;
+}
+
+// The clock stands before the last word of what is kept, as the step left it; the picture is made from the step it names and the next one.
+extern "C" int gt5_replay_now(Gt5ReplayNow* out)
+{
+    const Rel* r = here();
+    const uint32_t o = s_playing;
+    if (!r || !o || !vm_base[o + r->plays] || s_lost || now_ms() - s_playing_t > 1000) return 0;
+    out->recording = rd(o + r->recording);
+    if (!ok(out->recording) || rd(out->recording) != 0x52504C59u) return 0;
+    out->steps = rd(out->recording + 0x248);
+    const uint32_t c = rd(o + r->state + r->state_n - 4);
+    memcpy(&out->clock, &c, 4);
+    if (!(out->clock >= 0 && out->clock <= (float)out->steps + 2)) return 0;
+    out->race = s_good;
+    out->race_n = s_good >= o + r->state && s_good < o + r->state + r->state_n ? o + r->state + r->state_n - s_good : 0;
+    return 1;
 }

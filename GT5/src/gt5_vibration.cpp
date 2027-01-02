@@ -29,6 +29,7 @@
 #include "gt5_find.h"
 #include "ppu_context.h"
 
+#include <algorithm>
 #include <cstdint>
 #include <cstdio>
 #include <cstring>
@@ -41,6 +42,7 @@ extern "C" unsigned long long cellPad_now_ms(void);
 extern "C" volatile unsigned g_gt5_settings_gen;
 extern "C" int gt5_setting_int(const char* key, int def);
 extern "C" float gt5_bumps_shake(void);   // gt5_telemetry.cpp
+extern "C" float gt5_tyres_shake(void);   // gt5_tyres.cpp: a flat spot meets the road
 
 struct gt5_func_entry {
     uint64_t addr;
@@ -95,7 +97,7 @@ void hand_on(ppu_context* ctx)
 {
     const uint32_t car = (uint32_t)ctx->gpr[4], rec = (uint32_t)ctx->gpr[5];
     t_reached = false;
-    const float more = rec >= 0x10000 && rec <= 0xEFFFFF00u && s_cars == 1 && s_car[0] == car ? gt5_bumps_shake() : 0.0f;   // [bumps]
+    const float more = rec >= 0x10000 && rec <= 0xEFFFFF00u && s_cars == 1 && s_car[0] == car ? std::max(gt5_bumps_shake(), gt5_tyres_shake()) : 0.0f;   // [bumps] [tyres]
     const unsigned char own = more > 0.0f ? vm_base[rec + 1] : 0;
     if (more > 0.0f) {
         const int v = own + (int)(more * 255.0f);

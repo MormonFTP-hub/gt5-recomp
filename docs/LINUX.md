@@ -78,8 +78,49 @@ bash setup.sh --remove-mod          # takes the mod out again
 ```
 
 If an update doesn't install, the game goes back to the version it was at. Your save is backed up before a mod goes on
-or comes off. Going back to an older version, the Debug Cam add-on and the Sound mod are only in the Windows launcher
-so far. New on 16 Dec and not yet tried on a Linux PC: please report how it goes.
+or comes off. Going back to an older version is only in the Windows launcher. Not yet tried on a Linux PC: please report how
+it goes.
+
+<a id="linux-sound-mod"></a>
+
+**The GT5 Sound mod and the Debug Cam add-on** go on top of the Master Mod ([what they are](GAME-VERSIONS.md#sound-mod)). Nothing
+is built, and on a Steam Deck it works in Konsole without the box:
+
+```bash
+bash setup.sh --sound-mod ~/Downloads/<its zip>   # as you downloaded it, still packed; it takes the part for your game
+bash setup.sh --sound-mod off                     # the Master Mod's own files again; --sound-mod on: without the zip
+bash setup.sh --debug-cam                         # from the Master Mod's zip; --debug-cam off takes it off
+```
+
+One of the two can be on at a time. A Sound mod fits one version of the Master Mod, and the command says so if it isn't yours.
+It keeps a 0.4 GB copy, so you can delete the download. A Master Mod that was installed before may need to go in again for
+the Debug Cam: the command says that too. Cars that should keep the game's own engine sound: `export GT5_SOUND_ORIGINAL=<numbers>` in
+`GT5/settings.sh` ([how it works](GAME-VERSIONS.md#sound-mod)). The numbers are those the Windows launcher writes into
+`GT5\settings.bat`, or the sixth column of `GT5/mods/car_specs.txt`, which the game writes at its first start.
+Not yet tried on a Linux PC or a Deck.
+
+<a id="linux-textures"></a>
+
+**HD textures:** a texture pack made for the same game works here as it is. Copy the `textures` folder from `GT5` on your Windows PC
+into `GT5` here with the file manager, or let setup do it:
+
+```bash
+bash setup.sh --textures <a pack's zip or folder, or a copied textures folder>
+bash setup.sh --textures off    # every pack out of use (GT5/textures/off); on: back again; list: what is there
+```
+
+- The game uses the files in `GT5/textures/replace` from its next start. `export PS3_TEX_REPLACE=0` in `GT5/settings.sh` turns them
+  off without moving anything.
+- Packs are made on Windows (launcher > Mods > HD textures). Start the current launcher there once before you copy an
+  older pack: it puts right what older versions made wrong. Only the folder's `replace` is needed. Such a pack holds the
+  game's own pictures, so it is for your own PCs only.
+- When a pack is bigger than the memory the graphics card has left, the port loads what fits and the rest stays the game's own;
+  files that haven't been drawn for a while make room. `export PS3_TEX_MB=2000` sets that room by hand, in MB. For a Steam Deck
+  take a pack at 2x.
+- The `[texpack]` lines in `GT5/logs/play.err` say how many files were found and what was left out. `export PS3_TEX_DUMP=1` saves the
+  game's textures into `GT5/textures/dump`, as on Windows.
+
+Not yet tried on a real Deck or a Linux PC: please report how it goes, with `GT5/logs/play.err`.
 
 <a id="linux-menu"></a>
 
@@ -133,7 +174,7 @@ Controls) works as on [Windows](CONTROLS.md#stick-steering). Tilting takes a con
 as a DualSense or DualShock 4. Not yet tried on Linux.
 
 **Not on Linux yet:** the launcher window (its settings are in the settings program above) and installer,
-Photo Mode's photos, framed screenshots and recording, steering with the mouse, monitor choice. Movies and the on-screen
+recording, steering with the mouse, monitor choice. Movies and the on-screen
 keyboard are untried. Please report picture bugs with a screenshot. `play.sh` names any setting in
 `settings.sh` that the Linux build doesn't use, at the start and at the top of `GT5/logs/play.err`.
 
@@ -154,13 +195,34 @@ The race is drawn for your screen's shape, also wider than 16:9, in the game's 1
 stair steps on edges of the 3D picture; menus and the race display stay sharp. All settings > Picture > Anti-aliasing changes
 it, and the log's `[smaa] a picture takes` line says what it costs. DLSS, FSR and XeSS are for Windows only.
 
-**Quality** goes by your graphics card. `export GT5_AUTO_DETAIL=1` in `GT5/settings.sh` lowers the detail one step at a time while
-the game can't keep up in a race and brings it back when it can. Not yet tried in a race on Linux.
+**Quality** goes by your graphics card. While the processor can't keep up in a race, detail goes down one step at a time and comes
+back when there is time again. `export GT5_AUTO_DETAIL=0` in `GT5/settings.sh` leaves it alone.
 
 **Detail settings and mods:** every build has the Detail settings (`PS3_CAR_DETAIL`, `PS3_WORLD_DETAIL`,
 shadows, crowd) and the parts that hook into the game code (mirrors, reflections, chase camera, mods that
-replace game files), as on Windows. Car-stats mods stay Windows-only. Not yet tried in a race on Linux:
+replace game files or [change cars](#linux-engine-swaps)), as on Windows. Not yet tried in a race on Linux:
 `GT5_LINUX_FULL=0 bash setup.sh` builds without them, and `GT5_LINUX_FULL=1` puts them back.
+
+<a id="linux-engine-swaps"></a>
+
+**Engine swaps:** any car's engine in any other car, from a terminal (on a Steam Deck in Konsole, without the box):
+
+```bash
+bash GT5/play.sh swap                     # ideas, your swaps, and a question for the car and the engine
+bash GT5/play.sh swap "500 f 68" enzo     # in one line: the Enzo's engine in the Fiat 500 (any part of a name)
+bash GT5/play.sh swap out "500 f 68"      # as it was; out all: every car
+```
+
+- The list of cars comes from your game: start it once and go to its main menu first.
+- The next start of the game has the swap. It changes all cars of that model in the game, yours too, and the gearbox and the
+  weight of the engine come along. `--own-gearbox` and `--own-sound` leave the car its own.
+- It is the mod the launcher makes on Windows, `GT5/mods/engine-swap`. Copied from there it works here, and the other way round.
+- The launcher's other car mods work here too when you copy their folder from `GT5\mods`: the Car editor's `car-stats` and
+  mods that came as a zip. Real-world car prices are here already: `export GT5_MOD_REAL_PRICES=1` in `GT5/settings.sh`.
+- With such a mod on, your name in LAN rooms and online parties ends in `-mod`.
+- `GT5/logs/play.err` has a line for each change, such as `[carstats] engine-swap: ... engine from ...`.
+
+Not yet tried on a Linux PC or a Deck: please report how it goes, with that file.
 
 <a id="steam-deck"></a>
 

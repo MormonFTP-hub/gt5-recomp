@@ -73,6 +73,14 @@ inline void lens_sample(unsigned k, double radius_m, double* ox, double* oy, dou
     *py = halton(k, 7) - 0.5;
 }
 
+// A photo with more points than the window has pixels, `drawn` times `part` of them in a pixel each way: the drawn picture has `drawn` of
+// its own pixels there, and for the `part` points in one of those the picture is moved. How far, in the window's pixels, point x lies
+// from the middle of the drawn pixel it is in, to the right (or down).
+inline double point_offset(int x, int drawn, int part)
+{
+    return (((x % part) + 0.5) / part - 0.5) / drawn;
+}
+
 // Which way a projection matrix (16 floats, m[row * 4 + column]) carries w: 1 when its w is the last column
 // (row vectors, v * M, as the free camera's views are), 0 when it is the last row (column vectors, M * v).
 // The w entry of a perspective projection is exactly 1 or -1; the depth entry beside it is a near-plane term.

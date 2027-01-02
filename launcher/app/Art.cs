@@ -40,7 +40,11 @@ namespace Gt5Launcher
         {
             var at = PresentationSource.FromVisual(where); double scale = at == null || at.CompositionTarget == null ? 2 : at.CompositionTarget.TransformToDevice.M11;
             int w = Math.Min(960, (int)Math.Round(wide * scale * Ui.Zoom)); string key = id + " " + w; Brush b;
+            bool real = RealArt.On; if (real) key += " game";
             if (brushes.TryGetValue(key, out b)) return b;
+            var photo = real ? RealArt.Card(id, w) : null;
+            if (photo != null) { b = new ImageBrush(photo) { Stretch = Stretch.UniformToFill }; b.Freeze(); }
+            else
             using (var s = Assembly.GetExecutingAssembly().GetManifestResourceStream("art." + id + ".jpg"))
             {
                 if (s == null) b = Ui.Hot;

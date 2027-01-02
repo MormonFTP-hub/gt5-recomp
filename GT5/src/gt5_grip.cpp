@@ -19,7 +19,7 @@
 //     before the first race are the game's own.
 // A copy of the game without that wrap can't tell a trial from a race: the settings are off there, said once
 // (Europe 2.17, Asia 2.01, and North America 2.11 unless its build has the wrap; the build log's "[ppu-native]"
-// lines say). Windows only, as car stats are (the database is read by gt5_volread.cpp).
+// lines say). The database is read by gt5_volread.cpp, as for car stats.
 //
 // Race parameter (Europe 1.00 addresses): R = [Organizer::Impl + 0xA6C] (the race status, all five releases); the
 // race parameter handle is R + 4 (getEntryMax(R + 4) at 0x0040F6D4), its data d = [R + 4]; d + 4 the race type (s16:

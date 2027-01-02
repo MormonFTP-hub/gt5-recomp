@@ -42,6 +42,9 @@ GT5/save_backups/
 GT5/career/
 GT5/save_profiles/
 GT5/save_sync/
+GT5/owncars/
+GT5/openroofs/
+GT5/league/
 GT5/laps/
 GT5/photo-backup/
 GT5/camera_presets.txt
@@ -91,6 +94,7 @@ tools/
 GT5Launcher.exe
 GT5Link.exe
 GT5CourseMaker.exe
+.making-*/
 # The texture tool, built on your PC by GT5\scripts\texpack.ps1; your liveries and installed theme packs
 GT5TexPack.exe
 GT5TexPack.new-*.exe

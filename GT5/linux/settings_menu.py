@@ -388,7 +388,9 @@ class Model:
     def base(self, key):
         """(value, source) without a line of the file: the Steam Deck block's, play.sh's, or nothing (the game's own)."""
         if key != "GT5_PRESET" and self.deck_on() and key in self.table["deck"]:
-            return self.table["deck"][key], "deck"
+            # (play.sh: shorter sun shadows only while the cars cast none)
+            if key not in ("PS3_SHADOW_DIST", "PS3_SHADOW_CASCADES") or self.value("PS3_CAR_NO_SHADOW")[0].strip() == "1":
+                return self.table["deck"][key], "deck"
         if key in self.table["play_sh"]:
             return self.table["play_sh"][key], "play.sh"
         return "", "game"
@@ -432,11 +434,16 @@ class Model:
         self.file.save()
 
     # which rows there are
+    def triple(self):
+        """Three screens side by side, as one desktop: wider than any single one is."""
+        return max(self.size()) * 10 >= min(self.size()) * 37
+
     def holds(self, word):
         k, eq, v = word.partition("=")
         if not eq:
             return {"deck": lambda: self.pc.deck or self.deck_on(), "wheel": lambda: self.pc.devices[0] != "",
-                    "sony": lambda: self.pc.devices[2], "wide": lambda: max(self.size()) * 9 > min(self.size()) * 16 + min(self.size()) / 4}[k]()
+                    "sony": lambda: self.pc.devices[2], "wide": lambda: max(self.size()) * 9 > min(self.size()) * 16 + min(self.size()) / 4,
+                    "triple": self.triple, "turned": lambda: self.triple() and self.now("PS3_TRIPLE") == "1"}[k]()
         return one_of(self.language() if k == "lang" else self.now(k), v)
 
     def there(self, when):
@@ -1283,7 +1290,7 @@ def first_start(model, new, slow=None):
         if 0 < index < 45:
             want += [("LD_AA", "off"), ("LD_ANISO", "4")]
         if slow_processor() if slow is None else slow:
-            want.append(("GT5_AUTO_DETAIL", "1"))
+            want.append(("GT5_AUTO_DETAIL_FIRST", "4"))
     model.write([(k, v) for k, v in want if not model.file.get(k)[0]])
     return "%s: %sp" % (card[0] or "?", lines)
 

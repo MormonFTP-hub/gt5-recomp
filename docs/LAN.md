@@ -7,8 +7,8 @@ Part of the [GT5 Recomp README](../README.md#contents).
 ## LAN play
 
 Two or more PCs on the same network race each other in the game's **LAN Battle**. Every PC needs the game
-at update 2.11 with the [Master Mod](GAME-VERSIONS.md#game-mods) (the same Master Mod version on each) and a car in the
-garage: without one the game closes when you create a room.
+at update 2.11 with the [Master Mod](GAME-VERSIONS.md#game-mods) (the same Master Mod version on each).
+With no car in the garage you start with a rental car.
 
 1. Launcher > **Online** > **LAN**: turn it on, and pick **This PC**: the network the other PCs are on. Your name is under
    **Settings** > **Game**. Until the game is at 2.11 with the Master Mod, the page has its **Install** button instead. A Master Mod

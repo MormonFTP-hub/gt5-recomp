@@ -334,6 +334,7 @@ static double turn_between(const gt5hf::Pose& a, const gt5hf::Pose& b)
     return 2 * acos(std::min(1.0, fabs(d))) * 180 / 3.14159265358979;
 }
 static bool s_blends = true;
+static bool s_photo;                               // a photo with a shutter time is taken: drawn at moments outside of the two steps too
 static void blend_car(ppu_context* c)              // the car, and then everything else of the picture
 {
     fake_car(c);
@@ -345,7 +346,7 @@ static void blend_car(ppu_context* c)              // the car, and then everythi
         look_at_pass();
         for (int i = 0; i < N && s_drawn.n == N; i++) {
             const gt5hf::Pose is = s_drawn.p[i], end = thing(i, newer);
-            const bool blended = s_blends && gt5_highfps_serial() && older != newer && a < 1.0;
+            const bool blended = s_blends && older != newer && (s_photo ? gt5_shutter_now() != 0 : gt5_highfps_serial() && a < 1.0);
             const bool cut = i == 7 && s_reset_step >= 0 && older < s_reset_step && newer >= s_reset_step;
             const gt5hf::Pose should = blended && !cut ? thing(i, older + (newer - older) * a) : end;
             double d = 0;
@@ -354,8 +355,9 @@ static void blend_car(ppu_context* c)              // the car, and then everythi
             const double deg = turn_between(is, should);
             if (blended && !cut) { s_off_m = std::max(s_off_m, d); s_off_deg = std::max(s_off_deg, deg); s_between++; }
             else { CHECK(memcmp(&is, &should, sizeof is) == 0, "%s: thing %d is off by %.3f m where the newest step is shown", s_what, i, d); s_plain++; s_cuts += cut; }
-            // (4 tumbles about two axes: a blend is a tenth of a degree off there, two when it goes back before its step)
-            CHECK(d < 0.003 && deg < 0.2, "%s: thing %d is off by %.4f m, %.2f degrees (step %d to %d, %.3f)", s_what, i, d, deg, older, newer, a);
+            // (4 tumbles about two axes: a blend is a tenth of a degree off there, two when it goes back before its step; and a photo's
+            //  movement goes on straight for up to two steps, where 6 rocks back)
+            CHECK(d < (s_photo ? 0.02 : 0.003) && deg < (s_photo ? 6.0 : 0.2), "%s: thing %d is off by %.4f m, %.2f degrees (step %d to %d, %.3f)", s_what, i, d, deg, older, newer, a);
         }
     }
     CHECK(!memcmp(lists.data(), vm_base + LISTS, lists.size()) && !memcmp(impl.data(), vm_base + IMPL, impl.size()), "%s: the drawing writes into the game's lists", s_what);
@@ -363,12 +365,12 @@ static void blend_car(ppu_context* c)              // the car, and then everythi
     const int copy = vm_base[SHOWN];
     std::vector<unsigned char> before(vm_base + SHOWN, vm_base + SHOWN + state_size());
     gt5_stepblend_hud(SHOWN);
-    const bool blended = s_blends && gt5_highfps_serial() && older != newer && a < 1.0;
+    const bool blended = s_blends && older != newer && (s_photo ? gt5_shutter_now() != 0 : gt5_highfps_serial() && a < 1.0);
     for (int p = 0; p < PLAYERS; p++) {
         const uint32_t b = block_of(copy, p);
         for (int k = 0; k < 6; k++) {
             if (blended && older >= 1) {
-                const double t = a > 0 ? a : 0, is = rf(b + kField[k]), should = dial(p, k, older) * (1 - t) + dial(p, k, newer) * t;
+                const double t = a > 0 ? a < 1 ? a : 1 : 0, is = rf(b + kField[k]), should = dial(p, k, older) * (1 - t) + dial(p, k, newer) * t;
                 s_off_dial = std::max(s_off_dial, fabs(is / should - 1));
                 CHECK(fabs(is / should - 1) < 1e-5, "%s: player %d's dial %d shows %.4f instead of %.4f", s_what, p, k, is, should);
                 s_dials++;
@@ -452,6 +454,36 @@ static void a_race(const char* what, int want, int pictures, double draw_lo, dou
            s_off_m * 1000, s_off_deg, s_off_dial);
 }
 
+// The race is paused and a photo taken with the longest time: what was hit before is drawn at each picture's moment, as the cars are.
+static void a_photo(const char* what, int want)
+{
+    s_what = what;
+    s_reset_step = -1;
+    start_race();
+    s_want = want;
+    s_off_m = s_off_deg = s_off_dial = 0;
+    s_between = s_plain = s_dials = s_cuts = 0;
+    World w;
+    const auto go = [&](int n) { race(w, n, [](int) { return rnd(2500, 5000); }, [](int) { return rnd(100, 900); }); };
+    gt5_shutter_open(1);
+    go(60);
+    s_paused = true;
+    go(10);
+    std::this_thread::sleep_for(std::chrono::milliseconds(170));
+    go(4);
+    CHECK(gt5_shutter_can(), "%s: the race stands", what);
+    s_between = 0;
+    s_photo = true;
+    for (unsigned k = 0; k < 32; k++) { gt5_shutter_set(gt5shutter::moment(k, 32) * gt5shutter::steps_of(15), 0); go(1); }
+    s_photo = false;
+    CHECK(s_between == (s_blends ? 32 * 2 * N : 0), "%s: %ld drawn at the shutter's moments", what, s_between);
+    gt5_shutter_set(0.0, 0);
+    s_paused = false;
+    printf("  %-44s %6ld at the shutter's moments; at most %.1f mm, %.2f degrees beside them\n", what, s_between, s_off_m * 1000, s_off_deg);
+    go(60);                                        // as ever again
+    gt5_shutter_open(0);
+}
+
 static void run_all(bool off)
 {
     s_world = [](int n) { return pose(speed_x(n)); };
@@ -505,6 +537,8 @@ static void run_all(bool off)
     a_race("120, the race stands and goes on", 120000, 1200, 2000, 4000, 900, -1, true);
     a_race("60 again", 0, 200, 4000, 7000);
     CHECK(!s_between, "nothing in between at 60");
+    a_photo("a photo at 60, 1/15 s", 0);
+    a_photo("a photo at 144, 1/15 s", 144000);
     CHECK(s_ran > 1000000, "the test itself: the game's code ran (%ld)", s_ran);
 }
 

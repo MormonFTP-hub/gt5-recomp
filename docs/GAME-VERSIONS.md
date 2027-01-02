@@ -68,7 +68,8 @@ free debug camera takes the place of the walking camera. With the Master Mod ins
 has a **Debug camera** switch. It puts the add-on's files over the
 mod and keeps the mod's own in `USRDIR\PDIPFS_before_addon`; switched off, they come back. Removing or
 updating the Master Mod takes the add-on off first. Without the launcher:
-`GT5\scripts\install_mod.ps1 -Addon Debug_Cam_Addon` (add `-Off` to take it off).
+`GT5\scripts\install_mod.ps1 -Addon Debug_Cam_Addon` (add `-Off` to take it off). On Linux: `bash setup.sh --debug-cam`, or
+`--debug-cam off`.
 
 <a id="sound-mod"></a>
 
@@ -84,7 +85,8 @@ The page then has a **GT5 Sound Mod** switch. It keeps a 0.4 GB copy for that, s
 download. The Sound mod and the Debug Cam add-on each bring their own list of the game's files, so only one of them can
 be on. A Sound mod fits one version of the Master Mod (2.0 goes with Master Mod 2.0.1): the launcher checks this, and
 updating or removing the Master Mod takes the Sound mod out. Without the launcher:
-`GT5\scripts\install_mod.ps1 "<the zip>"`, then `-Addon GT5_Sound_mod -Off` and `-Addon GT5_Sound_mod`.
+`GT5\scripts\install_mod.ps1 "<the zip>"`, then `-Addon GT5_Sound_mod -Off` and `-Addon GT5_Sound_mod`. On Linux:
+`bash setup.sh --sound-mod "<the zip>"`, then `--sound-mod off` and `--sound-mod on` ([more](LINUX.md#linux-sound-mod)).
 
 **Original sound for some cars.** With the Sound mod, **Mods** > **Original engine sounds** lists the cars:
 choose those that should keep the game's own engine sound, then switch the Sound mod off, start the
